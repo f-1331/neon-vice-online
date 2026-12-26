@@ -1,0 +1,250 @@
+import React, { useState } from 'react';
+import { Crown, Globe, Lock, LogOut, Play, Save, UserX } from 'lucide-react';
+
+export default function PauseModal({
+  roomMeta,
+  players,
+  selfId,
+  onResume,
+  onLeaveRoom,
+  onKickPlayer,
+  onUpdateSettings,
+}) {
+  const isHost = roomMeta?.hostId === selfId;
+  const [roomName, setRoomName] = useState(roomMeta?.name || '');
+  const [isPrivate, setIsPrivate] = useState(Boolean(roomMeta?.isPrivate));
+  const [password, setPassword] = useState('');
+  const [maxPlayers, setMaxPlayers] = useState(roomMeta?.maxPlayers || 12);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const otherPlayers = players.filter((p) => p.id !== selfId);
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatusMsg('');
+    const res = await onUpdateSettings({
+      roomName: roomName.trim(),
+      isPrivate,
+      password: isPrivate ? password.trim() : '',
+      maxPlayers,
+    });
+    setSaving(false);
+    if (res?.ok) {
+      setStatusMsg('Room settings updated!');
+      setPassword('');
+    } else {
+      setStatusMsg(res?.error || 'Could not update settings.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
+      <div className="w-full max-w-2xl rounded-2xl bg-[#120b24]/95 border border-[#ff2a85]/50 shadow-2xl overflow-hidden">
+        <div className="px-6 py-4 bg-gradient-to-r from-[#ff2a85]/25 to-[#00f0ff]/15 border-b border-white/10 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-xl font-black tracking-wider uppercase text-white">
+              Paused
+            </h2>
+            <p className="text-xs text-cyan-200/75">
+              {roomMeta?.name} &bull; {players.length}/{roomMeta?.maxPlayers} Players
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onResume}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00c6ff] to-[#0072ff] hover:from-[#00f0ff] hover:to-[#2b8cff] text-slate-950 font-display font-bold text-xs uppercase tracking-wider transition"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Resume
+            </button>
+            <button
+              type="button"
+              onClick={onLeaveRoom}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-display font-bold text-xs uppercase tracking-wider transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Leave
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto">
+          {/* Controls Reference */}
+          <div className="space-y-3">
+            <h3 className="font-display text-xs uppercase tracking-widest text-[#00f0ff]">
+              PC / Laptop Controls
+            </h3>
+            <div className="rounded-xl bg-black/40 border border-white/10 p-4 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-white/70">Move / Drive</span>
+                <span className="font-mono text-cyan-300">W A S D</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Sprint (On Foot)</span>
+                <span className="font-mono text-cyan-300">Left Shift</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Jump / Handbrake Drift</span>
+                <span className="font-mono text-cyan-300">Space</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Enter / Exit Vehicle</span>
+                <span className="font-mono text-cyan-300">F or E</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Weapons (Fists / 9mm / SMG)</span>
+                <span className="font-mono text-cyan-300">1 / 2 / 3</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Attack / Shoot & Reload</span>
+                <span className="font-mono text-cyan-300">Left Click / R</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Chat / Scoreboard / Mute</span>
+                <span className="font-mono text-cyan-300">T / Tab / M</span>
+              </div>
+            </div>
+
+            {isHost && (
+              <div className="space-y-2 pt-2">
+                <h3 className="font-display text-xs uppercase tracking-widest text-[#ffb347] flex items-center gap-1.5">
+                  <Crown className="w-3.5 h-3.5" />
+                  Player Moderation
+                </h3>
+                <div className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-2 max-h-40 overflow-y-auto">
+                  {otherPlayers.length === 0 ? (
+                    <div className="text-xs text-white/45">No other players in room yet.</div>
+                  ) : (
+                    otherPlayers.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between text-xs">
+                        <span className="text-white/90 truncate">{p.nickname}</span>
+                        <button
+                          type="button"
+                          onClick={() => onKickPlayer(p.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/50 text-rose-200 transition"
+                        >
+                          <UserX className="w-3 h-3" />
+                          Kick
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Host Room Settings */}
+          <div className="space-y-3">
+            <h3 className="font-display text-xs uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+              <Crown className="w-3.5 h-3.5 text-[#ffb347]" />
+              Host Room Settings
+            </h3>
+
+            {isHost ? (
+              <form
+                onSubmit={handleSaveSettings}
+                className="rounded-xl bg-black/40 border border-white/10 p-4 space-y-3"
+              >
+                <div>
+                  <label className="block text-[11px] uppercase text-white/60 mb-1">
+                    Room Name
+                  </label>
+                  <input
+                    type="text"
+                    value={roomName}
+                    maxLength={32}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-black/60 border border-white/15 focus:border-[#ff2a85] focus:outline-none text-xs text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] uppercase text-white/60 mb-1">
+                    Visibility
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsPrivate(false)}
+                      className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border text-xs ${
+                        !isPrivate
+                          ? 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#00f0ff]'
+                          : 'bg-black/35 border-white/10 text-white/60'
+                      }`}
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      Public
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsPrivate(true)}
+                      className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border text-xs ${
+                        isPrivate
+                          ? 'bg-[#ff2a85]/20 border-[#ff2a85] text-[#ff70b8]'
+                          : 'bg-black/35 border-white/10 text-white/60'
+                      }`}
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Private
+                    </button>
+                  </div>
+                </div>
+
+                {isPrivate && (
+                  <div>
+                    <label className="block text-[11px] uppercase text-white/60 mb-1">
+                      New Password (leave blank to keep current)
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      maxLength={48}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Set or change password..."
+                      className="w-full px-3 py-2 rounded-lg bg-black/60 border border-white/15 focus:border-[#ff2a85] focus:outline-none text-xs text-white"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex justify-between text-[11px] uppercase text-white/60 mb-1">
+                    <span>Max Players</span>
+                    <span className="font-mono text-[#ffb347]">{maxPlayers}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={Math.max(2, players.length)}
+                    max={20}
+                    value={maxPlayers}
+                    onChange={(e) => setMaxPlayers(Number(e.target.value))}
+                    className="w-full accent-[#ff2a85]"
+                  />
+                </div>
+
+                {statusMsg && <div className="text-xs text-[#00f0ff]">{statusMsg}</div>}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="w-full py-2 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {saving ? 'Saving...' : 'Apply Changes'}
+                </button>
+              </form>
+            ) : (
+              <div className="rounded-xl bg-black/40 border border-white/10 p-4 text-xs text-white/60">
+                Only the room Host can edit server visibility, password, max players, or kick
+                players.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
