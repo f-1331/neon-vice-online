@@ -91,6 +91,8 @@ export class TrafficSystem {
 
       const nx = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
       const nz = c.axis === 'z' ? c.pos : c.laneZ + c.offsetLat;
+      c.x = nx;
+      c.z = nz;
       c.rig.group.position.set(nx, 0, nz);
       c.rig.group.rotation.y = yaw;
       c.rig.updateVisuals({
@@ -101,6 +103,17 @@ export class TrafficSystem {
         dt,
       });
     }
+  }
+
+  getCarPositions() {
+    const out = [];
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (Number.isFinite(c.x) && Number.isFinite(c.z)) {
+        out.push({ x: c.x, z: c.z, ref: c });
+      }
+    }
+    return out;
   }
 
   dispose() {

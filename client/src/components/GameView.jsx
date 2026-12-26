@@ -137,7 +137,14 @@ export default function GameView({ session, onExitToMenu }) {
     };
 
     const onChatMessage = (msg) => setMessages((prev) => [...prev.slice(-49), msg]);
-    const onSystemChat = (msg) => setMessages((prev) => [...prev.slice(-49), { ...msg, system: true }]);
+    const onSystemChat = (msg) => {
+      const sysEntry = { ...msg, system: true };
+      if (typeof msg?.text === 'string' && msg.text.toLowerCase().includes('cleared the chat')) {
+        setMessages([sysEntry]);
+      } else {
+        setMessages((prev) => [...prev.slice(-49), sysEntry]);
+      }
+    };
     const onCombatShot = (shotEvent) => engineRef.current?.handleRemoteShot(shotEvent);
 
     const onCombatHit = (hitInfo) => {

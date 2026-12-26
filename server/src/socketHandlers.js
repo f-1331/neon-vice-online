@@ -394,6 +394,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
             socket.emit('chat:system', makeSys(unstuck.error));
             return ack?.({ ok: false, error: unstuck.error, command: '/unstuck' });
           }
+          socket.emit('player:respawned', {
+            player: roomManager.serializePlayer(unstuck.player),
+          });
           io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
           socket.emit(
             'chat:system',

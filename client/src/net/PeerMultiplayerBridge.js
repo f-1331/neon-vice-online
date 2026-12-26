@@ -132,7 +132,20 @@ export class P2PHostSocket {
 
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
-      this.vehicles.set(v.id, { ...v, speed: 0, steer: 0, drifting: false, nitro: false, driverId: null });
+      this.vehicles.set(v.id, {
+        ...v,
+        homeX: v.x,
+        homeZ: v.z,
+        homeYaw: v.yaw,
+        hp: 100,
+        maxHp: 100,
+        respawnAt: 0,
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+        driverId: null,
+      });
     }
 
     this.police = new Map();
@@ -439,7 +452,7 @@ export class P2PHostSocket {
 
     if (event === 'vehicle:enter') {
       const v = this.vehicles.get(payload?.vehicleId);
-      if (!v || v.driverId || !player.alive) return ack?.({ ok: false });
+      if (!v || v.driverId || v.hp <= 0 || !player.alive) return ack?.({ ok: false });
       v.driverId = actorId;
       player.vehicleId = v.id;
       ack?.({ ok: true, vehicle: { ...v } });
@@ -494,6 +507,7 @@ export class P2PHostSocket {
 
       let hit = false;
       let killed = false;
+      let vehicleHit = null;
 
       if (payload?.policeTargetId) {
         const cop = this.police.get(payload.policeTargetId);
@@ -542,9 +556,38 @@ export class P2PHostSocket {
             this._eliminatePlayer(victim, player.id, player.nickname, stats.name, false);
           }
         }
+      } else if (payload?.vehicleTargetId) {
+        const v = this.vehicles.get(payload.vehicleTargetId);
+        if (v && v.hp > 0) {
+          v.hp = Math.max(0, v.hp - stats.damage);
+          hit = true;
+          let ejectedPlayerId = null;
+          const destroyed = v.hp <= 0;
+          if (destroyed) {
+            if (v.driverId) {
+              const drv = this.players.get(v.driverId);
+              if (drv) {
+                const safe = resolveCircle(v.x - Math.cos(v.yaw) * 2.45, v.z + Math.sin(v.yaw) * 2.45, 0.6);
+                drv.x = safe.x;
+                drv.z = safe.z;
+                drv.vehicleId = null;
+                ejectedPlayerId = drv.id;
+              }
+              v.driverId = null;
+            }
+            v.speed = 0;
+            v.drifting = false;
+            v.nitro = false;
+            v.respawnAt = now + 8000;
+            player.wantedStars = Math.min(5, Math.max(1, player.wantedStars));
+            player.lastCrimeAt = now;
+          }
+          vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId };
+          this._broadcastAll('vehicle:damaged', vehicleHit);
+        }
       }
 
-      ack?.({ ok: true, hit, killed });
+      ack?.({ ok: true, hit, killed, vehicleHit });
       this._broadcastAll('room:state', this.getSnapshot());
       return;
     }
@@ -561,6 +604,7 @@ export class P2PHostSocket {
           const st = RESPRAY_COLORS[Math.floor(Math.random() * RESPRAY_COLORS.length)];
           v.color = st.color;
           v.neon = st.neon;
+          v.hp = v.maxHp;
         }
       }
       this._broadcastAll('room:state', this.getSnapshot());
@@ -598,12 +642,67 @@ export class P2PHostSocket {
     }
 
     if (event === 'chat:send') {
+      const text = String(payload?.text || '').trim().slice(0, 160);
+      if (!text) return ack?.({ ok: false });
+      if (text.startsWith('/')) {
+        const cmd = text.split(' ')[0].toLowerCase();
+        const sendSys = (msgText) => {
+          const ev = { id: `sys-${now}-${Math.random().toString(36).slice(2, 5)}`, text: msgText, ts: now };
+          if (actorId === this.id) this._dispatchLocal('chat:system', ev);
+          else this.connections.get(actorId)?.send({ type: 'p2p:push', event: 'chat:system', payload: ev });
+        };
+        if (cmd === '/help') {
+          sendSys('Commands: /help, /unstuck (safe teleport on foot), /players (room roster), /clear (Host only)');
+          return ack?.({ ok: true, command: '/help' });
+        }
+        if (cmd === '/players') {
+          const roster = [...this.players.values()]
+            .map((p) => (p.id === this.id ? `${p.nickname} [Host]` : p.nickname))
+            .join(', ');
+          sendSys(`Active players (${this.players.size}/${this.roomMeta.maxPlayers}): ${roster}`);
+          return ack?.({ ok: true, command: '/players' });
+        }
+        if (cmd === '/unstuck') {
+          if (!player.alive) {
+            sendSys('Cannot use /unstuck while downed.');
+            return ack?.({ ok: false, error: 'Cannot use /unstuck while downed.' });
+          }
+          if (player.vehicleId) {
+            sendSys('Exit your vehicle before using /unstuck.');
+            return ack?.({ ok: false, error: 'Exit your vehicle before using /unstuck.' });
+          }
+          let nearest = SAFE_SPAWNS[0];
+          let bestD = Infinity;
+          for (const sp of SAFE_SPAWNS) {
+            const d = Math.hypot(sp.x - player.x, sp.z - player.z);
+            if (d < bestD) { bestD = d; nearest = sp; }
+          }
+          player.x = nearest.x;
+          player.y = nearest.y;
+          player.z = nearest.z;
+          player.yaw = nearest.yaw;
+          this._broadcastAll('player:respawned', { player: { ...player, completedChapters: undefined } });
+          this._broadcastAll('room:state', this.getSnapshot());
+          sendSys(`Teleported to nearest safe spawn (${nearest.x}, ${nearest.z}).`);
+          return ack?.({ ok: true, command: '/unstuck' });
+        }
+        if (cmd === '/clear') {
+          if (actorId !== this.id) {
+            sendSys('Only the room Host can clear chat history.');
+            return ack?.({ ok: false });
+          }
+          this._broadcastAll('chat:system', { id: `sys-${now}`, text: `${player.nickname} cleared the chat history.`, ts: now });
+          return ack?.({ ok: true, command: '/clear' });
+        }
+        sendSys(`Unknown command "${cmd}". Type /help for available commands.`);
+        return ack?.({ ok: false });
+      }
       this._broadcastAll('chat:message', {
         id: `msg-${now}-${Math.random().toString(36).slice(2, 5)}`,
         senderId: actorId,
         senderName: player.nickname,
         isHost: actorId === this.id,
-        text: String(payload?.text || '').slice(0, 160),
+        text,
         ts: now,
       });
       return ack?.({ ok: true });
@@ -700,6 +799,17 @@ export class P2PHostSocket {
 
     for (const pk of this.pickups.values()) {
       if (!pk.active && now >= pk.respawnAt) pk.active = true;
+    }
+    for (const v of this.vehicles.values()) {
+      if (v.hp <= 0 && v.respawnAt > 0 && now >= v.respawnAt) {
+        v.x = v.homeX;
+        v.z = v.homeZ;
+        v.yaw = v.homeYaw;
+        v.hp = v.maxHp;
+        v.speed = 0;
+        v.driverId = null;
+        v.respawnAt = 0;
+      }
     }
 
     const wanted = [];

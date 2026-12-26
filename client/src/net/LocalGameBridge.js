@@ -10,8 +10,8 @@ import {
   SHOP_ITEMS,
   WEAPON_STATS,
   WORLD_BOUNDS,
-} from '../config/worldData';
-import { loadSaveData, writeSaveData } from './SaveManager';
+} from '../config/worldData.js';
+import { loadSaveData, writeSaveData } from './SaveManager.js';
 
 const RESPRAY_COLORS = [
   { color: '#00f0ff', neon: '#ff2a85' },
@@ -95,6 +95,12 @@ export class LocalSoloSocket {
     for (const v of INITIAL_VEHICLES) {
       this.vehicles.set(v.id, {
         ...v,
+        homeX: v.x,
+        homeZ: v.z,
+        homeYaw: v.yaw,
+        hp: 100,
+        maxHp: 100,
+        respawnAt: 0,
         speed: 0,
         steer: 0,
         drifting: false,
@@ -194,7 +200,7 @@ export class LocalSoloSocket {
 
     if (event === 'vehicle:enter') {
       const v = this.vehicles.get(payload?.vehicleId);
-      if (!v || v.driverId || !this.player.alive) return ack?.({ ok: false });
+      if (!v || v.driverId || v.hp <= 0 || !this.player.alive) return ack?.({ ok: false });
       v.driverId = this.id;
       this.player.vehicleId = v.id;
       ack?.({ ok: true, vehicle: { ...v } });
@@ -241,6 +247,7 @@ export class LocalSoloSocket {
       if (!stats) return ack?.({ ok: false });
       let hit = false;
       let killed = false;
+      let vehicleHit = null;
 
       if (payload?.policeTargetId) {
         const cop = this.police.get(payload.policeTargetId);
@@ -268,8 +275,26 @@ export class LocalSoloSocket {
             });
           }
         }
+      } else if (payload?.vehicleTargetId) {
+        const v = this.vehicles.get(payload.vehicleTargetId);
+        if (v && v.hp > 0) {
+          v.hp = Math.max(0, v.hp - stats.damage);
+          hit = true;
+          const destroyed = v.hp <= 0;
+          if (destroyed) {
+            v.driverId = null;
+            v.speed = 0;
+            v.drifting = false;
+            v.nitro = false;
+            v.respawnAt = now + 8000;
+            this.player.wantedStars = Math.min(5, Math.max(1, this.player.wantedStars));
+            this.player.lastCrimeAt = now;
+          }
+          vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId: null };
+          this._dispatch('vehicle:damaged', vehicleHit);
+        }
       }
-      ack?.({ ok: true, hit, killed });
+      ack?.({ ok: true, hit, killed, vehicleHit });
       this._dispatch('room:state', this.getSnapshot());
       return;
     }
@@ -287,6 +312,7 @@ export class LocalSoloSocket {
           const style = RESPRAY_COLORS[Math.floor(Math.random() * RESPRAY_COLORS.length)];
           v.color = style.color;
           v.neon = style.neon;
+          v.hp = v.maxHp;
         }
       }
       this._dispatch('room:state', this.getSnapshot());
@@ -346,12 +372,57 @@ export class LocalSoloSocket {
     }
 
     if (event === 'chat:send') {
+      const text = String(payload?.text || '').trim().slice(0, 160);
+      if (!text) return ack?.({ ok: false });
+      if (text.startsWith('/')) {
+        const cmd = text.split(' ')[0].toLowerCase();
+        if (cmd === '/help') {
+          this._dispatch('chat:system', {
+            id: `sys-${now}`,
+            text: 'Commands: /help, /unstuck (safe teleport on foot), /players, /clear',
+            ts: now,
+          });
+          return ack?.({ ok: true, command: '/help' });
+        }
+        if (cmd === '/players') {
+          this._dispatch('chat:system', {
+            id: `sys-${now}`,
+            text: `Active players (1/1): ${this.player.nickname} [Solo]`,
+            ts: now,
+          });
+          return ack?.({ ok: true, command: '/players' });
+        }
+        if (cmd === '/unstuck') {
+          if (!this.player.alive || this.player.vehicleId) {
+            this._dispatch('chat:system', {
+              id: `sys-${now}`,
+              text: this.player.vehicleId ? 'Exit your vehicle before using /unstuck.' : 'Cannot use /unstuck while downed.',
+              ts: now,
+            });
+            return ack?.({ ok: false });
+          }
+          this.player.x = 30;
+          this.player.y = 0;
+          this.player.z = -10;
+          this.player.yaw = Math.PI / 2;
+          this._dispatch('player:respawned', { player: { ...this.player } });
+          this._dispatch('room:state', this.getSnapshot());
+          this._dispatch('chat:system', { id: `sys-${now}`, text: 'Teleported to Ocean View safe spawn (30, -10).', ts: now });
+          return ack?.({ ok: true, command: '/unstuck' });
+        }
+        if (cmd === '/clear') {
+          this._dispatch('chat:system', { id: `sys-${now}`, text: 'Chat history cleared.', ts: now });
+          return ack?.({ ok: true, command: '/clear' });
+        }
+        this._dispatch('chat:system', { id: `sys-${now}`, text: `Unknown command "${cmd}". Type /help for available commands.`, ts: now });
+        return ack?.({ ok: false });
+      }
       this._dispatch('chat:message', {
         id: `msg-${now}`,
         senderId: this.id,
         senderName: this.player.nickname,
         isHost: true,
-        text: String(payload?.text || '').slice(0, 160),
+        text,
         ts: now,
       });
       ack?.({ ok: true });
@@ -391,6 +462,17 @@ export class LocalSoloSocket {
 
     for (const pk of this.pickups.values()) {
       if (!pk.active && now >= pk.respawnAt) pk.active = true;
+    }
+    for (const v of this.vehicles.values()) {
+      if (v.hp <= 0 && v.respawnAt > 0 && now >= v.respawnAt) {
+        v.x = v.homeX;
+        v.z = v.homeZ;
+        v.yaw = v.homeYaw;
+        v.hp = v.maxHp;
+        v.speed = 0;
+        v.driverId = null;
+        v.respawnAt = 0;
+      }
     }
 
     if (this.player.alive && this.player.wantedStars > 0 && now - this.player.lastCrimeAt >= 28000) {

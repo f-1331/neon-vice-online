@@ -1,4 +1,4 @@
-import { BUILDING_AABBS, WORLD_BOUNDS } from '../config/worldData';
+import { BUILDING_AABBS, WORLD_BOUNDS } from '../config/worldData.js';
 
 const CELL_SIZE = 24;
 

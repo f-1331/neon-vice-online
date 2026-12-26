@@ -1656,15 +1656,19 @@ export class CityLandmarks {
       const beat = 0.5 + 0.5 * Math.sin(elapsedSec * Math.PI * 4.0); // 120 BPM synthwave pulse
       const beatSharp = Math.pow(beat, 2.2);
 
-      for (let i = 0; i < m.tileMeta.length; i++) {
-        const tm = m.tileMeta[i];
-        const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.8 - tm.r * 0.55 - tm.c * 0.8);
-        const checker = ((tm.r + tm.c) % 2 === 0 ? beatSharp : 1.0 - beatSharp * 0.65);
-        const brightness = 0.42 + wave * 0.68 + checker * 0.55;
-        this._tmpColor.copy(tm.baseColor).multiplyScalar(brightness);
-        m.tileMesh.setColorAt(i, this._tmpColor);
+      m._tileAccum = (m._tileAccum || 0) + dt;
+      if (m._tileAccum >= 0.033) {
+        m._tileAccum = 0;
+        for (let i = 0; i < m.tileMeta.length; i++) {
+          const tm = m.tileMeta[i];
+          const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.8 - tm.r * 0.55 - tm.c * 0.8);
+          const checker = ((tm.r + tm.c) % 2 === 0 ? beatSharp : 1.0 - beatSharp * 0.65);
+          const brightness = 0.42 + wave * 0.68 + checker * 0.55;
+          this._tmpColor.copy(tm.baseColor).multiplyScalar(brightness);
+          m.tileMesh.setColorAt(i, this._tmpColor);
+        }
+        m.tileMesh.instanceColor.needsUpdate = true;
       }
-      m.tileMesh.instanceColor.needsUpdate = true;
 
       m.wooferGlowMat.emissiveIntensity = 1.0 + beatSharp * 1.35;
       const wooferScale = 1.0 + beatSharp * 0.07;
@@ -1688,13 +1692,16 @@ export class CityLandmarks {
       bb.secTubeMat.emissiveIntensity = 1.75 + Math.cos(elapsedSec * 4.2 + bb.phase) * 0.45;
 
       const chaseStep = Math.floor(elapsedSec * 6.5 + bb.phase * 2);
-      for (let k = 0; k < bb.bulbCount; k++) {
-        const lit = (k + chaseStep) % 3 === 0;
-        const baseCol = k % 2 === 0 ? bb.accentCol : bb.secCol;
-        this._tmpColor.copy(baseCol).multiplyScalar(lit ? 1.85 : 0.28);
-        bb.bulbsInst.setColorAt(k, this._tmpColor);
+      if (chaseStep !== bb.lastChaseStep) {
+        bb.lastChaseStep = chaseStep;
+        for (let k = 0; k < bb.bulbCount; k++) {
+          const lit = (k + chaseStep) % 3 === 0;
+          const baseCol = k % 2 === 0 ? bb.accentCol : bb.secCol;
+          this._tmpColor.copy(baseCol).multiplyScalar(lit ? 1.85 : 0.28);
+          bb.bulbsInst.setColorAt(k, this._tmpColor);
+        }
+        bb.bulbsInst.instanceColor.needsUpdate = true;
       }
-      bb.bulbsInst.instanceColor.needsUpdate = true;
     }
 
     return this._heliResult;

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { OUTFITS, getOutfitById } from '../config/outfits';
+import { loadSaveData } from '../net/SaveManager';
 import { SERVER_URL } from '../net/socketClient';
 import CharacterPreview3D from './CharacterPreview3D';
 
@@ -54,6 +55,7 @@ export default function MainMenu({
   }, [pendingPasswordRoom]);
 
   const selectedOutfit = useMemo(() => getOutfitById(outfit), [outfit]);
+  const savedProgress = useMemo(() => loadSaveData(), []);
   const totalOnline = useMemo(
     () => rooms.reduce((sum, r) => sum + (r.playerCount || 0), 0),
     [rooms]
@@ -304,18 +306,26 @@ export default function MainMenu({
                 Play Solo — Story Mode
               </button>
 
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/45 border border-white/10 text-[10px] font-mono text-white/70">
+                <span className="text-emerald-300">${savedProgress.cash}</span>
+                <span>Story Ch.{Math.min(5, (savedProgress.storyIndex || 0) + 1)}/5</span>
+                <span className="text-[#ff70b8]">
+                  Pkgs {savedProgress.collectedPackages?.length || 0}/20
+                </span>
+              </div>
+
               <div className="text-[11px] text-white/55 space-y-1">
                 <div className="flex justify-between">
                   <span>Move / Drive / Nitro</span>
                   <span className="font-mono text-cyan-300">WASD / F / Shift</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Weapons / Shoot / Reload</span>
-                  <span className="font-mono text-cyan-300">1-3 / Click / R</span>
+                  <span>Weapons / Cam / Rear</span>
+                  <span className="font-mono text-cyan-300">1-3 / V / Hold C</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shop / Radio / Sky / Menu</span>
-                  <span className="font-mono text-cyan-300">B / J / L / ESC</span>
+                  <span>Shop / Radio / Rain / Sky</span>
+                  <span className="font-mono text-cyan-300">B / J / K / L</span>
                 </div>
               </div>
             </div>

@@ -124,6 +124,8 @@ export class GameEngine {
     this.nitroCharge = 100; // 0..100%
     this.wasNitroActive = false;
     this.driftSmokeTimer = 0;
+    this.damageSmokeTimer = 0;
+    this.lastTrafficBumpAt = 0;
     this.vehicleToggleBusy = false;
     this.lastPayNSprayAt = 0;
     this.lastSirenPulseAt = 0;
@@ -725,6 +727,7 @@ export class GameEngine {
 
     let hitTargetId = null;
     let policeTargetId = null;
+    let vehicleTargetId = null;
     let guardHit = null;
     let bestHitT = wallDist;
 
@@ -789,6 +792,20 @@ export class GameEngine {
         guardHit = g;
         hitTargetId = null;
         policeTargetId = null;
+        vehicleTargetId = null;
+      }
+    }
+
+    // 4. Check Vehicles (shootable chassis with HP, sparks & 0 HP wrecking!)
+    for (const [vid, v] of this.vehicles.entries()) {
+      if ((v.meta.hp ?? 100) <= 0) continue;
+      const t = checkRayHit(v.current.x, 0.9, v.current.z, 2.05, 1.25);
+      if (t !== null) {
+        bestHitT = t;
+        vehicleTargetId = vid;
+        hitTargetId = null;
+        policeTargetId = null;
+        guardHit = null;
       }
     }
 
@@ -833,18 +850,30 @@ export class GameEngine {
         hitPoint: { x: hitPoint.x, y: hitPoint.y, z: hitPoint.z },
         targetId: hitTargetId,
         policeTargetId,
+        vehicleTargetId,
       },
       (res) => {
         if (res?.ok && res.hit) {
           this.sfx.playHitmarker();
-          this.onHitmarker?.(Boolean(res.killed));
-          this.effects.spawnFloatingText(
-            hitPoint.x,
-            hitPoint.y + 0.55,
-            hitPoint.z,
-            res.killed ? 'ELIMINATED!' : `-${stats.damage}`,
-            res.killed ? '#ff2a85' : '#00f0ff'
-          );
+          this.onHitmarker?.(Boolean(res.killed || res.vehicleHit?.destroyed));
+          if (res.vehicleHit) {
+            this.effects.spawnWallSparks(hitPoint.x, hitPoint.y, hitPoint.z);
+            this.effects.spawnFloatingText(
+              hitPoint.x,
+              hitPoint.y + 0.65,
+              hitPoint.z,
+              res.vehicleHit.destroyed ? 'WRECKED!' : `-${stats.damage} HP`,
+              res.vehicleHit.destroyed ? '#ff2a85' : '#ffb347'
+            );
+          } else {
+            this.effects.spawnFloatingText(
+              hitPoint.x,
+              hitPoint.y + 0.55,
+              hitPoint.z,
+              res.killed ? 'ELIMINATED!' : `-${stats.damage}`,
+              res.killed ? '#ff2a85' : '#00f0ff'
+            );
+          }
         }
       }
     );
@@ -1225,6 +1254,52 @@ export class GameEngine {
           this.cameraDirector.addShake(0.28);
         }
         this.carState.speed *= 0.72;
+      }
+    }
+
+    // Physical collision with AI boulevard traffic cars (only when low to the road)
+    if (this.carState.y < 1.35) {
+      const trafficCars = this.traffic.getCarPositions();
+      const nowBump = performance.now();
+      for (let i = 0; i < trafficCars.length; i++) {
+        const tc = trafficCars[i];
+        const dx = nextX - tc.x;
+        const dz = nextZ - tc.z;
+        const d = Math.hypot(dx, dz);
+        const minSep = 3.1;
+        if (d > 0.001 && d < minSep) {
+          const push = minSep - d;
+          nextX += (dx / d) * push;
+          nextZ += (dz / d) * push;
+          tc.ref.curSpeed = 0;
+          if (Math.abs(this.carState.speed) > 7.5 && nowBump - this.lastTrafficBumpAt > 450) {
+            this.lastTrafficBumpAt = nowBump;
+            this.effects.spawnWallSparks(nextX, this.carState.y + 0.65, nextZ);
+            this.cameraDirector.addShake(0.26);
+            this.sfx.playHorn();
+          }
+          this.carState.speed *= 0.68;
+        }
+      }
+
+      // Physical collision with VCPD police cruisers & SWAT vans
+      for (const cop of this.policeUnits.values()) {
+        if (!cop.meta.alive || cop.meta.kind === 'officer') continue;
+        const dx = nextX - cop.current.x;
+        const dz = nextZ - cop.current.z;
+        const d = Math.hypot(dx, dz);
+        const minSep = 3.2;
+        if (d > 0.001 && d < minSep) {
+          const push = minSep - d;
+          nextX += (dx / d) * push;
+          nextZ += (dz / d) * push;
+          if (Math.abs(this.carState.speed) > 8 && nowBump - this.lastTrafficBumpAt > 450) {
+            this.lastTrafficBumpAt = nowBump;
+            this.effects.spawnWallSparks(nextX, this.carState.y + 0.7, nextZ);
+            this.cameraDirector.addShake(0.32);
+          }
+          this.carState.speed *= 0.62;
+        }
       }
     }
 
@@ -1690,6 +1765,18 @@ export class GameEngine {
     this.lastHelicopter = landmarkState?.helicopter || null;
     this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
     this.stunts.update(this.elapsedSec);
+    this.damageSmokeTimer -= dt;
+    if (this.damageSmokeTimer <= 0) {
+      this.damageSmokeTimer = 0.14;
+      for (const v of this.vehicles.values()) {
+        const hp = v.meta.hp ?? 100;
+        if (hp < 45) {
+          const hoodX = v.current.x + Math.sin(v.current.yaw) * 1.45;
+          const hoodZ = v.current.z + Math.cos(v.current.yaw) * 1.45;
+          this.effects.spawnDriftPuff(hoodX, hoodZ, hp <= 20 ? '#ff5722' : '#94a3b8');
+        }
+      }
+    }
     this.effects.update(dt);
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);

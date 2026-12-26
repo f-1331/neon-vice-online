@@ -98,7 +98,7 @@ export default function HUD({
       />
 
       {/* TOP-LEFT: In-Game Chat + Kill Feed */}
-      <div className="absolute top-4 left-4 w-80 max-w-[calc(100vw-2rem)] space-y-2">
+      <div className="absolute top-4 left-4 w-64 lg:w-80 max-w-[calc(100vw-2rem)] space-y-2">
         <div>
           <div
             ref={feedRef}
@@ -271,13 +271,13 @@ export default function HUD({
             <Users className="w-3.5 h-3.5" />
             {roomMeta?.playerCount ?? 1}/{roomMeta?.maxPlayers ?? 12}
           </span>
-          <span className="text-white/25">|</span>
-          <span className="flex items-center gap-1 font-mono text-emerald-300">
+          <span className="hidden lg:inline text-white/25">|</span>
+          <span className="hidden lg:inline-flex items-center gap-1 font-mono text-emerald-300">
             <Wifi className="w-3 h-3" />
             {ping}ms
           </span>
-          <span className="text-white/25">|</span>
-          <span className="font-mono text-[11px] text-amber-300">
+          <span className="hidden sm:inline text-white/25">|</span>
+          <span className="hidden sm:inline font-mono text-[11px] text-amber-300">
             {radarData?.fps ?? 60} FPS
           </span>
           <button
