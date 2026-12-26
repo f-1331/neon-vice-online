@@ -317,8 +317,8 @@ export default function HUD({
         </div>
 
         {/* Classic Vice City Cash + 5 Wanted Stars */}
-        <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#090616]/82 border border-emerald-400/35 backdrop-blur-md">
-          <span className="font-mono text-lg font-extrabold tracking-wider text-emerald-400">
+        <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#090616]/92 border border-emerald-400/50 shadow-lg backdrop-blur-md">
+          <span className="font-mono text-lg font-extrabold tracking-wider text-emerald-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
             ${String(cash).padStart(6, '0')}
           </span>
           <div className="flex items-center gap-0.5" title={`Wanted Level: ${wantedStars}/5`}>
@@ -330,7 +330,7 @@ export default function HUD({
                   className={`w-4 h-4 transition ${
                     active
                       ? 'fill-[#ffb347] text-[#ff2a85] animate-pulse drop-shadow-[0_0_6px_rgba(255,179,71,0.9)]'
-                      : 'text-white/15'
+                      : 'text-white/30'
                   }`}
                 />
               );

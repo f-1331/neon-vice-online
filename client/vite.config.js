@@ -14,6 +14,8 @@ export default defineConfig({
         manualChunks: {
           three: ['three'],
           socket: ['socket.io-client'],
+          peer: ['peerjs'],
+          vendor: ['react', 'react-dom', 'lucide-react'],
         },
       },
     },
