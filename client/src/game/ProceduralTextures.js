@@ -29,28 +29,28 @@ export function createSunsetEnvMap(renderer) {
 
   const [canvas, ctx] = makeCanvas(512, 256);
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#120836');
-  grad.addColorStop(0.28, '#5f1c7a');
-  grad.addColorStop(0.46, '#ff4d8d');
-  grad.addColorStop(0.54, '#ffb35c');
-  grad.addColorStop(0.62, '#281d45');
-  grad.addColorStop(1.0, '#0e0a1f');
+  grad.addColorStop(0.0, '#187bc2');
+  grad.addColorStop(0.26, '#58b4e3');
+  grad.addColorStop(0.44, '#ff9d8c');
+  grad.addColorStop(0.52, '#ffd98a');
+  grad.addColorStop(0.6, '#c4a882');
+  grad.addColorStop(1.0, '#3c404a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Bright sun specular hotspot
-  const sunRad = ctx.createRadialGradient(380, 118, 4, 380, 118, 65);
-  sunRad.addColorStop(0, 'rgba(255, 245, 180, 1)');
-  sunRad.addColorStop(0.4, 'rgba(255, 130, 90, 0.7)');
-  sunRad.addColorStop(1, 'rgba(255, 42, 133, 0)');
+  // Bright golden Miami sun specular hotspot
+  const sunRad = ctx.createRadialGradient(380, 118, 4, 380, 118, 72);
+  sunRad.addColorStop(0, 'rgba(255, 252, 215, 1)');
+  sunRad.addColorStop(0.4, 'rgba(255, 198, 120, 0.78)');
+  sunRad.addColorStop(1, 'rgba(255, 130, 110, 0)');
   ctx.fillStyle = sunRad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Cyan neon city reflection band on opposite side
-  const cyanRad = ctx.createRadialGradient(120, 132, 6, 120, 132, 95);
-  cyanRad.addColorStop(0, 'rgba(0, 240, 255, 0.75)');
-  cyanRad.addColorStop(1, 'rgba(0, 240, 255, 0)');
-  ctx.fillStyle = cyanRad;
+  // Soft pastel turquoise ocean bounce reflection
+  const oceanRad = ctx.createRadialGradient(130, 136, 8, 130, 136, 105);
+  oceanRad.addColorStop(0, 'rgba(84, 224, 238, 0.55)');
+  oceanRad.addColorStop(1, 'rgba(84, 224, 238, 0)');
+  ctx.fillStyle = oceanRad;
   ctx.fillRect(0, 0, 512, 256);
 
   const equirect = new THREE.CanvasTexture(canvas);
@@ -65,37 +65,38 @@ export function createSunsetEnvMap(renderer) {
 
 export function createAsphaltTextures() {
   const [c, ctx] = makeCanvas(512, 512);
-  ctx.fillStyle = '#201c2d';
+  // Sun-baked 1986 Miami charcoal-gray asphalt (NOT dark purple!)
+  ctx.fillStyle = '#3f424a';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Fine asphalt stone aggregate grain
-  for (let i = 0; i < 6500; i++) {
+  // Fine sunlit stone aggregate grain
+  for (let i = 0; i < 7500; i++) {
     const x = (i * 73 + (i % 13) * 19) % 512;
     const y = (i * 137 + (i % 7) * 29) % 512;
-    const shade = i % 3 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.16)';
+    const shade = i % 3 === 0 ? 'rgba(255,250,240,0.08)' : 'rgba(18,20,24,0.14)';
     ctx.fillStyle = shade;
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Subtle darker tire wear tracks in lanes
-  ctx.fillStyle = 'rgba(8, 5, 18, 0.28)';
+  // Subtle weathered tire wear tracks in driving lanes
+  ctx.fillStyle = 'rgba(22, 24, 30, 0.22)';
   ctx.fillRect(72, 0, 32, 512);
   ctx.fillRect(150, 0, 32, 512);
   ctx.fillRect(330, 0, 32, 512);
   ctx.fillRect(408, 0, 32, 512);
 
-  // Crisp outer shoulder lines
-  ctx.fillStyle = 'rgba(241, 245, 249, 0.8)';
+  // Crisp weathered white outer shoulder lines
+  ctx.fillStyle = 'rgba(244, 244, 240, 0.85)';
   ctx.fillRect(18, 0, 7, 512);
   ctx.fillRect(487, 0, 7, 512);
 
-  // Double yellow Miami boulevard center lines
-  ctx.fillStyle = '#fbbf24';
+  // Authentic Florida double yellow centerlines
+  ctx.fillStyle = '#f4b938';
   ctx.fillRect(244, 0, 8, 512);
   ctx.fillRect(260, 0, 8, 512);
 
   // Dashed white lane dividers
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+  ctx.fillStyle = 'rgba(248, 248, 244, 0.8)';
   for (let y = 24; y < 512; y += 128) {
     ctx.fillRect(130, y, 6, 56);
     ctx.fillRect(376, y, 6, 56);
@@ -111,12 +112,13 @@ export function createAsphaltTextures() {
 
 export function createSidewalkTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#9e8fb2';
+  // Warm sunlit Miami cream-sandstone concrete sidewalk
+  ctx.fillStyle = '#dcd0bc';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Art Deco paved concrete slabs + subtle pink/teal terrazzo speckles
-  ctx.strokeStyle = 'rgba(30, 20, 50, 0.35)';
-  ctx.lineWidth = 3;
+  // Subtle sunlit warm concrete expansion joints
+  ctx.strokeStyle = 'rgba(110, 96, 80, 0.36)';
+  ctx.lineWidth = 2.5;
   for (let i = 0; i <= 256; i += 64) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
@@ -127,8 +129,8 @@ export function createSidewalkTexture() {
     ctx.lineTo(256, i);
     ctx.stroke();
   }
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(20,10,40,0.1)';
+  for (let i = 0; i < 1100; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,252,244,0.18)' : 'rgba(120,102,82,0.1)';
     ctx.fillRect((i * 47) % 256, (i * 83) % 256, 2, 2);
   }
 
@@ -169,79 +171,83 @@ export function createArtDecoFacadeTexture(baseHex, isSkyscraper) {
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Stucco plaster grain
+  // Sun-warmed Miami Beach Art Deco stucco plaster grain
   for (let i = 0; i < 2400; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.055)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,252,244,0.06)' : 'rgba(60,40,30,0.045)';
     ctx.fillRect((i * 89) % 512, (i * 151) % 512, 3, 3);
   }
 
-  // Vertical Art Deco architectural pilasters (fluted ribs)
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  // Crisp Art Deco vertical stucco pilasters
   for (let x = 0; x < 512; x += 64) {
-    ctx.fillRect(x, 0, 6, 512);
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.fillRect(x + 6, 0, 3, 512);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillStyle = 'rgba(255,252,245,0.22)';
+    ctx.fillRect(x, 0, 7, 512);
+    ctx.fillStyle = 'rgba(40,30,45,0.12)';
+    ctx.fillRect(x + 7, 0, 3, 512);
   }
 
-  // Floor ledges / balcony cornices
+  // Signature Miami Beach Art Deco white horizontal "eyebrow" window ledges & shadow bands
   for (let y = 0; y < 512; y += 64) {
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(0, y, 512, 5);
-    ctx.fillStyle = 'rgba(15,8,35,0.28)';
-    ctx.fillRect(0, y + 5, 512, 4);
+    ctx.fillStyle = isSkyscraper ? 'rgba(220,235,250,0.25)' : '#fff9f0';
+    ctx.fillRect(0, y, 512, 6);
+    ctx.fillStyle = 'rgba(28,24,38,0.22)';
+    ctx.fillRect(0, y + 6, 512, 4);
   }
 
-  // Recessed glass windows with blinds, glowing evening rooms & sunset sky reflections
-  const cols = isSkyscraper ? 8 : 6;
+  // Authentic architectural tinted glass windows (NO cartoon rainbow cyan/magenta checkerboard!)
+  const cols = isSkyscraper ? 8 : 5;
   const rows = 8;
   const cellW = 512 / cols;
   const cellH = 512 / rows;
 
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
-      const wx = col * cellW + 10;
-      const wy = r * cellH + 14;
-      const ww = cellW - 20;
-      const wh = cellH - 22;
+      const wx = col * cellW + (isSkyscraper ? 7 : 13);
+      const wy = r * cellH + 15;
+      const ww = cellW - (isSkyscraper ? 14 : 26);
+      const wh = cellH - 23;
 
-      // Dark recessed window frame
-      ctx.fillStyle = '#140e24';
-      ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+      // Crisp cream-white Art Deco outer window trim frame
+      ctx.fillStyle = isSkyscraper ? '#2b364d' : '#fff8ee';
+      ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      ctx.fillStyle = '#182433';
+      ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2);
 
-      const seed = (r * 37 + col * 19 + baseHex.charCodeAt(1)) % 13;
+      const seed = (r * 37 + col * 19 + baseHex.charCodeAt(1)) % 14;
       const g = ctx.createLinearGradient(wx, wy, wx, wy + wh);
       if (seed < 3) {
-        g.addColorStop(0, '#ffd88a');
-        g.addColorStop(1, '#f59e0b');
-      } else if (seed === 4) {
-        g.addColorStop(0, '#67e8f9');
-        g.addColorStop(1, '#0891b2');
-      } else if (seed === 5) {
-        g.addColorStop(0, '#f472b6');
-        g.addColorStop(1, '#9d174d');
+        // Warm golden tungsten-lit hotel room (~21% of windows)
+        g.addColorStop(0, '#ffe8b0');
+        g.addColorStop(0.65, '#f0b868');
+        g.addColorStop(1, '#c8833e');
+      } else if (isSkyscraper) {
+        // 1980s Miami Downtown reflective teal-slate corporate glass reflecting sunset sky
+        g.addColorStop(0, '#5a8ba8');
+        g.addColorStop(0.55, '#2b4764');
+        g.addColorStop(1, '#18283e');
       } else {
-        g.addColorStop(0, isSkyscraper ? '#2b2458' : '#31264d');
-        g.addColorStop(1, '#120d26');
+        // Classic coastal hotel dark ocean-tinted architectural glass
+        g.addColorStop(0, '#36556e');
+        g.addColorStop(0.5, '#1e3247');
+        g.addColorStop(1, '#111d2c');
       }
       ctx.fillStyle = g;
       ctx.fillRect(wx, wy, ww, wh);
 
-      // Venetian blind lines & glass sheen diagonal
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(wx, wy, ww, 4);
+      // Subtle golden-hour diagonal sky reflection on glass
+      ctx.fillStyle = 'rgba(255, 224, 185, 0.16)';
       ctx.beginPath();
       ctx.moveTo(wx, wy + wh);
-      ctx.lineTo(wx + ww * 0.45, wy);
-      ctx.lineTo(wx + ww * 0.62, wy);
-      ctx.lineTo(wx + ww * 0.18, wy + wh);
+      ctx.lineTo(wx + ww * 0.42, wy);
+      ctx.lineTo(wx + ww * 0.58, wy);
+      ctx.lineTo(wx + ww * 0.16, wy + wh);
       ctx.closePath();
       ctx.fill();
 
-      // Balcony railing bar on Art Deco hotels
+      // Classic Miami Art Deco horizontal casement mullions / Venetian blind detail
+      ctx.fillStyle = isSkyscraper ? 'rgba(200,220,240,0.22)' : 'rgba(255,250,240,0.45)';
+      ctx.fillRect(wx, wy + wh * 0.46, ww, 2);
       if (!isSkyscraper) {
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(wx - 3, wy + wh - 8, ww + 6, 3);
+        ctx.fillRect(wx + ww * 0.5 - 1, wy, 2, wh);
       }
     }
   }

@@ -65,6 +65,25 @@
     0 0 24px rgba(0, 240, 255, 0.4);
 }
 
+/* Iconic 1986 GTA Vice City crisp black HUD typography outline */
+.vc-outline {
+  text-shadow:
+    -2px -2px 0 #090612,
+     2px -2px 0 #090612,
+    -2px  2px 0 #090612,
+     2px  2px 0 #090612,
+     0px  3px 5px rgba(0, 0, 0, 0.72);
+}
+
+.vc-outline-sm {
+  text-shadow:
+    -1.5px -1.5px 0 #090612,
+     1.5px -1.5px 0 #090612,
+    -1.5px  1.5px 0 #090612,
+     1.5px  1.5px 0 #090612,
+     0px  2px 3px rgba(0, 0, 0, 0.72);
+}
+
 /* Custom thin neon scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

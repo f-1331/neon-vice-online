@@ -213,7 +213,7 @@ export default function Minimap({ radarData }) {
       ctx.clip();
 
       // Deep Vice Night Water/Base
-      ctx.fillStyle = '#150d29';
+      ctx.fillStyle = '#0f6a96';
       ctx.fillRect(0, 0, SIZE, SIZE);
 
       // World-space geometry layer
@@ -223,16 +223,20 @@ export default function Minimap({ radarData }) {
       ctx.scale(scale, scale);
       ctx.translate(-self.x, -self.z);
 
-      // Beach, Ocean & Bay
-      ctx.fillStyle = '#c9a66b';
-      ctx.fillRect(62, -260, 48, 520);
-      ctx.fillStyle = '#07426b';
+      // Sunlit Miami Land, Grass Park, Golden Beach, Caribbean Ocean & Bay
+      ctx.fillStyle = '#b9ad9e';
+      ctx.fillRect(-146, -260, 206, 520);
+      ctx.fillStyle = '#53a646';
+      ctx.fillRect(56, -260, 7, 520);
+      ctx.fillStyle = '#e8ca92';
+      ctx.fillRect(63, -260, 47, 520);
+      ctx.fillStyle = '#189ec4';
       ctx.fillRect(108, -260, 220, 520);
-      ctx.fillStyle = '#0e1b44';
+      ctx.fillStyle = '#125a88';
       ctx.fillRect(-340, -260, 195, 520);
 
-      // Roads
-      ctx.fillStyle = '#33284f';
+      // Roads (classic sunlit Miami asphalt)
+      ctx.fillStyle = '#42454e';
       for (let i = 0; i < ROADS.vertical.length; i++) {
         const r = ROADS.vertical[i];
         ctx.fillRect(r.x - r.width / 2, r.minZ, r.width, r.maxZ - r.minZ);
@@ -242,10 +246,10 @@ export default function Minimap({ radarData }) {
         ctx.fillRect(r.minX, r.z - r.width / 2, r.maxX - r.minX, r.width);
       }
 
-      // Buildings
-      ctx.fillStyle = 'rgba(255, 112, 184, 0.34)';
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.42)';
-      ctx.lineWidth = 1.2 / scale;
+      // Art Deco Buildings (classic GTA Vice City warm cream/beige footprints with crisp dark outlines)
+      ctx.fillStyle = '#e4d6c4';
+      ctx.strokeStyle = '#2d2638';
+      ctx.lineWidth = 1.4 / scale;
       for (let i = 0; i < BUILDINGS.length; i++) {
         const b = BUILDINGS[i];
         ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
@@ -432,10 +436,16 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
         ctx.restore();
       } else {
+        // Classic GTA Vice City thick black & metallic silver circular radar bezel
         ctx.beginPath();
-        ctx.arc(RADIUS, RADIUS, RADIUS - 2, 0, Math.PI * 2);
-        ctx.strokeStyle = '#00f0ff';
-        ctx.lineWidth = 3;
+        ctx.arc(RADIUS, RADIUS, RADIUS - 2.5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#0a0812';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(RADIUS, RADIUS, RADIUS - 2.5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
 

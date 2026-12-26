@@ -74,23 +74,23 @@ export const ROADS = {
 };
 
 export const BUILDINGS = [
-  { id: 'od-1', x: 10, z: -124, w: 28, d: 18, h: 18, color: '#f7b2d9', trim: '#00f0ff', neon: '#ff2a85', sign: 'PALM PLAZA', deco: 'stepped' },
-  { id: 'od-2', x: 10, z: -70, w: 28, d: 24, h: 22, color: '#9ef2e8', trim: '#ff2a85', neon: '#00f0ff', sign: 'CORAL BAY', deco: 'tower' },
-  { id: 'od-3', x: 10, z: -10, w: 30, d: 26, h: 26, color: '#ffd6e8', trim: '#00f0ff', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'stepped' },
-  { id: 'od-4', x: 10, z: 50, w: 28, d: 24, h: 20, color: '#ffe0b5', trim: '#ff2a85', neon: '#ffb347', sign: 'SUNSET HOTEL', deco: 'marquee' },
-  { id: 'od-5', x: 10, z: 112, w: 28, d: 22, h: 24, color: '#d6c2ff', trim: '#00f0ff', neon: '#c84bff', sign: 'NEON PALACE', deco: 'tower' },
+  { id: 'od-1', x: 10, z: -124, w: 28, d: 18, h: 18, color: '#ffd8d0', trim: '#22d3ee', neon: '#ff4d94', sign: 'PALM PLAZA', deco: 'stepped' },
+  { id: 'od-2', x: 10, z: -70, w: 28, d: 24, h: 22, color: '#d4f3ea', trim: '#ff6b9e', neon: '#00e5ff', sign: 'CORAL BAY', deco: 'tower' },
+  { id: 'od-3', x: 10, z: -10, w: 30, d: 26, h: 26, color: '#fff3e4', trim: '#ff70a6', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'stepped' },
+  { id: 'od-4', x: 10, z: 50, w: 28, d: 24, h: 20, color: '#ffe8c2', trim: '#ff6b9e', neon: '#ffb347', sign: 'SUNSET HOTEL', deco: 'marquee' },
+  { id: 'od-5', x: 10, z: 112, w: 28, d: 22, h: 24, color: '#d9ecff', trim: '#00e5ff', neon: '#ff4d94', sign: 'COLONY HOTEL', deco: 'tower' },
 
-  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#b5e8ff', trim: '#ff2a85', neon: '#00f0ff', sign: 'VCPD HQ', deco: 'stepped' },
-  { id: 'mt-2', x: -50, z: -70, w: 28, d: 24, h: 30, color: '#ffc2d4', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'marquee' },
-  { id: 'mt-3a', x: -58, z: -10, w: 14, d: 26, h: 28, color: '#c4f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'VICE ARCADE', deco: 'stepped' },
-  { id: 'mt-4', x: -50, z: 50, w: 28, d: 24, h: 24, color: '#f5d0fe', trim: '#00f0ff', neon: '#ff2a85', sign: 'CHERRY POP', deco: 'tower' },
-  { id: 'mt-5', x: -50, z: 112, w: 28, d: 22, h: 32, color: '#fed7aa', trim: '#ff2a85', neon: '#ffb347', sign: 'CLUB TROPIC', deco: 'stepped' },
+  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#e3ecf5', trim: '#38bdf8', neon: '#00e5ff', sign: 'VCPD HQ', deco: 'stepped' },
+  { id: 'mt-2', x: -50, z: -70, w: 28, d: 24, h: 30, color: '#ffe0e8', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'marquee' },
+  { id: 'mt-3a', x: -58, z: -10, w: 14, d: 26, h: 28, color: '#d8f5ec', trim: '#ff4d94', neon: '#00e5ff', sign: 'VICE ARCADE', deco: 'stepped' },
+  { id: 'mt-4', x: -50, z: 50, w: 28, d: 24, h: 24, color: '#fce2ef', trim: '#00e5ff', neon: '#ff2a85', sign: 'CHERRY POP', deco: 'tower' },
+  { id: 'mt-5', x: -50, z: 112, w: 28, d: 22, h: 32, color: '#ffebd2', trim: '#ff4d94', neon: '#ffb347', sign: 'CLUB TROPIC', deco: 'stepped' },
 
-  { id: 'dt-1', x: -107, z: -124, w: 24, d: 22, h: 48, color: '#2b244d', trim: '#00f0ff', neon: '#00f0ff', sign: 'VICE TOWER', deco: 'skyscraper' },
-  { id: 'dt-2', x: -107, z: -70, w: 24, d: 24, h: 42, color: '#3a2254', trim: '#ff2a85', neon: '#ff2a85', sign: 'SYNTH CORP', deco: 'skyscraper' },
-  { id: 'dt-3', x: -107, z: -10, w: 24, d: 26, h: 56, color: '#20264a', trim: '#ffb347', neon: '#00f0ff', sign: 'MIAMI BANK', deco: 'skyscraper' },
-  { id: 'dt-4', x: -107, z: 50, w: 24, d: 24, h: 44, color: '#382147', trim: '#00f0ff', neon: '#ff2a85', sign: 'OMNI PLAZA', deco: 'skyscraper' },
-  { id: 'dt-5', x: -107, z: 112, w: 24, d: 22, h: 38, color: '#29294d', trim: '#ff2a85', neon: '#c84bff', sign: 'BAYSIDE', deco: 'skyscraper' },
+  { id: 'dt-1', x: -107, z: -124, w: 24, d: 22, h: 48, color: '#506478', trim: '#00e5ff', neon: '#00e5ff', sign: 'VICE TOWER', deco: 'skyscraper' },
+  { id: 'dt-2', x: -107, z: -70, w: 24, d: 24, h: 42, color: '#615d73', trim: '#ff4d94', neon: '#ff4d94', sign: 'HYMAN CONDO', deco: 'skyscraper' },
+  { id: 'dt-3', x: -107, z: -10, w: 24, d: 26, h: 56, color: '#475c74', trim: '#ffb347', neon: '#00e5ff', sign: 'MIAMI BANK', deco: 'skyscraper' },
+  { id: 'dt-4', x: -107, z: 50, w: 24, d: 24, h: 44, color: '#5c6678', trim: '#00e5ff', neon: '#ff4d94', sign: 'OMNI PLAZA', deco: 'skyscraper' },
+  { id: 'dt-5', x: -107, z: 112, w: 24, d: 22, h: 38, color: '#525f70', trim: '#ff4d94', neon: '#c84bff', sign: 'BAYSIDE', deco: 'skyscraper' },
 ];
 
 export const BUILDING_AABBS = BUILDINGS.map((b) => ({
@@ -103,7 +103,8 @@ export const BUILDING_AABBS = BUILDINGS.map((b) => ({
 }));
 
 export const INITIAL_VEHICLES = [
-  { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 36.5, z: -8, yaw: 0 },
+  { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 36.5, z: -6, yaw: 0 },
+  { id: 'car-11', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 36.5, z: -15.5, yaw: 0 },
   { id: 'car-2', model: 'cheetah', name: 'Cheetah Spider', color: '#ff2a85', neon: '#ffb347', x: 43.5, z: 48, yaw: Math.PI },
   { id: 'car-3', model: 'stinger', name: 'Stinger Turbo', color: '#00d9ff', neon: '#ff2a85', x: 36.5, z: -68, yaw: 0 },
   { id: 'car-4', model: 'infernus', name: 'Infernus GT', color: '#ffb347', neon: '#ff2a85', x: 43.5, z: 108, yaw: Math.PI },

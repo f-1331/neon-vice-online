@@ -31,6 +31,56 @@ const WEAPON_SLOTS = [
   { id: 'smg', key: '3', label: 'SMG' },
 ];
 
+function ViceWeaponIcon({ weaponId, driving }) {
+  if (driving) {
+    return (
+      <svg viewBox="0 0 64 64" className="w-12 h-12 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        <circle cx="32" cy="32" r="20" fill="none" stroke="#ff70b8" strokeWidth="5" />
+        <circle cx="32" cy="32" r="5" fill="#7ee8fa" />
+        <line x1="14" y1="32" x2="50" y2="32" stroke="#ff70b8" strokeWidth="4" />
+        <line x1="32" y1="32" x2="32" y2="50" stroke="#ff70b8" strokeWidth="4" />
+      </svg>
+    );
+  }
+  if (weaponId === 'pistol') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        <path
+          d="M12 22 H52 V31 H36 L34 36 H27 L24 49 H15 L19 32 H12 Z"
+          fill="#f8fafc"
+          stroke="#090612"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+        <rect x="16" y="25" width="32" height="3" fill="#ff70b8" />
+      </svg>
+    );
+  }
+  if (weaponId === 'smg') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        <path
+          d="M8 22 H44 V26 H57 V31 H44 V35 H35 L33 52 H26 L28 35 H21 L18 46 H11 L15 34 H8 Z"
+          fill="#f8fafc"
+          stroke="#090612"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <rect x="14" y="25" width="26" height="3.5" fill="#00f0ff" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 64 64" className="w-12 h-12 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+      <rect x="17" y="24" width="30" height="22" rx="7" fill="#f5c6a5" stroke="#090612" strokeWidth="2.6" />
+      <rect x="19" y="18" width="6" height="10" rx="2.5" fill="#f5c6a5" stroke="#090612" strokeWidth="2" />
+      <rect x="26" y="16" width="6" height="12" rx="2.5" fill="#f5c6a5" stroke="#090612" strokeWidth="2" />
+      <rect x="33" y="17" width="6" height="11" rx="2.5" fill="#f5c6a5" stroke="#090612" strokeWidth="2" />
+      <rect x="40" y="19" width="6" height="10" rx="2.5" fill="#f5c6a5" stroke="#090612" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export default function HUD({
   roomMeta,
   selfPlayer,
@@ -59,8 +109,20 @@ export default function HUD({
 }) {
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [gameMinutes, setGameMinutes] = useState(18 * 60 + 25); // Classic 18:25 Miami golden hour
   const inputRef = useRef(null);
   const feedRef = useRef(null);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setGameMinutes((m) => (m + 1) % (24 * 60));
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const clockStr = `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(
+    gameMinutes % 60
+  ).padStart(2, '0')}`;
 
   useEffect(() => {
     if (chatOpen) setTimeout(() => inputRef.current?.focus(), 0);
@@ -316,107 +378,121 @@ export default function HUD({
           </button>
         </div>
 
-        {/* Classic Vice City Cash + 5 Wanted Stars */}
-        <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#090616]/92 border border-emerald-400/50 shadow-lg backdrop-blur-md">
-          <span className="font-mono text-lg font-extrabold tracking-wider text-emerald-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-            ${String(cash).padStart(6, '0')}
-          </span>
-          <div className="flex items-center gap-0.5" title={`Wanted Level: ${wantedStars}/5`}>
-            {[1, 2, 3, 4, 5].map((star) => {
-              const active = star <= wantedStars;
-              return (
-                <Star
-                  key={star}
-                  className={`w-4 h-4 transition ${
-                    active
-                      ? 'fill-[#ffb347] text-[#ff2a85] animate-pulse drop-shadow-[0_0_6px_rgba(255,179,71,0.9)]'
-                      : 'text-white/30'
+        {/* ICONIC 1986 GTA VICE CITY TOP-RIGHT HUD CLUSTER */}
+        <div className="flex items-start gap-3 pr-1">
+          {/* Left Column: Clock, Armor + Health, Emerald Cash */}
+          <div className="flex flex-col items-end leading-none">
+            {/* Live 24h Vice City Clock */}
+            <div className="font-display text-2xl font-black tracking-wider text-[#80ecff] vc-outline">
+              {clockStr}
+            </div>
+
+            {/* Armor (Blue Shield) + Health (Pink Heart) */}
+            <div className="mt-1.5 flex items-center gap-3">
+              <div className="flex items-center gap-1">
+                <Shield className="w-4 h-4 fill-[#5cc8ff] text-[#090612] drop-shadow" />
+                <span className="font-display text-xl font-black tabular-nums text-[#67d8ff] vc-outline">
+                  {String(armor).padStart(3, '0')}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Heart
+                  className={`w-4 h-4 fill-[#ff5fa2] text-[#090612] drop-shadow ${
+                    health <= 30 ? 'animate-pulse' : ''
                   }`}
                 />
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Armor + Health + Weapon Card */}
-        <div className="w-64 rounded-xl bg-[#090616]/80 border border-[#00f0ff]/40 backdrop-blur-md p-3 shadow-xl">
-          {/* Blue Armor Bar */}
-          <div className="flex items-center justify-between text-[11px] mb-1">
-            <span className="flex items-center gap-1 font-display font-bold uppercase text-[#00f0ff]">
-              <Shield className="w-3 h-3 fill-[#00f0ff]/35" />
-              Armor
-            </span>
-            <span className="font-mono font-bold text-cyan-200">{armor}</span>
-          </div>
-          <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-2.5">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#00b4d8] to-[#00f0ff] transition-all duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, armor))}%` }}
-            />
-          </div>
-
-          {/* Pink Health Bar */}
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="flex items-center gap-1.5 font-display font-bold uppercase text-[#ff70b8]">
-              <Heart className="w-3.5 h-3.5 fill-[#ff2a85] text-[#ff2a85]" />
-              Health
-            </span>
-            <span className="font-mono font-bold text-white">{health} HP</span>
-          </div>
-          <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden mb-3">
-            <div
-              className={`h-full rounded-full transition-all duration-200 ${
-                health > 35
-                  ? 'bg-gradient-to-r from-[#ff2a85] to-[#ffb347]'
-                  : 'bg-rose-500 animate-pulse'
-              }`}
-              style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 mb-2">
-            {WEAPON_SLOTS.map((slot) => {
-              const active = !driving && weapon.id === slot.id;
-              return (
-                <div
-                  key={slot.id}
-                  className={`px-2 py-1 rounded-lg border text-center transition ${
-                    active
-                      ? 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#00f0ff]'
-                      : 'bg-black/35 border-white/10 text-white/50'
+                <span
+                  className={`font-display text-xl font-black tabular-nums vc-outline ${
+                    health > 30 ? 'text-[#ff6eb4]' : 'text-rose-400 animate-pulse'
                   }`}
                 >
-                  <div className="text-[9px] font-mono opacity-75">[{slot.key}]</div>
-                  <div className="text-[11px] font-display font-bold uppercase">{slot.label}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
-            <span className="flex items-center gap-1.5 font-display font-bold text-white uppercase">
-              <Crosshair className="w-3.5 h-3.5 text-[#00f0ff]" />
-              {driving ? 'Driving' : weapon.name}
-            </span>
-            {!driving && (
-              <span className="font-mono font-bold text-[#ffb347]">
-                {weapon.reloading
-                  ? 'RELOADING...'
-                  : weapon.magSize > 0
-                  ? `${weapon.ammo} / ∞`
-                  : 'MELEE'}
-              </span>
-            )}
-          </div>
-
-          {weapon.reloading && (
-            <div className="mt-1.5 w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-[#00f0ff]"
-                style={{ width: `${Math.round((weapon.reloadProgress || 0) * 100)}%` }}
-              />
+                  {String(health).padStart(3, '0')}
+                </span>
+              </div>
             </div>
-          )}
+
+            {/* Ultra-clean outlined mini Armor & Health bars */}
+            <div className="mt-1 flex items-center gap-2 w-40">
+              <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">
+                <div
+                  className="h-full bg-[#5cc8ff] transition-all duration-200"
+                  style={{ width: `${Math.max(0, Math.min(100, armor))}%` }}
+                />
+              </div>
+              <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">
+                <div
+                  className="h-full bg-[#ff5fa2] transition-all duration-200"
+                  style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Classic Vice City Green Cash Counter */}
+            <div className="mt-1.5 font-display text-2xl font-black tracking-wider text-[#52e685] vc-outline tabular-nums">
+              ${String(cash).padStart(8, '0')}
+            </div>
+
+            {/* 5 Iconic Golden-Yellow Vice City Wanted Stars */}
+            <div
+              className="mt-1.5 flex items-center gap-1"
+              title={`Wanted Level: ${wantedStars}/5`}
+            >
+              {[1, 2, 3, 4, 5].map((star) => {
+                const active = star <= wantedStars;
+                return (
+                  <Star
+                    key={star}
+                    className={`w-5 h-5 transition ${
+                      active
+                        ? 'fill-[#ffd84d] text-[#090612] animate-pulse drop-shadow-[0_0_8px_rgba(255,216,77,0.95)]'
+                        : 'fill-black/45 text-black/75'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Square Weapon Icon Box (Signature GTA Vice City Square) */}
+          <div className="flex flex-col items-center">
+            <div className="w-[78px] h-[78px] rounded-xl bg-[#0b0718]/65 border-2 border-[#ff5fa2] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-xs flex flex-col items-center justify-center relative">
+              <ViceWeaponIcon weaponId={weapon.id} driving={Boolean(driving)} />
+              {!driving && (
+                <div className="absolute -bottom-2.5 px-2 py-0.5 rounded bg-[#090612]/90 border border-[#7ee8fa]/60 font-mono text-[10px] font-bold text-[#80ecff]">
+                  {weapon.reloading
+                    ? 'RELOAD'
+                    : weapon.magSize > 0
+                    ? `${weapon.ammo}-∞`
+                    : 'MELEE'}
+                </div>
+              )}
+            </div>
+            {weapon.reloading && !driving && (
+              <div className="mt-3.5 w-[74px] h-1.5 rounded-full bg-black/70 overflow-hidden">
+                <div
+                  className="h-full bg-[#00f0ff]"
+                  style={{ width: `${Math.round((weapon.reloadProgress || 0) * 100)}%` }}
+                />
+              </div>
+            )}
+            <div className="mt-3.5 flex items-center gap-1">
+              {WEAPON_SLOTS.map((slot) => {
+                const active = !driving && weapon.id === slot.id;
+                return (
+                  <span
+                    key={slot.id}
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+                      active
+                        ? 'bg-[#ff5fa2] border-white text-white shadow'
+                        : 'bg-black/55 border-white/15 text-white/60'
+                    }`}
+                  >
+                    {slot.key}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -520,22 +596,22 @@ export default function HUD({
           </div>
         ) : (
           radarData?.self && (
-            <div className="px-3.5 py-2 rounded-xl bg-[#090616]/75 border border-white/10 backdrop-blur-md text-right">
-              <div className="font-script text-base text-[#ff70b8] leading-none">
+            <div className="text-right pr-1">
+              <div className="font-script text-3xl text-[#ff5fa2] vc-outline leading-none">
                 {radarData.self.x > 62
                   ? 'Vice Beach'
                   : radarData.self.x > 26
-                  ? 'Ocean Drive'
+                  ? 'Ocean Beach'
                   : radarData.self.x > -34
-                  ? 'Collins Avenue'
+                  ? 'Washington Beach'
                   : radarData.self.x > -90
-                  ? 'Midtown Plaza'
-                  : 'Downtown Vice'}
+                  ? 'Vice Point'
+                  : 'Downtown'}
               </div>
-              <div className="text-[10px] font-mono text-white/50 mt-1">
+              <div className="text-[11px] font-mono font-bold text-white vc-outline-sm mt-1">
                 X {Math.round(radarData.self.x)} &bull; Z {Math.round(radarData.self.z)}
                 {radarData.packages && (
-                  <span className="ml-2 text-[#ff70b8]">
+                  <span className="ml-2 text-[#ffd84d]">
                     &bull; Pkgs {radarData.packages.collected}/{radarData.packages.total}
                   </span>
                 )}

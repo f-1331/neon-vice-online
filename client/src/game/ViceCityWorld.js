@@ -356,13 +356,14 @@ export class ViceCityWorld {
   }
 
   _buildSkyAndLighting() {
-    // 1980s Miami Sunset / Twilight Gradient Sky Dome
+    // Authentic 1986 GTA Vice City Golden-Hour Tropical Miami Sky Dome
     const skyGeo = this._track(new THREE.SphereGeometry(520, 32, 20));
     this.skyUniforms = {
-      topColor: { value: new THREE.Color('#0c0626') },
-      midColor: { value: new THREE.Color('#6a1b78') },
-      horizonColor: { value: new THREE.Color('#ff5f8d') },
-      glowColor: { value: new THREE.Color('#ffb054') },
+      topColor: { value: new THREE.Color('#1878be') },
+      midColor: { value: new THREE.Color('#ff8f8a') },
+      horizonColor: { value: new THREE.Color('#ffd380') },
+      glowColor: { value: new THREE.Color('#fff2ba') },
+      starStrength: { value: 0.0 },
       sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
     };
     const skyMat = this._track(
@@ -383,6 +384,7 @@ export class ViceCityWorld {
           uniform vec3 midColor;
           uniform vec3 horizonColor;
           uniform vec3 glowColor;
+          uniform float starStrength;
           uniform vec3 sunDir;
           varying vec3 vWorldDir;
           float hash(vec2 p) {
@@ -391,16 +393,20 @@ export class ViceCityWorld {
           void main() {
             vec3 dir = normalize(vWorldDir);
             float h = clamp(dir.y, 0.0, 1.0);
-            vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
-            col = mix(col, topColor, smoothstep(0.24, 0.78, h));
+            vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
+            col = mix(col, topColor, smoothstep(0.22, 0.72, h));
             float sunAmt = max(dot(dir, sunDir), 0.0);
-            col += glowColor * pow(sunAmt, 7.0) * 0.65;
-            // Crisp twilight stars high in the evening sky
-            if (h > 0.28) {
+            col += glowColor * pow(sunAmt, 8.0) * 0.6;
+            // Soft tropical Miami trade-wind cirrus wisps
+            float cloudBand = smoothstep(0.06, 0.18, h) * (1.0 - smoothstep(0.24, 0.45, h));
+            float wisp = sin(dir.x * 11.0 + dir.z * 7.0) * cos(dir.z * 9.0 - dir.x * 5.0);
+            col += vec3(1.0, 0.9, 0.85) * cloudBand * max(0.0, wisp) * 0.16;
+            // Crisp evening stars (only visible in Twilight / Midnight modes)
+            if (starStrength > 0.05 && h > 0.28) {
               vec2 starUv = floor(dir.xz / (h + 0.1) * 90.0);
               float s = hash(starUv);
               if (s > 0.994) {
-                col += vec3(0.95, 0.92, 1.0) * smoothstep(0.28, 0.6, h) * 0.85;
+                col += vec3(0.95, 0.94, 1.0) * smoothstep(0.28, 0.6, h) * starStrength;
               }
             }
             gl_FragColor = vec4(col, 1.0);
@@ -410,25 +416,18 @@ export class ViceCityWorld {
     );
     this.group.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // Iconic Giant Striped Synthwave Sun over the Ocean
+    // Warm Golden Miami Coastal Sun over the Atlantic Ocean
     const sunCanvas = document.createElement('canvas');
     sunCanvas.width = 256;
     sunCanvas.height = 256;
     const sctx = sunCanvas.getContext('2d');
-    const grad = sctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#fff38a');
-    grad.addColorStop(0.5, '#ff8e53');
-    grad.addColorStop(1, '#ff2a85');
-    sctx.fillStyle = grad;
-    sctx.beginPath();
-    sctx.arc(128, 128, 122, 0, Math.PI * 2);
-    sctx.fill();
-    // Classic 80s horizontal scanline cuts across lower sun
-    sctx.globalCompositeOperation = 'destination-out';
-    for (let y = 148; y < 252; y += 16) {
-      const stripH = 3 + ((y - 148) / 104) * 6;
-      sctx.fillRect(0, y, 256, stripH);
-    }
+    const halo = sctx.createRadialGradient(128, 128, 20, 128, 128, 126);
+    halo.addColorStop(0.0, 'rgba(255, 252, 224, 1.0)');
+    halo.addColorStop(0.36, 'rgba(255, 232, 152, 0.95)');
+    halo.addColorStop(0.58, 'rgba(255, 168, 108, 0.52)');
+    halo.addColorStop(1.0, 'rgba(255, 120, 130, 0.0)');
+    sctx.fillStyle = halo;
+    sctx.fillRect(0, 0, 256, 256);
     const sunTex = this._track(new THREE.CanvasTexture(sunCanvas));
     sunTex.colorSpace = THREE.SRGBColorSpace;
     const sunMat = this._track(
@@ -436,20 +435,20 @@ export class ViceCityWorld {
     );
     const sunSprite = new THREE.Sprite(sunMat);
     sunSprite.position.set(360, 74, -120);
-    sunSprite.scale.set(110, 110, 1);
+    sunSprite.scale.set(118, 118, 1);
     this.group.add(sunSprite);
 
-    // Warm sunset fog
-    this.scene.fog = new THREE.FogExp2('#361547', 0.0026);
+    // Light airy Miami golden-hour coastal haze (NOT dark purple mud!)
+    this.scene.fog = new THREE.FogExp2('#f4b496', 0.0021);
 
-    // Hemisphere twilight ambient light
-    this.hemiLight = new THREE.HemisphereLight('#ffb8d9', '#231942', 0.95);
+    // Bright sky-to-sand Hemisphere ambient light
+    this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.15);
     this.group.add(this.hemiLight);
 
-    // Warm golden-pink directional sunset sunlight
-    const dir = new THREE.DirectionalLight('#ffb07c', 1.85);
+    // Warm golden directional Miami sunlight
+    const dir = new THREE.DirectionalLight('#ffebb8', 2.25);
     this.sunLight = dir;
-    dir.position.set(140, 88, -60);
+    dir.position.set(140, 96, -55);
     dir.castShadow = true;
     dir.shadow.mapSize.width = 2048;
     dir.shadow.mapSize.height = 2048;
@@ -463,17 +462,17 @@ export class ViceCityWorld {
     dir.shadow.bias = -0.0005;
     this.group.add(dir);
 
-    // Cool cyan fill light from the city side so shadows glow Miami-style
-    const cityFill = new THREE.DirectionalLight('#00d4ff', 0.45);
+    // Soft warm coastal bounce fill from city side
+    const cityFill = new THREE.DirectionalLight('#8ce0ff', 0.42);
     cityFill.position.set(-120, 50, 90);
     this.group.add(cityFill);
   }
 
   _buildTerrainOceanAndBeach() {
-    // Base city ground concrete slab (X: -165 to 56)
+    // Base city ground concrete slab (X: -165 to 56) — warm sunlit Miami limestone concrete
     const cityGroundGeo = this._track(new THREE.PlaneGeometry(230, 340));
     const cityGroundMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#2b243f', roughness: 0.92 })
+      new THREE.MeshStandardMaterial({ color: '#9c958b', roughness: 0.92 })
     );
     const cityGround = new THREE.Mesh(cityGroundGeo, cityGroundMat);
     cityGround.rotation.x = -Math.PI / 2;
@@ -481,28 +480,34 @@ export class ViceCityWorld {
     cityGround.receiveShadow = true;
     this.group.add(cityGround);
 
-    // Ocean Drive Boardwalk / Promenade (X: 50 to 62)
-    const boardwalkGeo = this._track(new THREE.BoxGeometry(12, 0.24, 310));
+    // Ocean Beach Sunlit Concrete Promenade + Iconic Tropical Bermuda Grass Park Strip (Lummus Park!)
+    const boardwalkGeo = this._track(new THREE.BoxGeometry(6.5, 0.24, 310));
     const boardwalkMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#d4c3d9', roughness: 0.8 })
+      new THREE.MeshStandardMaterial({ color: '#e2d5c1', roughness: 0.85 })
     );
     const boardwalk = new THREE.Mesh(boardwalkGeo, boardwalkMat);
-    boardwalk.position.set(56, 0.04, 0);
+    boardwalk.position.set(53.25, 0.04, 0);
     boardwalk.receiveShadow = true;
     this.group.add(boardwalk);
 
-    // Neon cyan strip running along boardwalk curb
-    const curbNeonGeo = this._track(new THREE.BoxGeometry(0.28, 0.14, 300));
-    const curbNeonMat = this._track(
-      new THREE.MeshStandardMaterial({
-        color: '#00f0ff',
-        emissive: '#00f0ff',
-        emissiveIntensity: 1.4,
-      })
+    // Lush Sunlit Miami Beach Tropical Grass Strip between Promenade & Golden Sand (X: 56.5 to 63.0)
+    const grassGeo = this._track(new THREE.BoxGeometry(6.5, 0.22, 310));
+    const grassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#4ea242', roughness: 0.92 })
     );
-    const curbNeon = new THREE.Mesh(curbNeonGeo, curbNeonMat);
-    curbNeon.position.set(61.9, 0.16, 0);
-    this.group.add(curbNeon);
+    const grassStrip = new THREE.Mesh(grassGeo, grassMat);
+    grassStrip.position.set(59.75, 0.03, 0);
+    grassStrip.receiveShadow = true;
+    this.group.add(grassStrip);
+
+    // Clean white Art Deco seawall curb along beach edge
+    const beachCurb = new THREE.Mesh(
+      this._track(new THREE.BoxGeometry(0.45, 0.3, 310)),
+      this._track(new THREE.MeshStandardMaterial({ color: '#f3ede2', roughness: 0.78 }))
+    );
+    beachCurb.position.set(63.1, 0.08, 0);
+    beachCurb.receiveShadow = true;
+    this.group.add(beachCurb);
 
     // Golden Miami Beach Sand with Procedural Wind-Swept Ripples (X: 62 to 118)
     const beachGeo = this._track(new THREE.PlaneGeometry(60, 340));
@@ -516,13 +521,13 @@ export class ViceCityWorld {
     beach.receiveShadow = true;
     this.group.add(beach);
 
-    // Animated Shimmering Sunset Ocean (X: 105 to 520, plus outer horizon water)
+    // Animated Caribbean Turquoise Atlantic Ocean (X: 105 to 520)
     const oceanGeo = this._track(new THREE.PlaneGeometry(540, 820, 40, 40));
     this.oceanUniforms = {
       uTime: { value: 0 },
-      uDeepColor: { value: new THREE.Color('#0c274d') },
-      uShallowColor: { value: new THREE.Color('#00b4d8') },
-      uSunReflect: { value: new THREE.Color('#ff5f8d') },
+      uDeepColor: { value: new THREE.Color('#095c8f') },
+      uShallowColor: { value: new THREE.Color('#19c6ce') },
+      uSunReflect: { value: new THREE.Color('#ffe08a') },
     };
     const oceanMat = this._track(
       new THREE.ShaderMaterial({
@@ -956,17 +961,17 @@ export class ViceCityWorld {
     );
     const intersectionMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#1d192b',
-        roughness: 0.52,
-        metalness: 0.12,
-        envMapIntensity: 1.15,
+        color: '#3c3f47',
+        roughness: 0.74,
+        metalness: 0.05,
+        envMapIntensity: 0.42,
       })
     );
     const crosswalkMat = this._track(
-      new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.78 })
+      new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.85 })
     );
 
-    // North-South Avenues (glossy twilight asphalt for subtle sunset & neon sheen)
+    // North-South Avenues (realistic sun-baked Miami asphalt)
     for (const r of ROADS.vertical) {
       const length = r.maxZ - r.minZ;
       const tex = this._track(roadTex.clone());
@@ -978,9 +983,9 @@ export class ViceCityWorld {
         this._track(
           new THREE.MeshStandardMaterial({
             map: tex,
-            roughness: 0.52,
-            metalness: 0.12,
-            envMapIntensity: 1.15,
+            roughness: 0.74,
+            metalness: 0.05,
+            envMapIntensity: 0.42,
           })
         )
       );
@@ -1012,9 +1017,9 @@ export class ViceCityWorld {
         this._track(
           new THREE.MeshStandardMaterial({
             map: tex,
-            roughness: 0.52,
-            metalness: 0.12,
-            envMapIntensity: 1.15,
+            roughness: 0.74,
+            metalness: 0.05,
+            envMapIntensity: 0.42,
           })
         )
       );
@@ -1066,7 +1071,8 @@ export class ViceCityWorld {
     ];
 
     for (const cfg of lightConfigs) {
-      const pt = new THREE.PointLight(cfg.color, cfg.baseIntensity, 38, 1.8);
+      // Subtle in Vice Golden Hour (0.32x); ramps up automatically in Twilight / Midnight!
+      const pt = new THREE.PointLight(cfg.color, cfg.baseIntensity * 0.32, 38, 1.8);
       pt.position.set(cfg.x, cfg.y, cfg.z);
       pt.castShadow = false;
       this.group.add(pt);
@@ -1968,6 +1974,56 @@ export class ViceCityWorld {
     benches.instanceMatrix.needsUpdate = true;
     this.group.add(benches);
 
+    // Iconic Ocean Drive Sidewalk Cafe Tables & Red Fire Hydrants (zero collision impact, pure Miami vibes)
+    const tableSpots = [
+      { x: 26.8, z: -22, col: '#ff4d94' },
+      { x: 26.8, z: 2, col: '#00d4e8' },
+      { x: 26.8, z: 42, col: '#ffb347' },
+      { x: 26.8, z: 58, col: '#ff4d94' },
+      { x: 26.8, z: -62, col: '#00d4e8' },
+      { x: 26.8, z: -78, col: '#ffb347' },
+    ];
+    const tblTopGeo = this._track(new THREE.CylinderGeometry(0.65, 0.65, 0.06, 12));
+    const tblLegGeo = this._track(new THREE.CylinderGeometry(0.05, 0.07, 2.35, 6));
+    const tblCanGeo = this._track(new THREE.ConeGeometry(1.25, 0.42, 8));
+    const tblWhiteMat = this._track(new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.48 }));
+    for (const ts of tableSpots) {
+      const grp = new THREE.Group();
+      grp.position.set(ts.x, 0.14, ts.z);
+      const top = new THREE.Mesh(tblTopGeo, tblWhiteMat);
+      top.position.y = 0.78;
+      const leg = new THREE.Mesh(tblLegGeo, tblWhiteMat);
+      leg.position.y = 1.18;
+      const can = new THREE.Mesh(
+        tblCanGeo,
+        this._track(new THREE.MeshStandardMaterial({ color: ts.col, roughness: 0.55 }))
+      );
+      can.position.y = 2.4;
+      can.castShadow = true;
+      grp.add(top, leg, can);
+      this.group.add(grp);
+    }
+
+    const hydrantMat = this._track(new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.42, metalness: 0.25 }));
+    const hydGeo = this._track(new THREE.CylinderGeometry(0.14, 0.17, 0.74, 8));
+    const hydSpots = [
+      { x: 32.1, z: -30 },
+      { x: 32.1, z: 10 },
+      { x: 32.1, z: 70 },
+      { x: -12.1, z: -30 },
+      { x: -12.1, z: 30 },
+    ];
+    const hydInst = this._track(new THREE.InstancedMesh(hydGeo, hydrantMat, hydSpots.length));
+    hydSpots.forEach((h, i) => {
+      dummy.position.set(h.x, 0.48, h.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      hydInst.setMatrixAt(i, dummy.matrix);
+    });
+    hydInst.instanceMatrix.needsUpdate = true;
+    this.group.add(hydInst);
+
     // Blinking Red Aviation Beacons on Downtown Skyscrapers
     const beaconGeo = this._track(new THREE.SphereGeometry(0.45, 8, 8));
     for (const b of BUILDINGS) {
@@ -2118,15 +2174,28 @@ export class ViceCityWorld {
     this.atmosphereIndex = (this.atmosphereIndex + 1) % 3;
     const presets = [
       {
-        name: '80s Miami Sunset',
-        top: '#0c0626',
-        mid: '#6a1b78',
-        horizon: '#ff5f8d',
-        glow: '#ffb054',
-        fog: '#361547',
-        sunInt: 1.85,
-        hemiInt: 0.95,
-        neonMult: 1.0,
+        name: 'Vice Golden Hour',
+        top: '#1878be',
+        mid: '#ff8f8a',
+        horizon: '#ffd380',
+        glow: '#fff2ba',
+        fog: '#f4b496',
+        stars: 0.0,
+        sunInt: 2.25,
+        hemiInt: 1.15,
+        neonMult: 0.32,
+      },
+      {
+        name: '80s Miami Twilight',
+        top: '#120a33',
+        mid: '#7a257d',
+        horizon: '#ff668c',
+        glow: '#ffb65c',
+        fog: '#4a1f57',
+        stars: 0.7,
+        sunInt: 1.55,
+        hemiInt: 0.88,
+        neonMult: 1.05,
       },
       {
         name: 'Midnight Neon Vice',
@@ -2135,20 +2204,10 @@ export class ViceCityWorld {
         horizon: '#4a1259',
         glow: '#ff2a85',
         fog: '#120724',
-        sunInt: 0.65,
-        hemiInt: 0.65,
-        neonMult: 1.45,
-      },
-      {
-        name: 'Golden Tropical Day',
-        top: '#0284c7',
-        mid: '#38bdf8',
-        horizon: '#fde68a',
-        glow: '#fff7ed',
-        fog: '#67b8e3',
-        sunInt: 2.25,
-        hemiInt: 1.2,
-        neonMult: 0.35,
+        stars: 0.95,
+        sunInt: 0.6,
+        hemiInt: 0.62,
+        neonMult: 1.55,
       },
     ];
     const p = presets[this.atmosphereIndex];
@@ -2157,6 +2216,7 @@ export class ViceCityWorld {
       this.skyUniforms.midColor.value.set(p.mid);
       this.skyUniforms.horizonColor.value.set(p.horizon);
       this.skyUniforms.glowColor.value.set(p.glow);
+      if (this.skyUniforms.starStrength) this.skyUniforms.starStrength.value = p.stars;
     }
     if (this.scene.fog) this.scene.fog.color.set(p.fog);
     if (this.sunLight) this.sunLight.intensity = p.sunInt;

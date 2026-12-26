@@ -178,9 +178,9 @@ export class GameEngine {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
-      0.42, // Neon glow strength
-      0.55, // Soft glow spread
-      0.78  // Only bright neon signs, lights, sun & lasers bloom!
+      0.26, // Crisp subtle Miami glow without washing out sunlit Art Deco pastel stucco
+      0.42, // Tight clean glow spread
+      0.88  // Only emissive neon signs, sun, headlights & tracers bloom!
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());

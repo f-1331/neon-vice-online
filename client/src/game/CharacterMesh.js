@@ -482,22 +482,25 @@ export class CharacterRig {
 
     this.headGroup.add(lensL, lensR, browBar, noseBridgeBar, templeL, templeR);
 
-    // === ANATOMICALLY TAPERED ARTICULATED ARMS (Shoulder -> Upper Arm -> Elbow -> Forearm -> Watch -> Hand) ===
-    const deltoidGeo = track(new THREE.SphereGeometry(0.082, 10, 8));
-    const upperArmGeo = track(new THREE.CylinderGeometry(0.072, 0.06, 0.25, 12));
-    const cuffGeo = track(new THREE.CylinderGeometry(0.066, 0.066, 0.036, 12));
-    const elbowCapGeo = track(new THREE.SphereGeometry(0.055, 10, 8));
-    const forearmGeo = track(new THREE.CylinderGeometry(0.056, 0.042, 0.24, 12));
-    const palmGeo = track(new THREE.BoxGeometry(0.052, 0.078, 0.068));
-    const fingersGeo = track(new THREE.CapsuleGeometry(0.024, 0.032, 4, 8));
-    const thumbGeo = track(new THREE.CapsuleGeometry(0.014, 0.03, 4, 6));
+    // === ANATOMICALLY TAPERED ARTICULATED ARMS (Seamless Sloped Shoulders -> Short Sleeves -> Tanned Forearms) ===
+    const deltoidGeo = track(new THREE.SphereGeometry(0.068, 12, 10));
+    const upperArmGeo = track(new THREE.CylinderGeometry(0.066, 0.056, 0.25, 12));
+    const cuffGeo = track(new THREE.CylinderGeometry(0.061, 0.06, 0.032, 12));
+    const elbowCapGeo = track(new THREE.SphereGeometry(0.05, 10, 8));
+    const forearmGeo = track(new THREE.CylinderGeometry(0.052, 0.04, 0.24, 12));
+    const palmGeo = track(new THREE.BoxGeometry(0.05, 0.076, 0.066));
+    const fingersGeo = track(new THREE.CapsuleGeometry(0.023, 0.03, 4, 8));
+    const thumbGeo = track(new THREE.CapsuleGeometry(0.013, 0.028, 4, 6));
 
     const buildArm = (xOffset, isLeft) => {
       const shoulder = new THREE.Group();
-      shoulder.position.set(xOffset, 1.435, 0);
+      shoulder.position.set(xOffset, 1.43, 0);
+      // Natural relaxed outward athletic hang instead of stiff robot vertical arms
+      shoulder.rotation.z = isLeft ? -0.1 : 0.1;
 
       const deltoid = new THREE.Mesh(deltoidGeo, jacketMat);
-      deltoid.scale.set(1.0, 1.08, 0.96);
+      deltoid.scale.set(0.86, 0.96, 0.92);
+      deltoid.position.set(isLeft ? 0.014 : -0.014, -0.008, 0);
       deltoid.castShadow = true;
 
       const upper = new THREE.Mesh(upperArmGeo, jacketMat);
@@ -553,8 +556,8 @@ export class CharacterRig {
       return shoulder;
     };
 
-    this.leftArm = buildArm(-0.295, true);
-    this.rightArm = buildArm(0.295, false);
+    this.leftArm = buildArm(-0.268, true);
+    this.rightArm = buildArm(0.268, false);
     this.bodyPivot.add(this.leftArm, this.rightArm);
 
     // === DETAILED 3D WEAPONS IN RIGHT HAND ===
