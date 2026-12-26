@@ -11,6 +11,7 @@ import {
   WEAPON_STATS,
   WORLD_BOUNDS,
 } from '../config/worldData';
+import { loadSaveData, writeSaveData } from './SaveManager';
 
 const RESPRAY_COLORS = [
   { color: '#00f0ff', neon: '#ff2a85' },
@@ -65,6 +66,7 @@ export class LocalSoloSocket {
       playerCount: 1,
     };
 
+    const saved = loadSaveData();
     this.player = {
       id: this.id,
       nickname: nickname || 'TommyV',
@@ -76,14 +78,14 @@ export class LocalSoloSocket {
       anim: 'idle',
       health: 100,
       armor: 25,
-      cash: 500,
+      cash: saved.cash,
       wantedStars: 0,
       lastCrimeAt: 0,
-      storyChapter: 0,
+      storyChapter: saved.storyIndex,
       completedChapters: new Set(),
       alive: true,
-      kills: 0,
-      deaths: 0,
+      kills: saved.kills,
+      deaths: saved.deaths,
       weapon: 'fists',
       vehicleId: null,
       spawnShieldUntil: Date.now() + 2000,
@@ -297,7 +299,13 @@ export class LocalSoloSocket {
       if (id && !this.player.completedChapters.has(id)) {
         this.player.completedChapters.add(id);
         this.player.cash += Number(payload?.rewardCash) || 0;
-        this.player.storyChapter = this.player.completedChapters.size;
+        this.player.storyChapter = Math.max(this.player.storyChapter, this.player.completedChapters.size);
+        writeSaveData({
+          cash: this.player.cash,
+          storyIndex: this.player.storyChapter,
+          kills: this.player.kills,
+          deaths: this.player.deaths,
+        });
       }
       this._dispatch('room:state', this.getSnapshot());
       ack?.({ ok: true, player: { ...this.player } });

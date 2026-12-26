@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getOutfitById } from '../config/outfits';
+import { createOutfitFabricTexture } from './ProceduralTextures';
 
 function createNameTagSprite(nickname, isHost, accentHex) {
   const canvas = document.createElement('canvas');
@@ -84,8 +85,12 @@ export class CharacterRig {
           }
         : this.outfit;
 
+    const isHawaiian = role === 'player' && outfitId === 'tommy-hawaiian';
+    const fabricTex = track(
+      createOutfitFabricTexture(palette.jacket, palette.shirt, isHawaiian)
+    );
     const jacketMat = track(
-      new THREE.MeshStandardMaterial({ color: palette.jacket, roughness: 0.48, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.52, metalness: 0.08 })
     );
     const shirtMat = track(
       new THREE.MeshStandardMaterial({
@@ -335,24 +340,30 @@ export class CharacterRig {
     const shoeSoleGeo = track(new THREE.BoxGeometry(0.17, 0.04, 0.29));
 
     const buildLeg = (xOffset) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(xOffset, 0.8, 0);
+      const hip = new THREE.Group();
+      hip.position.set(xOffset, 0.8, 0);
 
       const thigh = new THREE.Mesh(thighGeo, pantsMat);
       thigh.position.y = -0.18;
       thigh.castShadow = true;
 
+      // Articulated knee joint for realistic running/walking stride!
+      const knee = new THREE.Group();
+      knee.position.set(0, -0.36, 0);
+
       const calf = new THREE.Mesh(calfGeo, pantsMat);
-      calf.position.y = -0.49;
+      calf.position.y = -0.15;
       calf.castShadow = true;
 
       const shoe = new THREE.Mesh(shoeUpperGeo, shoesMat);
-      shoe.position.set(0, -0.71, 0.05);
+      shoe.position.set(0, -0.35, 0.05);
       const sole = new THREE.Mesh(shoeSoleGeo, soleMat);
-      sole.position.set(0, -0.77, 0.05);
+      sole.position.set(0, -0.41, 0.05);
 
-      pivot.add(thigh, calf, shoe, sole);
-      return pivot;
+      knee.add(calf, shoe, sole);
+      hip.add(thigh, knee);
+      hip.userData.knee = knee;
+      return hip;
     };
 
     this.leftLeg = buildLeg(-0.13);
@@ -422,6 +433,13 @@ export class CharacterRig {
       const swing = Math.sin(this.animTime) * amp;
       this.leftLeg.rotation.x = swing;
       this.rightLeg.rotation.x = -swing;
+      // Natural knee bend when leg swings backward
+      if (this.leftLeg.userData.knee) {
+        this.leftLeg.userData.knee.rotation.x = Math.max(0, -swing * 1.05);
+      }
+      if (this.rightLeg.userData.knee) {
+        this.rightLeg.userData.knee.rotation.x = Math.max(0, swing * 1.05);
+      }
       this.leftArm.rotation.x = -swing * 0.78;
       this.rightArm.rotation.x = holdingGun ? -1.42 : swing * 0.78;
       this.bodyPivot.position.y = Math.abs(Math.sin(this.animTime)) * (animState === 'sprint' ? 0.08 : 0.035);
@@ -443,6 +461,12 @@ export class CharacterRig {
       const breath = Math.sin(this.animTime) * 0.025;
       this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0, dt * 10);
       this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0, dt * 10);
+      if (this.leftLeg.userData.knee) {
+        this.leftLeg.userData.knee.rotation.x = THREE.MathUtils.lerp(this.leftLeg.userData.knee.rotation.x, 0, dt * 10);
+      }
+      if (this.rightLeg.userData.knee) {
+        this.rightLeg.userData.knee.rotation.x = THREE.MathUtils.lerp(this.rightLeg.userData.knee.rotation.x, 0, dt * 10);
+      }
       this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, breath, dt * 10);
       this.rightArm.rotation.x = THREE.MathUtils.lerp(
         this.rightArm.rotation.x,

@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import { BUILDINGS, INITIAL_PICKUPS, PAY_N_SPRAY, ROADS } from '../config/worldData';
 import { CharacterRig } from './CharacterMesh';
 import { OUTFITS } from '../config/outfits';
+import {
+  createArtDecoFacadeTexture,
+  createAsphaltTextures,
+  createBeachSandTexture,
+  createPalmBarkTexture,
+  createSidewalkTexture,
+} from './ProceduralTextures';
 
 function createWindowTexture(baseHex, isSkyscraper) {
   const canvas = document.createElement('canvas');
@@ -306,10 +313,11 @@ export class ViceCityWorld {
     curbNeon.position.set(61.9, 0.16, 0);
     this.group.add(curbNeon);
 
-    // Golden Miami Beach Sand (X: 62 to 118)
+    // Golden Miami Beach Sand with Procedural Wind-Swept Ripples (X: 62 to 118)
     const beachGeo = this._track(new THREE.PlaneGeometry(60, 340));
+    const sandTex = this._track(createBeachSandTexture());
     const beachMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#e6c28b', roughness: 0.96 })
+      new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.92 })
     );
     const beach = new THREE.Mesh(beachGeo, beachMat);
     beach.rotation.x = -Math.PI / 2;
@@ -434,15 +442,17 @@ export class ViceCityWorld {
   }
 
   _buildRoadsAndSidewalks() {
-    const roadTex = this._track(createRoadTexture());
+    const roadTex = this._track(createAsphaltTextures());
+    const sidewalkTex = this._track(createSidewalkTexture());
+    sidewalkTex.repeat.set(2, 60);
     const sidewalkMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#53456b', roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.82 })
     );
     const intersectionMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#1b1728', roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: '#1d192b', roughness: 0.88 })
     );
     const crosswalkMat = this._track(
-      new THREE.MeshBasicMaterial({ color: '#f1f5f9', transparent: true, opacity: 0.7 })
+      new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.78 })
     );
 
     // North-South Avenues
@@ -524,14 +534,14 @@ export class ViceCityWorld {
   _buildBuildings() {
     for (const b of BUILDINGS) {
       const isSky = b.deco === 'skyscraper';
-      const winTex = this._track(createWindowTexture(b.color, isSky));
+      const winTex = this._track(createArtDecoFacadeTexture(b.color, isSky));
       winTex.repeat.set(Math.max(1, Math.round(b.w / 14)), Math.max(1, Math.round(b.h / 12)));
 
       const wallMat = this._track(
         new THREE.MeshStandardMaterial({
           map: winTex,
-          roughness: isSky ? 0.35 : 0.65,
-          metalness: isSky ? 0.35 : 0.06,
+          roughness: isSky ? 0.28 : 0.62,
+          metalness: isSky ? 0.45 : 0.1,
         })
       );
       const roofMat = this._track(
@@ -748,48 +758,117 @@ export class ViceCityWorld {
     );
 
     const count = positions.length;
-    const trunkGeo = this._track(new THREE.CylinderGeometry(0.18, 0.36, 7.6, 6));
-    trunkGeo.translate(0, 3.8, 0);
+    const barkTex = this._track(createPalmBarkTexture());
+
+    // Realistic Curved Tapered Miami Palm Trunk (TubeGeometry along gentle curve!)
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.22, 2.8, 0.08),
+      new THREE.Vector3(0.55, 5.7, 0.14),
+      new THREE.Vector3(0.82, 8.4, 0.18),
+    ]);
+    const trunkGeo = this._track(new THREE.TubeGeometry(trunkCurve, 10, 0.24, 7, false));
+    // Taper trunk smoothly from thicker base to narrower crown
+    const tPos = trunkGeo.attributes.position;
+    for (let i = 0; i < tPos.count; i++) {
+      const y = tPos.getY(i);
+      const frac = Math.max(0, Math.min(1, y / 8.4));
+      const scale = 1.45 - frac * 0.72;
+      const center = trunkCurve.getPoint(frac);
+      tPos.setX(i, center.x + (tPos.getX(i) - center.x) * scale);
+      tPos.setZ(i, center.z + (tPos.getZ(i) - center.z) * scale);
+    }
+    trunkGeo.computeVertexNormals();
+
     const trunkMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#6b4c3b', roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.88 })
     );
 
-    const canopyGeo = this._track(new THREE.ConeGeometry(2.8, 1.5, 7));
-    canopyGeo.translate(0, 7.7, 0);
+    // Real 9-Frond Arched Tropical Palm Canopy (no cones!)
+    const frondShape = new THREE.Shape();
+    frondShape.moveTo(0, 0);
+    frondShape.quadraticCurveTo(1.2, 0.48, 2.5, 0.18);
+    frondShape.lineTo(3.35, 0);
+    frondShape.lineTo(2.5, -0.18);
+    frondShape.quadraticCurveTo(1.2, -0.48, 0, 0);
+
+    const singleFrondGeo = new THREE.ShapeGeometry(frondShape, 6);
+    // Curve each frond gracefully downward like a real Miami palm leaf
+    const fPos = singleFrondGeo.attributes.position;
+    for (let i = 0; i < fPos.count; i++) {
+      const x = fPos.getX(i);
+      const y = fPos.getY(i);
+      const arch = Math.sin((x / 3.35) * Math.PI * 0.82) * 0.65 - (x * x) * 0.13;
+      const vFold = -Math.abs(y) * 0.35;
+      fPos.setXYZ(i, x, arch + vFold, y);
+    }
+    singleFrondGeo.computeVertexNormals();
+
+    // Merge 9 radiating fronds + 3 coconuts at trunk tip (0.82, 8.4, 0.18) into one efficient BufferGeometry
+    const frondVerts = [];
+    const frondNormals = [];
+    const frondCount = 9;
+    const baseNonIdx = singleFrondGeo.toNonIndexed();
+    const bPos = baseNonIdx.attributes.position;
+    const bNorm = baseNonIdx.attributes.normal;
+    const tmpV = new THREE.Vector3();
+    const tmpN = new THREE.Vector3();
+    const rotMat = new THREE.Matrix4();
+
+    for (let f = 0; f < frondCount; f++) {
+      const angle = (f / frondCount) * Math.PI * 2 + (f % 2) * 0.14;
+      const tilt = f % 2 === 0 ? 0.12 : -0.18;
+      rotMat.makeRotationY(angle).multiply(new THREE.Matrix4().makeRotationZ(tilt));
+      for (let i = 0; i < bPos.count; i++) {
+        tmpV.set(bPos.getX(i), bPos.getY(i), bPos.getZ(i)).applyMatrix4(rotMat);
+        frondVerts.push(tmpV.x + 0.82, tmpV.y + 8.35, tmpV.z + 0.18);
+        tmpN.set(bNorm.getX(i), bNorm.getY(i), bNorm.getZ(i)).applyMatrix4(rotMat).normalize();
+        frondNormals.push(tmpN.x, tmpN.y, tmpN.z);
+      }
+    }
+    singleFrondGeo.dispose();
+    baseNonIdx.dispose();
+
+    const canopyGeo = this._track(new THREE.BufferGeometry());
+    canopyGeo.setAttribute('position', new THREE.Float32BufferAttribute(frondVerts, 3));
+    canopyGeo.setAttribute('normal', new THREE.Float32BufferAttribute(frondNormals, 3));
+
     const canopyMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#1ea866', roughness: 0.72 })
+      new THREE.MeshStandardMaterial({
+        color: '#22b568',
+        roughness: 0.62,
+        side: THREE.DoubleSide,
+      })
     );
 
-    const upperFrondGeo = this._track(new THREE.ConeGeometry(2.1, 1.1, 7));
-    upperFrondGeo.translate(0, 8.35, 0);
-    const upperFrondMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#2bd97c', roughness: 0.68 })
+    const cocoGeo = this._track(new THREE.SphereGeometry(0.24, 8, 6));
+    cocoGeo.translate(0.82, 8.05, 0.18);
+    const cocoMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.82 })
     );
 
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
     const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, count);
-    const upperFronds = new THREE.InstancedMesh(upperFrondGeo, upperFrondMat, count);
+    const cocos = new THREE.InstancedMesh(cocoGeo, cocoMat, count);
     trunks.castShadow = true;
     canopies.castShadow = true;
 
     const dummy = new THREE.Object3D();
     positions.forEach((p, i) => {
-      const scale = 0.85 + ((i * 19) % 35) / 100;
-      const leanX = (((i * 7) % 11) - 5) * 0.02;
-      const leanZ = (((i * 13) % 11) - 5) * 0.02;
+      const scale = 0.85 + ((i * 19) % 38) / 100;
       dummy.position.set(p.x, 0, p.z);
-      dummy.rotation.set(leanX, (i * 1.1) % (Math.PI * 2), leanZ);
+      dummy.rotation.set(0, (i * 1.37) % (Math.PI * 2), 0);
       dummy.scale.set(scale, scale, scale);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
       canopies.setMatrixAt(i, dummy.matrix);
-      upperFronds.setMatrixAt(i, dummy.matrix);
+      cocos.setMatrixAt(i, dummy.matrix);
     });
 
     trunks.instanceMatrix.needsUpdate = true;
     canopies.instanceMatrix.needsUpdate = true;
-    upperFronds.instanceMatrix.needsUpdate = true;
-    this.group.add(trunks, canopies, upperFronds);
+    cocos.instanceMatrix.needsUpdate = true;
+    this.group.add(trunks, canopies, cocos);
   }
 
   _buildInstancedStreetLamps() {

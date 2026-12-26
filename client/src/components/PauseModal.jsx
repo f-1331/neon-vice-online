@@ -1,15 +1,20 @@
-import React, { useState } from 'react';
-import { Crown, Globe, Lock, LogOut, Play, Save, UserX } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Crown, Download, Globe, Lock, LogOut, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
+import { exportSaveJson, importSaveJson, resetSaveData } from '../net/SaveManager';
 
 export default function PauseModal({
   roomMeta,
   players,
   selfId,
+  graphics = 'high',
+  onChangeGraphics,
   onResume,
   onLeaveRoom,
   onKickPlayer,
   onUpdateSettings,
 }) {
+  const fileRef = useRef(null);
+  const [saveNotice, setSaveNotice] = useState('');
   const isHost = roomMeta?.hostId === selfId;
   const [roomName, setRoomName] = useState(roomMeta?.name || '');
   const [isPrivate, setIsPrivate] = useState(Boolean(roomMeta?.isPrivate));
@@ -110,6 +115,79 @@ export default function PauseModal({
                 <span className="text-white/70">Chat / Scoreboard</span>
                 <span className="font-mono text-cyan-300">T / Tab</span>
               </div>
+            </div>
+
+            {/* Graphics Quality & Save Manager */}
+            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-white/80 font-semibold">
+                  <Sparkles className="w-3.5 h-3.5 text-[#ffb347]" />
+                  Graphics Quality
+                </span>
+                <div className="flex gap-1.5">
+                  {['high', 'balanced'].map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => onChangeGraphics?.(q)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] uppercase font-bold border transition ${
+                        graphics === q
+                          ? 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#00f0ff]'
+                          : 'bg-black/40 border-white/10 text-white/55'
+                      }`}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportSaveJson();
+                    setSaveNotice('Exported neon-vice-save.json');
+                  }}
+                  className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold"
+                >
+                  <Download className="w-3 h-3" /> Export Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold"
+                >
+                  <Upload className="w-3 h-3" /> Import Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetSaveData();
+                    setSaveNotice('Save reset (re-enter to start Ch.1)');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-semibold"
+                >
+                  Reset
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    f.text()
+                      .then((txt) => {
+                        importSaveJson(txt);
+                        setSaveNotice('Save imported! Re-enter game to apply.');
+                      })
+                      .catch(() => setSaveNotice('Invalid JSON save file.'));
+                  }}
+                />
+              </div>
+              {saveNotice && <div className="text-[11px] text-[#00f0ff]">{saveNotice}</div>}
             </div>
 
             {isHost && (

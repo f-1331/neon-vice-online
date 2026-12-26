@@ -1,18 +1,44 @@
-// Zero-dependency procedural Web Audio 80s synth SFX + Vice FM Synthwave Radio
+// Zero-dependency Web Audio 80s Synth SFX + 3-Station Vice City Radio Sequencer
 
-const BASS_NOTES = [55.0, 55.0, 65.41, 65.41, 73.42, 73.42, 65.41, 61.74]; // A1-C2-D2-C2-B1
-const ARP_NOTES = [
-  220.0, 261.63, 329.63, 440.0,
-  261.63, 329.63, 392.0, 523.25,
-  293.66, 349.23, 440.0, 587.33,
-  246.94, 329.63, 392.0, 493.88,
+export const RADIO_STATIONS = [
+  { id: 'off', name: 'Radio Off', genre: 'Ambient City', color: '#94a3b8' },
+  {
+    id: 'vice-fm',
+    name: 'VICE FM 98.6',
+    genre: '1986 Neon Outrun',
+    color: '#ff2a85',
+    stepMs: 129,
+    bass: [55.0, 55.0, 65.41, 65.41, 73.42, 73.42, 65.41, 61.74],
+    arp: [220, 261.63, 329.63, 440, 261.63, 329.63, 392, 523.25, 293.66, 349.23, 440, 587.33, 246.94, 329.63, 392, 493.88],
+    wave: 'triangle',
+  },
+  {
+    id: 'flashwave',
+    name: 'FLASHWAVE 86',
+    genre: 'Upbeat Synth-Pop',
+    color: '#00f0ff',
+    stepMs: 120,
+    bass: [65.41, 65.41, 73.42, 73.42, 82.41, 82.41, 98.0, 73.42],
+    arp: [261.63, 329.63, 392, 523.25, 293.66, 369.99, 440, 587.33, 329.63, 392, 493.88, 659.25, 392, 493.88, 587.33, 440],
+    wave: 'square',
+  },
+  {
+    id: 'ocean-funk',
+    name: 'OCEAN FUNK 105',
+    genre: 'Miami Beach Groove',
+    color: '#ffb347',
+    stepMs: 138,
+    bass: [49.0, 55.0, 61.74, 65.41, 73.42, 65.41, 55.0, 49.0],
+    arp: [196, 246.94, 293.66, 392, 220, 261.63, 329.63, 440, 246.94, 293.66, 369.99, 493.88, 220, 293.66, 329.63, 392],
+    wave: 'sawtooth',
+  },
 ];
 
 export class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.radioOn = false;
+    this.stationIndex = 0; // 0 = Off
     this.radioTimer = null;
     this.radioStep = 0;
     this.engineOsc = null;
@@ -23,9 +49,7 @@ export class SoundFX {
     if (this.muted) return null;
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-      }
+      if (AudioCtx) this.ctx = new AudioCtx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -38,76 +62,75 @@ export class SoundFX {
     if (muted) {
       this.stopEngine();
       this._stopRadioLoop();
-    } else if (this.radioOn) {
+    } else if (this.stationIndex > 0) {
       this._startRadioLoop();
     }
   }
 
-  setRadio(enabled) {
-    this.radioOn = Boolean(enabled);
-    if (this.radioOn && !this.muted) {
+  setStationIndex(idx) {
+    this.stationIndex = ((idx % RADIO_STATIONS.length) + RADIO_STATIONS.length) % RADIO_STATIONS.length;
+    this._stopRadioLoop();
+    if (this.stationIndex > 0 && !this.muted) {
       this._startRadioLoop();
-    } else {
-      this._stopRadioLoop();
     }
+    return RADIO_STATIONS[this.stationIndex];
   }
 
   _startRadioLoop() {
     if (this.radioTimer) return;
-    // 116 BPM 16th-note 1980s Outrun Synthwave sequencer (~129ms per step)
+    const station = RADIO_STATIONS[this.stationIndex];
+    if (!station || station.id === 'off') return;
+
     this.radioTimer = setInterval(() => {
-      if (this.muted || !this.radioOn) return;
+      if (this.muted || this.stationIndex === 0) return;
       const ctx = this._ensureContext();
       if (!ctx || ctx.state !== 'running') return;
 
       const now = ctx.currentTime;
       const step = this.radioStep++;
 
-      // Pulsing 80s analog sawtooth bass on every 8th note
       if (step % 2 === 0) {
-        const barIdx = Math.floor(step / 8) % BASS_NOTES.length;
-        const bassFreq = BASS_NOTES[barIdx];
+        const barIdx = Math.floor(step / 8) % station.bass.length;
+        const bassFreq = station.bass[barIdx];
         const osc = ctx.createOscillator();
         const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(bassFreq, now);
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(340, now);
+        filter.frequency.setValueAtTime(360, now);
         filter.frequency.exponentialRampToValueAtTime(140, now + 0.22);
-        gain.gain.setValueAtTime(0.052, now);
+        gain.gain.setValueAtTime(0.048, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
         osc.connect(filter).connect(gain).connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.24);
       }
 
-      // Shimmering retro synth arpeggio
-      const arpFreq = ARP_NOTES[step % ARP_NOTES.length];
+      const arpFreq = station.arp[step % station.arp.length];
       const arp = ctx.createOscillator();
       const aGain = ctx.createGain();
-      arp.type = 'triangle';
+      arp.type = station.wave;
       arp.frequency.setValueAtTime(arpFreq, now);
-      aGain.gain.setValueAtTime(0.026, now);
-      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      aGain.gain.setValueAtTime(station.wave === 'triangle' ? 0.024 : 0.014, now);
+      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
       arp.connect(aGain).connect(ctx.destination);
       arp.start(now);
-      arp.stop(now + 0.15);
+      arp.stop(now + 0.14);
 
-      // Subtle 4-on-the-floor retro kick on beats 0, 4, 8, 12
       if (step % 4 === 0) {
         const kick = ctx.createOscillator();
         const kGain = ctx.createGain();
         kick.type = 'sine';
         kick.frequency.setValueAtTime(115, now);
-        kick.frequency.exponentialRampToValueAtTime(36, now + 0.12);
-        kGain.gain.setValueAtTime(0.085, now);
-        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        kick.frequency.exponentialRampToValueAtTime(36, now + 0.11);
+        kGain.gain.setValueAtTime(0.08, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         kick.connect(kGain).connect(ctx.destination);
         kick.start(now);
-        kick.stop(now + 0.14);
+        kick.stop(now + 0.13);
       }
-    }, 129);
+    }, station.stepMs);
   }
 
   _stopRadioLoop() {
@@ -121,12 +144,11 @@ export class SoundFX {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Classic dual-tone 1980s sports car horn (F4 + A4)
     for (const freq of [349.23, 440.0]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sawtooth';
       const filter = ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
       filter.type = 'lowpass';
       filter.frequency.value = 1100;
       osc.frequency.setValueAtTime(freq, now);
@@ -168,15 +190,12 @@ export class SoundFX {
 
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
-
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(isSmg ? 1650 : 1200, now);
-
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(isSmg ? 0.2 : 0.28, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
     noise.connect(filter).connect(nGain).connect(ctx.destination);
     noise.start(now);
 
@@ -244,7 +263,6 @@ export class SoundFX {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Iconic 80s neon synth chord fanfare (C5 - E5 - G5 - C6)
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -269,7 +287,7 @@ export class SoundFX {
     osc.frequency.setValueAtTime(620, now);
     osc.frequency.linearRampToValueAtTime(980, now + 0.35);
     osc.frequency.linearRampToValueAtTime(620, now + 0.7);
-    gain.gain.setValueAtTime(0.038, now);
+    gain.gain.setValueAtTime(0.036, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
@@ -291,7 +309,7 @@ export class SoundFX {
       osc.type = 'sawtooth';
       filter.type = 'lowpass';
       filter.frequency.value = 320;
-      gain.gain.value = 0.05;
+      gain.gain.value = 0.048;
       osc.connect(filter).connect(gain).connect(ctx.destination);
       osc.start();
       this.engineOsc = osc;
@@ -301,7 +319,7 @@ export class SoundFX {
     const now = ctx.currentTime;
     const targetFreq = 48 + Math.min(36, speedAbs) * 3.6 + (drifting ? 18 : 0);
     this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.06);
-    this.engineGain.gain.setTargetAtTime(0.042 + Math.min(0.036, speedAbs * 0.0011), now, 0.08);
+    this.engineGain.gain.setTargetAtTime(0.04 + Math.min(0.035, speedAbs * 0.0011), now, 0.08);
   }
 
   stopEngine() {

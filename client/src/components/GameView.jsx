@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../game/GameEngine';
+import { RADIO_STATIONS } from '../game/SoundFX';
+import { loadSaveData } from '../net/SaveManager';
 import { getSocket } from '../net/socketClient';
 import HUD from './HUD';
 import ScoreboardModal from './ScoreboardModal';
@@ -27,7 +29,8 @@ export default function GameView({ session, onExitToMenu }) {
   const [hitmarker, setHitmarker] = useState(null);
   const [wastedState, setWastedState] = useState({ seconds: 0, busted: false });
   const [muted, setMuted] = useState(false);
-  const [radioOn, setRadioOn] = useState(false);
+  const [radioIdx, setRadioIdx] = useState(0);
+  const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'high');
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
   const chatOpenRef = useRef(false);
@@ -46,8 +49,15 @@ export default function GameView({ session, onExitToMenu }) {
   }, [muted]);
 
   useEffect(() => {
-    engineRef.current?.setRadio(radioOn);
-  }, [radioOn]);
+    const station = engineRef.current?.setRadioStation(radioIdx);
+    if (station && radioIdx > 0) {
+      setToastText(`📻 ${station.name} — ${station.genre}`);
+    }
+  }, [radioIdx]);
+
+  useEffect(() => {
+    engineRef.current?.setGraphicsQuality(graphics);
+  }, [graphics]);
 
   const emitRoomAck = (event, payload = {}) =>
     new Promise((resolve) => {
@@ -244,7 +254,7 @@ export default function GameView({ session, onExitToMenu }) {
       }
 
       if (e.code === 'KeyJ' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
-        setRadioOn((prev) => !prev);
+        setRadioIdx((prev) => (prev + 1) % RADIO_STATIONS.length);
         return;
       }
 
@@ -306,6 +316,14 @@ export default function GameView({ session, onExitToMenu }) {
     onExitToMenu('');
   };
 
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
   const selfPlayer = players.find((p) => p.id === session.selfId);
 
   return (
@@ -346,8 +364,9 @@ export default function GameView({ session, onExitToMenu }) {
         wastedState={wastedState}
         muted={muted}
         onToggleMute={() => setMuted((prev) => !prev)}
-        radioOn={radioOn}
-        onToggleRadio={() => setRadioOn((prev) => !prev)}
+        radioStation={RADIO_STATIONS[radioIdx]}
+        onCycleRadio={() => setRadioIdx((prev) => (prev + 1) % RADIO_STATIONS.length)}
+        onToggleFullscreen={handleToggleFullscreen}
       />
 
       {shopOpen && !paused && (
@@ -375,6 +394,8 @@ export default function GameView({ session, onExitToMenu }) {
           roomMeta={roomMeta}
           players={players}
           selfId={session.selfId}
+          graphics={graphics}
+          onChangeGraphics={setGraphics}
           onResume={handleResume}
           onLeaveRoom={handleLeaveRoom}
           onKickPlayer={(targetId) => emitRoomAck('room:kick', { targetId })}

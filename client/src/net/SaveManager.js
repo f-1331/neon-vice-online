@@ -1,0 +1,76 @@
+// Save Manager — persists player progress (Cash, Story Chapter, Kills, Deaths, Outfit, Graphics)
+// to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
+
+const SAVE_KEY = 'neon_vice_online_save_v2';
+
+export const DEFAULT_SAVE = {
+  version: 2,
+  cash: 500,
+  storyIndex: 0,
+  kills: 0,
+  deaths: 0,
+  graphics: 'high', // 'high' | 'balanced'
+  updatedAt: 0,
+};
+
+export function loadSaveData() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return { ...DEFAULT_SAVE };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_SAVE,
+      cash: Math.max(0, Math.min(999999, Number(parsed.cash) || 500)),
+      storyIndex: Math.max(0, Math.min(5, Number(parsed.storyIndex) || 0)),
+      kills: Math.max(0, Number(parsed.kills) || 0),
+      deaths: Math.max(0, Number(parsed.deaths) || 0),
+      graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
+      updatedAt: Number(parsed.updatedAt) || Date.now(),
+    };
+  } catch {
+    return { ...DEFAULT_SAVE };
+  }
+}
+
+export function writeSaveData(patch) {
+  const current = loadSaveData();
+  const next = { ...current, ...patch, updatedAt: Date.now() };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore quota errors
+  }
+  return next;
+}
+
+export function resetSaveData() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_SAVE };
+}
+
+export function exportSaveJson() {
+  const data = loadSaveData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'neon-vice-save.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function importSaveJson(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== 'object') throw new Error('Invalid save file.');
+  return writeSaveData({
+    cash: Number(parsed.cash) || 500,
+    storyIndex: Number(parsed.storyIndex) || 0,
+    kills: Number(parsed.kills) || 0,
+    deaths: Number(parsed.deaths) || 0,
+    graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
+  });
+}

@@ -4,8 +4,11 @@ import { CollisionSystem } from './CollisionSystem';
 import { CharacterRig } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
 import { PoliceUnitRig } from './PoliceMesh';
+import { TrafficSystem } from './TrafficSystem';
 import { CombatEffects } from './CombatEffects';
 import { SoundFX } from './SoundFX';
+import { createSunsetEnvMap } from './ProceduralTextures';
+import { loadSaveData, writeSaveData } from '../net/SaveManager';
 import { PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS } from '../config/worldData';
 import { STORY_CHAPTERS } from '../config/storyMissions';
 
@@ -55,7 +58,15 @@ export class GameEngine {
     this.inputEnabled = true;
     this.pointerLocked = false;
     this.mouseDown = false;
+    this.rightDragging = false;
+    this.lastDragX = 0;
+    this.lastDragY = 0;
     this.keys = new Set();
+    this.lastVehicleHintAt = 0;
+    this.fpsAccum = 0;
+    this.fpsFrames = 0;
+    this.currentFps = 60;
+    this.gamepadPrevBtn = {};
 
     this.camYaw = 0;
     this.camPitch = 0.24;
@@ -122,20 +133,29 @@ export class GameEngine {
       900
     );
 
+    const saved = loadSaveData();
+    this.graphicsQuality = saved.graphics || 'high';
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1
+    );
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
     container.appendChild(this.renderer.domElement);
+
+    // Real Sunset Reflections on clearcoat cars, chrome rims, glass & aviator sunglasses!
+    this.envRT = createSunsetEnvMap(this.renderer);
+    this.scene.environment = this.envRT.texture;
 
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
+    this.traffic = new TrafficSystem(this.scene);
     this.effects = new CombatEffects(this.scene);
     this.sfx = new SoundFX();
 
@@ -166,7 +186,8 @@ export class GameEngine {
     }
 
     this._bindEvents();
-    this._startStoryChapter(0);
+    const startChapter = Math.min(STORY_CHAPTERS.length - 1, saved.storyIndex || 0);
+    this._startStoryChapter(startChapter);
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
@@ -206,20 +227,36 @@ export class GameEngine {
     this._onBlur = () => {
       this.keys.clear();
       this.mouseDown = false;
+      this.rightDragging = false;
+    };
+
+    this._onContextMenu = (e) => {
+      if (e.target === this.renderer.domElement) e.preventDefault();
     };
 
     this._onMouseDown = (e) => {
-      if (e.button !== 0 || !this.inputEnabled || !this.pointerLocked) return;
-      this.mouseDown = true;
-      this._tryFire();
+      if (!this.inputEnabled) return;
+      if (e.button === 2 && e.target === this.renderer.domElement) {
+        this.rightDragging = true;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+        return;
+      }
+      if (e.button !== 0) return;
+      // Allow shooting both when Pointer Locked AND directly on canvas click!
+      if (this.pointerLocked || e.target === this.renderer.domElement) {
+        this.mouseDown = true;
+        this._tryFire();
+      }
     };
 
     this._onMouseUp = (e) => {
       if (e.button === 0) this.mouseDown = false;
+      if (e.button === 2) this.rightDragging = false;
     };
 
     this._onWheel = (e) => {
-      if (!this.inputEnabled || !this.pointerLocked || this.localState.vehicleId) return;
+      if (!this.inputEnabled || this.localState.vehicleId) return;
       const order = ['fists', 'pistol', 'smg'];
       const idx = order.indexOf(this.localState.weapon);
       const nextIdx = (idx + (e.deltaY > 0 ? 1 : -1) + order.length) % order.length;
@@ -227,14 +264,23 @@ export class GameEngine {
     };
 
     this._onMouseMove = (e) => {
-      if (!this.pointerLocked || !this.inputEnabled) return;
-      const sensitivity = 0.0022;
-      this.camYaw -= e.movementX * sensitivity;
-      this.camPitch = THREE.MathUtils.clamp(
-        this.camPitch + e.movementY * sensitivity,
-        -0.22,
-        1.02
-      );
+      if (!this.inputEnabled) return;
+      const sensitivity = 0.0024;
+      if (this.pointerLocked) {
+        this.camYaw -= e.movementX * sensitivity;
+        this.camPitch = THREE.MathUtils.clamp(
+          this.camPitch + e.movementY * sensitivity,
+          -0.22,
+          1.02
+        );
+      } else if (this.rightDragging) {
+        const dx = e.clientX - this.lastDragX;
+        const dy = e.clientY - this.lastDragY;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+        this.camYaw -= dx * 0.0055;
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0045, -0.22, 1.02);
+      }
     };
 
     this._onPointerLockChange = () => {
@@ -251,6 +297,7 @@ export class GameEngine {
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
+    window.addEventListener('contextmenu', this._onContextMenu);
     window.addEventListener('mousedown', this._onMouseDown);
     window.addEventListener('mouseup', this._onMouseUp);
     window.addEventListener('wheel', this._onWheel, { passive: true });
@@ -259,9 +306,18 @@ export class GameEngine {
   }
 
   requestPointerLock() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.renderer?.domElement?.isConnected) return;
     if (document.pointerLockElement !== this.renderer.domElement) {
-      this.renderer.domElement.requestPointerLock?.();
+      try {
+        const res = this.renderer.domElement.requestPointerLock?.();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {
+            // Gracefully fall back to Right-Click Drag look + direct Left-Click shooting
+          });
+        }
+      } catch {
+        // ignore pointer lock restrictions in embedded frames
+      }
     }
   }
 
@@ -283,8 +339,17 @@ export class GameEngine {
     this.sfx.setMuted(muted);
   }
 
-  setRadio(enabled) {
-    this.sfx.setRadio(enabled);
+  setRadioStation(index) {
+    return this.sfx.setStationIndex(index);
+  }
+
+  setGraphicsQuality(quality) {
+    this.graphicsQuality = quality === 'balanced' ? 'balanced' : 'high';
+    this.renderer.setPixelRatio(
+      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1
+    );
+    this.renderer.shadowMap.enabled = this.graphicsQuality === 'high';
+    writeSaveData({ graphics: this.graphicsQuality });
   }
 
   refillNitro() {
@@ -422,7 +487,14 @@ export class GameEngine {
     const dist = Math.hypot(this.localState.x - wp.x, this.localState.z - wp.z);
     const triggerR = this.localState.vehicleId ? 6.2 : 3.8;
     if (dist <= triggerR) {
-      if (chapter.requireVehicle && !this.localState.vehicleId) return;
+      if (chapter.requireVehicle && !this.localState.vehicleId) {
+        const now = performance.now();
+        if (now - this.lastVehicleHintAt > 3500) {
+          this.lastVehicleHintAt = now;
+          this.onToast?.('Grab the nearby sports car (press F) to hit this checkpoint!');
+        }
+        return;
+      }
 
       this.storyWaypointIdx += 1;
       if (this.storyWaypointIdx >= chapter.waypoints.length) {
@@ -884,7 +956,7 @@ export class GameEngine {
       this.reloadingUntil = 0;
     }
 
-    if (this.mouseDown && this.pointerLocked && this.inputEnabled) {
+    if (this.mouseDown && this.inputEnabled) {
       const stats = WEAPON_STATS[this.localState.weapon];
       if (stats?.auto) this._tryFire();
     }
@@ -1300,6 +1372,7 @@ export class GameEngine {
         yaw: this.localState.yaw,
         camYaw: this.camYaw,
       },
+      fps: this.currentFps,
       others,
       vehicles,
       police,
@@ -1329,6 +1402,48 @@ export class GameEngine {
     });
   }
 
+  _pollGamepad(dt) {
+    if (!this.inputEnabled || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    const pad = navigator.getGamepads()[0];
+    if (!pad) return;
+
+    const dead = (v) => (Math.abs(v) > 0.18 ? v : 0);
+    const lx = dead(pad.axes[0] || 0);
+    const ly = dead(pad.axes[1] || 0);
+    const rx = dead(pad.axes[2] || 0);
+    const ry = dead(pad.axes[3] || 0);
+
+    if (rx !== 0) this.camYaw -= rx * 2.6 * dt;
+    if (ry !== 0) this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 1.8 * dt, -0.22, 1.02);
+
+    // Map stick directions cleanly onto virtual keys
+    const setVirtual = (code, active) => {
+      if (active) this.keys.add(code);
+      else this.keys.delete(code);
+    };
+    if (Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1) {
+      setVirtual('ArrowUp', ly < -0.25);
+      setVirtual('ArrowDown', ly > 0.25);
+      setVirtual('ArrowLeft', lx < -0.25);
+      setVirtual('ArrowRight', lx > 0.25);
+    }
+
+    const pressed = (idx) => Boolean(pad.buttons[idx]?.pressed);
+    const justPressed = (idx) => {
+      const p = pressed(idx);
+      const prev = Boolean(this.gamepadPrevBtn[idx]);
+      this.gamepadPrevBtn[idx] = p;
+      return p && !prev;
+    };
+
+    if (justPressed(3)) this._toggleVehicle(); // Y / Triangle -> Enter/Exit Car
+    if (pressed(7)) this._tryFire();           // RT / R2 -> Shoot
+    if (justPressed(0) && this.localState.onGround && !this.localState.vehicleId) {
+      this.localState.vy = JUMP_VELOCITY;
+      this.localState.onGround = false;
+    }
+  }
+
   _loop = () => {
     if (this.destroyed) return;
     this.rafId = requestAnimationFrame(this._loop);
@@ -1337,6 +1452,17 @@ export class GameEngine {
     this.elapsedSec += dt;
     const now = performance.now();
 
+    // Smoothed FPS counter
+    this.fpsAccum += dt;
+    this.fpsFrames += 1;
+    if (this.fpsAccum >= 0.5) {
+      this.currentFps = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
+    this._pollGamepad(dt);
+
     if (this.localState.vehicleId) {
       this._updateLocalDriving(dt);
     } else {
@@ -1344,6 +1470,7 @@ export class GameEngine {
     }
 
     this._updateRemoteEntities(dt, now);
+    this.traffic.update(dt, this.localState.x, this.localState.z);
     this._updateStory(dt);
     this._checkPayNSpray(now);
     this._updateCamera(dt);
@@ -1364,6 +1491,7 @@ export class GameEngine {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+    window.removeEventListener('contextmenu', this._onContextMenu);
     window.removeEventListener('mousedown', this._onMouseDown);
     window.removeEventListener('mouseup', this._onMouseUp);
     window.removeEventListener('wheel', this._onWheel);
@@ -1371,6 +1499,8 @@ export class GameEngine {
     document.removeEventListener('pointerlockchange', this._onPointerLockChange);
 
     this._clearMissionGuards();
+    this.traffic.dispose();
+    this.envRT?.dispose();
     this.sfx.dispose();
     this.effects.dispose();
     this.localRig.dispose();

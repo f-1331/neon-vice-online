@@ -7,6 +7,7 @@ import {
   Flame,
   Heart,
   Lock,
+  Maximize2,
   MessageSquare,
   Radio,
   Send,
@@ -50,8 +51,9 @@ export default function HUD({
   wastedState,
   muted,
   onToggleMute,
-  radioOn,
-  onToggleRadio,
+  radioStation,
+  onCycleRadio,
+  onToggleFullscreen,
 }) {
   const [draft, setDraft] = useState('');
   const inputRef = useRef(null);
@@ -217,12 +219,23 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-CENTER: Toast Notification Pill */}
-      {toastText && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#090616]/90 border border-[#00f0ff]/70 text-xs font-display font-bold tracking-wide text-[#00f0ff] shadow-neon-cyan backdrop-blur-md">
-          {toastText}
-        </div>
-      )}
+      {/* TOP-CENTER: Toast Notification & Radio Station Banner (never overlaps dialogue!) */}
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+        {toastText && (
+          <div className="px-4 py-1.5 rounded-full bg-[#090616]/90 border border-[#00f0ff]/70 text-xs font-display font-bold tracking-wide text-[#00f0ff] shadow-neon-cyan backdrop-blur-md">
+            {toastText}
+          </div>
+        )}
+        {!pointerLocked && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
+          <button
+            type="button"
+            onClick={onRequestPointerLock}
+            className="pointer-events-auto px-4 py-1.5 rounded-full bg-[#090616]/85 hover:bg-[#ff2a85]/25 border border-[#00f0ff]/80 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff] shadow-neon-cyan backdrop-blur-md transition"
+          >
+            Click to Lock Mouse (or Right-Drag to Look)
+          </button>
+        )}
+      </div>
 
       {/* TOP-RIGHT: Room Status + Cash + Wanted Stars + Armor + Health + Weapons */}
       <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
@@ -242,6 +255,10 @@ export default function HUD({
             <Wifi className="w-3 h-3" />
             {ping}ms
           </span>
+          <span className="text-white/25">|</span>
+          <span className="font-mono text-[11px] text-amber-300">
+            {radarData?.fps ?? 60} FPS
+          </span>
           <button
             type="button"
             onClick={onOpenShop}
@@ -252,13 +269,13 @@ export default function HUD({
           </button>
           <button
             type="button"
-            onClick={onToggleRadio}
+            onClick={onCycleRadio}
             className={`pointer-events-auto p-1 rounded-md hover:bg-white/10 transition ${
-              radioOn && !muted ? 'text-[#ff70b8]' : 'text-white/55 hover:text-[#ff70b8]'
+              radioStation?.id !== 'off' && !muted ? 'text-[#ff70b8]' : 'text-white/55 hover:text-[#ff70b8]'
             }`}
-            title="Vice FM Synthwave Radio (J)"
+            title={`Radio: ${radioStation?.name || 'Off'} (Press J to switch)`}
           >
-            <Radio className={`w-3.5 h-3.5 ${radioOn && !muted ? 'animate-pulse' : ''}`} />
+            <Radio className={`w-3.5 h-3.5 ${radioStation?.id !== 'off' && !muted ? 'animate-pulse' : ''}`} />
           </button>
           <button
             type="button"
@@ -267,6 +284,14 @@ export default function HUD({
             title="Mute SFX (M)"
           >
             {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
+            title="Toggle Fullscreen"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -491,8 +516,8 @@ export default function HUD({
         </div>
       )}
 
-      {/* CENTER CROSSHAIR + HITMARKER */}
-      {pointerLocked && !paused && !chatOpen && !shopOpen && !driving && wastedState.seconds === 0 && (
+      {/* CENTER CROSSHAIR + HITMARKER (visible on foot even without pointer lock!) */}
+      {!paused && !chatOpen && !shopOpen && !driving && wastedState.seconds === 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="relative flex items-center justify-center">
             <div className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]" />
@@ -512,19 +537,6 @@ export default function HUD({
               />
             )}
           </div>
-        </div>
-      )}
-
-      {/* CLICK TO LOCK MOUSE */}
-      {!pointerLocked && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
-        <div className="pointer-events-auto absolute inset-x-0 bottom-20 flex justify-center">
-          <button
-            type="button"
-            onClick={onRequestPointerLock}
-            className="px-5 py-2.5 rounded-full bg-[#090616]/88 hover:bg-[#ff2a85]/25 border border-[#00f0ff] text-xs font-display font-bold uppercase tracking-widest text-[#00f0ff] shadow-neon-cyan backdrop-blur-md transition"
-          >
-            Click to Lock Mouse & Play
-          </button>
         </div>
       )}
 
