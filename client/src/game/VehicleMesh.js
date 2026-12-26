@@ -431,19 +431,19 @@ export class VehicleRig {
       aR.position.set(0.76, 1.09, 0.56);
       aR.rotation.set(-0.98, 0, 0.16);
 
-      const buttressGeo = track(new THREE.BoxGeometry(0.16, 0.36, 0.96));
+      const buttressGeo = track(new THREE.BoxGeometry(0.16, 0.24, 0.96));
       const butL = new THREE.Mesh(buttressGeo, paintMat);
-      butL.position.set(-0.76, 1.11, -1.0);
-      butL.rotation.x = 0.36;
+      butL.position.set(-0.74, 1.08, -0.98);
+      butL.rotation.x = -0.34;
       const butR = new THREE.Mesh(buttressGeo, paintMat);
-      butR.position.set(0.76, 1.11, -1.0);
-      butR.rotation.x = 0.36;
+      butR.position.set(0.74, 1.08, -0.98);
+      butR.rotation.x = -0.34;
 
       // Louvered dark mid-engine deck cover
       for (let i = 0; i < 5; i++) {
         const louver = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.032, 0.14)), darkTrimMat);
         louver.position.set(0, 1.19 - i * 0.058, -0.78 - i * 0.22);
-        louver.rotation.x = 0.28;
+        louver.rotation.x = -0.26;
         this.chassisGroup.add(louver);
       }
 
@@ -521,13 +521,13 @@ export class VehicleRig {
       aR.position.set(0.78, 1.14, 0.61);
       aR.rotation.set(-0.84, 0, 0.14);
 
-      const cPillarGeo = track(new THREE.BoxGeometry(0.14, 0.42, 0.98));
+      const cPillarGeo = track(new THREE.BoxGeometry(0.14, 0.28, 0.98));
       const cL = new THREE.Mesh(cPillarGeo, paintMat);
-      cL.position.set(-0.76, 1.14, -1.06);
-      cL.rotation.x = 0.42;
+      cL.position.set(-0.75, 1.12, -1.04);
+      cL.rotation.x = -0.38;
       const cR = new THREE.Mesh(cPillarGeo, paintMat);
-      cR.position.set(0.76, 1.14, -1.06);
-      cR.rotation.x = 0.42;
+      cR.position.set(0.75, 1.12, -1.04);
+      cR.rotation.x = -0.38;
 
       // Aggressive 80s Racing Hood Scoop + dark air intake mouth
       const scoopBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.11, 0.78)), paintMat);
@@ -555,7 +555,7 @@ export class VehicleRig {
       for (let i = 0; i < 6; i++) {
         const slat = new THREE.Mesh(track(new THREE.BoxGeometry(1.36, 0.032, 0.15)), darkTrimMat);
         slat.position.set(0, 1.29 - i * 0.062, -0.74 - i * 0.18);
-        slat.rotation.x = 0.34;
+        slat.rotation.x = -0.32;
         this.chassisGroup.add(slat);
       }
 
