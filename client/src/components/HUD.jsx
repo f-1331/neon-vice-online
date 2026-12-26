@@ -222,8 +222,8 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-CENTER: Toast Notification & Radio Station Banner (never overlaps dialogue!) */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+      {/* TOP-CENTER: Toast Notification & Compact Mouse Lock Hint (zero overlap on any screen!) */}
+      <div className="absolute top-16 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
         {toastText && (
           <div className="px-4 py-1.5 rounded-full bg-[#090616]/90 border border-[#00f0ff]/70 text-xs font-display font-bold tracking-wide text-[#00f0ff] shadow-neon-cyan backdrop-blur-md">
             {toastText}
@@ -233,9 +233,9 @@ export default function HUD({
           <button
             type="button"
             onClick={onRequestPointerLock}
-            className="pointer-events-auto px-4 py-1.5 rounded-full bg-[#090616]/85 hover:bg-[#ff2a85]/25 border border-[#00f0ff]/80 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff] shadow-neon-cyan backdrop-blur-md transition"
+            className="pointer-events-auto px-3.5 py-1 rounded-full bg-[#090616]/80 hover:bg-[#ff2a85]/25 border border-[#00f0ff]/70 text-[10px] font-display font-bold uppercase tracking-wider text-[#00f0ff] shadow-neon-cyan backdrop-blur-md transition"
           >
-            Click to Lock Mouse (or Right-Drag to Look)
+            Lock Mouse &bull; Right-Drag Look
           </button>
         )}
       </div>

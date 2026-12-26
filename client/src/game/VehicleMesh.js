@@ -5,6 +5,26 @@ import { assetLoader } from './AssetLoader';
 // glossy clearcoat automotive paint reflecting the sunset sky, 5-spoke alloy wheels,
 // chrome mirrors, interior cockpit, neon underglow & twin Nitro exhaust flames (+Z is forward).
 
+let sharedUnderglowTex = null;
+function getSoftUnderglowTexture() {
+  if (sharedUnderglowTex) return sharedUnderglowTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 128, 12, 64, 128, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.scale(1, 2);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.restore();
+  sharedUnderglowTex = new THREE.CanvasTexture(c);
+  return sharedUnderglowTex;
+}
+
 function createSculptedChassisGeo(model) {
   // Side profile in 2D: X = car length (-2.2 rear .. +2.2 front), Y = height (0.3 .. 1.38)
   const s = new THREE.Shape();
@@ -131,8 +151,10 @@ export class VehicleRig {
     this.underglowMat = track(
       new THREE.MeshBasicMaterial({
         color: neon,
+        map: getSoftUnderglowTexture(),
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
