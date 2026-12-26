@@ -292,17 +292,17 @@ export class VehicleRig {
     const shiftKnob = new THREE.Mesh(track(new THREE.SphereGeometry(0.028, 8, 8)), chromeMat);
     shiftKnob.position.set(0, 1.07, 0.18);
 
-    // Sculpted bucket leather seats with headrests
+    // Sculpted bucket leather seats with headrests (tucked cleanly inside low coupe rooflines!)
     const buildSeat = (sx) => {
       const sg = new THREE.Group();
-      sg.position.set(sx, 0.84, -0.22);
-      const cushion = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.12, 0.48)), leatherMat);
+      sg.position.set(sx, model === 'cheetah' ? 0.78 : 0.64, -0.22);
+      const cushion = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.12, 0.46)), leatherMat);
       cushion.position.set(0, 0.03, 0.08);
-      const backrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.44, 0.12)), leatherMat);
-      backrest.position.set(0, 0.24, -0.14);
-      backrest.rotation.x = -0.2;
-      const headrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.26, 0.14, 0.1)), leatherMat);
-      headrest.position.set(0, 0.51, -0.2);
+      const backrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.36, 0.11)), leatherMat);
+      backrest.position.set(0, 0.22, -0.14);
+      backrest.rotation.x = -0.22;
+      const headrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.11, 0.09)), leatherMat);
+      headrest.position.set(0, 0.41, -0.18);
       headrest.rotation.x = -0.16;
       sg.add(cushion, backrest, headrest);
       return sg;

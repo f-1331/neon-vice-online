@@ -1452,13 +1452,17 @@ export class ViceCityWorld {
         emissiveMap: bannerTex,
         emissive: new THREE.Color('#ffffff'),
         emissiveIntensity: 1.35,
-        side: THREE.DoubleSide,
       })
     );
-    const banner = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 2.4)), bannerMat);
-    banner.position.set(0, 10.9, 0);
+    const bannerBacking = new THREE.Mesh(this._track(new THREE.BoxGeometry(14.7, 2.55, 0.32)), pillarMat);
+    bannerBacking.position.set(0, 10.9, 0);
+    const bannerFront = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 2.4)), bannerMat);
+    bannerFront.position.set(0, 10.9, 0.18);
+    const bannerBack = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 2.4)), bannerMat);
+    bannerBack.rotation.y = Math.PI;
+    bannerBack.position.set(0, 10.9, -0.18);
 
-    archGroup.add(pLeft, pRight, topBeam, tubeTop, tubeBot, banner);
+    archGroup.add(pLeft, pRight, topBeam, tubeTop, tubeBot, bannerBacking, bannerFront, bannerBack);
     this.group.add(archGroup);
   }
 
@@ -1761,7 +1765,8 @@ export class ViceCityWorld {
     );
     const sign = new THREE.Mesh(this._track(new THREE.PlaneGeometry(8.2, 2.0)), signMat);
     sign.position.set(0, 6.8, 3.9);
-    const signBack = sign.clone();
+    const signBack = new THREE.Mesh(this._track(new THREE.PlaneGeometry(8.2, 2.0)), signMat);
+    signBack.rotation.y = Math.PI;
     signBack.position.set(0, 6.8, -3.9);
     g.add(sign, signBack);
 

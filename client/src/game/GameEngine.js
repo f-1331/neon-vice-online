@@ -1488,7 +1488,14 @@ export class GameEngine {
     }
 
     this._updateRemoteEntities(dt, now);
-    this.traffic.update(dt, this.localState.x, this.localState.z);
+    const trafficObstacles = [];
+    for (const v of this.vehicles.values()) {
+      trafficObstacles.push({ x: v.current.x, z: v.current.z, parked: !v.meta.driverId });
+    }
+    for (const cop of this.policeUnits.values()) {
+      if (cop.meta.alive) trafficObstacles.push({ x: cop.current.x, z: cop.current.z, parked: false });
+    }
+    this.traffic.update(dt, this.localState.x, this.localState.z, trafficObstacles);
     this._updateStory(dt);
     this._checkPayNSpray(now);
     this._updateCamera(dt);
