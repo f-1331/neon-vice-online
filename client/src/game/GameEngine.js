@@ -10,11 +10,16 @@ import { VehicleRig } from './VehicleMesh';
 import { PoliceUnitRig } from './PoliceMesh';
 import { TrafficSystem } from './TrafficSystem';
 import { CombatEffects } from './CombatEffects';
+import { CityLandmarks } from './CityLandmarks';
+import { AtmosphereFX } from './AtmosphereFX';
+import { CameraDirector } from './CameraDirector';
+import { StuntSystem } from './StuntRamps';
 import { SoundFX } from './SoundFX';
 import { createSunsetEnvMap } from './ProceduralTextures';
 import { loadSaveData, writeSaveData } from '../net/SaveManager';
 import { PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS } from '../config/worldData';
 import { STORY_CHAPTERS } from '../config/storyMissions';
+import { HIDDEN_PACKAGES, STUNT_BONUS_TEXT, STUNT_REWARD } from '../config/sideActivities';
 
 const WALK_SPEED = 7.2;
 const SPRINT_SPEED = 12.6;
@@ -97,11 +102,13 @@ export class GameEngine {
     this.reloadingUntil = 0;
     this.lastShotTime = 0;
 
-    // Vehicle + Nitro state
+    // Vehicle + Nitro + Stunt state
     this.carState = {
       id: null,
       x: 0,
+      y: 0,
       z: 0,
+      vy: 0,
       yaw: 0,
       vx: 0,
       vz: 0,
@@ -109,12 +116,19 @@ export class GameEngine {
       steer: 0,
       drifting: false,
       nitroActive: false,
+      airTime: 0,
+      stuntActive: false,
+      wasOnRamp: false,
+      lastRampName: null,
     };
     this.nitroCharge = 100; // 0..100%
+    this.wasNitroActive = false;
     this.driftSmokeTimer = 0;
     this.vehicleToggleBusy = false;
     this.lastPayNSprayAt = 0;
     this.lastSirenPulseAt = 0;
+    this.localWantedStars = 0;
+    this.lastHelicopter = null;
 
     this.remotePlayers = new Map();
     this.vehicles = new Map();
@@ -171,6 +185,13 @@ export class GameEngine {
 
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
+    this.landmarks = new CityLandmarks(this.scene);
+    this.atmosphereFX = new AtmosphereFX(this.scene);
+    this.collectedPackages = new Set(saved.collectedPackages || []);
+    this.stuntCount = saved.stuntsCompleted || 0;
+    this.stunts = new StuntSystem(this.scene);
+    this.stunts.setCollectedIds(this.collectedPackages);
+    this.cameraDirector = new CameraDirector(this.camera, this.collision);
     this.traffic = new TrafficSystem(this.scene);
     this.effects = new CombatEffects(this.scene);
     this.sfx = new SoundFX();
@@ -235,17 +256,29 @@ export class GameEngine {
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyH' && this.localState.vehicleId) this.sfx.playHorn();
-      else if (e.code === 'KeyL') {
+      else if (e.code === 'KeyV') {
+        const camMode = this.cameraDirector.cycleMode();
+        this.onToast?.(`Camera: ${camMode}`);
+      } else if (e.code === 'KeyC') {
+        this.cameraDirector.setRearView(true);
+      } else if (e.code === 'KeyK') {
+        const rainOn = this.atmosphereFX.toggleRain();
+        this.onToast?.(rainOn ? 'Weather: Tropical Neon Rain' : 'Weather: Clear Sunset');
+      } else if (e.code === 'KeyL') {
         const modeName = this.world.cycleAtmosphere();
         this.onToast?.(`Atmosphere: ${modeName}`);
       }
     };
 
-    this._onKeyUp = (e) => this.keys.delete(e.code);
+    this._onKeyUp = (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'KeyC') this.cameraDirector.setRearView(false);
+    };
     this._onBlur = () => {
       this.keys.clear();
       this.mouseDown = false;
       this.rightDragging = false;
+      this.cameraDirector.setRearView(false);
     };
 
     this._onContextMenu = (e) => {
@@ -350,6 +383,7 @@ export class GameEngine {
     if (!enabled) {
       this.keys.clear();
       this.mouseDown = false;
+      this.cameraDirector?.setRearView(false);
     }
   }
 
@@ -586,10 +620,15 @@ export class GameEngine {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
 
     if (this.localState.vehicleId) {
+      const prevVehicle = this.vehicles.get(this.localState.vehicleId);
       this.vehicleToggleBusy = true;
       this.socket.emit('vehicle:exit', {}, (res) => {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.player) {
+          if (prevVehicle) {
+            prevVehicle.rig.group.position.y = 0;
+            prevVehicle.rig.group.rotation.x = 0;
+          }
           this.localState.vehicleId = null;
           this.localState.x = res.player.x;
           this.localState.y = 0;
@@ -598,8 +637,15 @@ export class GameEngine {
           this.localState.onGround = true;
           this.localRig.group.visible = true;
           this.carState.id = null;
+          this.carState.y = 0;
+          this.carState.vy = 0;
+          this.carState.airTime = 0;
+          this.carState.stuntActive = false;
+          this.carState.wasOnRamp = false;
+          this.carState.lastRampName = null;
           this.carState.speed = 0;
           this.carState.nitroActive = false;
+          this.wasNitroActive = false;
           this.sfx.playCarDoor();
           this.sfx.stopEngine();
         }
@@ -618,7 +664,9 @@ export class GameEngine {
         this.localRig.group.visible = false;
         this.carState.id = res.vehicle.id;
         this.carState.x = res.vehicle.x;
+        this.carState.y = 0;
         this.carState.z = res.vehicle.z;
+        this.carState.vy = 0;
         this.carState.yaw = res.vehicle.yaw;
         this.carState.speed = 0;
         this.carState.vx = 0;
@@ -626,6 +674,11 @@ export class GameEngine {
         this.carState.steer = 0;
         this.carState.drifting = false;
         this.carState.nitroActive = false;
+        this.carState.airTime = 0;
+        this.carState.stuntActive = false;
+        this.carState.wasOnRamp = false;
+        this.carState.lastRampName = null;
+        this.wasNitroActive = false;
         this.camYaw = res.vehicle.yaw + Math.PI;
         this.sfx.playCarDoor();
       }
@@ -744,6 +797,7 @@ export class GameEngine {
     this.effects.spawnTracer(muzzleOrigin, hitPoint, stats.id);
     this.sfx.playShot(stats.id);
     if (stats.id !== 'fists') {
+      this.cameraDirector.addShake(stats.id === 'pistol' ? 0.2 : 0.11);
       this.camPitch = THREE.MathUtils.clamp(
         this.camPitch - (stats.id === 'pistol' ? 0.016 : 0.008),
         -0.22,
@@ -756,6 +810,13 @@ export class GameEngine {
       const killed = guardHit.hp <= 0;
       this.sfx.playHitmarker();
       this.onHitmarker?.(killed);
+      this.effects.spawnFloatingText(
+        hitPoint.x,
+        hitPoint.y + 0.55,
+        hitPoint.z,
+        killed ? 'KO!' : `-${stats.damage}`,
+        killed ? '#ff2a85' : '#ffd166'
+      );
       if (killed) {
         guardHit.alive = false;
         guardHit.rig.group.visible = false;
@@ -776,6 +837,13 @@ export class GameEngine {
         if (res?.ok && res.hit) {
           this.sfx.playHitmarker();
           this.onHitmarker?.(Boolean(res.killed));
+          this.effects.spawnFloatingText(
+            hitPoint.x,
+            hitPoint.y + 0.55,
+            hitPoint.z,
+            res.killed ? 'ELIMINATED!' : `-${stats.damage}`,
+            res.killed ? '#ff2a85' : '#00f0ff'
+          );
         }
       }
     );
@@ -800,6 +868,7 @@ export class GameEngine {
 
   handleLocalHurt() {
     this.sfx.playHurt();
+    this.cameraDirector?.addShake(0.32);
   }
 
   handleLocalEliminated() {
@@ -840,8 +909,27 @@ export class GameEngine {
     for (const p of snapshot.players || []) {
       activeIds.add(p.id);
       if (p.id === this.selfId) {
+        this.localWantedStars = p.wantedStars || 0;
         if (p.alive === false && this.localState.alive) {
           this.handleLocalEliminated();
+        } else if (!p.vehicleId && this.localState.vehicleId && !this.vehicleToggleBusy) {
+          // Server ejected player (e.g. vehicle reached 0 HP)
+          const oldV = this.vehicles.get(this.localState.vehicleId);
+          if (oldV) {
+            oldV.rig.group.position.y = 0;
+            oldV.rig.group.rotation.x = 0;
+          }
+          this.localState.vehicleId = null;
+          this.localState.x = p.x;
+          this.localState.y = 0;
+          this.localState.z = p.z;
+          this.localRig.group.visible = true;
+          this.carState.id = null;
+          this.carState.y = 0;
+          this.carState.vy = 0;
+          this.carState.speed = 0;
+          this.carState.nitroActive = false;
+          this.sfx.stopEngine();
         }
         continue;
       }
@@ -1111,6 +1199,11 @@ export class GameEngine {
     nextZ = res.z;
 
     if (res.collided) {
+      const impactSpeed = Math.abs(this.carState.speed);
+      if (impactSpeed > 7.5) {
+        this.effects.spawnWallSparks(nextX, this.carState.y + 0.72, nextZ);
+        this.cameraDirector.addShake(Math.min(0.45, impactSpeed * 0.014));
+      }
       this.carState.speed *= 0.45;
       this.carState.vx *= 0.35;
       this.carState.vz *= 0.35;
@@ -1126,7 +1219,60 @@ export class GameEngine {
         const push = minSep - d;
         nextX += (dx / d) * push;
         nextZ += (dz / d) * push;
+        if (Math.abs(this.carState.speed) > 9) {
+          this.effects.spawnWallSparks(nextX, this.carState.y + 0.65, nextZ);
+          this.cameraDirector.addShake(0.28);
+        }
         this.carState.speed *= 0.72;
+      }
+    }
+
+    if (wantNitro && !this.wasNitroActive) {
+      this.cameraDirector.addShake(0.18);
+    }
+    this.wasNitroActive = wantNitro;
+
+    // Neon Stunt Ramp elevation & airborne physics
+    const rampInfo = this.stunts.sampleRampHeight(nextX, nextZ);
+    const speedAbs = Math.abs(this.carState.speed);
+    if (rampInfo.onRamp && this.carState.y <= rampInfo.height + 0.4) {
+      this.carState.y = rampInfo.height;
+      this.carState.vy = 0;
+      this.carState.airTime = 0;
+      this.carState.wasOnRamp = true;
+      this.carState.lastRampName = rampInfo.rampName;
+      if (rampInfo.launchVzBoost > 0 && speedAbs > 13.5) {
+        this.carState.vy = Math.max(
+          this.carState.vy,
+          rampInfo.launchVzBoost * Math.min(1.25, speedAbs / 24)
+        );
+        this.carState.stuntActive = true;
+      }
+    } else {
+      if (this.carState.wasOnRamp && this.carState.y > 0.55 && speedAbs > 12 && this.carState.vy <= 0.5) {
+        this.carState.vy = Math.min(14, speedAbs * 0.42);
+        this.carState.stuntActive = true;
+      }
+      this.carState.wasOnRamp = false;
+      if (this.carState.y > 0 || this.carState.vy > 0) {
+        this.carState.airTime += dt;
+        this.carState.vy -= GRAVITY * dt;
+        this.carState.y += this.carState.vy * dt;
+        if (this.carState.y <= 0) {
+          this.carState.y = 0;
+          const impactVy = Math.abs(this.carState.vy);
+          this.carState.vy = 0;
+          if (impactVy > 5) {
+            this.effects.spawnWallSparks(nextX, 0.35, nextZ);
+            this.cameraDirector.addShake(Math.min(0.45, impactVy * 0.035));
+          }
+          if (this.carState.stuntActive && this.carState.airTime >= 0.62) {
+            this._awardStuntBonus(this.carState.lastRampName, nextX, nextZ);
+          }
+          this.carState.airTime = 0;
+          this.carState.stuntActive = false;
+          this.carState.lastRampName = null;
+        }
       }
     }
 
@@ -1136,7 +1282,7 @@ export class GameEngine {
     this.carState.nitroActive = wantNitro;
 
     this.localState.x = nextX;
-    this.localState.y = 0;
+    this.localState.y = this.carState.y;
     this.localState.z = nextZ;
     this.localState.yaw = this.carState.yaw;
 
@@ -1145,8 +1291,14 @@ export class GameEngine {
     entry.current.yaw = this.carState.yaw;
     entry.current.speed = this.carState.speed;
     entry.current.steer = this.carState.steer;
-    entry.rig.group.position.set(nextX, 0, nextZ);
+    entry.rig.group.position.set(nextX, this.carState.y, nextZ);
     entry.rig.group.rotation.y = this.carState.yaw;
+    entry.rig.group.rotation.x =
+      this.carState.y > 0.06
+        ? THREE.MathUtils.clamp(-this.carState.vy * 0.028, -0.34, 0.34)
+        : rampInfo.onRamp
+          ? -0.24
+          : 0;
     entry.rig.updateVisuals({
       speed: this.carState.speed,
       steer: this.carState.steer,
@@ -1171,6 +1323,10 @@ export class GameEngine {
         const sideZ = -Math.sin(this.carState.yaw) * 0.9;
         this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, wantNitro ? '#00f0ff' : entry.meta.neon);
         this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : '#e2e8f0');
+        if (drifting && this.carState.y < 0.08) {
+          this.effects.spawnSkidMark(rearX + sideX, rearZ + sideZ, this.carState.yaw);
+          this.effects.spawnSkidMark(rearX - sideX, rearZ - sideZ, this.carState.yaw);
+        }
       }
     }
 
@@ -1250,36 +1406,54 @@ export class GameEngine {
     }
   }
 
+  _awardStuntBonus(rampName, x, z) {
+    this.stuntCount += 1;
+    writeSaveData({ stuntsCompleted: this.stuntCount });
+    this.sfx.playMissionChime();
+    this.effects.spawnFloatingText(x, 2.6, z, `+$${STUNT_REWARD} STUNT!`, '#ffb347');
+    this.onToast?.(rampName ? `${STUNT_BONUS_TEXT} (${rampName})` : STUNT_BONUS_TEXT);
+    this.socket.emit('story:reward', {
+      chapterId: `stunt-${Date.now().toString(36)}-${this.stuntCount}`,
+      rewardCash: STUNT_REWARD,
+    });
+  }
+
+  _checkHiddenPackages() {
+    if (!this.localState.alive) return;
+    const pkg = this.stunts.checkPackagePickup(
+      this.localState.x,
+      this.localState.z,
+      this.collectedPackages
+    );
+    if (!pkg) return;
+    writeSaveData({ collectedPackages: [...this.collectedPackages] });
+    this.sfx.playMissionChime();
+    this.effects.spawnFloatingText(
+      this.localState.x,
+      this.localState.y + 2.4,
+      this.localState.z,
+      `+$${pkg.reward}`,
+      '#ff4da6'
+    );
+    this.onToast?.(`Hidden Package ${pkg.collectedCount}/${pkg.total} (${pkg.area})! +$${pkg.reward}`);
+    this.socket.emit('story:reward', {
+      chapterId: pkg.id,
+      rewardCash: pkg.reward,
+    });
+  }
+
   _updateCamera(dt) {
     const isDriving = Boolean(this.localState.vehicleId);
-    const speedRatio = isDriving ? Math.min(1, Math.abs(this.carState.speed) / CAR_NITRO_SPEED) : 0;
-    const targetFov = isDriving ? 66 + speedRatio * (this.carState.nitroActive ? 20 : 13) : 65;
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6));
-      this.camera.updateProjectionMatrix();
-    }
-
-    const targetDist = isDriving
-      ? 7.2 + Math.min(2.6, Math.abs(this.carState.speed) * 0.065)
-      : 5.1;
-    this.camDistance = THREE.MathUtils.lerp(this.camDistance, targetDist, Math.min(1, dt * 6));
-
-    const pivot = {
-      x: this.localState.x,
-      y: this.localState.y + (isDriving ? 1.85 : 1.65),
-      z: this.localState.z,
-    };
-
-    const horizDist = Math.cos(this.camPitch) * this.camDistance;
-    const desired = {
-      x: pivot.x + Math.sin(this.camYaw) * horizDist,
-      y: pivot.y + Math.sin(this.camPitch) * this.camDistance + (isDriving ? 0.85 : 0.48),
-      z: pivot.z + Math.cos(this.camYaw) * horizDist,
-    };
-
-    const safePos = this.collision.clampCameraPosition(pivot, desired);
-    this.camera.position.set(safePos.x, safePos.y, safePos.z);
-    this.camera.lookAt(pivot.x, pivot.y + (isDriving ? 0.25 : 0.15), pivot.z);
+    this.cameraDirector.update({
+      dt,
+      targetPos: this.localState,
+      camYaw: this.camYaw,
+      camPitch: this.camPitch,
+      isDriving,
+      speedAbs: isDriving ? Math.abs(this.carState.speed) : 0,
+      maxSpeed: CAR_NITRO_SPEED,
+      nitroActive: isDriving && this.carState.nitroActive,
+    });
   }
 
   _emitNetworkState(now) {
@@ -1391,6 +1565,14 @@ export class GameEngine {
         camYaw: this.camYaw,
       },
       fps: this.currentFps,
+      wantedStars: this.localWantedStars,
+      helicopter: this.lastHelicopter,
+      packages: {
+        collected: this.collectedPackages.size,
+        total: HIDDEN_PACKAGES.length,
+      },
+      cameraMode: this.cameraDirector.getModeName(),
+      rainEnabled: this.atmosphereFX.rainEnabled,
       others,
       vehicles,
       police,
@@ -1410,6 +1592,8 @@ export class GameEngine {
       driving: activeVehicle
         ? {
             name: activeVehicle.meta.name,
+            hp: activeVehicle.meta.hp ?? 100,
+            maxHp: activeVehicle.meta.maxHp ?? 100,
             kmh: Math.round(Math.abs(this.carState.speed) * 3.6),
             reverse: this.carState.speed < -0.5,
             drifting: this.carState.drifting,
@@ -1498,8 +1682,13 @@ export class GameEngine {
     this.traffic.update(dt, this.localState.x, this.localState.z, trafficObstacles);
     this._updateStory(dt);
     this._checkPayNSpray(now);
+    this._checkHiddenPackages();
     this._updateCamera(dt);
     this.world.update(this.elapsedSec, dt);
+    const landmarkState = this.landmarks.update(this.elapsedSec, dt);
+    this.lastHelicopter = landmarkState?.helicopter || null;
+    this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
+    this.stunts.update(this.elapsedSec);
     this.effects.update(dt);
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
@@ -1529,6 +1718,9 @@ export class GameEngine {
 
     this._clearMissionGuards();
     this.traffic.dispose();
+    this.landmarks?.dispose();
+    this.atmosphereFX?.dispose();
+    this.stunts?.dispose();
     this.composer?.dispose();
     this.envRT?.dispose();
     this.sfx.dispose();

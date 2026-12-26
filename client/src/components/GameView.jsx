@@ -155,6 +155,10 @@ export default function GameView({ session, onExitToMenu }) {
         setKillFeed((prev) => prev.filter((item) => item.id !== killInfo.id));
       }, 6500);
 
+      if (killInfo.bountyClaimed > 0) {
+        setToastText(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Vice Bounty!`);
+      }
+
       if (killInfo.victimId === session.selfId) {
         engineRef.current?.handleLocalEliminated();
         let secs = Math.ceil((killInfo.respawnMs || 3000) / 1000);
@@ -180,6 +184,12 @@ export default function GameView({ session, onExitToMenu }) {
       }
     };
 
+    const onVehicleDamaged = (info) => {
+      if (info?.destroyed && info.ejectedPlayerId === session.selfId) {
+        setToastText('💥 Vehicle wrecked! Respawning at Ocean Drive in 8s...');
+      }
+    };
+
     const onKicked = ({ reason }) => onExitToMenu(reason || 'You were kicked from the server.');
 
     activeSocket.on('room:state', onState);
@@ -191,6 +201,7 @@ export default function GameView({ session, onExitToMenu }) {
     activeSocket.on('combat:shot', onCombatShot);
     activeSocket.on('combat:hit', onCombatHit);
     activeSocket.on('combat:kill', onCombatKill);
+    activeSocket.on('vehicle:damaged', onVehicleDamaged);
     activeSocket.on('player:respawned', onPlayerRespawned);
     activeSocket.on('room:kicked', onKicked);
 
@@ -216,6 +227,7 @@ export default function GameView({ session, onExitToMenu }) {
       activeSocket.off('combat:shot', onCombatShot);
       activeSocket.off('combat:hit', onCombatHit);
       activeSocket.off('combat:kill', onCombatKill);
+      activeSocket.off('vehicle:damaged', onVehicleDamaged);
       activeSocket.off('player:respawned', onPlayerRespawned);
       activeSocket.off('room:kicked', onKicked);
     };

@@ -24,8 +24,11 @@ import {
 const MAX_ROOMS = 100;
 const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive']);
 const RESPAWN_DELAY_MS = 3000;
+const VEHICLE_RESPAWN_DELAY_MS = 8000;
 const PICKUP_RESPAWN_MS = 22000;
 const WANTED_DECAY_MS = 28000;
+const KILLSTREAK_BOUNTY_THRESHOLD = 3;
+const KILLSTREAK_BOUNTY_AMOUNT = 500;
 
 export class RoomManager {
   constructor() {
@@ -59,6 +62,12 @@ export class RoomManager {
     for (const v of INITIAL_VEHICLES) {
       vehicles.set(v.id, {
         ...v,
+        homeX: v.x,
+        homeZ: v.z,
+        homeYaw: v.yaw,
+        hp: 100,
+        maxHp: 100,
+        respawnAt: 0,
         speed: 0,
         steer: 0,
         drifting: false,
@@ -306,6 +315,7 @@ export class RoomManager {
 
     const vehicle = room.vehicles.get(vehicleId);
     if (!vehicle) return { error: 'Vehicle not found.' };
+    if (vehicle.hp <= 0) return { error: 'Vehicle is wrecked and respawning.' };
     if (vehicle.driverId) return { error: 'Vehicle is already occupied.' };
 
     const dist = Math.hypot(player.x - vehicle.x, player.z - vehicle.z);
@@ -357,7 +367,7 @@ export class RoomManager {
     if (!player || !player.alive || !player.vehicleId) return null;
 
     const vehicle = room.vehicles.get(player.vehicleId);
-    if (!vehicle || vehicle.driverId !== socketId) return null;
+    if (!vehicle || vehicle.driverId !== socketId || vehicle.hp <= 0) return null;
     if (!payload || typeof payload !== 'object') return null;
 
     const x = Number(payload.x);
@@ -435,10 +445,115 @@ export class RoomManager {
         const nextStyle = RESPRAY_COLORS[Math.floor(Math.random() * RESPRAY_COLORS.length)];
         vehicle.color = nextStyle.color;
         vehicle.neon = nextStyle.neon;
+        vehicle.hp = vehicle.maxHp;
       }
     }
 
     return { room, player, vehicle, clearedHeat: hadHeat };
+  }
+
+  damageVehicle(room, vehicleId, amount, onVehicleRespawn) {
+    if (!room || typeof vehicleId !== 'string') return null;
+    const vehicle = room.vehicles.get(vehicleId);
+    if (!vehicle || vehicle.hp <= 0) return null;
+
+    const dmg = Number(amount);
+    if (!Number.isFinite(dmg) || dmg <= 0) return null;
+
+    const now = Date.now();
+    vehicle.hp = Math.max(0, Math.round(vehicle.hp - dmg));
+    const destroyed = vehicle.hp <= 0;
+    let ejectedPlayerId = null;
+
+    if (destroyed) {
+      if (vehicle.driverId) {
+        const driver = room.players.get(vehicle.driverId);
+        if (driver) {
+          const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
+          const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
+          const safe = resolveCircleWorldCollision(sideX, sideZ, 0.6);
+          driver.x = safe.x;
+          driver.y = 0;
+          driver.z = safe.z;
+          driver.anim = 'idle';
+          driver.vehicleId = null;
+          driver.lastUpdate = now;
+          ejectedPlayerId = driver.id;
+        }
+        vehicle.driverId = null;
+      }
+      vehicle.speed = 0;
+      vehicle.steer = 0;
+      vehicle.drifting = false;
+      vehicle.nitro = false;
+      vehicle.respawnAt = now + VEHICLE_RESPAWN_DELAY_MS;
+      vehicle.lastUpdate = now;
+
+      const timerKey = `vehicle:${vehicle.id}`;
+      this._clearRespawnTimer(room, timerKey);
+      const timer = setTimeout(() => {
+        room.respawnTimers.delete(timerKey);
+        const currentRoom = this.rooms.get(room.id);
+        if (!currentRoom) return;
+        const v = currentRoom.vehicles.get(vehicle.id);
+        if (!v || v.hp > 0) return;
+        this._respawnVehicle(currentRoom, v);
+        onVehicleRespawn?.(currentRoom, v);
+      }, VEHICLE_RESPAWN_DELAY_MS);
+      timer.unref?.();
+      room.respawnTimers.set(timerKey, timer);
+    }
+
+    return {
+      vehicleId: vehicle.id,
+      hp: vehicle.hp,
+      maxHp: vehicle.maxHp,
+      destroyed,
+      ejectedPlayerId,
+    };
+  }
+
+  _respawnVehicle(room, vehicle) {
+    this._clearRespawnTimer(room, `vehicle:${vehicle.id}`);
+    vehicle.x = vehicle.homeX;
+    vehicle.z = vehicle.homeZ;
+    vehicle.yaw = vehicle.homeYaw;
+    vehicle.hp = vehicle.maxHp;
+    vehicle.speed = 0;
+    vehicle.steer = 0;
+    vehicle.drifting = false;
+    vehicle.nitro = false;
+    vehicle.driverId = null;
+    vehicle.respawnAt = 0;
+    vehicle.lastUpdate = Date.now();
+  }
+
+  unstuckPlayer(socketId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player) return { error: 'Player not found.' };
+    if (!player.alive) return { error: 'Cannot use /unstuck while downed.' };
+    if (player.vehicleId) return { error: 'Exit your vehicle before using /unstuck.' };
+
+    let nearest = SAFE_SPAWNS[0];
+    let bestDist = Infinity;
+    for (const spawn of SAFE_SPAWNS) {
+      const d = Math.hypot(spawn.x - player.x, spawn.z - player.z);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = spawn;
+      }
+    }
+
+    player.x = nearest.x;
+    player.y = nearest.y;
+    player.z = nearest.z;
+    player.yaw = nearest.yaw;
+    player.anim = 'idle';
+    player.lastUpdate = Date.now();
+
+    return { room, player, spawn: nearest };
   }
 
   // === STORY / SHOP / WANTED ACTIONS ===
@@ -448,11 +563,22 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player) return { error: 'Player not found.' };
 
-    const safeCash = Math.max(0, Math.min(5000, Math.round(Number(rewardCash) || 0)));
-    if (safeCash > 0 && !player.completedChapters.has(String(chapterId))) {
-      player.completedChapters.add(String(chapterId));
+    const id = String(chapterId || '').slice(0, 40);
+    const isStunt = id.startsWith('stunt-');
+    const isPackage = id.startsWith('pkg-');
+    const maxCap = isPackage ? 250 : isStunt ? 400 : 5000;
+    const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(rewardCash) || 0)));
+
+    if (id && safeCash > 0 && !player.completedChapters.has(id)) {
+      player.completedChapters.add(id);
       player.cash += safeCash;
-      player.storyChapter = Math.max(player.storyChapter, player.completedChapters.size);
+      if (!isPackage && !isStunt) {
+        let storyCount = 0;
+        for (const cid of player.completedChapters) {
+          if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-')) storyCount += 1;
+        }
+        player.storyChapter = Math.max(player.storyChapter, storyCount);
+      }
     }
 
     if (Number.isFinite(addWanted) && addWanted > 0) {
@@ -506,7 +632,7 @@ export class RoomManager {
     return { room, player };
   }
 
-  handleFire(socketId, payload, onRespawn) {
+  handleFire(socketId, payload, onRespawn, onVehicleRespawn) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
     const shooter = room.players.get(socketId);
@@ -547,6 +673,7 @@ export class RoomManager {
     let hitInfo = null;
     let killInfo = null;
     let policeHitInfo = null;
+    let vehicleHitInfo = null;
 
     // 1. Check hit on VCPD Police Unit
     const policeTargetId = typeof payload?.policeTargetId === 'string' ? payload.policeTargetId : null;
@@ -565,6 +692,10 @@ export class RoomManager {
             cop.respawnAt = now + 14000;
             shooter.cash += 250;
             shooter.kills += 1;
+            shooter.killstreak += 1;
+            if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
+              shooter.bounty = KILLSTREAK_BOUNTY_AMOUNT;
+            }
             this._raiseWanted(shooter, Math.min(5, shooter.wantedStars + 1));
             killInfo = {
               id: `kill-${now}-${Math.random().toString(36).slice(2, 6)}`,
@@ -573,6 +704,7 @@ export class RoomManager {
               victimId: cop.id,
               victimName: cop.kind === 'swat' ? 'VCPD SWAT' : cop.kind === 'cruiser' ? 'VCPD Cruiser' : 'VCPD Officer',
               weapon: stats.name,
+              bountyClaimed: 0,
               ts: now,
             };
           }
@@ -601,6 +733,10 @@ export class RoomManager {
 
           if (victim.health <= 0) {
             shooter.kills += 1;
+            shooter.killstreak += 1;
+            if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
+              shooter.bounty = KILLSTREAK_BOUNTY_AMOUNT;
+            }
             shooter.cash += 350;
             killInfo = this._eliminatePlayer(room, victim, {
               killerId: shooter.id,
@@ -613,7 +749,22 @@ export class RoomManager {
       }
     }
 
-    return { room, shotEvent, hitInfo, killInfo, policeHitInfo };
+    // 3. Check hit on a Vehicle
+    const vehicleTargetId = typeof payload?.vehicleTargetId === 'string' ? payload.vehicleTargetId : null;
+    if (!policeHitInfo && !hitInfo && vehicleTargetId) {
+      const vehicle = room.vehicles.get(vehicleTargetId);
+      if (vehicle && vehicle.hp > 0) {
+        const dist = Math.hypot(vehicle.x - shooter.x, vehicle.z - shooter.z);
+        if (dist <= stats.range + 4) {
+          vehicleHitInfo = this.damageVehicle(room, vehicleTargetId, stats.damage, onVehicleRespawn);
+          if (vehicleHitInfo?.destroyed) {
+            this._raiseWanted(shooter, Math.max(1, shooter.wantedStars));
+          }
+        }
+      }
+    }
+
+    return { room, shotEvent, hitInfo, killInfo, policeHitInfo, vehicleHitInfo };
   }
 
   // === 25Hz SERVER SIMULATION TICK (Police AI, Wanted Decay, Pickups) ===
@@ -624,10 +775,15 @@ export class RoomManager {
       const dt = Math.max(0.016, Math.min(0.12, (now - room.lastTickAt) / 1000));
       room.lastTickAt = now;
 
-      // 1. Pickup respawns
+      // 1. Pickup & wrecked vehicle respawns
       for (const pk of room.pickups.values()) {
         if (!pk.active && now >= pk.respawnAt) {
           pk.active = true;
+        }
+      }
+      for (const v of room.vehicles.values()) {
+        if (v.hp <= 0 && v.respawnAt > 0 && now >= v.respawnAt) {
+          this._respawnVehicle(room, v);
         }
       }
 
@@ -806,8 +962,19 @@ export class RoomManager {
 
   _eliminatePlayer(room, victim, { killerId, killerName, weaponName, busted }, onRespawn) {
     const now = Date.now();
+    let bountyClaimed = 0;
+    if (!busted && victim.bounty > 0 && killerId && killerId !== victim.id) {
+      const killer = room.players.get(killerId);
+      if (killer) {
+        bountyClaimed = victim.bounty;
+        killer.cash += bountyClaimed;
+      }
+    }
+
     victim.alive = false;
     victim.deaths += 1;
+    victim.killstreak = 0;
+    victim.bounty = 0;
     victim.wantedStars = 0;
     victim.lastCrimeAt = 0;
     if (victim.vehicleId) {
@@ -822,6 +989,7 @@ export class RoomManager {
       victimName: victim.nickname,
       weapon: weaponName,
       busted: Boolean(busted),
+      bountyClaimed,
       respawnMs: RESPAWN_DELAY_MS,
       ts: now,
     };
@@ -928,6 +1096,8 @@ export class RoomManager {
       alive: p.alive,
       kills: p.kills,
       deaths: p.deaths,
+      killstreak: p.killstreak,
+      bounty: p.bounty,
       weapon: p.weapon,
       vehicleId: p.vehicleId,
     };
@@ -940,6 +1110,8 @@ export class RoomManager {
       name: v.name,
       color: v.color,
       neon: v.neon,
+      hp: v.hp,
+      maxHp: v.maxHp,
       x: Number(v.x.toFixed(3)),
       z: Number(v.z.toFixed(3)),
       yaw: Number(v.yaw.toFixed(3)),
@@ -1029,6 +1201,8 @@ export class RoomManager {
       alive: true,
       kills: 0,
       deaths: 0,
+      killstreak: 0,
+      bounty: 0,
       weapon: 'fists',
       vehicleId: null,
       lastShotAt: 0,

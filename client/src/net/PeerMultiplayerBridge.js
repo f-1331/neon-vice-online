@@ -568,10 +568,12 @@ export class P2PHostSocket {
     }
 
     if (event === 'story:reward') {
-      const id = String(payload?.chapterId || '');
-      if (id && !player.completedChapters.has(id)) {
+      const id = String(payload?.chapterId || '').slice(0, 40);
+      const maxCap = id.startsWith('pkg-') ? 250 : id.startsWith('stunt-') ? 400 : 5000;
+      const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
+      if (id && safeCash > 0 && !player.completedChapters.has(id)) {
         player.completedChapters.add(id);
-        player.cash += Number(payload?.rewardCash) || 0;
+        player.cash += safeCash;
       }
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true });

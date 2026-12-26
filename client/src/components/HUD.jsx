@@ -171,8 +171,9 @@ export default function HUD({
               <span>
                 <span className="font-mono text-white/85">T</span> Chat &bull;{' '}
                 <span className="font-mono text-white/85">B</span> Shop &bull;{' '}
+                <span className="font-mono text-white/85">V</span> Cam &bull;{' '}
+                <span className="font-mono text-white/85">K</span> Rain &bull;{' '}
                 <span className="font-mono text-white/85">J</span> Radio &bull;{' '}
-                <span className="font-mono text-white/85">L</span> Sky &bull;{' '}
                 <span className="font-mono text-white/85">Tab</span> Board
               </span>
             </div>
@@ -494,9 +495,26 @@ export default function HUD({
               <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
             </div>
 
+            {/* Vehicle Armor / Condition bar (when damaged) */}
+            {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-[9px] font-mono uppercase text-rose-300">HP</span>
+                <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-150 ${
+                      driving.hp > 35 ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
+                    }`}
+                    style={{ width: `${Math.max(0, Math.min(100, Math.round((driving.hp / (driving.maxHp || 100)) * 100)))}%` }}
+                  />
+                </div>
+                <span className="text-[9px] font-mono text-white/60">{driving.hp}</span>
+              </div>
+            )}
+
             <div className="flex justify-between text-[10px] font-mono text-white/55">
               <span>[Shift] Nitro</span>
-              <span>[Space] Drift</span>
+              <span>[V] Cam</span>
+              <span>[C] Rear</span>
               <span>[H] Horn</span>
             </div>
           </div>
@@ -516,6 +534,11 @@ export default function HUD({
               </div>
               <div className="text-[10px] font-mono text-white/50 mt-1">
                 X {Math.round(radarData.self.x)} &bull; Z {Math.round(radarData.self.z)}
+                {radarData.packages && (
+                  <span className="ml-2 text-[#ff70b8]">
+                    &bull; Pkgs {radarData.packages.collected}/{radarData.packages.total}
+                  </span>
+                )}
               </div>
             </div>
           )

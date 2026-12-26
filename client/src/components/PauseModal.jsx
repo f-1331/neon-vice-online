@@ -108,11 +108,15 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">Left Click / R</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Shop / Radio / Sky / Mute</span>
-                <span className="font-mono text-cyan-300">B / J / L / M</span>
+                <span className="text-white/70">Camera Mode / Look Behind</span>
+                <span className="font-mono text-cyan-300">V / Hold C</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Chat / Scoreboard</span>
+                <span className="text-white/70">Shop / Radio / Sky / Rain / Mute</span>
+                <span className="font-mono text-cyan-300">B / J / L / K / M</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Chat (/help, /unstuck) / Board</span>
                 <span className="font-mono text-cyan-300">T / Tab</span>
               </div>
             </div>

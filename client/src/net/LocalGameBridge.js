@@ -295,11 +295,20 @@ export class LocalSoloSocket {
     }
 
     if (event === 'story:reward') {
-      const id = String(payload?.chapterId || '');
-      if (id && !this.player.completedChapters.has(id)) {
+      const id = String(payload?.chapterId || '').slice(0, 40);
+      const isSideActivity = id.startsWith('pkg-') || id.startsWith('stunt-');
+      const maxCap = id.startsWith('pkg-') ? 250 : id.startsWith('stunt-') ? 400 : 5000;
+      const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
+      if (id && safeCash > 0 && !this.player.completedChapters.has(id)) {
         this.player.completedChapters.add(id);
-        this.player.cash += Number(payload?.rewardCash) || 0;
-        this.player.storyChapter = Math.max(this.player.storyChapter, this.player.completedChapters.size);
+        this.player.cash += safeCash;
+        if (!isSideActivity) {
+          let storyCount = 0;
+          for (const cid of this.player.completedChapters) {
+            if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-')) storyCount += 1;
+          }
+          this.player.storyChapter = Math.max(this.player.storyChapter, storyCount);
+        }
         writeSaveData({
           cash: this.player.cash,
           storyIndex: this.player.storyChapter,

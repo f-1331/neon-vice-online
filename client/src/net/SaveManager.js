@@ -9,14 +9,28 @@ export const DEFAULT_SAVE = {
   storyIndex: 0,
   kills: 0,
   deaths: 0,
+  collectedPackages: [],
+  stuntsCompleted: 0,
   graphics: 'high', // 'high' | 'balanced'
   updatedAt: 0,
 };
 
+function sanitizePackages(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const item of list) {
+    if (typeof item === 'string' && /^pkg-\d{2}$/.test(item)) {
+      seen.add(item);
+      if (seen.size >= 20) break;
+    }
+  }
+  return [...seen];
+}
+
 export function loadSaveData() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE };
+    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [] };
     const parsed = JSON.parse(raw);
     return {
       ...DEFAULT_SAVE,
@@ -24,11 +38,13 @@ export function loadSaveData() {
       storyIndex: Math.max(0, Math.min(5, Number(parsed.storyIndex) || 0)),
       kills: Math.max(0, Number(parsed.kills) || 0),
       deaths: Math.max(0, Number(parsed.deaths) || 0),
+      collectedPackages: sanitizePackages(parsed.collectedPackages),
+      stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
-    return { ...DEFAULT_SAVE };
+    return { ...DEFAULT_SAVE, collectedPackages: [] };
   }
 }
 
@@ -71,6 +87,8 @@ export function importSaveJson(text) {
     storyIndex: Number(parsed.storyIndex) || 0,
     kills: Number(parsed.kills) || 0,
     deaths: Number(parsed.deaths) || 0,
+    collectedPackages: sanitizePackages(parsed.collectedPackages),
+    stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
   });
 }

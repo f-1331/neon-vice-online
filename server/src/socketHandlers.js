@@ -275,12 +275,19 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       if (!rateLimiter.allow(socket.id, 'combat:fire', 18, 1000)) {
         return ack?.({ ok: false, error: 'Fire rate limit exceeded.' });
       }
-      const result = roomManager.handleFire(socket.id, payload, (room, respawnedPlayer) => {
-        io.to(`room:${room.id}`).emit('player:respawned', {
-          player: roomManager.serializePlayer(respawnedPlayer),
-        });
-        io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
-      });
+      const result = roomManager.handleFire(
+        socket.id,
+        payload,
+        (room, respawnedPlayer) => {
+          io.to(`room:${room.id}`).emit('player:respawned', {
+            player: roomManager.serializePlayer(respawnedPlayer),
+          });
+          io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+        },
+        (room) => {
+          io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+        }
+      );
       if (result.error) return ack?.({ ok: false, error: result.error });
 
       const roomChannel = `room:${result.room.id}`;
@@ -290,6 +297,10 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       if (result.hitInfo) {
         io.to(roomChannel).emit('combat:hit', result.hitInfo);
       }
+      if (result.vehicleHitInfo) {
+        io.to(roomChannel).emit('vehicle:damaged', result.vehicleHitInfo);
+        io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      }
       if (result.killInfo) {
         io.to(roomChannel).emit('combat:kill', result.killInfo);
         io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
@@ -297,8 +308,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
 
       ack?.({
         ok: true,
-        hit: Boolean(result.hitInfo || result.policeHitInfo),
+        hit: Boolean(result.hitInfo || result.policeHitInfo || result.vehicleHitInfo),
         killed: Boolean(result.killInfo),
+        vehicleHit: result.vehicleHitInfo || null,
       });
     });
 
@@ -310,7 +322,12 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       const result = roomManager.usePayNSpray(socket.id);
       if (result.error) return ack?.({ ok: false, error: result.error });
       io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
-      ack?.({ ok: true, clearedHeat: result.clearedHeat, player: roomManager.serializePlayer(result.player) });
+      ack?.({
+        ok: true,
+        clearedHeat: result.clearedHeat,
+        player: roomManager.serializePlayer(result.player),
+        vehicle: result.vehicle ? roomManager.serializeVehicle(result.vehicle) : null,
+      });
     });
 
     socket.on('story:reward', (payload, ack) => {
@@ -353,6 +370,74 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
 
       const text = sanitizeText(payload?.text, 160, '');
       if (!text) return ack?.({ ok: false, error: 'Empty message.' });
+
+      // Safe server-side slash commands (handled privately / authoritatively before broadcast)
+      if (text.startsWith('/')) {
+        const cmd = text.split(' ')[0].toLowerCase();
+        const makeSys = (msgText) => ({
+          id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text: msgText,
+          ts: Date.now(),
+        });
+
+        if (cmd === '/help') {
+          socket.emit(
+            'chat:system',
+            makeSys('Commands: /help, /unstuck (safe teleport on foot), /players (room roster), /clear (Host only)')
+          );
+          return ack?.({ ok: true, command: '/help' });
+        }
+
+        if (cmd === '/unstuck') {
+          const unstuck = roomManager.unstuckPlayer(socket.id);
+          if (unstuck.error) {
+            socket.emit('chat:system', makeSys(unstuck.error));
+            return ack?.({ ok: false, error: unstuck.error, command: '/unstuck' });
+          }
+          io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+          socket.emit(
+            'chat:system',
+            makeSys(`Teleported to nearest safe spawn (${unstuck.spawn.x}, ${unstuck.spawn.z}).`)
+          );
+          return ack?.({
+            ok: true,
+            command: '/unstuck',
+            player: roomManager.serializePlayer(unstuck.player),
+          });
+        }
+
+        if (cmd === '/players') {
+          const entries = [];
+          for (const p of room.players.values()) {
+            const tags = [];
+            if (p.id === room.hostId) tags.push('Host');
+            if (p.bounty > 0) tags.push(`$${p.bounty} Bounty`);
+            if (!p.alive) tags.push('Downed');
+            entries.push(tags.length > 0 ? `${p.nickname} [${tags.join(', ')}]` : p.nickname);
+          }
+          socket.emit(
+            'chat:system',
+            makeSys(`Active players (${room.players.size}/${room.maxPlayers}): ${entries.join(', ')}`)
+          );
+          return ack?.({ ok: true, command: '/players' });
+        }
+
+        if (cmd === '/clear') {
+          if (room.hostId !== socket.id) {
+            socket.emit('chat:system', makeSys('Only the room Host can clear chat history.'));
+            return ack?.({ ok: false, error: 'Only the room Host can clear chat history.', command: '/clear' });
+          }
+          room.chatHistory.length = 0;
+          io.to(`room:${room.id}`).emit(
+            'chat:system',
+            makeSys(`${player.nickname} cleared the chat history.`)
+          );
+          return ack?.({ ok: true, command: '/clear' });
+        }
+
+        socket.emit('chat:system', makeSys(`Unknown command "${cmd}". Type /help for available commands.`));
+        return ack?.({ ok: false, error: 'Unknown command.', command: cmd });
+      }
 
       const msg = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
