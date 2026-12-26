@@ -1419,11 +1419,11 @@ export class ViceCityWorld {
     this.plazaOrb = centerOrb;
     this.group.add(centerOrb);
 
-    // Iconic Glowing "WELCOME TO NEON VICE" Archway spanning Ocean Drive at Z = 0
+    // Iconic Sunlit Art Deco "WELCOME TO VICE BEACH" Archway spanning Ocean Drive at Z = 32
     const archGroup = new THREE.Group();
-    archGroup.position.set(40, 0, -2);
+    archGroup.position.set(40, 0, 32);
     const pillarMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#1b1433', metalness: 0.6, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.55, metalness: 0.12 })
     );
     const archNeonPink = this._track(
       new THREE.MeshStandardMaterial({

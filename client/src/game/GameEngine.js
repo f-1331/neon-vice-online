@@ -607,9 +607,9 @@ export class GameEngine {
 
   _findNearestEnterableVehicle() {
     let best = null;
-    let bestDist = 4.4;
+    let bestDist = 5.4;
     for (const entry of this.vehicles.values()) {
-      if (entry.meta.driverId) continue;
+      if (entry.meta.driverId || (entry.meta.hp ?? 100) <= 0) continue;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
       if (d < bestDist) {
         bestDist = d;

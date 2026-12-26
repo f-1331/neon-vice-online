@@ -112,8 +112,8 @@ export const PAY_N_SPRAY = {
 
 // 10 Stylized 1980s Retro Sports Cars & Convertibles
 export const INITIAL_VEHICLES = [
-  { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 36.5, z: -6, yaw: 0 },
-  { id: 'car-11', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 36.5, z: -15.5, yaw: 0 },
+  { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 35.2, z: -5, yaw: 0 },
+  { id: 'car-11', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 35.2, z: -15.5, yaw: 0 },
   { id: 'car-2', model: 'cheetah', name: 'Cheetah Spider', color: '#ff2a85', neon: '#ffb347', x: 43.5, z: 48, yaw: Math.PI },
   { id: 'car-3', model: 'stinger', name: 'Stinger Turbo', color: '#00d9ff', neon: '#ff2a85', x: 36.5, z: -68, yaw: 0 },
   { id: 'car-4', model: 'infernus', name: 'Infernus GT', color: '#ffb347', neon: '#ff2a85', x: 43.5, z: 108, yaw: Math.PI },

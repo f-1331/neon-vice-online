@@ -228,15 +228,15 @@ export default function HUD({
               </button>
             </form>
           ) : (
-            <div className="mt-1 flex items-center gap-1.5 text-[10px] text-white/60 pl-1">
-              <MessageSquare className="w-3 h-3 text-[#00f0ff]" />
+            <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/72 border border-white/15 backdrop-blur-sm text-[10px] text-white/85">
+              <MessageSquare className="w-3 h-3 text-[#00f0ff] shrink-0" />
               <span>
-                <span className="font-mono text-white/85">T</span> Chat &bull;{' '}
-                <span className="font-mono text-white/85">B</span> Shop &bull;{' '}
-                <span className="font-mono text-white/85">V</span> Cam &bull;{' '}
-                <span className="font-mono text-white/85">K</span> Rain &bull;{' '}
-                <span className="font-mono text-white/85">J</span> Radio &bull;{' '}
-                <span className="font-mono text-white/85">Tab</span> Board
+                <span className="font-mono font-bold text-cyan-300">T</span> Chat &bull;{' '}
+                <span className="font-mono font-bold text-cyan-300">B</span> Shop &bull;{' '}
+                <span className="font-mono font-bold text-cyan-300">V</span> Cam &bull;{' '}
+                <span className="font-mono font-bold text-cyan-300">K</span> Rain &bull;{' '}
+                <span className="font-mono font-bold text-cyan-300">J</span> Radio &bull;{' '}
+                <span className="font-mono font-bold text-cyan-300">Tab</span> Board
               </span>
             </div>
           )}
@@ -303,11 +303,11 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-RIGHT: Room Status + Cash + Wanted Stars + Armor + Health + Weapons */}
-      <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090616]/80 border border-[#ff2a85]/40 backdrop-blur-md text-xs">
+      {/* TOP-RIGHT: Room Status + Classic Vice City HUD Cluster */}
+      <div className="absolute top-3 right-4 flex flex-col items-end gap-3">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090616]/85 border border-[#ff2a85]/45 backdrop-blur-md text-xs shadow-lg">
           {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
-          <span className="font-display font-bold tracking-wide text-white max-w-[140px] truncate">
+          <span className="font-display font-bold tracking-wide text-white max-w-[185px] truncate">
             {roomMeta?.name || 'Neon Vice'}
           </span>
           {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (

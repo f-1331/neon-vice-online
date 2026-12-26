@@ -15,8 +15,8 @@ export const STORY_CHAPTERS = [
     kind: 'drive_to',
     requireVehicle: true,
     waypoints: [
-      { x: 40, z: -2, label: 'Neon Vice Beach Archway' },
-      { x: 40, z: 54, label: 'Sunset Hotel Boulevard' },
+      { x: 40, z: 32, label: 'Vice Beach Welcome Archway' },
+      { x: 40, z: 74, label: 'Sunset Hotel Boulevard' },
     ],
   },
   {
