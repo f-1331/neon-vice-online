@@ -105,7 +105,7 @@ export const HIDDEN_PACKAGES = [
   { id: 'pkg-05', x: 88, z: 84, area: 'South Point Beach Umbrellas', reward: 250 },
   { id: 'pkg-06', x: 58, z: 132, area: 'South Boardwalk Lookout', reward: 250 },
   { id: 'pkg-07', x: 27, z: -124, area: 'Palm Plaza Terrace Edge', reward: 250 },
-  { id: 'pkg-08', x: 28, z: -10, area: 'Ocean View Rooftop Edge', reward: 250 },
+  { id: 'pkg-08', x: 28, z: -32, area: 'Ocean View North Corner', reward: 250 },
   { id: 'pkg-09', x: -8, z: -70, area: 'Coral Bay Back Alley', reward: 250 },
   { id: 'pkg-10', x: -8, z: 50, area: 'Sunset Hotel Alley', reward: 250 },
   { id: 'pkg-11', x: 10, z: 129, area: 'Neon Palace South Alley', reward: 250 },

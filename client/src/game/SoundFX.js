@@ -1,4 +1,4 @@
-// Zero-dependency Web Audio 80s Synth SFX + 3-Station Vice City Radio Sequencer
+// Zero-dependency Web Audio 80s Synth SFX + 5-Station Vice City Radio Sequencer + Rain Ambience
 
 export const RADIO_STATIONS = [
   { id: 'off', name: 'Radio Off', genre: 'Ambient City', color: '#94a3b8' },
@@ -32,6 +32,26 @@ export const RADIO_STATIONS = [
     arp: [196, 246.94, 293.66, 392, 220, 261.63, 329.63, 440, 246.94, 293.66, 369.99, 493.88, 220, 293.66, 329.63, 392],
     wave: 'sawtooth',
   },
+  {
+    id: 'wave-103',
+    name: 'WAVE 103',
+    genre: 'Midnight Dark Synth',
+    color: '#c84bff',
+    stepMs: 124,
+    bass: [46.25, 46.25, 55.0, 55.0, 61.74, 61.74, 51.91, 49.0],
+    arp: [185.0, 220.0, 277.18, 369.99, 220.0, 277.18, 329.63, 440.0, 246.94, 293.66, 369.99, 493.88, 207.65, 246.94, 311.13, 415.3],
+    wave: 'sawtooth',
+  },
+  {
+    id: 'emotion-98',
+    name: 'EMOTION 98.3',
+    genre: 'Sunset Power Ballad',
+    color: '#ff70b8',
+    stepMs: 162,
+    bass: [65.41, 55.0, 43.65, 49.0, 65.41, 55.0, 43.65, 55.0],
+    arp: [261.63, 329.63, 392.0, 523.25, 220.0, 261.63, 329.63, 440.0, 174.61, 220.0, 261.63, 349.23, 196.0, 246.94, 293.66, 392.0],
+    wave: 'sine',
+  },
 ];
 
 export class SoundFX {
@@ -43,6 +63,9 @@ export class SoundFX {
     this.radioStep = 0;
     this.engineOsc = null;
     this.engineGain = null;
+    this.rainEnabled = false;
+    this.rainNode = null;
+    this.rainGain = null;
   }
 
   _ensureContext() {
@@ -62,8 +85,61 @@ export class SoundFX {
     if (muted) {
       this.stopEngine();
       this._stopRadioLoop();
-    } else if (this.stationIndex > 0) {
-      this._startRadioLoop();
+      this._stopRainAudio();
+    } else {
+      if (this.stationIndex > 0) this._startRadioLoop();
+      if (this.rainEnabled) this._startRainAudio();
+    }
+  }
+
+  setRainAudio(enabled) {
+    this.rainEnabled = Boolean(enabled);
+    if (this.rainEnabled && !this.muted) this._startRainAudio();
+    else this._stopRainAudio();
+  }
+
+  _startRainAudio() {
+    if (this.rainNode) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const len = Math.floor(ctx.sampleRate * 2.0);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.04 * white) / 1.04;
+      data[i] = last * 2.8 + white * 0.14;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1150;
+    filter.Q.value = 0.65;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 0.45);
+
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start();
+    this.rainNode = src;
+    this.rainGain = gain;
+  }
+
+  _stopRainAudio() {
+    if (this.rainNode) {
+      try {
+        this.rainNode.stop();
+        this.rainNode.disconnect();
+      } catch {
+        // ignore
+      }
+      this.rainNode = null;
+      this.rainGain = null;
     }
   }
 
@@ -337,6 +413,7 @@ export class SoundFX {
 
   dispose() {
     this._stopRadioLoop();
+    this._stopRainAudio();
     this.stopEngine();
     if (this.ctx) {
       this.ctx.close().catch(() => {});

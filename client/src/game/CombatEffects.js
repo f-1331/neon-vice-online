@@ -51,6 +51,23 @@ function createSkidTexture() {
   return tex;
 }
 
+function createSoftPuffTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.48)');
+  grad.addColorStop(0.72, 'rgba(255, 255, 255, 0.14)');
+  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Fully pooled GPU-light 60 FPS combat & vehicle VFX:
 // neon tracers, muzzle flash orbs + real PointLight illumination, impact & wall scrape sparks,
 // drift smoke puffs, fading asphalt skid marks, and rising CanvasTexture floating text popups.
@@ -64,7 +81,7 @@ export class CombatEffects {
     // Shared geometries & textures
     this.flashGeo = new THREE.SphereGeometry(0.24, 6, 6);
     this.sparkGeo = new THREE.BoxGeometry(0.08, 0.08, 0.24);
-    this.smokeGeo = new THREE.SphereGeometry(0.28, 6, 6);
+    this.puffTex = createSoftPuffTexture();
     this.skidGeo = new THREE.PlaneGeometry(0.42, 1.38);
     this.skidGeo.rotateX(-Math.PI / 2);
     this.skidTex = createSkidTexture();
@@ -193,26 +210,28 @@ export class CombatEffects {
     this.smokeCursor = 0;
 
     for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = new THREE.SpriteMaterial({
+        map: this.puffTex,
         color: 0xff2a85,
         transparent: true,
         opacity: 0,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
-      const mesh = new THREE.Mesh(this.smokeGeo, mat);
-      mesh.visible = false;
-      this.root.add(mesh);
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
 
       this.smokes.push({
-        mesh,
+        mesh: sprite,
         mat,
         active: false,
         vx: 0,
         vy: 0,
         vz: 0,
-        startOpacity: 0.52,
+        startOpacity: 0.42,
         life: 0,
-        maxLife: 0.42,
+        maxLife: 0.36,
       });
     }
   }
@@ -385,17 +404,17 @@ export class CombatEffects {
     const slot = this.smokes[this.smokeCursor];
     this.smokeCursor = (this.smokeCursor + 1) % SMOKE_POOL_SIZE;
 
-    slot.mesh.position.set(x, 0.22, z);
-    slot.mesh.scale.setScalar(1);
+    slot.mesh.position.set(x, 0.2, z);
+    slot.mesh.scale.set(0.48, 0.48, 1);
     slot.mat.color.set(neonHex);
-    slot.mat.opacity = 0.52;
+    slot.mat.opacity = 0.42;
     slot.mesh.visible = true;
-    slot.vx = (Math.random() - 0.5) * 1.4;
-    slot.vy = 0.9 + Math.random() * 0.7;
-    slot.vz = (Math.random() - 0.5) * 1.4;
-    slot.startOpacity = 0.52;
-    slot.life = 0.42;
-    slot.maxLife = 0.42;
+    slot.vx = (Math.random() - 0.5) * 1.1;
+    slot.vy = 0.42 + Math.random() * 0.35;
+    slot.vz = (Math.random() - 0.5) * 1.1;
+    slot.startOpacity = 0.42;
+    slot.life = 0.34;
+    slot.maxLife = 0.34;
     slot.active = true;
   }
 
@@ -588,9 +607,9 @@ export class CombatEffects {
       p.mesh.position.x += p.vx * safeDt;
       p.mesh.position.y += p.vy * safeDt;
       p.mesh.position.z += p.vz * safeDt;
-      const sc = 1 + (1 - ratio) * 2.2;
-      p.mesh.scale.setScalar(sc);
-      p.mat.opacity = ratio * p.startOpacity;
+      const sc = 0.48 + (1 - ratio) * 0.85;
+      p.mesh.scale.set(sc, sc, 1);
+      p.mat.opacity = ratio * ratio * p.startOpacity;
     }
 
     // 6. Tire skid marks (fade smoothly over 8s)
@@ -674,7 +693,7 @@ export class CombatEffects {
 
     this.flashGeo.dispose();
     this.sparkGeo.dispose();
-    this.smokeGeo.dispose();
+    this.puffTex.dispose();
     this.skidGeo.dispose();
     this.skidTex.dispose();
   }

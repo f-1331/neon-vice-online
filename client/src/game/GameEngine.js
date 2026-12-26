@@ -263,6 +263,7 @@ export class GameEngine {
         this.cameraDirector.setRearView(true);
       } else if (e.code === 'KeyK') {
         const rainOn = this.atmosphereFX.toggleRain();
+        this.sfx.setRainAudio(rainOn);
         this.onToast?.(rainOn ? 'Weather: Tropical Neon Rain' : 'Weather: Clear Sunset');
       } else if (e.code === 'KeyL') {
         const modeName = this.world.cycleAtmosphere();

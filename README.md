@@ -1,39 +1,73 @@
 # Neon Vice Online
 
-A complete, high-performance browser-based 3D online multiplayer game inspired by 1980s GTA Vice City, built specifically for PC and laptop browsers (keyboard + mouse).
+A high-performance, 60 FPS browser-based 3D online multiplayer game inspired by **1986 GTA Vice City**, built specifically for PC & laptop browsers (keyboard + mouse + gamepad) with **100% original procedural Three.js 3D models** (zero external `.glb` dependencies).
+
+**Live Production URL:** https://neon-vice-online.vercel.app
+
+---
 
 ## Key Features
-- **80s Synthwave Main Menu & Server Browser:**
-  - Nickname & 6 selectable 1980s Miami character outfits
-  - Create **Public** or **Private (Password-Protected)** rooms (`scrypt`-hashed passwords, 2–20 max players)
-  - Real-time Server Browser with Refresh, Lock badges, live player counts, and Quick Join
-  - **Host Controls:** Host badge, kick players from Scoreboard or Pause menu, and edit room settings live
-- **Procedural 1980s Miami 3D World (60 FPS):**
-  - Sunset/twilight GLSL skybox + striped retro sun over an animated shimmering ocean
-  - Golden beach shoreline with umbrellas & lifeguard towers, neon-trimmed boardwalk, multi-lane roads with crosswalks
-  - Ocean Drive Art Deco pastel hotels with glowing neon signs (`OCEAN VIEW`, `PALM PLAZA`, `MALIBU CLUB`, `NEON PALACE`, etc.) and Downtown skyline
-  - `InstancedMesh` palm trees and street lamps + spatial-grid AABB collision with smooth wall sliding
-- **80s Retro Vehicles & Arcade Drift Physics:**
-  - 10 procedural 1980s sports cars & convertibles (`Infernus GT`, `Cheetah Spider`, `Stinger Turbo`) with neon underglow, rotating/steering wheels, and brake/drift lights
-  - `F` or `E` to enter/exit, `W/S` accelerate/reverse, `A/D` steer, `Space` handbrake drift with neon tire smoke, car-to-building and car-to-car collisions, synced across all players at 25Hz
-- **Combat, Weapons & Kill Feed:**
-  - `1` Fists, `2` Vice 9mm Pistol, `3` Neon SMG (full-auto) with 3D hand models, muzzle flashes, glowing bullet tracers, impact sparks, and procedural Web Audio SFX (`M` to mute)
-  - Raycast hit detection stopped by buildings, 100 HP health bar, crimson damage flash, hitmarkers, Kill Feed, and automatic 3-second safe-point respawn
-- **Vice City HUD:**
-  - Top-right: Health bar, weapon slots & ammo/reload bar, room count & ping
-  - Bottom-left: Rotating circular **Minimap / Radar** showing roads, buildings, players, and nearby vehicles
-  - Bottom-right: Retro digital **Speedometer** with `DRIFT` indicator when driving (or district name on foot)
-  - Top-left: Toggleable **In-Game Chat** (`T`) + **Kill Feed**
-  - `Tab`: Live Scoreboard with Kills/Deaths and Host controls
+
+### 1. Live Zero-VPN Online Multiplayer & Clean Server Browser
+- **Instant Public & Private Rooms:** Powered by Vercel Serverless `/api/rooms` + WebRTC PeerJS P2P (with optional dedicated Socket.io backend on Render via `render.yaml`).
+- **One-Click Public Join:** Public servers appear automatically in the live Server Browser — no confusing room codes required. Private rooms show a Lock badge and prompt for a password when joining.
+- **Direct Invite Links:** Copy a direct `/?room=...` invite link from the top-right HUD.
+- **Host Controls & Server Authority:** Kick players, edit room settings live, `scrypt`-hashed passwords, 2–20 max players, Vehicle HP & 8s respawn, Killstreak 3 (`$500` Vice Bounty), and safe chat slash commands (`/help`, `/players`, `/unstuck`, Host-only `/clear`).
+- **Solo Story Mode + Save Manager:** Instant offline/solo play with `localStorage` persistence + JSON Save Export/Import.
+
+### 2. 100% Original Procedural 1986 Miami 3D World (60 FPS)
+- **Sculpted 1986 Characters & Vehicles:**
+  - Tommy Vercetti floral Hawaiian shirt (`hibiscus + palm print`), tailored pastel suits, Wayfarer aviators, articulated walk/sprint/jump/attack animations, live rotating 3D Main Menu character preview.
+  - 3 sculpted clearcoat retro icons (`Infernus GT` Countach/Testarossa, `Cheetah Spider` convertible, `Stinger Turbo` fastback) with tinted interiors, animated pop-up headlights, `VICE 86` license plates, neon underglow, Turbo Nitro flames, and 5-spoke wheels with red brake calipers.
+- **Vice City Landmarks & Skyline:**
+  - Circling 3D **`VCPD AIR 1` Patrol Helicopter** with spinning rotors, red/blue strobes, and volumetric cyan searchlight sweeping the streets.
+  - **Bayfront West Marina & Rotating Neon Lighthouse** with moored speedboats.
+  - **Malibu Club** outdoor 120 BPM pulsing neon dancefloor & skyward lasers.
+  - **Giant Animated Downtown Rooftop Billboards** (`VICE BEACH 86`, `SUNSET EXPRESS`, `VICE FM 98.6`).
+  - **Ocean Drive** Art Deco hotels with 3D balconies, striped awnings, glowing lobbies, serrated GPU-swaying palm trees, Ocean Beach Pier, AI traffic with obstacle avoidance, and strolling beachfront citizens.
+- **Stunt Ramps & 20 Hidden Packages:**
+  - 8 glowing synthwave **Stunt Ramps** with real airborne jump physics and `INSANE STUNT BONUS +$400!` rewards.
+  - 20 glowing **Hidden Packages** (`+$250` each, saved automatically across sessions).
+- **Dynamic Weather, Camera Director & VFX:**
+  - 3 Sky Atmospheres (`L`), toggleable **Tropical Neon Rain** (`K`) with ambient rain audio, circling sunset seagulls, and twilight firefly motes.
+  - **Camera Director**: 3 smooth spring-damped modes (`V`: Standard TPS / Close Aim / Cinematic Wide), Rear-View Mirror (`Hold C`), dynamic speed/nitro FOV, and trauma camera shake.
+  - Pooled muzzle flash `PointLight`, glowing tracers, wall-scrape sparks, fading asphalt tire skid marks, soft radial vapor trails, and floating damage/cash popups.
+- **5-Chapter Story Campaign, VCPD Police AI & 5-Station 80s Radio:**
+  - 5 progressive story missions (*The Neon Syndicate*), 5-Star Wanted system with VCPD Cruisers, Officers & SWAT, Pay 'n' Spray garage, Vice Stash Shop (`B`), and 5 procedural Web Audio 80s synthwave radio stations (`J`).
+
+---
+
+## Controls (PC / Laptop)
+
+| Key / Input | Action |
+|---|---|
+| `Click` viewport / `Right-Drag` | Lock mouse / Shoot / Free-look camera |
+| `W A S D` / Arrow Keys | Move on foot / Drive vehicle |
+| `Left Shift` | Sprint (on foot) / **Turbo Nitro** (driving) |
+| `Space` | Jump (on foot) / **Handbrake Drift** (driving) |
+| `F` or `E` | Enter / Exit nearby unoccupied vehicle |
+| `H` | Car Horn |
+| `V` | Cycle Camera Mode (`Standard TPS` / `Close Aim` / `Cinematic Wide`) |
+| `Hold C` | Look Behind (Rear-View Mirror) |
+| `1` / `2` / `3` or Wheel | Switch weapon (`Fists` / `Vice 9mm` / `Neon SMG`) |
+| `R` | Reload current weapon |
+| `B` | Open Vice Stash Shop (Armor, Medkit, Bribe, Nitro Refill) |
+| `J` | Cycle 5-Station 80s Synthwave Radio |
+| `L` | Cycle Sky Atmosphere (Sunset / Twilight / Midnight) |
+| `K` | Toggle Tropical Neon Rain + Ambient Rain Audio |
+| `M` | Mute / Unmute Audio |
+| `T` / `Enter` | In-Game Chat (`/help`, `/players`, `/unstuck`, `/clear`) |
+| `Hold Tab` | Scoreboard (Kills, Deaths, Host Kick) |
+| `ESC` | Pause Menu, Graphics Quality, Save Export/Import & Host Settings |
 
 ---
 
 ## Monorepo Structure
 
 ```text
-├── client/          # React + Vite + Tailwind CSS + Three.js frontend (deploy to Vercel)
-├── server/          # Node.js + Express + Socket.io backend (deploy to Render)
-├── render.yaml      # Optional Render Blueprint for one-click backend setup
+├── client/          # React + Vite + Tailwind CSS + Three.js + Vercel /api/rooms
+├── server/          # Node.js + Express + Socket.io authoritative server (optional Render deploy)
+├── render.yaml      # One-click Render Blueprint for dedicated Socket.io backend
 └── package.json     # Root helper scripts
 ```
 
@@ -44,32 +78,22 @@ A complete, high-performance browser-based 3D online multiplayer game inspired b
 ### Prerequisites
 - **Node.js 20+** and **npm**
 
-### 1. Install Dependencies
 ```bash
 npm run install:all
 ```
 
-### 2. Optional Local `.env` Files
-Default values work out of the box (`http://localhost:3001` and `http://localhost:5173`). To override:
-- Copy `server/.env.example` → `server/.env`
-- Copy `client/.env.example` → `client/.env`
-
-### 3. Start Server & Client (2 terminals)
-Terminal 1 — Multiplayer Server:
+Start both servers in two terminals:
 ```bash
-cd server
-npm run dev
+# Terminal 1 — Multiplayer Socket.io Server
+cd server && npm run dev
+
+# Terminal 2 — 3D Web Client
+cd client && npm run dev
 ```
 
-Terminal 2 — 3D Web Client:
-```bash
-cd client
-npm run dev
-```
+Open **http://localhost:5173** in two browser tabs to play locally.
 
-Open **http://localhost:5173** in two browser tabs to test multiplayer, driving, and combat locally!
-
-### 4. Tests & Production Build
+### Tests & Production Build
 ```bash
 npm test --prefix server
 npm run build --prefix client
@@ -77,58 +101,6 @@ npm run build --prefix client
 
 ---
 
-## Controls (PC / Laptop)
-
-| Key / Input | Action |
-|---|---|
-| `Click` viewport | Lock mouse pointer / Shoot (when locked) |
-| `Mouse Move` | Orbit third-person camera |
-| `W A S D` | Move on foot / Drive vehicle |
-| `Left Shift` | Sprint (on foot) |
-| `Space` | Jump (on foot) / Handbrake Drift (driving) |
-| `F` or `E` | Enter / Exit nearby unoccupied vehicle |
-| `1` / `2` / `3` or Wheel | Switch weapon (Fists / Vice 9mm / Neon SMG) |
-| `R` | Reload current weapon |
-| `T` / `Enter` | Open / Send In-Game Chat |
-| `Hold Tab` | Scoreboard (Kills/Deaths & Host Kick) |
-| `M` | Toggle procedural audio SFX mute |
-| `ESC` | Unlock mouse / Pause menu & Host Room Settings |
-
----
-
-## Deploy Online (Zero-VPN Play via Render + Vercel)
-
-Deploy `/server` to **Render** and `/client` to **Vercel** so friends can play together online via one public URL.
-
-### Step 1: Push Repository to GitHub
-Push this monorepo to a GitHub repository.
-
-### Step 2: Deploy `/server` to Render
-1. Open [Render Dashboard](https://dashboard.render.com/) → **New +** → **Web Service** (or **New Blueprint Instance** to read `render.yaml`).
-2. Connect your GitHub repository.
-3. Configure service settings:
-   - **Root Directory:** `server`
-   - **Runtime:** `Node`
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-   - **Health Check Path:** `/health`
-4. Add Environment Variables:
-   - `NODE_ENV` = `production`
-   - `CLIENT_URL` = *(set temporarily to `http://localhost:5173`, then update to your Vercel URL in Step 4)*
-5. Deploy and copy your Render URL (e.g., `https://neon-vice-online-server.onrender.com`).
-
-### Step 3: Deploy `/client` to Vercel
-1. Open [Vercel Dashboard](https://vercel.com/new) → **Import Git Repository**.
-2. Configure project settings:
-   - **Root Directory:** `client`
-   - **Framework Preset:** `Vite`
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-3. Add Environment Variable:
-   - `VITE_SERVER_URL` = your Render backend URL (no trailing slash).
-4. Click **Deploy** and copy your live Vercel URL (e.g., `https://neon-vice-online.vercel.app`).
-
-### Step 4: Set Production CORS on Render
-1. Go back to Render → your backend service → **Environment**.
-2. Set `CLIENT_URL` to your exact Vercel URL (e.g., `https://neon-vice-online.vercel.app`).
-3. Save changes (Render restarts automatically). Share your Vercel URL with friends and play!
+## Deploy Online (Vercel + Optional Render)
+- **Client + Room Directory (Vercel):** Deploy `client/` to Vercel (`vercel deploy client --prod`). Public/Private multiplayer works immediately via `/api/rooms` + PeerJS WebRTC.
+- **Dedicated Socket.io Server (Optional Render):** Import the repo via `render.yaml`, set `CLIENT_URL` to your Vercel URL, and set `VITE_SERVER_URL` on Vercel to your Render URL.
