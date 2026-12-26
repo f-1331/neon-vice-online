@@ -3,11 +3,11 @@ import {
   Car,
   Check,
   Compass,
-  Copy,
   Crosshair,
   Crown,
   Flame,
   Heart,
+  Link2,
   Lock,
   Maximize2,
   MessageSquare,
@@ -247,20 +247,21 @@ export default function HUD({
           <span className="font-display font-bold tracking-wide text-white max-w-[140px] truncate">
             {roomMeta?.name || 'Neon Vice'}
           </span>
-          {roomMeta?.code && (
+          {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (
             <button
               type="button"
               onClick={() => {
-                const url = `${window.location.origin}/?room=${roomMeta.code}`;
+                const inviteId = roomMeta.code || roomMeta.id;
+                const url = `${window.location.origin}/?room=${encodeURIComponent(inviteId)}`;
                 navigator.clipboard?.writeText(url).catch(() => {});
                 setCopiedInvite(true);
                 setTimeout(() => setCopiedInvite(false), 2000);
               }}
-              className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00f0ff]/20 hover:bg-[#00f0ff]/35 border border-[#00f0ff]/60 font-mono text-[11px] font-bold text-[#00f0ff] transition"
-              title="Click to copy shareable online invite link for friends"
+              className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-[#00f0ff]/25 border border-white/15 hover:border-[#00f0ff]/60 text-[11px] font-medium text-cyan-200 hover:text-[#00f0ff] transition"
+              title="Copy direct invite link for friends"
             >
-              {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-              {copiedInvite ? 'Copied!' : roomMeta.code}
+              {copiedInvite ? <Check className="w-3 h-3 text-emerald-300" /> : <Link2 className="w-3 h-3" />}
+              <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
             </button>
           )}
           {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Crown,
   Globe,
@@ -9,12 +9,12 @@ import {
   Shield,
   Users,
   Wifi,
-  WifiOff,
   Zap,
   X,
 } from 'lucide-react';
 import { OUTFITS, getOutfitById } from '../config/outfits';
 import { SERVER_URL } from '../net/socketClient';
+import CharacterPreview3D from './CharacterPreview3D';
 
 export default function MainMenu({
   connected,
@@ -25,10 +25,11 @@ export default function MainMenu({
   setOutfit,
   onCreateRoom,
   onJoinRoom,
-  onJoinByCode,
   onQuickJoin,
   onStartSolo,
   onRefreshRooms,
+  pendingPasswordRoom,
+  onClearPendingPasswordRoom,
   banner,
   onDismissBanner,
   busy,
@@ -40,18 +41,30 @@ export default function MainMenu({
   const [refreshing, setRefreshing] = useState(false);
   const [passwordModalRoom, setPasswordModalRoom] = useState(null);
   const [joinPassword, setJoinPassword] = useState('');
-  const [inviteCode, setInviteCode] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return (params.get('room') || '').toUpperCase().slice(0, 8);
-  });
-  const [invitePass, setInvitePass] = useState('');
+  const [modalError, setModalError] = useState('');
   const [localError, setLocalError] = useState('');
+
+  // Open password modal automatically if user arrived via ?room= link to a Private room
+  useEffect(() => {
+    if (pendingPasswordRoom) {
+      setJoinPassword('');
+      setModalError(pendingPasswordRoom.error || '');
+      setPasswordModalRoom(pendingPasswordRoom);
+    }
+  }, [pendingPasswordRoom]);
 
   const selectedOutfit = useMemo(() => getOutfitById(outfit), [outfit]);
   const totalOnline = useMemo(
     () => rooms.reduce((sum, r) => sum + (r.playerCount || 0), 0),
     [rooms]
   );
+
+  const closePasswordModal = () => {
+    setPasswordModalRoom(null);
+    setJoinPassword('');
+    setModalError('');
+    onClearPendingPasswordRoom?.();
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -80,7 +93,7 @@ export default function MainMenu({
       password: isPrivate ? password.trim() : '',
       maxPlayers,
     });
-    if (res && !res.ok) setLocalError(res.error || 'Could not create room.');
+    if (res && !res.ok) setLocalError(res.error || 'Could not create server.');
   };
 
   const handleJoinClick = async (room) => {
@@ -91,25 +104,31 @@ export default function MainMenu({
     }
     if (room.isPrivate) {
       setJoinPassword('');
+      setModalError('');
       setPasswordModalRoom(room);
       return;
     }
-    const res = await onJoinRoom({ roomId: room.id, password: '' });
-    if (res && !res.ok) setLocalError(res.error || 'Failed to join room.');
+    const res = await onJoinRoom({ roomId: room.id, password: '', source: room.source });
+    if (res && !res.ok) setLocalError(res.error || 'Failed to join server.');
   };
 
   const handlePasswordJoinSubmit = async (e) => {
     e.preventDefault();
     if (!passwordModalRoom) return;
+    setModalError('');
+    if (nickname.trim().length < 2) {
+      setModalError('Enter a nickname (at least 2 characters) first.');
+      return;
+    }
     const res = await onJoinRoom({
       roomId: passwordModalRoom.id,
       password: joinPassword,
+      source: passwordModalRoom.source,
     });
     if (res && !res.ok) {
-      setLocalError(res.error || 'Incorrect password.');
+      setModalError(res.error || 'Incorrect password.');
     } else {
-      setPasswordModalRoom(null);
-      setJoinPassword('');
+      closePasswordModal();
     }
   };
 
@@ -120,25 +139,7 @@ export default function MainMenu({
       return;
     }
     const res = await onQuickJoin();
-    if (res && !res.ok) setLocalError(res.error || 'No open rooms found.');
-  };
-
-  const handleJoinCodeSubmit = async (e) => {
-    e.preventDefault();
-    setLocalError('');
-    if (nickname.trim().length < 2) {
-      setLocalError('Enter a nickname before joining a room.');
-      return;
-    }
-    if (inviteCode.trim().length < 4) {
-      setLocalError('Enter a valid 6-character Room Code.');
-      return;
-    }
-    const res = await onJoinByCode?.({
-      roomCode: inviteCode.trim().toUpperCase(),
-      password: invitePass.trim(),
-    });
-    if (res && !res.ok) setLocalError(res.error || 'Could not connect to Room Code.');
+    if (res && !res.ok) setLocalError(res.error || 'No open public servers found.');
   };
 
   return (
@@ -178,7 +179,9 @@ export default function MainMenu({
               <Users className="w-3.5 h-3.5 text-[#00f0ff]" />
               <span>{totalOnline} Online</span>
               <span className="text-white/30">|</span>
-              <span>{rooms.length} Active {rooms.length === 1 ? 'Server' : 'Servers'}</span>
+              <span>
+                {rooms.length} Active {rooms.length === 1 ? 'Server' : 'Servers'}
+              </span>
             </div>
             <div
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
@@ -186,10 +189,14 @@ export default function MainMenu({
                   ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                   : 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
               }`}
-              title={`Dedicated Backend: ${SERVER_URL}`}
+              title={connected ? `Dedicated Backend: ${SERVER_URL}` : 'Live Global Server Directory'}
             >
-              {connected ? <Wifi className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5 text-[#00f0ff]" />}
-              <span>{connected ? 'Dedicated Server Live' : 'Online P2P Ready'}</span>
+              {connected ? (
+                <Wifi className="w-3.5 h-3.5" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 text-[#00f0ff]" />
+              )}
+              <span>{connected ? 'Dedicated Server Live' : 'Online Servers Live'}</span>
             </div>
           </div>
         </header>
@@ -234,37 +241,21 @@ export default function MainMenu({
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#00f0ff] focus:outline-none text-white font-medium placeholder-white/30 mb-4"
             />
 
-            {/* Detailed 80s Character Portrait Preview */}
-            <div className="rounded-xl bg-gradient-to-br from-black/60 to-[#241145]/80 border border-white/15 p-3.5 mb-4 flex items-center gap-4">
-              <div className="relative w-16 h-20 rounded-xl bg-gradient-to-b from-[#1a0b36] to-[#090616] border border-[#00f0ff]/30 flex items-center justify-center shrink-0 overflow-hidden">
-                <svg viewBox="0 0 80 100" className="w-14 h-18">
-                  {/* Swept 80s hair */}
-                  <ellipse cx="40" cy="24" rx="16" ry="13" fill={selectedOutfit.hair} />
-                  {/* Neck & sculpted face */}
-                  <rect x="35" y="37" width="10" height="8" rx="3" fill={selectedOutfit.skin} />
-                  <ellipse cx="40" cy="28" rx="12" ry="14" fill={selectedOutfit.skin} />
-                  {/* Top hair wave */}
-                  <path d="M26 24 Q40 10 54 22 Q48 16 28 20 Z" fill={selectedOutfit.hair} />
-                  {/* Chrome Aviator Sunglasses */}
-                  <rect x="29" y="24" width="9" height="6" rx="2" fill="#090914" stroke="#e2e8f0" strokeWidth="1.2" />
-                  <rect x="42" y="24" width="9" height="6" rx="2" fill="#090914" stroke="#e2e8f0" strokeWidth="1.2" />
-                  <line x1="38" y1="26" x2="42" y2="26" stroke="#e2e8f0" strokeWidth="1.2" />
-                  {/* Open-collar 80s blazer + inner neon shirt + gold chain */}
-                  <path d="M18 52 Q40 42 62 52 L66 84 L14 84 Z" fill={selectedOutfit.jacket} />
-                  <polygon points="33,45 47,45 43,84 37,84" fill={selectedOutfit.shirt} />
-                  <path d="M35 48 Q40 55 45 48" fill="none" stroke="#facc15" strokeWidth="1.8" />
-                  {/* Belted pants top */}
-                  <rect x="20" y="84" width="40" height="14" fill={selectedOutfit.pants} />
-                  <rect x="20" y="83" width="40" height="3.5" fill="#18181b" />
-                  <rect x="37" y="82.5" width="6" height="4.5" rx="1" fill="#facc15" />
-                </svg>
-              </div>
+            {/* Live Rotating 3D Character Preview */}
+            <div className="rounded-xl bg-gradient-to-br from-black/60 to-[#241145]/80 border border-white/15 p-3 mb-4 flex items-center gap-4">
+              <CharacterPreview3D outfitId={outfit} />
               <div className="min-w-0">
-                <div className="text-[11px] uppercase tracking-wider text-cyan-300/75">Character Style</div>
+                <div className="text-[11px] uppercase tracking-wider text-cyan-300/75">
+                  3D Character Style
+                </div>
                 <div className="font-display text-base font-bold text-white truncate">
                   {selectedOutfit.name}
                 </div>
                 <div className="text-xs text-[#ff70b8]">{selectedOutfit.tag}</div>
+                <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/45 border border-white/10 text-[10px] font-mono text-cyan-200/80">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
+                  Live 3D Model
+                </div>
               </div>
             </div>
 
@@ -310,7 +301,7 @@ export default function MainMenu({
                 className="w-full py-3 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 shadow-neon-cyan transition flex items-center justify-center gap-2"
               >
                 <Play className="w-4 h-4 fill-current" />
-                Play Solo — 5-Chapter Story & Police (Instant)
+                Play Solo — Story Mode
               </button>
 
               <div className="text-[11px] text-white/55 space-y-1">
@@ -342,14 +333,14 @@ export default function MainMenu({
             <form onSubmit={handleCreateSubmit} className="flex flex-col flex-1 gap-4">
               <div>
                 <label className="block text-xs uppercase tracking-wider text-white/70 mb-1.5">
-                  Room Name
+                  Server Name
                 </label>
                 <input
                   type="text"
                   value={roomName}
                   maxLength={32}
                   onChange={(e) => setRoomName(e.target.value)}
-                  placeholder="Miami Sunset Hangout"
+                  placeholder="Ocean Drive Cruisers"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#ff2a85] focus:outline-none text-white placeholder-white/30"
                 />
               </div>
@@ -388,7 +379,7 @@ export default function MainMenu({
 
               <div>
                 <label className="block text-xs uppercase tracking-wider text-white/70 mb-1.5">
-                  Room Password {isPrivate ? '(Required)' : '(Disabled for Public)'}
+                  Server Password {isPrivate ? '(Required)' : '(Disabled for Public)'}
                 </label>
                 <input
                   type="password"
@@ -396,7 +387,7 @@ export default function MainMenu({
                   disabled={!isPrivate}
                   maxLength={48}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isPrivate ? 'Enter room password...' : 'Switch to Private to set'}
+                  placeholder={isPrivate ? 'Enter server password...' : 'Switch to Private to set'}
                   className={`w-full px-3.5 py-2.5 rounded-xl border focus:outline-none transition ${
                     isPrivate
                       ? 'bg-black/50 border-white/20 focus:border-[#ff2a85] text-white'
@@ -431,9 +422,10 @@ export default function MainMenu({
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 text-xs text-white/65 flex items-start gap-2.5">
                 <Shield className="w-4 h-4 text-[#ffb347] shrink-0 mt-0.5" />
                 <span>
-                  As <strong className="text-white">Host</strong>, you can kick players from the{' '}
-                  <span className="font-mono text-cyan-300">Tab</span> scoreboard or edit room
-                  settings anytime via <span className="font-mono text-cyan-300">ESC</span>.
+                  Your server appears immediately in the <strong className="text-white">Server Browser</strong>.
+                  As <strong className="text-white">Host</strong>, kick players via{' '}
+                  <span className="font-mono text-cyan-300">Tab</span> or edit settings via{' '}
+                  <span className="font-mono text-cyan-300">ESC</span>.
                 </span>
               </div>
 
@@ -443,22 +435,28 @@ export default function MainMenu({
                 className="mt-auto w-full py-3.5 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] disabled:opacity-45 disabled:cursor-not-allowed shadow-neon-pink transition flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                {busy ? 'Launching Online Room...' : 'Create Online Room & Play'}
+                {busy ? 'Launching Server...' : 'Create Online Room & Play'}
               </button>
             </form>
           </section>
 
-          {/* RIGHT: Server Browser (4 cols) */}
+          {/* RIGHT: Real-Time Server Browser (4 cols) */}
           <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#ffb347]/35 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
             <div className="flex items-center justify-between gap-2 mb-4">
-              <h2 className="font-display text-sm tracking-widest uppercase text-[#ffb347]">
-                3. Server Browser
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-sm tracking-widest uppercase text-[#ffb347]">
+                  3. Server Browser
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-mono text-emerald-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  LIVE
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleRefresh}
-                  disabled={!connected}
+                  disabled={refreshing}
                   className="p-2 rounded-lg bg-black/40 border border-white/15 hover:border-[#00f0ff] text-white/80 hover:text-[#00f0ff] transition disabled:opacity-40"
                   title="Refresh server list"
                 >
@@ -467,7 +465,7 @@ export default function MainMenu({
                 <button
                   type="button"
                   onClick={handleQuickJoinClick}
-                  disabled={!connected || busy}
+                  disabled={busy}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/60 hover:bg-[#00f0ff]/25 text-[#00f0ff] text-xs font-display font-bold uppercase tracking-wider transition disabled:opacity-40"
                 >
                   <Zap className="w-3.5 h-3.5" />
@@ -476,80 +474,49 @@ export default function MainMenu({
               </div>
             </div>
 
-            {/* Instant Zero-VPN Join by Room Code */}
-            <form
-              onSubmit={handleJoinCodeSubmit}
-              className="mb-4 p-3 rounded-xl bg-gradient-to-r from-[#00f0ff]/12 to-[#ff2a85]/12 border border-[#00f0ff]/40 space-y-2"
-            >
-              <div className="text-[11px] font-display uppercase tracking-wider text-[#00f0ff]">
-                Join Friend Online (Room Code)
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={inviteCode}
-                  maxLength={8}
-                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="CODE (e.g. K7M9P2)"
-                  className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/55 border border-white/20 focus:border-[#00f0ff] focus:outline-none text-xs font-mono uppercase text-white placeholder-white/35"
-                />
-                <input
-                  type="password"
-                  value={invitePass}
-                  maxLength={32}
-                  onChange={(e) => setInvitePass(e.target.value)}
-                  placeholder="Pass (opt)"
-                  className="w-24 px-2.5 py-2 rounded-lg bg-black/55 border border-white/15 focus:border-[#ff2a85] focus:outline-none text-xs text-white placeholder-white/35"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="shrink-0 px-3.5 py-2 rounded-lg bg-[#00f0ff] hover:bg-[#5ef6ff] text-slate-950 font-display font-bold text-xs uppercase tracking-wider transition disabled:opacity-45"
-                >
-                  Join
-                </button>
-              </div>
-            </form>
-
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-              {!connected ? (
-                <div className="h-full flex flex-col items-center justify-center text-center py-8 px-4 rounded-xl border border-dashed border-white/15 bg-black/25 text-white/60">
-                  <Zap className="w-7 h-7 mb-2 text-[#00f0ff]" />
-                  <p className="text-sm font-semibold text-white/90">Instant Online P2P Active!</p>
-                  <p className="text-xs mt-1 max-w-[260px]">
-                    Click <strong className="text-[#ff70b8]">Create Online Room</strong> in the middle panel to get a Room Code & Invite Link for friends, or paste a friend&apos;s code above!
-                  </p>
-                </div>
-              ) : rooms.length === 0 ? (
+              {rooms.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl border border-dashed border-white/15 bg-black/25">
-                  <Globe className="w-8 h-8 mb-2 text-[#00f0ff]/70" />
-                  <p className="text-sm font-semibold text-white/85">No Active Servers Yet</p>
-                  <p className="text-xs text-white/50 mt-1">
-                    Create a public or private room on the left and invite your friends!
+                  <Globe className="w-8 h-8 mb-2.5 text-[#00f0ff]/75" />
+                  <p className="text-sm font-semibold text-white/90">No Active Servers Yet</p>
+                  <p className="text-xs text-white/55 mt-1.5 max-w-[260px]">
+                    Create a <strong className="text-[#00f0ff]">Public</strong> or{' '}
+                    <strong className="text-[#ff70b8]">Private</strong> server in the middle panel — it will appear here automatically for instant 1-click joining!
                   </p>
                 </div>
               ) : (
                 rooms.map((room) => {
                   const full = room.playerCount >= room.maxPlayers;
-                  const fillPct = Math.min(100, Math.round((room.playerCount / room.maxPlayers) * 100));
+                  const fillPct = Math.min(
+                    100,
+                    Math.round((room.playerCount / room.maxPlayers) * 100)
+                  );
                   return (
                     <div
                       key={room.id}
-                      className="rounded-xl bg-black/45 border border-white/10 hover:border-[#00f0ff]/50 p-3.5 transition"
+                      className="rounded-xl bg-black/45 border border-white/10 hover:border-[#00f0ff]/55 p-3.5 transition"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            {room.isPrivate && (
-                              <Lock className="w-3.5 h-3.5 text-[#ff2a85] shrink-0" title="Password Protected" />
+                            {room.isPrivate ? (
+                              <Lock
+                                className="w-3.5 h-3.5 text-[#ff2a85] shrink-0"
+                                title="Private Server — Password Required"
+                              />
+                            ) : (
+                              <Globe
+                                className="w-3.5 h-3.5 text-[#00f0ff] shrink-0"
+                                title="Public Server — 1-Click Join"
+                              />
                             )}
                             <h3 className="font-semibold text-sm text-white truncate">
                               {room.name}
                             </h3>
                           </div>
-                          <div className="text-[11px] text-white/50 mt-0.5 flex items-center gap-1.5">
+                          <div className="text-[11px] text-white/55 mt-0.5 flex items-center gap-1.5">
                             <Crown className="w-3 h-3 text-[#ffb347]" />
-                            <span className="truncate">Host: {room.hostName}</span>
+                            <span className="truncate">Host: {room.hostName || 'Host'}</span>
                           </div>
                         </div>
 
@@ -557,9 +524,17 @@ export default function MainMenu({
                           type="button"
                           disabled={full || busy}
                           onClick={() => handleJoinClick(room)}
-                          className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-gradient-to-r from-[#00c6ff] to-[#0072ff] hover:from-[#00f0ff] hover:to-[#2b8cff] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/40 transition"
+                          className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider transition disabled:from-white/10 disabled:to-white/10 disabled:text-white/40 ${
+                            room.isPrivate
+                              ? 'bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] text-white'
+                              : 'bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950'
+                          }`}
                         >
-                          <Play className="w-3 h-3 fill-current" />
+                          {room.isPrivate ? (
+                            <Lock className="w-3 h-3" />
+                          ) : (
+                            <Play className="w-3 h-3 fill-current" />
+                          )}
                           {full ? 'Full' : 'Join'}
                         </button>
                       </div>
@@ -584,7 +559,7 @@ export default function MainMenu({
         </div>
       </div>
 
-      {/* Private Room Password Modal */}
+      {/* Private Server Password Modal (ONLY opens when clicking Join on a Private server) */}
       {passwordModalRoom && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
@@ -600,15 +575,22 @@ export default function MainMenu({
               </div>
               <button
                 type="button"
-                onClick={() => setPasswordModalRoom(null)}
+                onClick={closePasswordModal}
                 className="p-1 text-white/60 hover:text-white"
+                aria-label="Close password prompt"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-sm text-white/80 mb-4">
-              Enter password to join <strong className="text-white">{passwordModalRoom.name}</strong>:
+            <p className="text-sm text-white/80 mb-3">
+              Enter password to join{' '}
+              <strong className="text-white">{passwordModalRoom.name}</strong>:
             </p>
+            {modalError && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#ff2a85]/20 border border-[#ff2a85]/60 text-xs text-pink-200">
+                {modalError}
+              </div>
+            )}
             <input
               type="password"
               autoFocus
@@ -620,7 +602,7 @@ export default function MainMenu({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPasswordModalRoom(null)}
+                onClick={closePasswordModal}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold"
               >
                 Cancel
@@ -628,9 +610,9 @@ export default function MainMenu({
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 py-2 rounded-xl bg-[#ff2a85] hover:bg-[#ff4294] text-xs font-display font-bold uppercase tracking-wider"
+                className="px-4 py-2 rounded-xl bg-[#ff2a85] hover:bg-[#ff4294] disabled:opacity-45 text-xs font-display font-bold uppercase tracking-wider"
               >
-                Unlock & Join
+                {busy ? 'Joining...' : 'Unlock & Join'}
               </button>
             </div>
           </form>

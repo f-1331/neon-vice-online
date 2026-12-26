@@ -1,16 +1,47 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { emitWithAck, getSocket } from './net/socketClient';
 import { LocalSoloSocket } from './net/LocalGameBridge';
-import { P2PClientSocket, P2PHostSocket } from './net/PeerMultiplayerBridge';
+import {
+  P2PClientSocket,
+  P2PHostSocket,
+  fetchDirectoryRooms,
+} from './net/PeerMultiplayerBridge';
 import MainMenu from './components/MainMenu';
 import GameView from './components/GameView';
 
 const STORAGE_NICK = 'neonvice_nickname';
 const STORAGE_OUTFIT = 'neonvice_outfit';
+const DIRECTORY_POLL_MS = 4000;
+
+function mergeRoomLists(socketRooms, directoryRooms) {
+  const byId = new Map();
+  for (const r of directoryRooms) {
+    if (!r?.id) continue;
+    byId.set(r.id, { ...r, source: 'p2p' });
+  }
+  for (const r of socketRooms) {
+    if (!r?.id) continue;
+    byId.set(r.id, { ...r, source: 'socket' });
+  }
+  return [...byId.values()].sort(
+    (a, b) => (b.playerCount || 0) - (a.playerCount || 0)
+  );
+}
+
+function clearInviteQueryParam() {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('room')) {
+    url.searchParams.delete('room');
+    const clean = url.pathname + (url.search ? url.search : '') + url.hash;
+    window.history.replaceState({}, '', clean);
+  }
+}
 
 export default function App() {
   const [connected, setConnected] = useState(false);
-  const [rooms, setRooms] = useState([]);
+  const [socketRooms, setSocketRooms] = useState([]);
+  const [directoryRooms, setDirectoryRooms] = useState([]);
   const [nickname, setNickname] = useState(
     () => localStorage.getItem(STORAGE_NICK) || `Vice_${Math.floor(100 + Math.random() * 900)}`
   );
@@ -18,8 +49,15 @@ export default function App() {
     () => localStorage.getItem(STORAGE_OUTFIT) || 'tommy-hawaiian'
   );
   const [session, setSession] = useState(null);
+  const [pendingPasswordRoom, setPendingPasswordRoom] = useState(null);
   const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
+  const inviteHandledRef = useRef(false);
+
+  const rooms = useMemo(
+    () => mergeRoomLists(socketRooms, directoryRooms),
+    [socketRooms, directoryRooms]
+  );
 
   useEffect(() => {
     localStorage.setItem(STORAGE_NICK, nickname);
@@ -29,23 +67,30 @@ export default function App() {
     localStorage.setItem(STORAGE_OUTFIT, outfit);
   }, [outfit]);
 
+  // Dedicated Socket.io connection (optional — merges seamlessly when Render backend is online)
   useEffect(() => {
     const socket = getSocket();
 
     const onConnect = () => {
       setConnected(true);
+      socket.emit('rooms:get', (res) => {
+        if (res?.ok && Array.isArray(res.rooms)) setSocketRooms(res.rooms);
+      });
     };
     const onDisconnect = () => {
       setConnected(false);
+      setSocketRooms([]);
       setSession((current) => {
-        if (current) {
-          setBanner('Disconnected from server. Returned to main menu.');
+        // Only exit if the active session is a dedicated Socket.io room (never interrupt P2P or Solo)
+        if (current && !current.soloSocket) {
+          setBanner('Disconnected from dedicated server. Returned to main menu.');
+          return null;
         }
-        return null;
+        return current;
       });
     };
     const onRoomsList = (list) => {
-      if (Array.isArray(list)) setRooms(list);
+      if (Array.isArray(list)) setSocketRooms(list);
     };
 
     socket.on('connect', onConnect);
@@ -53,10 +98,7 @@ export default function App() {
     socket.on('rooms:list', onRoomsList);
 
     if (socket.connected) {
-      setConnected(true);
-      socket.emit('rooms:get', (res) => {
-        if (res?.ok && Array.isArray(res.rooms)) setRooms(res.rooms);
-      });
+      onConnect();
     }
 
     return () => {
@@ -66,19 +108,43 @@ export default function App() {
     };
   }, []);
 
+  // Live /api/rooms polling while in Main Menu so active Public & Private rooms appear automatically
+  useEffect(() => {
+    if (session) return undefined;
+    let cancelled = false;
+
+    const poll = async () => {
+      const list = await fetchDirectoryRooms();
+      if (!cancelled) setDirectoryRooms(list);
+    };
+
+    poll();
+    const timer = setInterval(poll, DIRECTORY_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [session]);
+
   const handleRefreshRooms = useCallback(async () => {
-    const res = await emitWithAck('rooms:get');
-    if (res?.ok && Array.isArray(res.rooms)) {
-      setRooms(res.rooms);
-    }
-  }, []);
+    const dirPromise = fetchDirectoryRooms();
+    const socket = getSocket();
+    const sockPromise = socket.connected
+      ? emitWithAck('rooms:get').then((res) => (res?.ok && Array.isArray(res.rooms) ? res.rooms : []))
+      : Promise.resolve(null);
+
+    const [dirList, sockList] = await Promise.all([dirPromise, sockPromise]);
+    setDirectoryRooms(dirList);
+    if (Array.isArray(sockList)) setSocketRooms(sockList);
+    return mergeRoomLists(Array.isArray(sockList) ? sockList : socketRooms, dirList);
+  }, [socketRooms]);
 
   const handleCreateRoom = useCallback(
     async ({ roomName, isPrivate, password, maxPlayers }) => {
       setBusy(true);
       const cleanNick = nickname.trim();
 
-      // If Render Socket.io server is live, use it; otherwise launch instant Zero-VPN WebRTC Online Room!
+      // Use dedicated Socket.io backend if live; otherwise launch WebRTC P2P + /api/rooms directory
       if (connected) {
         const res = await emitWithAck('room:create', {
           nickname: cleanNick,
@@ -90,6 +156,7 @@ export default function App() {
         });
         setBusy(false);
         if (res?.ok) {
+          clearInviteQueryParam();
           setBanner('');
           setSession({
             selfId: res.selfId,
@@ -111,6 +178,7 @@ export default function App() {
         });
         await hostSocket.start();
         setBusy(false);
+        clearInviteQueryParam();
         setBanner('');
         setSession({
           selfId: hostSocket.id,
@@ -119,7 +187,7 @@ export default function App() {
             {
               id: 'p2p-host-welcome',
               system: true,
-              text: `Online Room LIVE! Share Code "${hostSocket.roomCode}" or click Copy Invite Link at top-right so friends join instantly!`,
+              text: `"${hostSocket.roomMeta.name}" is LIVE in the Server Browser! Players can join in 1 click, or click Invite at top-right to copy a direct link.`,
               ts: Date.now(),
             },
           ],
@@ -128,24 +196,51 @@ export default function App() {
         return { ok: true };
       } catch (err) {
         setBusy(false);
-        return { ok: false, error: err?.message || 'Could not start online P2P room.' };
+        return { ok: false, error: err?.message || 'Could not start online server.' };
       }
     },
     [connected, nickname, outfit]
   );
 
-  const handleJoinByCode = useCallback(
-    async ({ roomCode, password }) => {
+  const handleJoinRoom = useCallback(
+    async ({ roomId, password = '', source }) => {
       setBusy(true);
+      const cleanNick = nickname.trim().length >= 2 ? nickname.trim() : 'VicePlayer';
+      const matchedSocket = socketRooms.find((r) => r.id === roomId);
+      const useSocket = source === 'socket' || (!source && connected && Boolean(matchedSocket));
+
+      if (useSocket) {
+        const res = await emitWithAck('room:join', {
+          roomId,
+          nickname: cleanNick,
+          outfit,
+          password,
+        });
+        setBusy(false);
+        if (res?.ok) {
+          clearInviteQueryParam();
+          setPendingPasswordRoom(null);
+          setBanner('');
+          setSession({
+            selfId: res.selfId,
+            snapshot: res.snapshot,
+            chatHistory: res.chatHistory || [],
+          });
+        }
+        return res;
+      }
+
       try {
         const client = new P2PClientSocket({
-          roomCode,
-          nickname: nickname.trim(),
+          roomCode: roomId,
+          nickname: cleanNick,
           outfit,
           password,
         });
         const { selfId, snapshot, socket } = await client.connect();
         setBusy(false);
+        clearInviteQueryParam();
+        setPendingPasswordRoom(null);
         setBanner('');
         setSession({
           selfId,
@@ -154,7 +249,7 @@ export default function App() {
             {
               id: 'p2p-join-ok',
               system: true,
-              text: `Connected online to room ${snapshot.room.name} (${roomCode.toUpperCase()})!`,
+              text: `Joined ${snapshot.room.name} online!`,
               ts: Date.now(),
             },
           ],
@@ -163,52 +258,109 @@ export default function App() {
         return { ok: true };
       } catch (err) {
         setBusy(false);
-        return { ok: false, error: err?.message || 'Room code not found.' };
+        return {
+          ok: false,
+          code: err?.code,
+          error: err?.message || 'Could not connect to server.',
+        };
       }
     },
-    [nickname, outfit]
+    [connected, nickname, outfit, socketRooms]
   );
 
-  const handleJoinRoom = useCallback(
-    async ({ roomId, password }) => {
-      setBusy(true);
-      const res = await emitWithAck('room:join', {
-        roomId,
-        nickname: nickname.trim(),
-        outfit,
-        password,
+  // Seamless ?room= invite link auto-join on initial load (no raw Room Code input needed!)
+  useEffect(() => {
+    if (inviteHandledRef.current || session) return;
+    const params = new URLSearchParams(window.location.search);
+    const inviteId = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (inviteId.length < 4 || inviteId.length > 24) return;
+
+    inviteHandledRef.current = true;
+    let cancelled = false;
+
+    (async () => {
+      const liveRooms = await fetchDirectoryRooms();
+      if (cancelled) return;
+      setDirectoryRooms(liveRooms);
+
+      const found = liveRooms.find((r) => r.id === inviteId);
+      if (found?.isPrivate) {
+        setPendingPasswordRoom(found);
+        return;
+      }
+
+      const res = await handleJoinRoom({
+        roomId: inviteId,
+        password: '',
+        source: found?.source || 'p2p',
       });
-      setBusy(false);
+      if (cancelled) return;
+
+      if (res && !res.ok) {
+        if (res.code === 'BAD_PASSWORD') {
+          setPendingPasswordRoom({
+            id: inviteId,
+            name: found?.name || 'Private Server',
+            isPrivate: true,
+            source: found?.source || 'p2p',
+            error: 'This invite link leads to a private server. Enter the password to join.',
+          });
+        } else {
+          setBanner(res.error || 'The invited server is no longer online.');
+          clearInviteQueryParam();
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [handleJoinRoom, session]);
+
+  const handleQuickJoin = useCallback(async () => {
+    setBusy(true);
+    const cleanNick = nickname.trim();
+
+    // Check dedicated Socket.io quickJoin first if live and has open public rooms
+    const hasOpenSocketRoom =
+      connected && socketRooms.some((r) => !r.isPrivate && r.playerCount < r.maxPlayers);
+    if (hasOpenSocketRoom) {
+      const res = await emitWithAck('room:quickJoin', {
+        nickname: cleanNick,
+        outfit,
+      });
       if (res?.ok) {
+        setBusy(false);
+        clearInviteQueryParam();
         setBanner('');
         setSession({
           selfId: res.selfId,
           snapshot: res.snapshot,
           chatHistory: res.chatHistory || [],
         });
+        return res;
       }
-      return res;
-    },
-    [nickname, outfit]
-  );
-
-  const handleQuickJoin = useCallback(async () => {
-    setBusy(true);
-    const res = await emitWithAck('room:quickJoin', {
-      nickname: nickname.trim(),
-      outfit,
-    });
-    setBusy(false);
-    if (res?.ok) {
-      setBanner('');
-      setSession({
-        selfId: res.selfId,
-        snapshot: res.snapshot,
-        chatHistory: res.chatHistory || [],
-      });
     }
-    return res;
-  }, [nickname, outfit]);
+
+    // Fetch freshest directory rooms and pick the busiest open Public room
+    const latestDir = await fetchDirectoryRooms();
+    setDirectoryRooms(latestDir);
+    const merged = mergeRoomLists(socketRooms, latestDir);
+    const openPublic = merged
+      .filter((r) => !r.isPrivate && (r.playerCount || 0) < (r.maxPlayers || 12))
+      .sort((a, b) => (b.playerCount || 0) - (a.playerCount || 0));
+
+    if (openPublic.length === 0) {
+      setBusy(false);
+      return {
+        ok: false,
+        error: 'No open public servers right now — create one on the left!',
+      };
+    }
+
+    const best = openPublic[0];
+    return handleJoinRoom({ roomId: best.id, password: '', source: best.source });
+  }, [connected, handleJoinRoom, nickname, outfit, socketRooms]);
 
   const handleStartSolo = useCallback(() => {
     const cleanNick = nickname.trim().length >= 2 ? nickname.trim() : 'TommyV';
@@ -255,10 +407,11 @@ export default function App() {
       setOutfit={setOutfit}
       onCreateRoom={handleCreateRoom}
       onJoinRoom={handleJoinRoom}
-      onJoinByCode={handleJoinByCode}
       onQuickJoin={handleQuickJoin}
       onStartSolo={handleStartSolo}
       onRefreshRooms={handleRefreshRooms}
+      pendingPasswordRoom={pendingPasswordRoom}
+      onClearPendingPasswordRoom={() => setPendingPasswordRoom(null)}
       banner={banner}
       onDismissBanner={() => setBanner('')}
       busy={busy}

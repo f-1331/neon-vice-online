@@ -1,7 +1,8 @@
-// Instant Zero-VPN Online Multiplayer Bridge using WebRTC (PeerJS)!
+// Instant Zero-VPN Online Multiplayer Bridge using WebRTC (PeerJS) + Live /api/rooms Directory!
 // Works directly on Vercel with ZERO Render backend required:
-// - Host creates a room -> receives a 6-char Room Code (e.g. "VICE42") + Shareable Invite Link
-// - Friends open the link or enter the code -> instant 25Hz WebRTC real-time multiplayer!
+// - Host creates a room -> auto-registers & heartbeats to /api/rooms so Public & Private rooms
+//   appear live in everyone's Server Browser with 1-click Join (NO room codes required!)
+// - Also supports direct ?room= invite links seamlessly.
 
 import Peer from 'peerjs';
 import {
@@ -15,6 +16,38 @@ import {
 } from '../config/worldData';
 
 const PEER_PREFIX = 'neonvice86-room-';
+const ROOMS_API_URL = '/api/rooms';
+const DIRECTORY_HEARTBEAT_MS = 10000;
+
+function generateHostToken() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '');
+  }
+  let token = '';
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  for (let i = 0; i < 32; i++) {
+    token += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return token;
+}
+
+export async function fetchDirectoryRooms() {
+  try {
+    const res = await fetch(ROOMS_API_URL, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) return [];
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data.rooms)) return [];
+    return data.rooms.map((r) => ({ ...r, source: 'p2p' }));
+  } catch {
+    return [];
+  }
+}
 
 const RESPRAY_COLORS = [
   { color: '#00f0ff', neon: '#ff2a85' },
@@ -75,6 +108,8 @@ export class P2PHostSocket {
   constructor({ nickname, outfit, roomName, isPrivate, password, maxPlayers }) {
     this.isP2P = true;
     this.roomCode = generateRoomCode();
+    this.hostToken = generateHostToken();
+    this.hostName = String(nickname || 'Host').trim().slice(0, 18) || 'Host';
     this.id = `host-${this.roomCode}`;
     this.listeners = new Map();
     this.connections = new Map(); // playerId -> DataConnection
@@ -83,11 +118,13 @@ export class P2PHostSocket {
     this.roomMeta = {
       id: this.roomCode,
       code: this.roomCode,
-      name: roomName || 'Neon Vice P2P Room',
+      name: String(roomName || 'Ocean Drive Cruisers').trim().slice(0, 32) || 'Ocean Drive Cruisers',
+      hostName: this.hostName,
       isPrivate: Boolean(isPrivate),
       maxPlayers: Math.max(2, Math.min(20, Number(maxPlayers) || 12)),
       hostId: this.id,
       playerCount: 1,
+      source: 'p2p',
     };
 
     this.players = new Map();
@@ -123,8 +160,64 @@ export class P2PHostSocket {
 
     this.peer = null;
     this.tickHandle = null;
+    this.heartbeatHandle = null;
     this.respawnTimers = new Map();
     this.lastTick = Date.now();
+    this._destroyed = false;
+    this._unregistered = false;
+    this._onBeforeUnload = () => {
+      this._unregisterDirectory(true);
+    };
+  }
+
+  async _registerDirectory() {
+    if (this._destroyed) return;
+    try {
+      await fetch(ROOMS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: this.roomCode,
+          name: this.roomMeta.name,
+          hostName: this.hostName,
+          isPrivate: Boolean(this.roomMeta.isPrivate),
+          playerCount: Math.max(1, this.players.size),
+          maxPlayers: this.roomMeta.maxPlayers,
+          hostToken: this.hostToken,
+        }),
+      });
+    } catch {
+      // Directory unavailable (e.g. local Vite dev without serverless runtime) — P2P still works
+    }
+  }
+
+  _unregisterDirectory(useBeacon = false) {
+    if (this._unregistered) return;
+    this._unregistered = true;
+    const payload = JSON.stringify({
+      action: 'delete',
+      id: this.roomCode,
+      hostToken: this.hostToken,
+    });
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        const blob = new Blob([payload], { type: 'application/json' });
+        navigator.sendBeacon(ROOMS_API_URL, blob);
+        return;
+      } catch {
+        // Fallback to fetch below
+      }
+    }
+    try {
+      fetch(ROOMS_API_URL, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: this.roomCode, hostToken: this.hostToken }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Ignore cleanup errors
+    }
   }
 
   start() {
@@ -133,11 +226,22 @@ export class P2PHostSocket {
       const peer = new Peer(peerId, { debug: 0 });
       this.peer = peer;
 
-      const timer = setTimeout(() => reject(new Error('Could not register P2P room code.')), 10000);
+      const timer = setTimeout(() => reject(new Error('Could not launch online server. Please try again.')), 10000);
 
-      peer.on('open', () => {
+      peer.on('open', async () => {
         clearTimeout(timer);
         this.tickHandle = setInterval(() => this._tick(), 40);
+
+        // Immediately publish room to /api/rooms so it shows up live in the Server Browser
+        await Promise.race([
+          this._registerDirectory(),
+          new Promise((r) => setTimeout(r, 1500)),
+        ]);
+
+        this.heartbeatHandle = setInterval(() => this._registerDirectory(), DIRECTORY_HEARTBEAT_MS);
+        if (typeof window !== 'undefined') {
+          window.addEventListener('beforeunload', this._onBeforeUnload);
+        }
         resolve(this);
       });
 
@@ -173,6 +277,7 @@ export class P2PHostSocket {
         this.players.set(guestId, player);
         this.connections.set(guestId, conn);
         this.roomMeta.playerCount = this.players.size;
+        this._registerDirectory();
 
         conn.send({
           type: 'p2p:welcome',
@@ -215,6 +320,7 @@ export class P2PHostSocket {
         }
         this.players.delete(guestId);
         this.roomMeta.playerCount = this.players.size;
+        this._registerDirectory();
         this._broadcastAll('room:playerLeft', { playerId: guestId, room: this.roomMeta });
         this._broadcastAll('chat:system', {
           id: `sys-${Date.now()}`,
@@ -516,6 +622,7 @@ export class P2PHostSocket {
       if (payload?.maxPlayers) this.roomMeta.maxPlayers = Math.max(2, Math.min(20, Number(payload.maxPlayers)));
       if (payload?.isPrivate !== undefined) this.roomMeta.isPrivate = Boolean(payload.isPrivate);
       if (payload?.password) this.password = String(payload.password).trim();
+      this._registerDirectory();
       this._broadcastAll('room:metaUpdated', { room: this.roomMeta });
       return ack?.({ ok: true, room: this.roomMeta });
     }
@@ -678,7 +785,13 @@ export class P2PHostSocket {
   }
 
   destroy() {
+    this._destroyed = true;
     clearInterval(this.tickHandle);
+    clearInterval(this.heartbeatHandle);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', this._onBeforeUnload);
+    }
+    this._unregisterDirectory(false);
     for (const t of this.respawnTimers.values()) clearTimeout(t);
     for (const conn of this.connections.values()) conn.close();
     this.connections.clear();
@@ -709,7 +822,7 @@ export class P2PClientSocket {
       this.peer = peer;
       const timeout = setTimeout(() => {
         this.destroy();
-        reject(new Error('Could not find Room Code. Check the code or ask the Host to stay online.'));
+        reject(new Error('Could not connect to this server. The host may have gone offline.'));
       }, 12000);
 
       peer.on('open', (myId) => {
@@ -764,7 +877,7 @@ export class P2PClientSocket {
 
       peer.on('error', (err) => {
         clearTimeout(timeout);
-        reject(new Error(err?.message || 'Room Code not found online.'));
+        reject(new Error(err?.message || 'Could not reach server. It may have closed.'));
       });
     });
   }
