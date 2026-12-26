@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getOutfitById } from '../config/outfits';
 import { createOutfitFabricTexture } from './ProceduralTextures';
+import { assetLoader } from './AssetLoader';
 
 function createNameTagSprite(nickname, isHost, accentHex) {
   const canvas = document.createElement('canvas');
@@ -384,6 +385,28 @@ export class CharacterRig {
     if (!isLocal && role !== 'citizen') {
       this._attachNameTag(nickname, isHost, palette.accent);
     }
+
+    // Upgrade seamlessly to real skeletal-animated 3D human (.glb) as soon as loaded
+    this.glbMixer = null;
+    this.glbActions = null;
+    this.glbCurrentAnim = 'idle';
+    this.glbRoot = null;
+    this._disposed = false;
+
+    assetLoader
+      .createRiggedCharacter(palette.jacket)
+      .then(({ root, mixer, actions }) => {
+        if (this._disposed) return;
+        this.glbRoot = root;
+        this.glbMixer = mixer;
+        this.glbActions = actions;
+        this.group.add(root);
+        // Hide procedural fallback body once real skeletal 3D character mounts
+        this.bodyPivot.visible = false;
+      })
+      .catch(() => {
+        // Keep sculpted procedural fallback cleanly if GLB fails
+      });
   }
 
   _attachNameTag(nickname, isHost, accent = this.outfit.accent) {
@@ -419,6 +442,24 @@ export class CharacterRig {
   }
 
   updateAnimation(animState, dt) {
+    if (this.glbMixer && this.glbActions) {
+      const targetKey =
+        animState === 'sprint'
+          ? 'sprint'
+          : animState === 'walk'
+          ? 'walk'
+          : 'idle';
+      if (targetKey !== this.glbCurrentAnim && this.glbActions[targetKey]) {
+        const prev = this.glbActions[this.glbCurrentAnim];
+        const next = this.glbActions[targetKey];
+        if (prev) prev.fadeOut(0.18);
+        next.reset().fadeIn(0.18).play();
+        this.glbCurrentAnim = targetKey;
+      }
+      this.glbMixer.update(dt);
+      return;
+    }
+
     if (this.attackTimer > 0) {
       this.attackTimer = Math.max(0, this.attackTimer - dt);
     }
@@ -489,6 +530,11 @@ export class CharacterRig {
   }
 
   dispose() {
+    this._disposed = true;
+    if (this.glbMixer) {
+      this.glbMixer.stopAllAction();
+      this.glbMixer = null;
+    }
     if (this.nameTag) {
       this.nameTag.texture.dispose();
       this.nameTag.material.dispose();

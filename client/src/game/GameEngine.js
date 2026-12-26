@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ViceCityWorld } from './ViceCityWorld';
 import { CollisionSystem } from './CollisionSystem';
 import { CharacterRig } from './CharacterMesh';
@@ -153,6 +157,18 @@ export class GameEngine {
     this.envRT = createSunsetEnvMap(this.renderer);
     this.scene.environment = this.envRT.texture;
 
+    // Cinematic 1980s Neon Bloom Post-Processing Pipeline
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
+      0.42, // Neon glow strength
+      0.55, // Soft glow spread
+      0.78  // Only bright neon signs, lights, sun & lasers bloom!
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
     this.traffic = new TrafficSystem(this.scene);
@@ -204,6 +220,8 @@ export class GameEngine {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
+      this.composer?.setSize(w, h);
+      this.bloomPass?.resolution.set(w, h);
     };
 
     this._onKeyDown = (e) => {
@@ -1479,7 +1497,11 @@ export class GameEngine {
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.graphicsQuality === 'high' && this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 
   destroy() {
@@ -1500,6 +1522,7 @@ export class GameEngine {
 
     this._clearMissionGuards();
     this.traffic.dispose();
+    this.composer?.dispose();
     this.envRT?.dispose();
     this.sfx.dispose();
     this.effects.dispose();

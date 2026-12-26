@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Car,
+  Check,
   Compass,
+  Copy,
   Crosshair,
   Crown,
   Flame,
@@ -56,6 +58,7 @@ export default function HUD({
   onToggleFullscreen,
 }) {
   const [draft, setDraft] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const inputRef = useRef(null);
   const feedRef = useRef(null);
 
@@ -244,6 +247,22 @@ export default function HUD({
           <span className="font-display font-bold tracking-wide text-white max-w-[140px] truncate">
             {roomMeta?.name || 'Neon Vice'}
           </span>
+          {roomMeta?.code && (
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/?room=${roomMeta.code}`;
+                navigator.clipboard?.writeText(url).catch(() => {});
+                setCopiedInvite(true);
+                setTimeout(() => setCopiedInvite(false), 2000);
+              }}
+              className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#00f0ff]/20 hover:bg-[#00f0ff]/35 border border-[#00f0ff]/60 font-mono text-[11px] font-bold text-[#00f0ff] transition"
+              title="Click to copy shareable online invite link for friends"
+            >
+              {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              {copiedInvite ? 'Copied!' : roomMeta.code}
+            </button>
+          )}
           {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}
           <span className="text-white/25">|</span>
           <span className="flex items-center gap-1 font-mono text-[#00f0ff]">

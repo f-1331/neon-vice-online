@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { emitWithAck, getSocket } from './net/socketClient';
 import { LocalSoloSocket } from './net/LocalGameBridge';
+import { P2PClientSocket, P2PHostSocket } from './net/PeerMultiplayerBridge';
 import MainMenu from './components/MainMenu';
 import GameView from './components/GameView';
 
@@ -75,24 +76,95 @@ export default function App() {
   const handleCreateRoom = useCallback(
     async ({ roomName, isPrivate, password, maxPlayers }) => {
       setBusy(true);
-      const res = await emitWithAck('room:create', {
-        nickname: nickname.trim(),
-        outfit,
-        roomName,
-        isPrivate,
-        password,
-        maxPlayers,
-      });
-      setBusy(false);
-      if (res?.ok) {
+      const cleanNick = nickname.trim();
+
+      // If Render Socket.io server is live, use it; otherwise launch instant Zero-VPN WebRTC Online Room!
+      if (connected) {
+        const res = await emitWithAck('room:create', {
+          nickname: cleanNick,
+          outfit,
+          roomName,
+          isPrivate,
+          password,
+          maxPlayers,
+        });
+        setBusy(false);
+        if (res?.ok) {
+          setBanner('');
+          setSession({
+            selfId: res.selfId,
+            snapshot: res.snapshot,
+            chatHistory: res.chatHistory || [],
+          });
+        }
+        return res;
+      }
+
+      try {
+        const hostSocket = new P2PHostSocket({
+          nickname: cleanNick,
+          outfit,
+          roomName,
+          isPrivate,
+          password,
+          maxPlayers,
+        });
+        await hostSocket.start();
+        setBusy(false);
         setBanner('');
         setSession({
-          selfId: res.selfId,
-          snapshot: res.snapshot,
-          chatHistory: res.chatHistory || [],
+          selfId: hostSocket.id,
+          snapshot: hostSocket.getSnapshot(),
+          chatHistory: [
+            {
+              id: 'p2p-host-welcome',
+              system: true,
+              text: `Online Room LIVE! Share Code "${hostSocket.roomCode}" or click Copy Invite Link at top-right so friends join instantly!`,
+              ts: Date.now(),
+            },
+          ],
+          soloSocket: hostSocket,
         });
+        return { ok: true };
+      } catch (err) {
+        setBusy(false);
+        return { ok: false, error: err?.message || 'Could not start online P2P room.' };
       }
-      return res;
+    },
+    [connected, nickname, outfit]
+  );
+
+  const handleJoinByCode = useCallback(
+    async ({ roomCode, password }) => {
+      setBusy(true);
+      try {
+        const client = new P2PClientSocket({
+          roomCode,
+          nickname: nickname.trim(),
+          outfit,
+          password,
+        });
+        const { selfId, snapshot, socket } = await client.connect();
+        setBusy(false);
+        setBanner('');
+        setSession({
+          selfId,
+          snapshot,
+          chatHistory: [
+            {
+              id: 'p2p-join-ok',
+              system: true,
+              text: `Connected online to room ${snapshot.room.name} (${roomCode.toUpperCase()})!`,
+              ts: Date.now(),
+            },
+          ],
+          soloSocket: socket,
+        });
+        return { ok: true };
+      } catch (err) {
+        setBusy(false);
+        return { ok: false, error: err?.message || 'Room code not found.' };
+      }
     },
     [nickname, outfit]
   );
@@ -183,6 +255,7 @@ export default function App() {
       setOutfit={setOutfit}
       onCreateRoom={handleCreateRoom}
       onJoinRoom={handleJoinRoom}
+      onJoinByCode={handleJoinByCode}
       onQuickJoin={handleQuickJoin}
       onStartSolo={handleStartSolo}
       onRefreshRooms={handleRefreshRooms}

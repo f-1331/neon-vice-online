@@ -25,6 +25,7 @@ export default function MainMenu({
   setOutfit,
   onCreateRoom,
   onJoinRoom,
+  onJoinByCode,
   onQuickJoin,
   onStartSolo,
   onRefreshRooms,
@@ -39,6 +40,11 @@ export default function MainMenu({
   const [refreshing, setRefreshing] = useState(false);
   const [passwordModalRoom, setPasswordModalRoom] = useState(null);
   const [joinPassword, setJoinPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('room') || '').toUpperCase().slice(0, 8);
+  });
+  const [invitePass, setInvitePass] = useState('');
   const [localError, setLocalError] = useState('');
 
   const selectedOutfit = useMemo(() => getOutfitById(outfit), [outfit]);
@@ -117,6 +123,24 @@ export default function MainMenu({
     if (res && !res.ok) setLocalError(res.error || 'No open rooms found.');
   };
 
+  const handleJoinCodeSubmit = async (e) => {
+    e.preventDefault();
+    setLocalError('');
+    if (nickname.trim().length < 2) {
+      setLocalError('Enter a nickname before joining a room.');
+      return;
+    }
+    if (inviteCode.trim().length < 4) {
+      setLocalError('Enter a valid 6-character Room Code.');
+      return;
+    }
+    const res = await onJoinByCode?.({
+      roomCode: inviteCode.trim().toUpperCase(),
+      password: invitePass.trim(),
+    });
+    if (res && !res.ok) setLocalError(res.error || 'Could not connect to Room Code.');
+  };
+
   return (
     <div className="relative w-full h-full overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#090418] via-[#1b0b36] to-[#3a124d] text-white">
       {/* Sunset sky glow & retro sun */}
@@ -160,12 +184,12 @@ export default function MainMenu({
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${
                 connected
                   ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                  : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                  : 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
               }`}
-              title={`Backend: ${SERVER_URL}`}
+              title={`Dedicated Backend: ${SERVER_URL}`}
             >
-              {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5 animate-pulse" />}
-              <span>{connected ? 'Server Live' : 'Connecting...'}</span>
+              {connected ? <Wifi className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5 text-[#00f0ff]" />}
+              <span>{connected ? 'Dedicated Server Live' : 'Online P2P Ready'}</span>
             </div>
           </div>
         </header>
@@ -415,11 +439,11 @@ export default function MainMenu({
 
               <button
                 type="submit"
-                disabled={!connected || busy}
+                disabled={busy}
                 className="mt-auto w-full py-3.5 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] disabled:opacity-45 disabled:cursor-not-allowed shadow-neon-pink transition flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                {busy ? 'Launching...' : 'Create & Enter City'}
+                {busy ? 'Launching Online Room...' : 'Create Online Room & Play'}
               </button>
             </form>
           </section>
@@ -452,13 +476,48 @@ export default function MainMenu({
               </div>
             </div>
 
+            {/* Instant Zero-VPN Join by Room Code */}
+            <form
+              onSubmit={handleJoinCodeSubmit}
+              className="mb-4 p-3 rounded-xl bg-gradient-to-r from-[#00f0ff]/12 to-[#ff2a85]/12 border border-[#00f0ff]/40 space-y-2"
+            >
+              <div className="text-[11px] font-display uppercase tracking-wider text-[#00f0ff]">
+                Join Friend Online (Room Code)
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={inviteCode}
+                  maxLength={8}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  placeholder="CODE (e.g. K7M9P2)"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/55 border border-white/20 focus:border-[#00f0ff] focus:outline-none text-xs font-mono uppercase text-white placeholder-white/35"
+                />
+                <input
+                  type="password"
+                  value={invitePass}
+                  maxLength={32}
+                  onChange={(e) => setInvitePass(e.target.value)}
+                  placeholder="Pass (opt)"
+                  className="w-24 px-2.5 py-2 rounded-lg bg-black/55 border border-white/15 focus:border-[#ff2a85] focus:outline-none text-xs text-white placeholder-white/35"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="shrink-0 px-3.5 py-2 rounded-lg bg-[#00f0ff] hover:bg-[#5ef6ff] text-slate-950 font-display font-bold text-xs uppercase tracking-wider transition disabled:opacity-45"
+                >
+                  Join
+                </button>
+              </div>
+            </form>
+
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
               {!connected ? (
-                <div className="h-full flex flex-col items-center justify-center text-center py-12 text-white/50">
-                  <WifiOff className="w-8 h-8 mb-2 text-rose-400" />
-                  <p className="text-sm font-medium text-white/75">Connecting to Neon Vice Server</p>
-                  <p className="text-xs mt-1 max-w-[240px]">
-                    Free cloud servers may take 15–30 seconds to wake up on first load.
+                <div className="h-full flex flex-col items-center justify-center text-center py-8 px-4 rounded-xl border border-dashed border-white/15 bg-black/25 text-white/60">
+                  <Zap className="w-7 h-7 mb-2 text-[#00f0ff]" />
+                  <p className="text-sm font-semibold text-white/90">Instant Online P2P Active!</p>
+                  <p className="text-xs mt-1 max-w-[260px]">
+                    Click <strong className="text-[#ff70b8]">Create Online Room</strong> in the middle panel to get a Room Code & Invite Link for friends, or paste a friend&apos;s code above!
                   </p>
                 </div>
               ) : rooms.length === 0 ? (
