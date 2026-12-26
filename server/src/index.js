@@ -77,8 +77,19 @@ export function createGameServer({ clientUrl = process.env.CLIENT_URL, tickRateM
 
   registerSocketHandlers(io, roomManager, rateLimiter);
 
-  // 25Hz server-authoritative state broadcast per active room
+  // 25Hz server-authoritative simulation (Police AI, Pickups, Wanted Decay) + state broadcast
   const tickTimer = setInterval(() => {
+    roomManager.tickSimulation(
+      (room, shotEvent) => io.to(`room:${room.id}`).emit('combat:shot', shotEvent),
+      (room, hitInfo) => io.to(`room:${room.id}`).emit('combat:hit', hitInfo),
+      (room, killInfo) => io.to(`room:${room.id}`).emit('combat:kill', killInfo),
+      (room, respawnedPlayer) => {
+        io.to(`room:${room.id}`).emit('player:respawned', {
+          player: roomManager.serializePlayer(respawnedPlayer),
+        });
+      }
+    );
+
     for (const room of roomManager.rooms.values()) {
       if (room.players.size === 0) continue;
       io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));

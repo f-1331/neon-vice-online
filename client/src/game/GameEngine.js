@@ -3,18 +3,20 @@ import { ViceCityWorld } from './ViceCityWorld';
 import { CollisionSystem } from './CollisionSystem';
 import { CharacterRig } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
+import { PoliceUnitRig } from './PoliceMesh';
 import { CombatEffects } from './CombatEffects';
 import { SoundFX } from './SoundFX';
-import { WEAPON_STATS, WORLD_BOUNDS } from '../config/worldData';
+import { PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS } from '../config/worldData';
+import { STORY_CHAPTERS } from '../config/storyMissions';
 
 const WALK_SPEED = 7.2;
 const SPRINT_SPEED = 12.6;
 const JUMP_VELOCITY = 8.4;
 const GRAVITY = 22.0;
-const SEND_INTERVAL_MS = 40; // 25Hz client state updates
+const SEND_INTERVAL_MS = 40; // 25Hz network sync
 
-// Arcade driving parameters
-const CAR_MAX_SPEED = 35.0;       // ~126 km/h arcade feel
+const CAR_MAX_SPEED = 35.0;
+const CAR_NITRO_SPEED = 47.0; // ~169 km/h with Turbo Nitro!
 const CAR_MAX_REVERSE = -12.0;
 const CAR_ACCEL = 22.5;
 const CAR_BRAKE = 34.0;
@@ -37,6 +39,8 @@ export class GameEngine {
     onPointerLockChange,
     onHudFrame,
     onHitmarker,
+    onStoryEvent,
+    onToast,
   }) {
     this.container = container;
     this.selfId = selfId;
@@ -44,6 +48,8 @@ export class GameEngine {
     this.onPointerLockChange = onPointerLockChange;
     this.onHudFrame = onHudFrame;
     this.onHitmarker = onHitmarker;
+    this.onStoryEvent = onStoryEvent;
+    this.onToast = onToast;
 
     this.destroyed = false;
     this.inputEnabled = true;
@@ -51,12 +57,10 @@ export class GameEngine {
     this.mouseDown = false;
     this.keys = new Set();
 
-    // Camera spherical orbit angles
     this.camYaw = 0;
     this.camPitch = 0.24;
-    this.camDistance = 5.4;
+    this.camDistance = 5.2;
 
-    // Local player state
     this.localState = {
       x: 30,
       y: 0,
@@ -70,7 +74,6 @@ export class GameEngine {
       vehicleId: null,
     };
 
-    // Ammo & reload state
     this.ammo = {
       fists: Infinity,
       pistol: WEAPON_STATS.pistol.magSize,
@@ -79,7 +82,7 @@ export class GameEngine {
     this.reloadingUntil = 0;
     this.lastShotTime = 0;
 
-    // Local driving physics state
+    // Vehicle + Nitro state
     this.carState = {
       id: null,
       x: 0,
@@ -90,15 +93,27 @@ export class GameEngine {
       speed: 0,
       steer: 0,
       drifting: false,
+      nitroActive: false,
     };
+    this.nitroCharge = 100; // 0..100%
     this.driftSmokeTimer = 0;
     this.vehicleToggleBusy = false;
+    this.lastPayNSprayAt = 0;
+    this.lastSirenPulseAt = 0;
 
-    this.remotePlayers = new Map(); // id -> { rig, current, target, meta }
-    this.vehicles = new Map();      // id -> { rig, current, target, meta }
+    this.remotePlayers = new Map();
+    this.vehicles = new Map();
+    this.policeUnits = new Map();
+    this.missionGuards = new Map(); // Chapter 4 Syndicate Enforcers
     this.hostId = initialSnapshot?.room?.hostId || null;
 
-    // Scene & Renderer
+    // 5-Chapter Story State
+    this.storyIndex = 0;
+    this.storyWaypointIdx = 0;
+    this.storyTimerLeft = 0;
+    this.storyCompletedAll = false;
+
+    // Three.js Renderer & Scene
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
       65,
@@ -119,13 +134,11 @@ export class GameEngine {
     this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
 
-    // Subsystems
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
     this.effects = new CombatEffects(this.scene);
     this.sfx = new SoundFX();
 
-    // Spawn local character
     const me = initialSnapshot?.players?.find((p) => p.id === selfId);
     if (me) {
       this.localState.x = me.x;
@@ -153,6 +166,7 @@ export class GameEngine {
     }
 
     this._bindEvents();
+    this._startStoryChapter(0);
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
@@ -174,22 +188,21 @@ export class GameEngine {
     this._onKeyDown = (e) => {
       if (!this.inputEnabled) return;
       this.keys.add(e.code);
-
       if (e.repeat) return;
 
-      // Weapon switching (1: Fists, 2: Pistol, 3: SMG)
       if (e.code === 'Digit1') this.selectWeapon('fists');
       else if (e.code === 'Digit2') this.selectWeapon('pistol');
       else if (e.code === 'Digit3') this.selectWeapon('smg');
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyH' && this.localState.vehicleId) this.sfx.playHorn();
+      else if (e.code === 'KeyL') {
+        const modeName = this.world.cycleAtmosphere();
+        this.onToast?.(`Atmosphere: ${modeName}`);
+      }
     };
 
-    this._onKeyUp = (e) => {
-      this.keys.delete(e.code);
-    };
-
+    this._onKeyUp = (e) => this.keys.delete(e.code);
     this._onBlur = () => {
       this.keys.clear();
       this.mouseDown = false;
@@ -274,6 +287,179 @@ export class GameEngine {
     this.sfx.setRadio(enabled);
   }
 
+  refillNitro() {
+    this.nitroCharge = 100;
+  }
+
+  // === STORY CAMPAIGN SYSTEM ===
+  _startStoryChapter(index) {
+    this._clearMissionGuards();
+    if (index >= STORY_CHAPTERS.length) {
+      this.storyCompletedAll = true;
+      this.world.setMissionMarker(null);
+      return;
+    }
+
+    this.storyIndex = index;
+    this.storyWaypointIdx = 0;
+    const chapter = STORY_CHAPTERS[index];
+    this.storyTimerLeft = chapter.timeLimitSec || 0;
+
+    if (chapter.triggerStars) {
+      this.socket.emit('story:heat', { stars: chapter.triggerStars });
+    }
+
+    if (chapter.kind === 'eliminate_guards' && Array.isArray(chapter.guards)) {
+      for (const g of chapter.guards) {
+        const rig = new CharacterRig({
+          nickname: g.name,
+          outfitId: 'midnight-purple',
+          isLocal: false,
+          role: 'syndicate',
+        });
+        rig.setWeapon('smg');
+        rig.group.position.set(g.x, 0, g.z);
+        this.scene.add(rig.group);
+        this.missionGuards.set(g.id, {
+          ...g,
+          rig,
+          hp: 65,
+          alive: true,
+          angle: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    const firstWp = chapter.waypoints?.[0] || null;
+    this.world.setMissionMarker(firstWp);
+
+    this.onStoryEvent?.({
+      type: 'briefing',
+      chapter,
+      speaker: chapter.giver,
+      speakerColor: chapter.giverColor,
+      text: chapter.briefing,
+    });
+  }
+
+  _clearMissionGuards() {
+    for (const g of this.missionGuards.values()) {
+      this.scene.remove(g.rig.group);
+      g.rig.dispose();
+    }
+    this.missionGuards.clear();
+  }
+
+  _completeCurrentChapter() {
+    const chapter = STORY_CHAPTERS[this.storyIndex];
+    if (!chapter) return;
+
+    this.sfx.playMissionChime();
+    this.socket.emit('story:reward', {
+      chapterId: chapter.id,
+      rewardCash: chapter.rewardCash,
+    });
+
+    this.onStoryEvent?.({
+      type: 'completed',
+      chapter,
+      speaker: chapter.giver,
+      speakerColor: chapter.giverColor,
+      text: chapter.outro,
+      rewardCash: chapter.rewardCash,
+    });
+
+    const nextIdx = this.storyIndex + 1;
+    setTimeout(() => {
+      if (!this.destroyed) {
+        this._startStoryChapter(nextIdx);
+      }
+    }, 5200);
+  }
+
+  _updateStory(dt) {
+    if (this.storyCompletedAll || !this.localState.alive) return;
+    const chapter = STORY_CHAPTERS[this.storyIndex];
+    if (!chapter) return;
+
+    // Timed race countdown
+    if (chapter.timeLimitSec && this.storyTimerLeft > 0) {
+      this.storyTimerLeft = Math.max(0, this.storyTimerLeft - dt);
+      if (this.storyTimerLeft === 0) {
+        this.onToast?.('Time up! Restarting Sunset Express race...');
+        this._startStoryChapter(this.storyIndex);
+        return;
+      }
+    }
+
+    // Chapter 4: Syndicate Enforcers patrol Malibu Plaza
+    if (chapter.kind === 'eliminate_guards') {
+      let aliveCount = 0;
+      for (const g of this.missionGuards.values()) {
+        if (!g.alive) continue;
+        aliveCount += 1;
+        g.angle += dt * 0.7;
+        const gx = g.x + Math.cos(g.angle) * 2.8;
+        const gz = g.z + Math.sin(g.angle) * 2.8;
+        g.rig.group.position.set(gx, 0, gz);
+        g.rig.group.rotation.y = Math.atan2(this.localState.x - gx, this.localState.z - gz);
+        g.rig.updateAnimation('walk', dt);
+      }
+      if (aliveCount === 0 && this.missionGuards.size > 0) {
+        this._clearMissionGuards();
+        this._completeCurrentChapter();
+      }
+      return;
+    }
+
+    // Pay 'n' Spray handled directly in _checkPayNSpray
+    if (chapter.kind === 'pay_n_spray') return;
+
+    // Waypoint reach checks
+    const wp = chapter.waypoints?.[this.storyWaypointIdx];
+    if (!wp) return;
+
+    const dist = Math.hypot(this.localState.x - wp.x, this.localState.z - wp.z);
+    const triggerR = this.localState.vehicleId ? 6.2 : 3.8;
+    if (dist <= triggerR) {
+      if (chapter.requireVehicle && !this.localState.vehicleId) return;
+
+      this.storyWaypointIdx += 1;
+      if (this.storyWaypointIdx >= chapter.waypoints.length) {
+        this.world.setMissionMarker(null);
+        this._completeCurrentChapter();
+      } else {
+        this.sfx.playHitmarker();
+        const nextWp = chapter.waypoints[this.storyWaypointIdx];
+        this.world.setMissionMarker(nextWp);
+        this.onToast?.(`Checkpoint! Next: ${nextWp.label}`);
+      }
+    }
+  }
+
+  _checkPayNSpray(now) {
+    if (!this.localState.alive) return;
+    const dist = Math.hypot(this.localState.x - PAY_N_SPRAY.x, this.localState.z - PAY_N_SPRAY.z);
+    if (dist <= PAY_N_SPRAY.radius && now - this.lastPayNSprayAt > 5000) {
+      this.lastPayNSprayAt = now;
+      this.socket.emit('world:payNSpray', {}, (res) => {
+        if (res?.ok) {
+          this.sfx.playMissionChime();
+          this.onToast?.(
+            res.clearedHeat
+              ? "Pay 'n' Spray: Wanted Stars cleared & fresh neon paint!"
+              : "Pay 'n' Spray: Fresh neon paint & +35 HP!"
+          );
+          const chapter = STORY_CHAPTERS[this.storyIndex];
+          if (!this.storyCompletedAll && chapter?.kind === 'pay_n_spray') {
+            this.world.setMissionMarker(null);
+            this._completeCurrentChapter();
+          }
+        }
+      });
+    }
+  }
+
   selectWeapon(weaponId) {
     if (!WEAPON_STATS[weaponId] || !this.localState.alive || this.localState.vehicleId) return;
     if (this.localState.weapon === weaponId) return;
@@ -323,6 +509,7 @@ export class GameEngine {
           this.localRig.group.visible = true;
           this.carState.id = null;
           this.carState.speed = 0;
+          this.carState.nitroActive = false;
           this.sfx.playCarDoor();
           this.sfx.stopEngine();
         }
@@ -348,6 +535,7 @@ export class GameEngine {
         this.carState.vz = 0;
         this.carState.steer = 0;
         this.carState.drifting = false;
+        this.carState.nitroActive = false;
         this.camYaw = res.vehicle.yaw + Math.PI;
         this.sfx.playCarDoor();
       }
@@ -382,56 +570,107 @@ export class GameEngine {
 
     this.lastShotTime = now;
 
-    // Face character toward camera aim direction
     const aimDir = new THREE.Vector3();
     this.camera.getWorldDirection(aimDir).normalize();
     this.localState.yaw = Math.atan2(aimDir.x, aimDir.z);
     this.localRig.group.rotation.y = this.localState.yaw;
     this.localRig.triggerAttack();
 
-    // Raycast from camera through crosshair to find aim point (stopping on buildings)
     const camPos = this.camera.position.clone();
     const wallDist = this.collision.raycastBuildings(camPos, aimDir, stats.range + 6);
 
-    // Check ray intersection against remote player capsules (center cylinder approx radius 0.65m, y: 0..1.95m)
     let hitTargetId = null;
+    let policeTargetId = null;
+    let guardHit = null;
     let bestHitT = wallDist;
 
+    const checkRayHit = (tx, ty, tz, radius, heightTolerance) => {
+      const toT = new THREE.Vector3(tx - camPos.x, ty - camPos.y, tz - camPos.z);
+      const proj = toT.dot(aimDir);
+      if (proj < 0.4 || proj > bestHitT) return null;
+      const closestPt = camPos.clone().addScaledVector(aimDir, proj);
+      const hErr = Math.hypot(closestPt.x - tx, closestPt.z - tz);
+      const vErr = Math.abs(closestPt.y - ty);
+      const distShooter = Math.hypot(tx - this.localState.x, tz - this.localState.z);
+      if (hErr <= radius && vErr <= heightTolerance && distShooter <= stats.range) {
+        return proj;
+      }
+      return null;
+    };
+
+    // 1. Check Remote Players
     for (const [id, entry] of this.remotePlayers.entries()) {
       if (entry.meta.alive === false) continue;
-      const px = entry.current.x;
-      const py = entry.current.y + 1.05;
-      const pz = entry.current.z;
-
-      // Distance from player chest to aim ray
-      const toPlayer = new THREE.Vector3(px - camPos.x, py - camPos.y, pz - camPos.z);
-      const proj = toPlayer.dot(aimDir);
-      if (proj < 0.4 || proj > bestHitT) continue;
-
-      const closestPt = camPos.clone().addScaledVector(aimDir, proj);
-      const horizErr = Math.hypot(closestPt.x - px, closestPt.z - pz);
-      const vertErr = Math.abs(closestPt.y - py);
-      const hitRadius = stats.id === 'fists' ? 1.1 : 0.72;
-      const distFromShooter = Math.hypot(px - this.localState.x, pz - this.localState.z);
-
-      if (horizErr <= hitRadius && vertErr <= 1.15 && distFromShooter <= stats.range) {
-        bestHitT = proj;
+      const t = checkRayHit(
+        entry.current.x,
+        entry.current.y + 1.05,
+        entry.current.z,
+        stats.id === 'fists' ? 1.1 : 0.72,
+        1.15
+      );
+      if (t !== null) {
+        bestHitT = t;
         hitTargetId = id;
+        policeTargetId = null;
+        guardHit = null;
+      }
+    }
+
+    // 2. Check VCPD Police Units
+    for (const [id, cop] of this.policeUnits.entries()) {
+      if (!cop.meta.alive) continue;
+      const isOfficer = cop.meta.kind === 'officer';
+      const t = checkRayHit(
+        cop.current.x,
+        isOfficer ? 1.05 : 0.95,
+        cop.current.z,
+        isOfficer ? 0.85 : 2.1,
+        isOfficer ? 1.15 : 1.4
+      );
+      if (t !== null) {
+        bestHitT = t;
+        policeTargetId = id;
+        hitTargetId = null;
+        guardHit = null;
+      }
+    }
+
+    // 3. Check Chapter 4 Syndicate Enforcers
+    for (const g of this.missionGuards.values()) {
+      if (!g.alive) continue;
+      const pos = g.rig.group.position;
+      const t = checkRayHit(pos.x, 1.05, pos.z, 0.85, 1.15);
+      if (t !== null) {
+        bestHitT = t;
+        guardHit = g;
+        hitTargetId = null;
+        policeTargetId = null;
       }
     }
 
     const hitPoint = camPos.clone().addScaledVector(aimDir, Math.min(bestHitT, stats.range + 4));
     const muzzleOrigin = this.localRig.getMuzzleWorldPosition();
 
-    // Immediate crisp local VFX + SFX + subtle weapon recoil pitch kick
     this.effects.spawnTracer(muzzleOrigin, hitPoint, stats.id);
     this.sfx.playShot(stats.id);
     if (stats.id !== 'fists') {
       this.camPitch = THREE.MathUtils.clamp(
-        this.camPitch - (stats.id === 'pistol' ? 0.018 : 0.009),
+        this.camPitch - (stats.id === 'pistol' ? 0.016 : 0.008),
         -0.22,
         1.02
       );
+    }
+
+    if (guardHit) {
+      guardHit.hp -= stats.damage;
+      const killed = guardHit.hp <= 0;
+      this.sfx.playHitmarker();
+      this.onHitmarker?.(killed);
+      if (killed) {
+        guardHit.alive = false;
+        guardHit.rig.group.visible = false;
+        this.onToast?.(`Neutralized ${guardHit.name}!`);
+      }
     }
 
     this.socket.emit(
@@ -441,6 +680,7 @@ export class GameEngine {
         origin: { x: muzzleOrigin.x, y: muzzleOrigin.y, z: muzzleOrigin.z },
         hitPoint: { x: hitPoint.x, y: hitPoint.y, z: hitPoint.z },
         targetId: hitTargetId,
+        policeTargetId,
       },
       (res) => {
         if (res?.ok && res.hit) {
@@ -459,7 +699,6 @@ export class GameEngine {
       entry.rig.triggerAttack();
     }
     this.effects.spawnTracer(shotEvent.origin, shotEvent.hitPoint, shotEvent.weapon);
-    // Play distant gunshot sound if within 75m
     const dist = Math.hypot(
       shotEvent.origin.x - this.localState.x,
       shotEvent.origin.z - this.localState.z
@@ -477,6 +716,7 @@ export class GameEngine {
     this.localState.alive = false;
     this.localState.vehicleId = null;
     this.carState.id = null;
+    this.carState.nitroActive = false;
     this.localRig.group.visible = false;
     this.mouseDown = false;
     this.sfx.stopEngine();
@@ -503,11 +743,9 @@ export class GameEngine {
 
   applySnapshot(snapshot) {
     if (!snapshot || this.destroyed) return;
-    if (snapshot.room?.hostId) {
-      this.hostId = snapshot.room.hostId;
-    }
+    if (snapshot.room?.hostId) this.hostId = snapshot.room.hostId;
 
-    // Sync Players
+    // 1. Players
     const activeIds = new Set();
     for (const p of snapshot.players || []) {
       activeIds.add(p.id);
@@ -549,7 +787,6 @@ export class GameEngine {
         entry.rig.setWeapon(p.weapon || 'fists');
       }
 
-      // Hide remote player body when seated inside a car or dead
       entry.rig.group.visible = p.alive !== false && !p.vehicleId;
     }
 
@@ -561,7 +798,7 @@ export class GameEngine {
       }
     }
 
-    // Sync Vehicles
+    // 2. Vehicles
     for (const v of snapshot.vehicles || []) {
       let entry = this.vehicles.get(v.id);
       if (!entry) {
@@ -580,13 +817,14 @@ export class GameEngine {
             speed: v.speed || 0,
             steer: v.steer || 0,
             drifting: Boolean(v.drifting),
+            nitro: Boolean(v.nitro),
           },
           meta: v,
         };
         this.vehicles.set(v.id, entry);
       } else {
         entry.meta = v;
-        // Never overwrite our locally simulated car with delayed server echo
+        entry.rig.setColors(v.color, v.neon);
         if (v.id !== this.localState.vehicleId) {
           entry.target.x = v.x;
           entry.target.z = v.z;
@@ -594,8 +832,38 @@ export class GameEngine {
           entry.target.speed = v.speed || 0;
           entry.target.steer = v.steer || 0;
           entry.target.drifting = Boolean(v.drifting);
+          entry.target.nitro = Boolean(v.nitro);
         }
       }
+    }
+
+    // 3. VCPD Police Units
+    for (const cop of snapshot.police || []) {
+      let entry = this.policeUnits.get(cop.id);
+      if (!entry) {
+        const rig = new PoliceUnitRig({ id: cop.id, kind: cop.kind });
+        rig.group.position.set(cop.x, 0, cop.z);
+        rig.group.rotation.y = cop.yaw;
+        this.scene.add(rig.group);
+        entry = {
+          rig,
+          current: { x: cop.x, z: cop.z, yaw: cop.yaw },
+          target: { x: cop.x, z: cop.z, yaw: cop.yaw },
+          meta: cop,
+        };
+        this.policeUnits.set(cop.id, entry);
+      } else {
+        entry.meta = cop;
+        entry.target.x = cop.x;
+        entry.target.z = cop.z;
+        entry.target.yaw = cop.yaw;
+      }
+      entry.rig.group.visible = Boolean(cop.alive);
+    }
+
+    // 4. Pickups
+    if (snapshot.pickups) {
+      this.world.syncPickups(snapshot.pickups);
     }
   }
 
@@ -610,14 +878,12 @@ export class GameEngine {
   _updateLocalOnFoot(dt) {
     if (!this.localState.alive) return;
 
-    // Auto-finish reload when timer expires
     if (this.reloadingUntil > 0 && performance.now() >= this.reloadingUntil) {
       const stats = WEAPON_STATS[this.localState.weapon];
       if (stats && stats.magSize > 0) this.ammo[stats.id] = stats.magSize;
       this.reloadingUntil = 0;
     }
 
-    // Continuous full-auto firing for SMG when holding mouse button
     if (this.mouseDown && this.pointerLocked && this.inputEnabled) {
       const stats = WEAPON_STATS[this.localState.weapon];
       if (stats?.auto) this._tryFire();
@@ -684,6 +950,9 @@ export class GameEngine {
     this.localRig.group.rotation.y = this.localState.yaw;
     this.localRig.updateAnimation(this.localState.anim, dt);
     this.sfx.updateEngine(false, 0, false);
+
+    // Passive nitro recharge
+    this.nitroCharge = Math.min(100, this.nitroCharge + dt * 6);
   }
 
   _updateLocalDriving(dt) {
@@ -693,6 +962,7 @@ export class GameEngine {
     let throttle = 0;
     let steerInput = 0;
     let handbrake = false;
+    let wantNitro = false;
 
     if (this.inputEnabled) {
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
@@ -700,18 +970,24 @@ export class GameEngine {
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steerInput += 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steerInput -= 1;
       handbrake = this.keys.has('Space');
+      wantNitro = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && throttle > 0 && this.nitroCharge > 2;
     }
 
-    // Acceleration / braking / aerodynamic drag
-    if (throttle > 0) {
-      this.carState.speed += CAR_ACCEL * dt;
-    } else if (throttle < 0) {
-      const rate = this.carState.speed > 0 ? CAR_BRAKE : CAR_ACCEL * 0.7;
-      this.carState.speed -= rate * dt;
+    if (wantNitro) {
+      this.nitroCharge = Math.max(0, this.nitroCharge - dt * 28);
+      this.carState.speed += CAR_ACCEL * 1.9 * dt;
     } else {
-      const drag = CAR_DRAG * dt;
-      if (Math.abs(this.carState.speed) <= drag) this.carState.speed = 0;
-      else this.carState.speed -= Math.sign(this.carState.speed) * drag;
+      this.nitroCharge = Math.min(100, this.nitroCharge + dt * 7.5);
+      if (throttle > 0) {
+        this.carState.speed += CAR_ACCEL * dt;
+      } else if (throttle < 0) {
+        const rate = this.carState.speed > 0 ? CAR_BRAKE : CAR_ACCEL * 0.7;
+        this.carState.speed -= rate * dt;
+      } else {
+        const drag = CAR_DRAG * dt;
+        if (Math.abs(this.carState.speed) <= drag) this.carState.speed = 0;
+        else this.carState.speed -= Math.sign(this.carState.speed) * drag;
+      }
     }
 
     const drifting = handbrake && Math.abs(this.carState.speed) > 7.5;
@@ -719,16 +995,15 @@ export class GameEngine {
       this.carState.speed *= Math.max(0, 1 - 1.15 * dt);
     }
 
-    this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, CAR_MAX_SPEED);
+    const maxSpd = wantNitro ? CAR_NITRO_SPEED : CAR_MAX_SPEED;
+    this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, maxSpd);
 
-    // Steering response scaled by speed
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / 8);
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
     const turnMult = drifting ? CAR_DRIFT_STEER_MULT : 1.0;
     this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, steerInput, Math.min(1, dt * 11));
     this.carState.yaw += this.carState.steer * CAR_STEER_RATE * turnMult * speedNorm * reverseSign * dt;
 
-    // Arcade drift velocity blending: tighter grip normally, fun lateral slide during handbrake drift
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
     const desiredVx = fwdX * this.carState.speed;
@@ -739,7 +1014,6 @@ export class GameEngine {
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
     this.carState.vz = THREE.MathUtils.lerp(this.carState.vz, desiredVz, blend);
 
-    // Move & resolve building collisions
     let nextX = this.carState.x + this.carState.vx * dt;
     let nextZ = this.carState.z + this.carState.vz * dt;
     const res = this.collision.resolvePlayerCircle(nextX, nextZ, 1.85);
@@ -752,7 +1026,6 @@ export class GameEngine {
       this.carState.vz *= 0.35;
     }
 
-    // Soft car-to-car bumper collision
     for (const [otherId, other] of this.vehicles.entries()) {
       if (otherId === this.localState.vehicleId) continue;
       const dx = nextX - other.current.x;
@@ -770,8 +1043,8 @@ export class GameEngine {
     this.carState.x = nextX;
     this.carState.z = nextZ;
     this.carState.drifting = drifting;
+    this.carState.nitroActive = wantNitro;
 
-    // Keep local player position attached to car
     this.localState.x = nextX;
     this.localState.y = 0;
     this.localState.z = nextZ;
@@ -788,35 +1061,35 @@ export class GameEngine {
       speed: this.carState.speed,
       steer: this.carState.steer,
       drifting,
+      nitro: wantNitro,
       occupied: true,
       dt,
     });
 
-    // Gently auto-align chase camera behind car when moving forward
     if (Math.abs(this.carState.speed) > 3.5 && !this.mouseDown) {
       const targetCamYaw = this.carState.yaw + (this.carState.speed >= 0 ? Math.PI : 0);
       this.camYaw = lerpAngle(this.camYaw, targetCamYaw, Math.min(1, dt * 2.1));
     }
 
-    // Spawn neon drift smoke puffs from rear tires when handbrake drifting
     this.driftSmokeTimer -= dt;
-    if (drifting && Math.abs(this.carState.steer) > 0.15 && this.driftSmokeTimer <= 0) {
-      this.driftSmokeTimer = 0.05;
-      const rearX = nextX - fwdX * 1.45;
-      const rearZ = nextZ - fwdZ * 1.45;
-      const sideX = Math.cos(this.carState.yaw) * 0.9;
-      const sideZ = -Math.sin(this.carState.yaw) * 0.9;
-      this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, entry.meta.neon);
-      this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, '#e2e8f0');
+    if ((drifting && Math.abs(this.carState.steer) > 0.15) || wantNitro) {
+      if (this.driftSmokeTimer <= 0) {
+        this.driftSmokeTimer = 0.05;
+        const rearX = nextX - fwdX * 1.45;
+        const rearZ = nextZ - fwdZ * 1.45;
+        const sideX = Math.cos(this.carState.yaw) * 0.9;
+        const sideZ = -Math.sin(this.carState.yaw) * 0.9;
+        this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, wantNitro ? '#00f0ff' : entry.meta.neon);
+        this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : '#e2e8f0');
+      }
     }
 
-    this.sfx.updateEngine(true, Math.abs(this.carState.speed), drifting);
+    this.sfx.updateEngine(true, Math.abs(this.carState.speed), drifting || wantNitro);
   }
 
-  _updateRemoteEntities(dt) {
+  _updateRemoteEntities(dt, now) {
     const alpha = 1 - Math.exp(-15 * dt);
 
-    // Remote Players
     for (const entry of this.remotePlayers.values()) {
       const c = entry.current;
       const t = entry.target;
@@ -830,18 +1103,15 @@ export class GameEngine {
         c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
       }
       c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
-
       entry.rig.group.position.set(c.x, c.y, c.z);
       entry.rig.group.rotation.y = c.yaw;
       entry.rig.updateAnimation(t.anim, dt);
     }
 
-    // Remote Vehicles
     for (const [id, entry] of this.vehicles.entries()) {
       if (id === this.localState.vehicleId) continue;
       const c = entry.current;
       const t = entry.target;
-
       if (Math.hypot(t.x - c.x, t.z - c.z) > 18) {
         c.x = t.x;
         c.z = t.z;
@@ -859,24 +1129,49 @@ export class GameEngine {
         speed: c.speed,
         steer: c.steer,
         drifting: t.drifting,
+        nitro: t.nitro,
         occupied: Boolean(entry.meta.driverId),
         dt,
       });
+    }
+
+    // Police Units + Distant Siren Pulse
+    let sirenNearby = false;
+    for (const cop of this.policeUnits.values()) {
+      if (!cop.meta.alive) continue;
+      const c = cop.current;
+      const t = cop.target;
+      const moved = Math.hypot(t.x - c.x, t.z - c.z) > 0.04;
+      c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
+      c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
+      c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
+      cop.rig.group.position.set(c.x, 0, c.z);
+      cop.rig.group.rotation.y = c.yaw;
+      cop.rig.updateVisuals({ moving: moved, sirenOn: Boolean(cop.meta.sirenOn), dt });
+
+      if (cop.meta.sirenOn && Math.hypot(c.x - this.localState.x, c.z - this.localState.z) < 65) {
+        sirenNearby = true;
+      }
+    }
+
+    if (sirenNearby && now - this.lastSirenPulseAt > 1100) {
+      this.lastSirenPulseAt = now;
+      this.sfx.playSirenPulse();
     }
   }
 
   _updateCamera(dt) {
     const isDriving = Boolean(this.localState.vehicleId);
-    const speedRatio = isDriving ? Math.min(1, Math.abs(this.carState.speed) / CAR_MAX_SPEED) : 0;
-    const targetFov = isDriving ? 66 + speedRatio * 13 : 65;
+    const speedRatio = isDriving ? Math.min(1, Math.abs(this.carState.speed) / CAR_NITRO_SPEED) : 0;
+    const targetFov = isDriving ? 66 + speedRatio * (this.carState.nitroActive ? 20 : 13) : 65;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6));
       this.camera.updateProjectionMatrix();
     }
 
     const targetDist = isDriving
-      ? 7.2 + Math.min(2.4, Math.abs(this.carState.speed) * 0.065)
-      : 5.2;
+      ? 7.2 + Math.min(2.6, Math.abs(this.carState.speed) * 0.065)
+      : 5.1;
     this.camDistance = THREE.MathUtils.lerp(this.camDistance, targetDist, Math.min(1, dt * 6));
 
     const pivot = {
@@ -900,7 +1195,6 @@ export class GameEngine {
   _emitNetworkState(now) {
     if (now - this.lastSendTime < SEND_INTERVAL_MS) return;
     this.lastSendTime = now;
-
     if (!this.localState.alive) return;
 
     if (this.localState.vehicleId) {
@@ -911,6 +1205,7 @@ export class GameEngine {
         speed: Number(this.carState.speed.toFixed(2)),
         steer: Number(this.carState.steer.toFixed(2)),
         drifting: this.carState.drifting,
+        nitro: this.carState.nitroActive,
       });
     } else {
       this.socket.emit('player:move', {
@@ -947,7 +1242,17 @@ export class GameEngine {
         x: entry.current.x,
         z: entry.current.z,
         occupied: Boolean(entry.meta.driverId),
-        color: entry.meta.color,
+      });
+    }
+
+    const police = [];
+    for (const cop of this.policeUnits.values()) {
+      if (!cop.meta.alive) continue;
+      police.push({
+        id: cop.meta.id,
+        x: cop.current.x,
+        z: cop.current.z,
+        sirenOn: Boolean(cop.meta.sirenOn),
       });
     }
 
@@ -962,6 +1267,31 @@ export class GameEngine {
     const weaponStats = WEAPON_STATS[this.localState.weapon];
     const reloading = this.reloadingUntil > now;
 
+    // Active story objective for HUD + Radar blip
+    let mission = null;
+    if (!this.storyCompletedAll) {
+      const ch = STORY_CHAPTERS[this.storyIndex];
+      if (ch) {
+        let wp = ch.waypoints?.[this.storyWaypointIdx] || ch.waypoints?.[0] || null;
+        let subLabel = wp?.label || ch.title;
+        if (ch.kind === 'eliminate_guards') {
+          let aliveG = 0;
+          for (const g of this.missionGuards.values()) if (g.alive) aliveG += 1;
+          subLabel = `Defeat Syndicate Enforcers (${3 - aliveG}/3)`;
+        }
+        const distMeters = wp ? Math.round(Math.hypot(wp.x - this.localState.x, wp.z - this.localState.z)) : 0;
+        mission = {
+          number: ch.number,
+          total: STORY_CHAPTERS.length,
+          title: ch.title,
+          objective: subLabel,
+          distMeters,
+          timeLeft: ch.timeLimitSec ? Math.ceil(this.storyTimerLeft) : null,
+          waypoint: wp,
+        };
+      }
+    }
+
     this.onHudFrame?.({
       self: {
         x: this.localState.x,
@@ -972,6 +1302,8 @@ export class GameEngine {
       },
       others,
       vehicles,
+      police,
+      mission,
       weapon: {
         id: this.localState.weapon,
         name: weaponStats.name,
@@ -990,6 +1322,8 @@ export class GameEngine {
             kmh: Math.round(Math.abs(this.carState.speed) * 3.6),
             reverse: this.carState.speed < -0.5,
             drifting: this.carState.drifting,
+            nitroActive: this.carState.nitroActive,
+            nitroPct: Math.round(this.nitroCharge),
           }
         : null,
     });
@@ -1009,9 +1343,11 @@ export class GameEngine {
       this._updateLocalOnFoot(dt);
     }
 
-    this._updateRemoteEntities(dt);
+    this._updateRemoteEntities(dt, now);
+    this._updateStory(dt);
+    this._checkPayNSpray(now);
     this._updateCamera(dt);
-    this.world.update(this.elapsedSec);
+    this.world.update(this.elapsedSec, dt);
     this.effects.update(dt);
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
@@ -1034,17 +1370,16 @@ export class GameEngine {
     document.removeEventListener('mousemove', this._onMouseMove);
     document.removeEventListener('pointerlockchange', this._onPointerLockChange);
 
+    this._clearMissionGuards();
     this.sfx.dispose();
     this.effects.dispose();
     this.localRig.dispose();
-    for (const entry of this.remotePlayers.values()) {
-      entry.rig.dispose();
-    }
+    for (const entry of this.remotePlayers.values()) entry.rig.dispose();
     this.remotePlayers.clear();
-    for (const entry of this.vehicles.values()) {
-      entry.rig.dispose();
-    }
+    for (const entry of this.vehicles.values()) entry.rig.dispose();
     this.vehicles.clear();
+    for (const cop of this.policeUnits.values()) cop.rig.dispose();
+    this.policeUnits.clear();
     this.world.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

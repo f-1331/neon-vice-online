@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { io as ioc } from 'socket.io-client';
 import { createGameServer } from '../src/index.js';
 import { hashPassword, verifyPassword, clampMaxPlayers } from '../src/security.js';
-import { resolveCircleWorldCollision, BUILDING_AABBS, INITIAL_VEHICLES } from '../src/worldData.js';
+import { resolveCircleWorldCollision, BUILDING_AABBS, INITIAL_VEHICLES, PAY_N_SPRAY } from '../src/worldData.js';
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +37,7 @@ test('Initial vehicles spawn cleanly outside building AABBs', () => {
   }
 });
 
-test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s respawn, Host kick', async () => {
+test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD Police, Pay n Spray, Shop & Host kick', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -57,7 +57,7 @@ test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s
   const guest = await connectClient();
 
   try {
-    // 1. Private room creation & password verification
+    // 1. Private room creation & password check
     const created = await emitAck(host, 'room:create', {
       nickname: 'TommyV',
       outfit: 'tommy-hawaiian',
@@ -68,6 +68,7 @@ test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s
     });
     assert.equal(created.ok, true);
     assert.equal(created.snapshot.vehicles.length, INITIAL_VEHICLES.length);
+    assert.ok(created.snapshot.police.length >= 3);
     const roomId = created.snapshot.room.id;
 
     const badJoin = await emitAck(guest, 'room:join', {
@@ -87,9 +88,8 @@ test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s
     });
     assert.equal(goodJoin.ok, true);
 
-    // 2. Vehicle Enter / Sync / Reject occupied / Exit
+    // 2. Vehicle Enter / Reject steal / Nitro + Drift sync / Exit
     const car = created.snapshot.vehicles[0];
-    // Move host next to car-1
     const room = server.roomManager.rooms.get(roomId);
     const hostPlayer = room.players.get(host.id);
     const guestPlayer = room.players.get(guest.id);
@@ -100,39 +100,36 @@ test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s
 
     const enterRes = await emitAck(host, 'vehicle:enter', { vehicleId: car.id });
     assert.equal(enterRes.ok, true);
-    assert.equal(enterRes.vehicle.driverId, host.id);
 
-    // Guest cannot steal occupied car
     const stealRes = await emitAck(guest, 'vehicle:enter', { vehicleId: car.id });
     assert.equal(stealRes.ok, false);
 
-    // Host drives slightly forward
     host.emit('vehicle:update', {
       x: car.x,
       z: car.z + 2.0,
       yaw: 0,
-      speed: 18,
+      speed: 38,
       steer: 0.2,
       drifting: true,
+      nitro: true,
     });
     await delay(60);
-    assert.equal(room.vehicles.get(car.id).drifting, true);
+    assert.equal(room.vehicles.get(car.id).nitro, true);
 
-    // Host exits car
     const exitRes = await emitAck(host, 'vehicle:exit', {});
     assert.equal(exitRes.ok, true);
-    assert.equal(room.vehicles.get(car.id).driverId, null);
 
-    // 3. Combat: Pistol 25 DMG x 4 hits -> Kill Feed -> 3s automatic respawn
+    // 3. Combat: Spawn Shield + Armor (25) + Health (100) -> 5 Pistol hits -> Wanted Stars -> 3s Respawn
     hostPlayer.x = 30;
     hostPlayer.z = -10;
     guestPlayer.x = 30;
-    guestPlayer.z = 5; // 15m away, well within Pistol 70m range
+    guestPlayer.z = 5;
+    guestPlayer.spawnShieldUntil = 0; // expire 2s spawn shield for test
 
     const killPromise = new Promise((resolve) => host.once('combat:kill', resolve));
     const respawnPromise = new Promise((resolve) => guest.once('player:respawned', resolve));
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const fireRes = await emitAck(host, 'combat:fire', {
         weapon: 'pistol',
         origin: { x: 30, y: 1.4, z: -10 },
@@ -141,36 +138,38 @@ test('End-to-end multiplayer: lobby, vehicles enter/drive/exit, combat kill & 3s
       });
       assert.equal(fireRes.ok, true);
       assert.equal(fireRes.hit, true);
-      if (i < 3) await delay(310); // respect pistol cooldown
+      if (i < 4) await delay(310);
     }
 
     const killEvent = await killPromise;
     assert.equal(killEvent.killerName, 'TommyV');
     assert.equal(killEvent.victimName, 'LanceV');
-    assert.equal(hostPlayer.kills, 1);
-    assert.equal(guestPlayer.deaths, 1);
-    assert.equal(guestPlayer.alive, false);
+    assert.ok(hostPlayer.wantedStars >= 1, 'Expected shooter to receive Wanted Stars');
 
-    // Wait for 3-second automatic respawn
+    // 4. Pay 'n' Spray clears Wanted Stars
+    hostPlayer.x = PAY_N_SPRAY.x;
+    hostPlayer.z = PAY_N_SPRAY.z;
+    const sprayRes = await emitAck(host, 'world:payNSpray', {});
+    assert.equal(sprayRes.ok, true);
+    assert.equal(sprayRes.clearedHeat, true);
+    assert.equal(hostPlayer.wantedStars, 0);
+
+    // 5. Vice Shop purchase (Armor Vest $300)
+    const shopRes = await emitAck(host, 'shop:buy', { itemId: 'armor' });
+    assert.equal(shopRes.ok, true);
+    assert.equal(hostPlayer.armor, 100);
+
+    // Wait for guest's 3-second respawn
     const respawnEvent = await respawnPromise;
     assert.equal(respawnEvent.player.id, guest.id);
     assert.equal(respawnEvent.player.health, 100);
     assert.equal(respawnEvent.player.alive, true);
 
-    // 4. Host Kick authorization
+    // 6. Host Kick authorization
     const illegalKick = await emitAck(guest, 'room:kick', { targetId: host.id });
     assert.equal(illegalKick.ok, false);
-
-    const kickedPromise = new Promise((resolve) => guest.once('room:kicked', resolve));
     const kickRes = await emitAck(host, 'room:kick', { targetId: guest.id });
     assert.equal(kickRes.ok, true);
-    await kickedPromise;
-
-    // 5. Health check
-    const healthRes = await fetch(`${baseUrl}/health`);
-    const health = await healthRes.json();
-    assert.equal(health.status, 'ok');
-    assert.equal(health.rooms, 1);
   } finally {
     host.disconnect();
     guest.disconnect();

@@ -1,37 +1,45 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../game/GameEngine';
-import { emitWithAck, getSocket } from '../net/socketClient';
+import { getSocket } from '../net/socketClient';
 import HUD from './HUD';
 import ScoreboardModal from './ScoreboardModal';
 import PauseModal from './PauseModal';
+import ShopModal from './ShopModal';
 
 export default function GameView({ session, onExitToMenu }) {
   const mountRef = useRef(null);
   const engineRef = useRef(null);
+  const activeSocket = session.soloSocket || getSocket();
 
   const [roomMeta, setRoomMeta] = useState(session.snapshot.room);
   const [players, setPlayers] = useState(session.snapshot.players);
   const [messages, setMessages] = useState(session.chatHistory || []);
   const [killFeed, setKillFeed] = useState([]);
+  const [storyDialogue, setStoryDialogue] = useState(null);
+  const [toastText, setToastText] = useState('');
   const [radarData, setRadarData] = useState(null);
   const [pointerLocked, setPointerLocked] = useState(false);
   const [paused, setPaused] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
   const [hitmarker, setHitmarker] = useState(null);
-  const [wastedCountdown, setWastedCountdown] = useState(0);
+  const [wastedState, setWastedState] = useState({ seconds: 0, busted: false });
   const [muted, setMuted] = useState(false);
   const [radioOn, setRadioOn] = useState(false);
-  const [ping, setPing] = useState(25);
+  const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
   const chatOpenRef = useRef(false);
   const pausedRef = useRef(false);
+  const shopOpenRef = useRef(false);
+
   useEffect(() => {
     chatOpenRef.current = chatOpen;
     pausedRef.current = paused;
-    engineRef.current?.setInputEnabled(!chatOpen && !paused);
-  }, [chatOpen, paused]);
+    shopOpenRef.current = shopOpen;
+    engineRef.current?.setInputEnabled(!chatOpen && !paused && !shopOpen);
+  }, [chatOpen, paused, shopOpen]);
 
   useEffect(() => {
     engineRef.current?.setMuted(muted);
@@ -41,46 +49,61 @@ export default function GameView({ session, onExitToMenu }) {
     engineRef.current?.setRadio(radioOn);
   }, [radioOn]);
 
+  const emitRoomAck = (event, payload = {}) =>
+    new Promise((resolve) => {
+      activeSocket.emit(event, payload, (res) => resolve(res || { ok: false }));
+    });
+
   // Mount Three.js 3D Engine
   useEffect(() => {
-    const socket = getSocket();
     const container = mountRef.current;
     if (!container) return;
 
     let hitTimer = null;
+    let dialogueTimer = null;
+    let toastTimer = null;
 
     const engine = new GameEngine({
       container,
       selfId: session.selfId,
       initialSnapshot: session.snapshot,
-      socket,
+      socket: activeSocket,
       onPointerLockChange: (locked) => {
         setPointerLocked(locked);
-        if (!locked && !chatOpenRef.current) {
+        if (!locked && !chatOpenRef.current && !shopOpenRef.current) {
           setPaused(true);
         }
       },
-      onHudFrame: (frame) => {
-        setRadarData(frame);
-      },
+      onHudFrame: (frame) => setRadarData(frame),
       onHitmarker: (killed) => {
         setHitmarker(killed ? 'kill' : 'hit');
         clearTimeout(hitTimer);
         hitTimer = setTimeout(() => setHitmarker(null), 160);
+      },
+      onStoryEvent: (ev) => {
+        setStoryDialogue(ev);
+        clearTimeout(dialogueTimer);
+        dialogueTimer = setTimeout(() => setStoryDialogue(null), 8500);
+      },
+      onToast: (text) => {
+        setToastText(text);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => setToastText(''), 3200);
       },
     });
     engineRef.current = engine;
 
     return () => {
       clearTimeout(hitTimer);
+      clearTimeout(dialogueTimer);
+      clearTimeout(toastTimer);
       engine.destroy();
       engineRef.current = null;
     };
-  }, [session]);
+  }, [session, activeSocket]);
 
-  // Socket event listeners for active room
+  // Socket event listeners
   useEffect(() => {
-    const socket = getSocket();
     let flashTimer = null;
     let countdownInterval = null;
 
@@ -103,17 +126,9 @@ export default function GameView({ session, onExitToMenu }) {
       if (room) setRoomMeta(room);
     };
 
-    const onChatMessage = (msg) => {
-      setMessages((prev) => [...prev.slice(-49), msg]);
-    };
-
-    const onSystemChat = (msg) => {
-      setMessages((prev) => [...prev.slice(-49), { ...msg, system: true }]);
-    };
-
-    const onCombatShot = (shotEvent) => {
-      engineRef.current?.handleRemoteShot(shotEvent);
-    };
+    const onChatMessage = (msg) => setMessages((prev) => [...prev.slice(-49), msg]);
+    const onSystemChat = (msg) => setMessages((prev) => [...prev.slice(-49), { ...msg, system: true }]);
+    const onCombatShot = (shotEvent) => engineRef.current?.handleRemoteShot(shotEvent);
 
     const onCombatHit = (hitInfo) => {
       if (hitInfo.victimId === session.selfId) {
@@ -133,15 +148,15 @@ export default function GameView({ session, onExitToMenu }) {
       if (killInfo.victimId === session.selfId) {
         engineRef.current?.handleLocalEliminated();
         let secs = Math.ceil((killInfo.respawnMs || 3000) / 1000);
-        setWastedCountdown(secs);
+        setWastedState({ seconds: secs, busted: Boolean(killInfo.busted) });
         clearInterval(countdownInterval);
         countdownInterval = setInterval(() => {
           secs -= 1;
           if (secs <= 0) {
             clearInterval(countdownInterval);
-            setWastedCountdown(0);
+            setWastedState({ seconds: 0, busted: false });
           } else {
-            setWastedCountdown(secs);
+            setWastedState((prev) => ({ ...prev, seconds: secs }));
           }
         }, 1000);
       }
@@ -150,30 +165,28 @@ export default function GameView({ session, onExitToMenu }) {
     const onPlayerRespawned = ({ player }) => {
       if (player?.id === session.selfId) {
         clearInterval(countdownInterval);
-        setWastedCountdown(0);
+        setWastedState({ seconds: 0, busted: false });
         engineRef.current?.handleLocalRespawn(player);
       }
     };
 
-    const onKicked = ({ reason }) => {
-      onExitToMenu(reason || 'You were kicked from the server.');
-    };
+    const onKicked = ({ reason }) => onExitToMenu(reason || 'You were kicked from the server.');
 
-    socket.on('room:state', onState);
-    socket.on('room:playerJoined', onPlayerJoined);
-    socket.on('room:playerLeft', onPlayerLeft);
-    socket.on('room:metaUpdated', onMetaUpdated);
-    socket.on('chat:message', onChatMessage);
-    socket.on('chat:system', onSystemChat);
-    socket.on('combat:shot', onCombatShot);
-    socket.on('combat:hit', onCombatHit);
-    socket.on('combat:kill', onCombatKill);
-    socket.on('player:respawned', onPlayerRespawned);
-    socket.on('room:kicked', onKicked);
+    activeSocket.on('room:state', onState);
+    activeSocket.on('room:playerJoined', onPlayerJoined);
+    activeSocket.on('room:playerLeft', onPlayerLeft);
+    activeSocket.on('room:metaUpdated', onMetaUpdated);
+    activeSocket.on('chat:message', onChatMessage);
+    activeSocket.on('chat:system', onSystemChat);
+    activeSocket.on('combat:shot', onCombatShot);
+    activeSocket.on('combat:hit', onCombatHit);
+    activeSocket.on('combat:kill', onCombatKill);
+    activeSocket.on('player:respawned', onPlayerRespawned);
+    activeSocket.on('room:kicked', onKicked);
 
     const pingInterval = setInterval(() => {
       const start = performance.now();
-      socket.emit('ping:check', start, (echo) => {
+      activeSocket.emit('ping:check', start, (echo) => {
         if (typeof echo === 'number') {
           setPing(Math.max(1, Math.round(performance.now() - echo)));
         }
@@ -184,34 +197,44 @@ export default function GameView({ session, onExitToMenu }) {
       clearTimeout(flashTimer);
       clearInterval(countdownInterval);
       clearInterval(pingInterval);
-      socket.off('room:state', onState);
-      socket.off('room:playerJoined', onPlayerJoined);
-      socket.off('room:playerLeft', onPlayerLeft);
-      socket.off('room:metaUpdated', onMetaUpdated);
-      socket.off('chat:message', onChatMessage);
-      socket.off('chat:system', onSystemChat);
-      socket.off('combat:shot', onCombatShot);
-      socket.off('combat:hit', onCombatHit);
-      socket.off('combat:kill', onCombatKill);
-      socket.off('player:respawned', onPlayerRespawned);
-      socket.off('room:kicked', onKicked);
+      activeSocket.off('room:state', onState);
+      activeSocket.off('room:playerJoined', onPlayerJoined);
+      activeSocket.off('room:playerLeft', onPlayerLeft);
+      activeSocket.off('room:metaUpdated', onMetaUpdated);
+      activeSocket.off('chat:message', onChatMessage);
+      activeSocket.off('chat:system', onSystemChat);
+      activeSocket.off('combat:shot', onCombatShot);
+      activeSocket.off('combat:hit', onCombatHit);
+      activeSocket.off('combat:kill', onCombatKill);
+      activeSocket.off('player:respawned', onPlayerRespawned);
+      activeSocket.off('room:kicked', onKicked);
     };
-  }, [onExitToMenu, session.selfId]);
+  }, [activeSocket, onExitToMenu, session.selfId]);
 
-  // Keyboard shortcuts: T (chat), Tab (scoreboard), M (mute), ESC (pause)
+  // Global shortcuts: T (chat), B (shop), Tab (scoreboard), M (mute), J (radio), ESC (pause)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.code === 'Tab') {
         e.preventDefault();
-        if (!chatOpenRef.current) setScoreboardOpen(true);
+        if (!chatOpenRef.current && !shopOpenRef.current) setScoreboardOpen(true);
         return;
       }
 
-      if (e.code === 'KeyT' && !chatOpenRef.current && !pausedRef.current) {
+      if (e.code === 'KeyT' && !chatOpenRef.current && !pausedRef.current && !shopOpenRef.current) {
         e.preventDefault();
         chatOpenRef.current = true;
         setChatOpen(true);
         engineRef.current?.exitPointerLock();
+        return;
+      }
+
+      if (e.code === 'KeyB' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
+        e.preventDefault();
+        const next = !shopOpenRef.current;
+        shopOpenRef.current = next;
+        setShopOpen(next);
+        if (next) engineRef.current?.exitPointerLock();
+        else engineRef.current?.requestPointerLock();
         return;
       }
 
@@ -226,6 +249,12 @@ export default function GameView({ session, onExitToMenu }) {
       }
 
       if (e.code === 'Escape' && !chatOpenRef.current) {
+        if (shopOpenRef.current) {
+          shopOpenRef.current = false;
+          setShopOpen(false);
+          engineRef.current?.requestPointerLock();
+          return;
+        }
         if (!document.pointerLockElement) {
           setPaused((prev) => !prev);
         }
@@ -258,20 +287,22 @@ export default function GameView({ session, onExitToMenu }) {
     engineRef.current?.requestPointerLock();
   };
 
-  const handleSendChat = async (text) => {
-    await emitWithAck('chat:send', { text });
+  const handleCloseShop = () => {
+    shopOpenRef.current = false;
+    setShopOpen(false);
+    engineRef.current?.requestPointerLock();
   };
 
-  const handleKickPlayer = async (targetId) => {
-    await emitWithAck('room:kick', { targetId });
-  };
-
-  const handleUpdateSettings = async (settings) => {
-    return emitWithAck('room:updateSettings', settings);
+  const handleBuyItem = async (itemId) => {
+    const res = await emitRoomAck('shop:buy', { itemId });
+    if (res?.ok && itemId === 'nitro') {
+      engineRef.current?.refillNitro();
+    }
+    return res;
   };
 
   const handleLeaveRoom = async () => {
-    await emitWithAck('room:leave');
+    await emitRoomAck('room:leave');
     onExitToMenu('');
   };
 
@@ -282,7 +313,7 @@ export default function GameView({ session, onExitToMenu }) {
       <div
         ref={mountRef}
         onClick={() => {
-          if (!paused && !chatOpen && !pointerLocked) {
+          if (!paused && !chatOpen && !shopOpen && !pointerLocked) {
             engineRef.current?.requestPointerLock();
           }
         }}
@@ -296,27 +327,46 @@ export default function GameView({ session, onExitToMenu }) {
         radarData={radarData}
         messages={messages}
         killFeed={killFeed}
+        storyDialogue={storyDialogue}
+        toastText={toastText}
         chatOpen={chatOpen}
         onCloseChat={handleCloseChat}
-        onSendChat={handleSendChat}
+        onSendChat={(text) => emitRoomAck('chat:send', { text })}
         pointerLocked={pointerLocked}
         paused={paused}
+        shopOpen={shopOpen}
+        onOpenShop={() => {
+          shopOpenRef.current = true;
+          setShopOpen(true);
+          engineRef.current?.exitPointerLock();
+        }}
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         damageFlash={damageFlash}
         hitmarker={hitmarker}
-        wastedCountdown={wastedCountdown}
+        wastedState={wastedState}
         muted={muted}
         onToggleMute={() => setMuted((prev) => !prev)}
         radioOn={radioOn}
         onToggleRadio={() => setRadioOn((prev) => !prev)}
       />
 
-      {scoreboardOpen && !paused && (
+      {shopOpen && !paused && (
+        <ShopModal
+          cash={selfPlayer?.cash ?? 0}
+          health={selfPlayer?.health ?? 100}
+          armor={selfPlayer?.armor ?? 0}
+          wantedStars={selfPlayer?.wantedStars ?? 0}
+          onBuy={handleBuyItem}
+          onClose={handleCloseShop}
+        />
+      )}
+
+      {scoreboardOpen && !paused && !shopOpen && (
         <ScoreboardModal
           roomMeta={roomMeta}
           players={players}
           selfId={session.selfId}
-          onKickPlayer={handleKickPlayer}
+          onKickPlayer={(targetId) => emitRoomAck('room:kick', { targetId })}
         />
       )}
 
@@ -327,8 +377,8 @@ export default function GameView({ session, onExitToMenu }) {
           selfId={session.selfId}
           onResume={handleResume}
           onLeaveRoom={handleLeaveRoom}
-          onKickPlayer={handleKickPlayer}
-          onUpdateSettings={handleUpdateSettings}
+          onKickPlayer={(targetId) => emitRoomAck('room:kick', { targetId })}
+          onUpdateSettings={(settings) => emitRoomAck('room:updateSettings', settings)}
         />
       )}
     </div>

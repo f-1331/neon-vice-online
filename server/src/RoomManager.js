@@ -1,7 +1,12 @@
 import crypto from 'node:crypto';
 import {
+  INITIAL_PICKUPS,
   INITIAL_VEHICLES,
+  PAY_N_SPRAY,
+  POLICE_PATROL_SPAWNS,
+  RESPRAY_COLORS,
   SAFE_SPAWNS,
+  SHOP_ITEMS,
   WEAPON_IDS,
   WEAPON_STATS,
   WORLD_BOUNDS,
@@ -19,6 +24,8 @@ import {
 const MAX_ROOMS = 100;
 const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive']);
 const RESPAWN_DELAY_MS = 3000;
+const PICKUP_RESPAWN_MS = 22000;
+const WANTED_DECAY_MS = 28000;
 
 export class RoomManager {
   constructor() {
@@ -55,9 +62,32 @@ export class RoomManager {
         speed: 0,
         steer: 0,
         drifting: false,
+        nitro: false,
         driverId: null,
         lastUpdate: Date.now(),
       });
+    }
+
+    const police = new Map();
+    for (const cop of POLICE_PATROL_SPAWNS) {
+      police.set(cop.id, {
+        ...cop,
+        homeX: cop.x,
+        homeZ: cop.z,
+        hp: cop.kind === 'swat' ? 140 : cop.kind === 'cruiser' ? 110 : 75,
+        maxHp: cop.kind === 'swat' ? 140 : cop.kind === 'cruiser' ? 110 : 75,
+        alive: true,
+        respawnAt: 0,
+        chasingId: null,
+        sirenOn: false,
+        patrolAngle: Math.random() * Math.PI * 2,
+        lastAttackAt: 0,
+      });
+    }
+
+    const pickups = new Map();
+    for (const pk of INITIAL_PICKUPS) {
+      pickups.set(pk.id, { ...pk, active: true, respawnAt: 0 });
     }
 
     const room = {
@@ -70,8 +100,11 @@ export class RoomManager {
       createdAt: Date.now(),
       players: new Map(),
       vehicles,
+      police,
+      pickups,
       chatHistory: [],
       respawnTimers: new Map(),
+      lastTickAt: Date.now(),
     };
 
     this.rooms.set(id, room);
@@ -258,6 +291,8 @@ export class RoomManager {
     }
     player.lastUpdate = now;
 
+    this._checkPickups(room, player, now);
+
     return { room, player };
   }
 
@@ -296,7 +331,6 @@ export class RoomManager {
 
     const vehicle = room.vehicles.get(player.vehicleId);
     if (vehicle) {
-      // Place player cleanly beside the left door (collision-resolved)
       const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
       const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
       const safe = resolveCircleWorldCollision(sideX, sideZ, 0.6);
@@ -308,6 +342,7 @@ export class RoomManager {
       vehicle.speed = 0;
       vehicle.steer = 0;
       vehicle.drifting = false;
+      vehicle.nitro = false;
     }
     player.vehicleId = null;
     player.lastUpdate = Date.now();
@@ -334,7 +369,7 @@ export class RoomManager {
 
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.5, (now - vehicle.lastUpdate) / 1000));
-    const maxStep = 48 * dt + 4.5;
+    const maxStep = 58 * dt + 5.0; // allows turbo nitro burst cleanly
     const dx = x - vehicle.x;
     const dz = z - vehicle.z;
     const dist = Math.hypot(dx, dz);
@@ -351,12 +386,12 @@ export class RoomManager {
     vehicle.x = resolved.x;
     vehicle.z = resolved.z;
     vehicle.yaw = yaw;
-    vehicle.speed = Math.max(-16, Math.min(42, speed));
+    vehicle.speed = Math.max(-16, Math.min(52, speed));
     vehicle.steer = Math.max(-1, Math.min(1, steer));
     vehicle.drifting = Boolean(payload.drifting);
+    vehicle.nitro = Boolean(payload.nitro);
     vehicle.lastUpdate = now;
 
-    // Keep seated driver synced with vehicle coords
     player.x = vehicle.x;
     player.y = 0;
     player.z = vehicle.z;
@@ -364,10 +399,104 @@ export class RoomManager {
     player.anim = 'drive';
     player.lastUpdate = now;
 
+    this._checkPickups(room, player, now);
+
     return { room, vehicle, player };
   }
 
-  // === COMBAT & RESPAWN ===
+  usePayNSpray(socketId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Unavailable right now.' };
+
+    const dist = Math.hypot(player.x - PAY_N_SPRAY.x, player.z - PAY_N_SPRAY.z);
+    if (dist > PAY_N_SPRAY.radius + 3.0) {
+      return { error: 'Drive inside the Neon Pay n Spray bay first.' };
+    }
+
+    const hadHeat = player.wantedStars > 0;
+    const cost = hadHeat ? PAY_N_SPRAY.cost : 50;
+    if (player.cash < cost && hadHeat) {
+      // Allow free first-time respray if broke so story mission never soft-locks!
+      player.cash = 0;
+    } else if (player.cash >= cost) {
+      player.cash -= cost;
+    }
+
+    player.wantedStars = 0;
+    player.lastCrimeAt = 0;
+    player.health = Math.min(100, player.health + 35);
+
+    let vehicle = null;
+    if (player.vehicleId) {
+      vehicle = room.vehicles.get(player.vehicleId);
+      if (vehicle) {
+        const nextStyle = RESPRAY_COLORS[Math.floor(Math.random() * RESPRAY_COLORS.length)];
+        vehicle.color = nextStyle.color;
+        vehicle.neon = nextStyle.neon;
+      }
+    }
+
+    return { room, player, vehicle, clearedHeat: hadHeat };
+  }
+
+  // === STORY / SHOP / WANTED ACTIONS ===
+  claimMissionReward(socketId, { chapterId, rewardCash, addWanted }) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player) return { error: 'Player not found.' };
+
+    const safeCash = Math.max(0, Math.min(5000, Math.round(Number(rewardCash) || 0)));
+    if (safeCash > 0 && !player.completedChapters.has(String(chapterId))) {
+      player.completedChapters.add(String(chapterId));
+      player.cash += safeCash;
+      player.storyChapter = Math.max(player.storyChapter, player.completedChapters.size);
+    }
+
+    if (Number.isFinite(addWanted) && addWanted > 0) {
+      this._raiseWanted(player, Math.min(5, Math.round(addWanted)));
+    }
+
+    return { room, player };
+  }
+
+  triggerMissionHeat(socketId, stars) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return null;
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return null;
+    this._raiseWanted(player, Math.max(1, Math.min(5, Math.round(Number(stars) || 2))));
+    return { room, player };
+  }
+
+  buyShopItem(socketId, itemId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot buy right now.' };
+
+    const item = SHOP_ITEMS[itemId];
+    if (!item) return { error: 'Unknown item.' };
+    if (player.cash < item.cost) return { error: `Need $${item.cost} (you have $${player.cash}).` };
+
+    if (itemId === 'armor' && player.armor >= 100) return { error: 'Armor is already full.' };
+    if (itemId === 'medkit' && player.health >= 100) return { error: 'Health is already full.' };
+    if (itemId === 'bribe' && player.wantedStars <= 0) return { error: 'You have no Wanted Stars.' };
+
+    player.cash -= item.cost;
+    if (itemId === 'armor') player.armor = 100;
+    else if (itemId === 'medkit') player.health = 100;
+    else if (itemId === 'bribe') {
+      player.wantedStars = Math.max(0, player.wantedStars - 2);
+      if (player.wantedStars === 0) player.lastCrimeAt = 0;
+    }
+
+    return { room, player, item };
+  }
+
+  // === COMBAT, POLICE FIGHTING & RESPAWN ===
   switchWeapon(socketId, weaponId) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return null;
@@ -390,7 +519,6 @@ export class RoomManager {
     if (!stats) return { error: 'Invalid weapon.' };
 
     const now = Date.now();
-    // Enforce fire-rate cooldown with small network jitter grace (80%)
     if (now - shooter.lastShotAt < stats.cooldownMs * 0.78) {
       return { error: 'Cooldown active.' };
     }
@@ -418,71 +546,313 @@ export class RoomManager {
 
     let hitInfo = null;
     let killInfo = null;
+    let policeHitInfo = null;
 
-    const targetId = typeof payload?.targetId === 'string' ? payload.targetId : null;
-    if (targetId && targetId !== shooter.id) {
-      const victim = room.players.get(targetId);
-      if (victim && victim.alive && now >= (victim.spawnShieldUntil || 0)) {
-        const dist = Math.hypot(victim.x - shooter.x, victim.z - shooter.z);
-        if (dist <= stats.range + 2.5) {
-          victim.health = Math.max(0, victim.health - stats.damage);
-          hitInfo = {
-            shooterId: shooter.id,
-            victimId: victim.id,
-            damage: stats.damage,
-            remainingHealth: victim.health,
-            weapon: weaponId,
-          };
-
-          if (victim.health <= 0) {
-            victim.alive = false;
-            victim.deaths += 1;
+    // 1. Check hit on VCPD Police Unit
+    const policeTargetId = typeof payload?.policeTargetId === 'string' ? payload.policeTargetId : null;
+    if (policeTargetId) {
+      const cop = room.police.get(policeTargetId);
+      if (cop && cop.alive) {
+        const dist = Math.hypot(cop.x - shooter.x, cop.z - shooter.z);
+        if (dist <= stats.range + 4) {
+          cop.hp = Math.max(0, cop.hp - stats.damage);
+          this._raiseWanted(shooter, Math.max(2, shooter.wantedStars));
+          policeHitInfo = { policeId: cop.id, hp: cop.hp, destroyed: cop.hp <= 0 };
+          if (cop.hp <= 0) {
+            cop.alive = false;
+            cop.sirenOn = false;
+            cop.chasingId = null;
+            cop.respawnAt = now + 14000;
+            shooter.cash += 250;
             shooter.kills += 1;
-            if (victim.vehicleId) {
-              this._vacateVehicle(room, victim);
-            }
-
+            this._raiseWanted(shooter, Math.min(5, shooter.wantedStars + 1));
             killInfo = {
               id: `kill-${now}-${Math.random().toString(36).slice(2, 6)}`,
               killerId: shooter.id,
               killerName: shooter.nickname,
-              victimId: victim.id,
-              victimName: victim.nickname,
+              victimId: cop.id,
+              victimName: cop.kind === 'swat' ? 'VCPD SWAT' : cop.kind === 'cruiser' ? 'VCPD Cruiser' : 'VCPD Officer',
               weapon: stats.name,
-              respawnMs: RESPAWN_DELAY_MS,
               ts: now,
             };
-
-            // Schedule automatic 3-second respawn at a random safe point
-            this._clearRespawnTimer(room, victim.id);
-            const timer = setTimeout(() => {
-              room.respawnTimers.delete(victim.id);
-              const currentRoom = this.rooms.get(room.id);
-              if (!currentRoom) return;
-              const p = currentRoom.players.get(victim.id);
-              if (!p) return;
-
-              const spawn = this._pickSafeSpawn(currentRoom, victim.id);
-              p.x = spawn.x;
-              p.y = spawn.y;
-              p.z = spawn.z;
-              p.yaw = spawn.yaw;
-              p.health = 100;
-              p.alive = true;
-              p.anim = 'idle';
-              p.vehicleId = null;
-              p.spawnShieldUntil = Date.now() + 2000;
-              p.lastUpdate = Date.now();
-
-              onRespawn?.(currentRoom, p);
-            }, RESPAWN_DELAY_MS);
-            room.respawnTimers.set(victim.id, timer);
           }
         }
       }
     }
 
-    return { room, shotEvent, hitInfo, killInfo };
+    // 2. Check hit on another Player
+    const targetId = typeof payload?.targetId === 'string' ? payload.targetId : null;
+    if (!policeHitInfo && targetId && targetId !== shooter.id) {
+      const victim = room.players.get(targetId);
+      if (victim && victim.alive && now >= (victim.spawnShieldUntil || 0)) {
+        const dist = Math.hypot(victim.x - shooter.x, victim.z - shooter.z);
+        if (dist <= stats.range + 2.5) {
+          this._applyDamageToPlayer(victim, stats.damage);
+          this._raiseWanted(shooter, Math.min(5, Math.max(1, shooter.wantedStars + (victim.health <= 0 ? 1 : 0))));
+
+          hitInfo = {
+            shooterId: shooter.id,
+            victimId: victim.id,
+            damage: stats.damage,
+            remainingHealth: victim.health,
+            remainingArmor: victim.armor,
+            weapon: weaponId,
+          };
+
+          if (victim.health <= 0) {
+            shooter.kills += 1;
+            shooter.cash += 350;
+            killInfo = this._eliminatePlayer(room, victim, {
+              killerId: shooter.id,
+              killerName: shooter.nickname,
+              weaponName: stats.name,
+              busted: false,
+            }, onRespawn);
+          }
+        }
+      }
+    }
+
+    return { room, shotEvent, hitInfo, killInfo, policeHitInfo };
+  }
+
+  // === 25Hz SERVER SIMULATION TICK (Police AI, Wanted Decay, Pickups) ===
+  tickSimulation(onPoliceShot, onPlayerHit, onPlayerKill, onRespawn) {
+    const now = Date.now();
+    for (const room of this.rooms.values()) {
+      if (room.players.size === 0) continue;
+      const dt = Math.max(0.016, Math.min(0.12, (now - room.lastTickAt) / 1000));
+      room.lastTickAt = now;
+
+      // 1. Pickup respawns
+      for (const pk of room.pickups.values()) {
+        if (!pk.active && now >= pk.respawnAt) {
+          pk.active = true;
+        }
+      }
+
+      // 2. Wanted decay & find highest wanted players
+      const wantedPlayers = [];
+      let maxWanted = 0;
+      for (const p of room.players.values()) {
+        if (!p.alive) continue;
+        if (p.wantedStars > 0) {
+          if (now - p.lastCrimeAt >= WANTED_DECAY_MS) {
+            p.wantedStars = Math.max(0, p.wantedStars - 1);
+            p.lastCrimeAt = p.wantedStars > 0 ? now : 0;
+          }
+          if (p.wantedStars > 0) {
+            wantedPlayers.push(p);
+            if (p.wantedStars > maxWanted) maxWanted = p.wantedStars;
+          }
+        }
+      }
+
+      // 3. Police AI Update (Patrol when calm, Chase & Fire when Wanted!)
+      for (const cop of room.police.values()) {
+        if (!cop.alive) {
+          if (now >= cop.respawnAt) {
+            cop.alive = true;
+            cop.hp = cop.maxHp;
+            cop.x = cop.homeX;
+            cop.z = cop.homeZ;
+            cop.sirenOn = false;
+          }
+          continue;
+        }
+
+        // SWAT unit only activates at 4★+
+        const swatInactive = cop.kind === 'swat' && maxWanted < 4;
+
+        let target = null;
+        let bestDist = Infinity;
+        if (!swatInactive && wantedPlayers.length > 0) {
+          for (const wp of wantedPlayers) {
+            const d = Math.hypot(wp.x - cop.x, wp.z - cop.z);
+            if (d < bestDist) {
+              bestDist = d;
+              target = wp;
+            }
+          }
+        }
+
+        if (target) {
+          cop.chasingId = target.id;
+          cop.sirenOn = true;
+          const dx = target.x - cop.x;
+          const dz = target.z - cop.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          cop.yaw = Math.atan2(dx, dz);
+
+          const baseSpeed = cop.kind === 'swat' ? 16.5 : cop.kind === 'cruiser' ? 14.5 : 7.0;
+          const speed = baseSpeed + Math.min(3, target.wantedStars) * 1.1;
+          const stopDist = cop.kind === 'officer' ? 10 : 12;
+
+          if (dist > stopDist) {
+            const nx = cop.x + (dx / dist) * speed * dt;
+            const nz = cop.z + (dz / dist) * speed * dt;
+            const radius = cop.kind === 'officer' ? 0.65 : 1.8;
+            const resolved = resolveCircleWorldCollision(nx, nz, radius);
+            cop.x = resolved.x;
+            cop.z = resolved.z;
+          }
+
+          // Keep wanted timer refreshed while police have visual proximity
+          if (dist < 42) {
+            target.lastCrimeAt = Math.max(target.lastCrimeAt, now - WANTED_DECAY_MS + 12000);
+          }
+
+          // Police shoot at suspects (2★+ or very close at 1★)
+          const fireRange = cop.kind === 'swat' ? 38 : 30;
+          const fireCooldown = cop.kind === 'swat' ? 900 : 1400;
+          if (dist <= fireRange && (target.wantedStars >= 2 || dist < 13) && now - cop.lastAttackAt >= fireCooldown) {
+            cop.lastAttackAt = now;
+            if (now >= (target.spawnShieldUntil || 0)) {
+              const dmg = cop.kind === 'swat' ? 12 : 8;
+              this._applyDamageToPlayer(target, dmg);
+
+              onPoliceShot?.(room, {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: { x: target.x, y: 1.2, z: target.z },
+                ts: now,
+              });
+              onPlayerHit?.(room, {
+                shooterId: cop.id,
+                victimId: target.id,
+                damage: dmg,
+                remainingHealth: target.health,
+                remainingArmor: target.armor,
+                weapon: 'vcpd',
+              });
+
+              if (target.health <= 0) {
+                const killInfo = this._eliminatePlayer(room, target, {
+                  killerId: cop.id,
+                  killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
+                  weaponName: 'Busted',
+                  busted: true,
+                }, onRespawn);
+                onPlayerKill?.(room, killInfo);
+              }
+            }
+          }
+        } else {
+          // Calm boulevard patrol loop around home anchor
+          cop.chasingId = null;
+          cop.sirenOn = false;
+          cop.patrolAngle += dt * (cop.kind === 'officer' ? 0.35 : 0.25);
+          const patrolR = cop.kind === 'officer' ? 6 : 16;
+          const goalX = cop.homeX + Math.cos(cop.patrolAngle) * patrolR;
+          const goalZ = cop.homeZ + Math.sin(cop.patrolAngle) * patrolR;
+          const dx = goalX - cop.x;
+          const dz = goalZ - cop.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.3) {
+            cop.yaw = Math.atan2(dx, dz);
+            const patrolSpeed = cop.kind === 'officer' ? 2.4 : 5.8;
+            const resolved = resolveCircleWorldCollision(
+              cop.x + (dx / d) * patrolSpeed * dt,
+              cop.z + (dz / d) * patrolSpeed * dt,
+              cop.kind === 'officer' ? 0.65 : 1.8
+            );
+            cop.x = resolved.x;
+            cop.z = resolved.z;
+          }
+        }
+      }
+    }
+  }
+
+  _checkPickups(room, player, now) {
+    for (const pk of room.pickups.values()) {
+      if (!pk.active) continue;
+      const dist = Math.hypot(player.x - pk.x, player.z - pk.z);
+      if (dist > 2.4) continue;
+
+      if (pk.type === 'health' && player.health < 100) {
+        player.health = Math.min(100, player.health + pk.value);
+        pk.active = false;
+        pk.respawnAt = now + PICKUP_RESPAWN_MS;
+      } else if (pk.type === 'armor' && player.armor < 100) {
+        player.armor = Math.min(100, player.armor + pk.value);
+        pk.active = false;
+        pk.respawnAt = now + PICKUP_RESPAWN_MS;
+      } else if (pk.type === 'cash') {
+        player.cash += pk.value;
+        pk.active = false;
+        pk.respawnAt = now + PICKUP_RESPAWN_MS;
+      }
+    }
+  }
+
+  _applyDamageToPlayer(player, damage) {
+    let remaining = damage;
+    if (player.armor > 0) {
+      const absorbed = Math.min(player.armor, remaining);
+      player.armor -= absorbed;
+      remaining -= absorbed;
+    }
+    if (remaining > 0) {
+      player.health = Math.max(0, player.health - remaining);
+    }
+  }
+
+  _raiseWanted(player, targetStars) {
+    player.wantedStars = Math.max(player.wantedStars, Math.min(5, targetStars));
+    player.lastCrimeAt = Date.now();
+  }
+
+  _eliminatePlayer(room, victim, { killerId, killerName, weaponName, busted }, onRespawn) {
+    const now = Date.now();
+    victim.alive = false;
+    victim.deaths += 1;
+    victim.wantedStars = 0;
+    victim.lastCrimeAt = 0;
+    if (victim.vehicleId) {
+      this._vacateVehicle(room, victim);
+    }
+
+    const killInfo = {
+      id: `kill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      killerId,
+      killerName,
+      victimId: victim.id,
+      victimName: victim.nickname,
+      weapon: weaponName,
+      busted: Boolean(busted),
+      respawnMs: RESPAWN_DELAY_MS,
+      ts: now,
+    };
+
+    this._clearRespawnTimer(room, victim.id);
+    const timer = setTimeout(() => {
+      room.respawnTimers.delete(victim.id);
+      const currentRoom = this.rooms.get(room.id);
+      if (!currentRoom) return;
+      const p = currentRoom.players.get(victim.id);
+      if (!p) return;
+
+      const spawn = this._pickSafeSpawn(currentRoom, victim.id);
+      p.x = spawn.x;
+      p.y = spawn.y;
+      p.z = spawn.z;
+      p.yaw = spawn.yaw;
+      p.health = 100;
+      p.armor = 0;
+      p.alive = true;
+      p.anim = 'idle';
+      p.vehicleId = null;
+      p.wantedStars = 0;
+      p.spawnShieldUntil = Date.now() + 2000;
+      p.lastUpdate = Date.now();
+
+      onRespawn?.(currentRoom, p);
+    }, RESPAWN_DELAY_MS);
+    room.respawnTimers.set(victim.id, timer);
+
+    return killInfo;
   }
 
   _vacateVehicle(room, player) {
@@ -492,6 +862,7 @@ export class RoomManager {
       v.speed = 0;
       v.steer = 0;
       v.drifting = false;
+      v.nitro = false;
     }
     player.vehicleId = null;
   }
@@ -550,6 +921,10 @@ export class RoomManager {
       yaw: Number(p.yaw.toFixed(3)),
       anim: p.anim,
       health: p.health,
+      armor: p.armor,
+      cash: p.cash,
+      wantedStars: p.wantedStars,
+      storyChapter: p.storyChapter,
       alive: p.alive,
       kills: p.kills,
       deaths: p.deaths,
@@ -571,24 +946,44 @@ export class RoomManager {
       speed: Number(v.speed.toFixed(2)),
       steer: Number(v.steer.toFixed(2)),
       drifting: v.drifting,
+      nitro: Boolean(v.nitro),
       driverId: v.driverId,
+    };
+  }
+
+  serializePolice(cop) {
+    return {
+      id: cop.id,
+      kind: cop.kind,
+      x: Number(cop.x.toFixed(2)),
+      z: Number(cop.z.toFixed(2)),
+      yaw: Number(cop.yaw.toFixed(2)),
+      hp: cop.hp,
+      maxHp: cop.maxHp,
+      alive: cop.alive,
+      sirenOn: cop.sirenOn,
+      chasingId: cop.chasingId,
     };
   }
 
   serializeRoomSnapshot(room) {
     const players = [];
-    for (const p of room.players.values()) {
-      players.push(this.serializePlayer(p));
-    }
+    for (const p of room.players.values()) players.push(this.serializePlayer(p));
     const vehicles = [];
-    for (const v of room.vehicles.values()) {
-      vehicles.push(this.serializeVehicle(v));
+    for (const v of room.vehicles.values()) vehicles.push(this.serializeVehicle(v));
+    const police = [];
+    for (const c of room.police.values()) police.push(this.serializePolice(c));
+    const pickups = [];
+    for (const pk of room.pickups.values()) {
+      pickups.push({ id: pk.id, type: pk.type, x: pk.x, z: pk.z, active: pk.active });
     }
     return {
       t: Date.now(),
       room: this.serializeRoomMeta(room),
       players,
       vehicles,
+      police,
+      pickups,
     };
   }
 
@@ -625,12 +1020,19 @@ export class RoomManager {
       yaw: chosen.yaw,
       anim: 'idle',
       health: 100,
+      armor: 25,
+      cash: 500,
+      wantedStars: 0,
+      lastCrimeAt: 0,
+      storyChapter: 0,
+      completedChapters: new Set(),
       alive: true,
       kills: 0,
       deaths: 0,
       weapon: 'fists',
       vehicleId: null,
       lastShotAt: 0,
+      spawnShieldUntil: Date.now() + 2000,
       lastUpdate: Date.now(),
     };
   }

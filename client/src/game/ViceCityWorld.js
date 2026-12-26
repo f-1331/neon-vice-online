@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { BUILDINGS, ROADS } from '../config/worldData';
+import { BUILDINGS, INITIAL_PICKUPS, PAY_N_SPRAY, ROADS } from '../config/worldData';
+import { CharacterRig } from './CharacterMesh';
+import { OUTFITS } from '../config/outfits';
 
 function createWindowTexture(baseHex, isSkyscraper) {
   const canvas = document.createElement('canvas');
@@ -123,6 +125,16 @@ export class ViceCityWorld {
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.oceanUniforms = null;
+    this.skyUniforms = null;
+    this.hemiLight = null;
+    this.sunLight = null;
+    this.atmosphereIndex = 0; // 0: Sunset, 1: Neon Night, 2: Tropical Day
+    this.yachts = [];
+    this.citizens = [];
+    this.trafficLights = [];
+    this.aviationBeacons = [];
+    this.pickupMeshes = new Map();
+    this.missionBeacon = null;
     this.disposables = [];
 
     this._buildSkyAndLighting();
@@ -130,6 +142,12 @@ export class ViceCityWorld {
     this._buildRoadsAndSidewalks();
     this._buildBuildings();
     this._buildCentralPlaza();
+    this._buildPayNSprayGarage();
+    this._buildOceanYachts();
+    this._buildTrafficLightsAndBenches();
+    this._buildPickups();
+    this._buildAmbientCitizens();
+    this._buildMissionBeacon();
     this._buildInstancedPalms();
     this._buildInstancedStreetLamps();
   }
@@ -142,17 +160,18 @@ export class ViceCityWorld {
   _buildSkyAndLighting() {
     // 1980s Miami Sunset / Twilight Gradient Sky Dome
     const skyGeo = this._track(new THREE.SphereGeometry(520, 32, 20));
+    this.skyUniforms = {
+      topColor: { value: new THREE.Color('#0c0626') },
+      midColor: { value: new THREE.Color('#6a1b78') },
+      horizonColor: { value: new THREE.Color('#ff5f8d') },
+      glowColor: { value: new THREE.Color('#ffb054') },
+      sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
+    };
     const skyMat = this._track(
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: {
-          topColor: { value: new THREE.Color('#0c0626') },
-          midColor: { value: new THREE.Color('#6a1b78') },
-          horizonColor: { value: new THREE.Color('#ff5f8d') },
-          glowColor: { value: new THREE.Color('#ffb054') },
-          sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
-        },
+        uniforms: this.skyUniforms,
         vertexShader: `
           varying vec3 vWorldDir;
           void main() {
@@ -226,11 +245,12 @@ export class ViceCityWorld {
     this.scene.fog = new THREE.FogExp2('#361547', 0.0026);
 
     // Hemisphere twilight ambient light
-    const hemi = new THREE.HemisphereLight('#ffb8d9', '#231942', 0.95);
-    this.group.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight('#ffb8d9', '#231942', 0.95);
+    this.group.add(this.hemiLight);
 
     // Warm golden-pink directional sunset sunlight
     const dir = new THREE.DirectionalLight('#ffb07c', 1.85);
+    this.sunLight = dir;
     dir.position.set(140, 88, -60);
     dir.castShadow = true;
     dir.shadow.mapSize.width = 2048;
@@ -720,12 +740,11 @@ export class ViceCityWorld {
         positions.push({ x: 64.5, z: z + 5 });
       }
     }
-    // Plaza corner palms
+    // Plaza corner palms (kept clear of Pay 'n' Spray drive-through bay at -36, 4)
     positions.push(
       { x: -31, z: -22 },
-      { x: -31, z: 2 },
       { x: -45, z: -22 },
-      { x: -45, z: 2 }
+      { x: -47, z: -2 }
     );
 
     const count = positions.length;
@@ -819,7 +838,376 @@ export class ViceCityWorld {
     this.group.add(poles, bulbs);
   }
 
-  update(elapsedSec) {
+  _buildPayNSprayGarage() {
+    const g = new THREE.Group();
+    g.position.set(PAY_N_SPRAY.x, 0, PAY_N_SPRAY.z);
+
+    const frameMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1b1433', metalness: 0.65, roughness: 0.3 })
+    );
+    const goldMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffb347',
+        emissive: '#ffb347',
+        emissiveIntensity: 1.8,
+      })
+    );
+    const cyanMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#00f0ff',
+        emissive: '#00f0ff',
+        emissiveIntensity: 1.6,
+      })
+    );
+
+    // 4 Open Drive-Through Canopy Pillars (easy to drive right through!)
+    const postGeo = this._track(new THREE.BoxGeometry(0.55, 5.2, 0.55));
+    for (const [px, pz] of [[-4.2, -3.4], [4.2, -3.4], [-4.2, 3.4], [4.2, 3.4]]) {
+      const p = new THREE.Mesh(postGeo, frameMat);
+      p.position.set(px, 2.6, pz);
+      g.add(p);
+    }
+
+    // Glowing Canopy Roof & Neon Trim
+    const roof = new THREE.Mesh(this._track(new THREE.BoxGeometry(9.6, 0.7, 7.8)), frameMat);
+    roof.position.y = 5.3;
+    const trim = new THREE.Mesh(this._track(new THREE.BoxGeometry(9.8, 0.22, 8.0)), goldMat);
+    trim.position.y = 5.72;
+    g.add(roof, trim);
+
+    // Glowing PAY 'N' SPRAY Neon Marquee Sign
+    const signTex = this._track(createNeonSignTexture("PAY 'N' SPRAY", '#00f0ff'));
+    const signMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: signTex,
+        emissiveMap: signTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.5,
+        side: THREE.DoubleSide,
+      })
+    );
+    const sign = new THREE.Mesh(this._track(new THREE.PlaneGeometry(8.2, 2.0)), signMat);
+    sign.position.set(0, 6.8, 3.9);
+    const signBack = sign.clone();
+    signBack.position.set(0, 6.8, -3.9);
+    g.add(sign, signBack);
+
+    // Pulsing Ground Spray Ring
+    const ring = new THREE.Mesh(
+      this._track(new THREE.RingGeometry(2.6, 3.2, 28)),
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#00f0ff',
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78,
+        })
+      )
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    this.payNSprayRing = ring;
+    g.add(ring);
+
+    // Side repair light strip
+    const floorStrip = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.2, 0.08, 0.22)), cyanMat);
+    floorStrip.position.set(0, 0.05, 3.4);
+    g.add(floorStrip);
+
+    this.group.add(g);
+  }
+
+  _buildOceanYachts() {
+    const hullMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 }));
+    const deckMat = this._track(new THREE.MeshStandardMaterial({ color: '#c49068', roughness: 0.6 }));
+    const cabinMat = this._track(new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.25 }));
+    const neonMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ff2a85', emissive: '#ff2a85', emissiveIntensity: 1.5 })
+    );
+
+    const configs = [
+      { x: 148, z: -72, yaw: 0.2, phase: 0 },
+      { x: 168, z: 18, yaw: -0.35, phase: 2.1 },
+      { x: 152, z: 92, yaw: 0.45, phase: 4.0 },
+    ];
+
+    for (const cfg of configs) {
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.4, 1.8, 12.5)), hullMat);
+      hull.position.y = 0.7;
+      const bow = new THREE.Mesh(this._track(new THREE.ConeGeometry(2.8, 4.2, 4)), hullMat);
+      bow.rotation.x = Math.PI / 2;
+      bow.rotation.z = Math.PI / 4;
+      bow.position.set(0, 0.8, 8.2);
+      const deck = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.8, 0.25, 10.5)), deckMat);
+      deck.position.set(0, 1.7, 0);
+      const cabin = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.1, 1.9, 5.4)), hullMat);
+      cabin.position.set(0, 2.7, -1.2);
+      const windowBand = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.2, 0.65, 4.6)), cabinMat);
+      windowBand.position.set(0, 2.8, -1.2);
+      const stripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.5, 0.22, 12.2)), neonMat);
+      stripe.position.set(0, 1.35, 0);
+
+      boat.add(hull, bow, deck, cabin, windowBand, stripe);
+      boat.position.set(cfg.x, -0.15, cfg.z);
+      boat.rotation.y = cfg.yaw;
+      this.group.add(boat);
+      this.yachts.push({ mesh: boat, baseY: -0.15, phase: cfg.phase });
+    }
+  }
+
+  _buildTrafficLightsAndBenches() {
+    // Glowing Neon Traffic Signals at Key Intersections
+    const poleMat = this._track(new THREE.MeshStandardMaterial({ color: '#1e1b2e', metalness: 0.7 }));
+    const boxMat = this._track(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 }));
+    const poleGeo = this._track(new THREE.CylinderGeometry(0.11, 0.14, 5.8, 6));
+    const armGeo = this._track(new THREE.BoxGeometry(4.2, 0.16, 0.16));
+    const housingGeo = this._track(new THREE.BoxGeometry(0.42, 1.15, 0.35));
+    const bulbGeo = this._track(new THREE.SphereGeometry(0.12, 8, 8));
+
+    const intersections = [
+      { x: 48, z: 12 },
+      { x: 48, z: -48 },
+      { x: -12, z: 12 },
+      { x: -12, z: -48 },
+    ];
+
+    intersections.forEach((pt, idx) => {
+      const g = new THREE.Group();
+      g.position.set(pt.x, 0, pt.z);
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 2.9;
+      const arm = new THREE.Mesh(armGeo, poleMat);
+      arm.position.set(-2.0, 5.5, 0);
+      const housing = new THREE.Mesh(housingGeo, boxMat);
+      housing.position.set(-3.4, 5.0, 0);
+
+      const redMat = this._track(new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+      const greenMat = this._track(new THREE.MeshBasicMaterial({ color: '#22c55e' }));
+      const redBulb = new THREE.Mesh(bulbGeo, redMat);
+      redBulb.position.set(-3.4, 5.3, 0.18);
+      const greenBulb = new THREE.Mesh(bulbGeo, greenMat);
+      greenBulb.position.set(-3.4, 4.7, 0.18);
+
+      g.add(pole, arm, housing, redBulb, greenBulb);
+      this.group.add(g);
+      this.trafficLights.push({ redMat, greenMat, offset: idx * 2.5 });
+    });
+
+    // Instanced Boardwalk Benches along Ocean Drive Promenade
+    const benchPositions = [];
+    for (let z = -110; z <= 110; z += 22) {
+      benchPositions.push({ x: 59.5, z });
+    }
+    const benchGeo = this._track(new THREE.BoxGeometry(0.75, 0.55, 2.4));
+    benchGeo.translate(0, 0.32, 0);
+    const benchMat = this._track(new THREE.MeshStandardMaterial({ color: '#e9d5ff', roughness: 0.7 }));
+    const benches = new THREE.InstancedMesh(benchGeo, benchMat, benchPositions.length);
+    const dummy = new THREE.Object3D();
+    benchPositions.forEach((p, i) => {
+      dummy.position.set(p.x, 0.16, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      benches.setMatrixAt(i, dummy.matrix);
+    });
+    benches.instanceMatrix.needsUpdate = true;
+    this.group.add(benches);
+
+    // Blinking Red Aviation Beacons on Downtown Skyscrapers
+    const beaconGeo = this._track(new THREE.SphereGeometry(0.45, 8, 8));
+    for (const b of BUILDINGS) {
+      if (b.deco !== 'skyscraper') continue;
+      const mat = this._track(
+        new THREE.MeshBasicMaterial({ color: '#ff1e42' })
+      );
+      const orb = new THREE.Mesh(beaconGeo, mat);
+      orb.position.set(b.x, b.h + 6.2, b.z);
+      this.group.add(orb);
+      this.aviationBeacons.push({ mat, phase: b.z * 0.1 });
+    }
+  }
+
+  _buildPickups() {
+    for (const pk of INITIAL_PICKUPS) {
+      const g = new THREE.Group();
+      g.position.set(pk.x, 1.0, pk.z);
+
+      if (pk.type === 'health') {
+        const mat = this._track(
+          new THREE.MeshStandardMaterial({
+            color: '#22c55e',
+            emissive: '#22c55e',
+            emissiveIntensity: 1.5,
+          })
+        );
+        const hBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.75, 0.24, 0.24)), mat);
+        const vBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.75, 0.24)), mat);
+        g.add(hBar, vBar);
+      } else if (pk.type === 'armor') {
+        const mat = this._track(
+          new THREE.MeshStandardMaterial({
+            color: '#00f0ff',
+            emissive: '#00f0ff',
+            emissiveIntensity: 1.5,
+          })
+        );
+        const shield = new THREE.Mesh(this._track(new THREE.OctahedronGeometry(0.48, 0)), mat);
+        g.add(shield);
+      } else {
+        const mat = this._track(
+          new THREE.MeshStandardMaterial({
+            color: '#4ade80',
+            emissive: '#16a34a',
+            emissiveIntensity: 1.4,
+          })
+        );
+        const stack = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.68, 0.28, 0.4)), mat);
+        g.add(stack);
+      }
+
+      this.group.add(g);
+      this.pickupMeshes.set(pk.id, g);
+    }
+  }
+
+  _buildAmbientCitizens() {
+    // 8 Stylized 80s Miami Citizens strolling along Ocean Drive & the Boardwalk
+    const routes = [
+      { x: 54.5, minZ: -90, maxZ: 90, z: -40, dir: 1, speed: 1.7 },
+      { x: 57.5, minZ: -95, maxZ: 95, z: 30, dir: -1, speed: 1.9 },
+      { x: 30.8, minZ: -85, maxZ: 85, z: -20, dir: 1, speed: 1.6 },
+      { x: 30.8, minZ: -85, maxZ: 85, z: 55, dir: -1, speed: 1.8 },
+      { x: 70.0, minZ: -70, maxZ: 70, z: 10, dir: 1, speed: 1.4 },
+      { x: -11.5, minZ: -85, maxZ: 85, z: -50, dir: 1, speed: 1.75 },
+      { x: -11.5, minZ: -85, maxZ: 85, z: 45, dir: -1, speed: 1.65 },
+      { x: -34.0, minZ: -22, maxZ: -2, z: -12, dir: 1, speed: 1.45 },
+    ];
+
+    routes.forEach((r, idx) => {
+      const outfit = OUTFITS[idx % OUTFITS.length];
+      const rig = new CharacterRig({
+        nickname: 'Citizen',
+        outfitId: outfit.id,
+        isLocal: false,
+        role: 'citizen',
+      });
+      rig.group.position.set(r.x, 0, r.z);
+      this.group.add(rig.group);
+      this.citizens.push({ rig, ...r });
+    });
+  }
+
+  _buildMissionBeacon() {
+    const g = new THREE.Group();
+    const beamMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#ffb347',
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const beam = new THREE.Mesh(this._track(new THREE.CylinderGeometry(2.2, 2.2, 42, 18, 1, true)), beamMat);
+    beam.position.y = 21;
+
+    const ringMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#ff2a85',
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+      })
+    );
+    const ring = new THREE.Mesh(this._track(new THREE.RingGeometry(2.0, 2.8, 28)), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.14;
+
+    const diamond = new THREE.Mesh(
+      this._track(new THREE.OctahedronGeometry(0.9, 0)),
+      this._track(
+        new THREE.MeshStandardMaterial({
+          color: '#ffb347',
+          emissive: '#ffb347',
+          emissiveIntensity: 2.0,
+        })
+      )
+    );
+    diamond.position.y = 2.6;
+
+    g.add(beam, ring, diamond);
+    g.visible = false;
+    this.missionBeacon = { group: g, diamond, ring };
+    this.group.add(g);
+  }
+
+  setMissionMarker(target) {
+    if (!this.missionBeacon) return;
+    if (!target) {
+      this.missionBeacon.group.visible = false;
+      return;
+    }
+    this.missionBeacon.group.visible = true;
+    this.missionBeacon.group.position.set(target.x, 0, target.z);
+  }
+
+  syncPickups(pickupsList) {
+    if (!Array.isArray(pickupsList)) return;
+    for (const pk of pickupsList) {
+      const mesh = this.pickupMeshes.get(pk.id);
+      if (mesh) mesh.visible = Boolean(pk.active);
+    }
+  }
+
+  cycleAtmosphere() {
+    this.atmosphereIndex = (this.atmosphereIndex + 1) % 3;
+    const presets = [
+      {
+        name: '80s Miami Sunset',
+        top: '#0c0626',
+        mid: '#6a1b78',
+        horizon: '#ff5f8d',
+        glow: '#ffb054',
+        fog: '#361547',
+        sunInt: 1.85,
+        hemiInt: 0.95,
+      },
+      {
+        name: 'Midnight Neon Vice',
+        top: '#04020f',
+        mid: '#150830',
+        horizon: '#4a1259',
+        glow: '#ff2a85',
+        fog: '#120724',
+        sunInt: 0.65,
+        hemiInt: 0.65,
+      },
+      {
+        name: 'Golden Tropical Day',
+        top: '#0284c7',
+        mid: '#38bdf8',
+        horizon: '#fde68a',
+        glow: '#fff7ed',
+        fog: '#67b8e3',
+        sunInt: 2.25,
+        hemiInt: 1.2,
+      },
+    ];
+    const p = presets[this.atmosphereIndex];
+    if (this.skyUniforms) {
+      this.skyUniforms.topColor.value.set(p.top);
+      this.skyUniforms.midColor.value.set(p.mid);
+      this.skyUniforms.horizonColor.value.set(p.horizon);
+      this.skyUniforms.glowColor.value.set(p.glow);
+    }
+    if (this.scene.fog) this.scene.fog.color.set(p.fog);
+    if (this.sunLight) this.sunLight.intensity = p.sunInt;
+    if (this.hemiLight) this.hemiLight.intensity = p.hemiInt;
+    return p.name;
+  }
+
+  update(elapsedSec, dt = 0.016) {
     if (this.oceanUniforms) {
       this.oceanUniforms.uTime.value = elapsedSec;
     }
@@ -827,9 +1215,51 @@ export class ViceCityWorld {
       this.plazaOrb.rotation.y = elapsedSec * 0.9;
       this.plazaOrb.position.y = 3.1 + Math.sin(elapsedSec * 2.1) * 0.25;
     }
+    if (this.payNSprayRing) {
+      const s = 1 + Math.sin(elapsedSec * 3.5) * 0.08;
+      this.payNSprayRing.scale.set(s, s, 1);
+    }
+    for (const y of this.yachts) {
+      y.mesh.position.y = y.baseY + Math.sin(elapsedSec * 1.4 + y.phase) * 0.22;
+      y.mesh.rotation.z = Math.sin(elapsedSec * 1.1 + y.phase) * 0.03;
+    }
+    for (const tl of this.trafficLights) {
+      const green = Math.floor((elapsedSec + tl.offset) / 6) % 2 === 0;
+      tl.greenMat.color.set(green ? '#22c55e' : '#143320');
+      tl.redMat.color.set(green ? '#3b1014' : '#ef4444');
+    }
+    for (const ab of this.aviationBeacons) {
+      const on = Math.sin(elapsedSec * 4.5 + ab.phase) > 0.2;
+      ab.mat.color.set(on ? '#ff1e42' : '#3a0a14');
+    }
+    for (const mesh of this.pickupMeshes.values()) {
+      if (!mesh.visible) continue;
+      mesh.rotation.y = elapsedSec * 2.2;
+      mesh.position.y = 1.0 + Math.sin(elapsedSec * 3.0) * 0.18;
+    }
+    if (this.missionBeacon?.group.visible) {
+      this.missionBeacon.diamond.rotation.y = elapsedSec * 2.4;
+      this.missionBeacon.diamond.position.y = 2.6 + Math.sin(elapsedSec * 3.2) * 0.35;
+      const rs = 1 + Math.sin(elapsedSec * 4.0) * 0.1;
+      this.missionBeacon.ring.scale.set(rs, rs, 1);
+    }
+    for (const c of this.citizens) {
+      c.z += c.dir * c.speed * dt;
+      if (c.z > c.maxZ) {
+        c.z = c.maxZ;
+        c.dir = -1;
+      } else if (c.z < c.minZ) {
+        c.z = c.minZ;
+        c.dir = 1;
+      }
+      c.rig.group.position.set(c.x, 0, c.z);
+      c.rig.group.rotation.y = c.dir > 0 ? 0 : Math.PI;
+      c.rig.updateAnimation('walk', dt);
+    }
   }
 
   dispose() {
+    for (const c of this.citizens) c.rig.dispose();
     for (const d of this.disposables) {
       d.dispose?.();
     }

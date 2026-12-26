@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Car,
+  Compass,
   Crosshair,
   Crown,
   Flame,
@@ -9,11 +10,15 @@ import {
   MessageSquare,
   Radio,
   Send,
+  Shield,
+  ShoppingBag,
   Skull,
+  Star,
   Users,
   Volume2,
   VolumeX,
   Wifi,
+  Zap,
 } from 'lucide-react';
 import Minimap from './Minimap';
 
@@ -30,15 +35,19 @@ export default function HUD({
   radarData,
   messages,
   killFeed,
+  storyDialogue,
+  toastText,
   chatOpen,
   onCloseChat,
   onSendChat,
   pointerLocked,
   paused,
+  shopOpen,
+  onOpenShop,
   onRequestPointerLock,
   damageFlash,
   hitmarker,
-  wastedCountdown,
+  wastedState,
   muted,
   onToggleMute,
   radioOn,
@@ -49,15 +58,11 @@ export default function HUD({
   const feedRef = useRef(null);
 
   useEffect(() => {
-    if (chatOpen) {
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
+    if (chatOpen) setTimeout(() => inputRef.current?.focus(), 0);
   }, [chatOpen]);
 
   useEffect(() => {
-    if (feedRef.current) {
-      feedRef.current.scrollTop = feedRef.current.scrollHeight;
-    }
+    if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
   }, [messages]);
 
   const handleSubmit = (e) => {
@@ -69,31 +74,30 @@ export default function HUD({
   };
 
   const health = selfPlayer?.health ?? 100;
+  const armor = selfPlayer?.armor ?? 0;
+  const cash = selfPlayer?.cash ?? 500;
+  const wantedStars = selfPlayer?.wantedStars ?? 0;
   const isHost = roomMeta?.hostId && selfPlayer?.id === roomMeta.hostId;
   const weapon = radarData?.weapon || { id: 'fists', name: 'Fists', slot: 1, ammo: Infinity, magSize: 0 };
   const driving = radarData?.driving;
   const nearbyVehicle = radarData?.nearbyVehicle;
-  const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 126) * 100)) : 0;
+  const mission = radarData?.mission;
+  const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">
-      {/* RED DAMAGE FLASH VIGNETTE */}
+      {/* RED DAMAGE FLASH */}
       <div
-        className={`fixed inset-0 transition-opacity duration-200 ${
-          damageFlash ? 'opacity-100' : 'opacity-0'
-        }`}
-        style={{
-          boxShadow: 'inset 0 0 110px 35px rgba(255, 25, 85, 0.75)',
-        }}
+        className={`fixed inset-0 transition-opacity duration-200 ${damageFlash ? 'opacity-100' : 'opacity-0'}`}
+        style={{ boxShadow: 'inset 0 0 110px 35px rgba(255, 25, 85, 0.75)' }}
       />
 
       {/* TOP-LEFT: In-Game Chat + Kill Feed */}
-      <div className="absolute top-4 left-4 w-80 max-w-[calc(100vw-2rem)] space-y-2.5">
-        {/* Chat Feed */}
+      <div className="absolute top-4 left-4 w-80 max-w-[calc(100vw-2rem)] space-y-2">
         <div>
           <div
             ref={feedRef}
-            className={`max-h-40 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition ${
+            className={`max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition ${
               chatOpen
                 ? 'bg-[#090616]/88 border border-[#00f0ff]/55 backdrop-blur-md pointer-events-auto'
                 : 'bg-[#090616]/45 border border-white/10 backdrop-blur-sm'
@@ -101,8 +105,10 @@ export default function HUD({
           >
             {messages.length === 0 ? (
               <div className="text-xs text-white/50">
-                Press <span className="font-mono text-cyan-300">T</span> to chat &bull;{' '}
-                <span className="font-mono text-cyan-300">F</span> to drive cars.
+                <span className="font-mono text-cyan-300">T</span> Chat &bull;{' '}
+                <span className="font-mono text-cyan-300">F</span> Drive &bull;{' '}
+                <span className="font-mono text-cyan-300">B</span> Shop &bull;{' '}
+                <span className="font-mono text-cyan-300">L</span> Sky
               </div>
             ) : (
               messages.map((m) =>
@@ -150,31 +156,54 @@ export default function HUD({
               <button
                 type="submit"
                 className="p-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white transition"
-                aria-label="Send message"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
             </form>
           ) : (
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/55 pl-1">
+            <div className="mt-1 flex items-center gap-1.5 text-[10px] text-white/60 pl-1">
               <MessageSquare className="w-3 h-3 text-[#00f0ff]" />
               <span>
                 <span className="font-mono text-white/85">T</span> Chat &bull;{' '}
-                <span className="font-mono text-white/85">Tab</span> Board &bull;{' '}
-                <span className="font-mono text-white/85">M</span> Audio &bull;{' '}
-                <span className="font-mono text-white/85">ESC</span> Menu
+                <span className="font-mono text-white/85">B</span> Shop &bull;{' '}
+                <span className="font-mono text-white/85">J</span> Radio &bull;{' '}
+                <span className="font-mono text-white/85">L</span> Sky &bull;{' '}
+                <span className="font-mono text-white/85">Tab</span> Board
               </span>
             </div>
           )}
         </div>
 
-        {/* Kill Feed Notifications */}
+        {/* Active Story Mission Tracker Card */}
+        {mission && (
+          <div className="rounded-xl bg-[#090616]/80 border border-[#ffb347]/55 backdrop-blur-md p-2.5 shadow-lg">
+            <div className="flex items-center justify-between text-[10px] font-display font-bold uppercase tracking-wider text-[#ffb347]">
+              <span className="flex items-center gap-1">
+                <Compass className="w-3.5 h-3.5" />
+                Story Ch.{mission.number}/{mission.total}: {mission.title}
+              </span>
+              {mission.timeLeft !== null && (
+                <span className="font-mono px-1.5 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200">
+                  {mission.timeLeft}s
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex items-center justify-between text-xs text-white/90">
+              <span className="truncate pr-2">{mission.objective}</span>
+              <span className="font-mono text-[11px] text-[#00f0ff] shrink-0">
+                {mission.distMeters}m
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Kill Feed */}
         {killFeed.length > 0 && (
-          <div className="space-y-1.5 pt-1">
+          <div className="space-y-1">
             {killFeed.map((k) => (
               <div
                 key={k.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/80 border border-[#ff2a85]/50 text-xs backdrop-blur-md shadow"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/82 border border-[#ff2a85]/50 text-xs backdrop-blur-md"
               >
                 <Skull className="w-3.5 h-3.5 text-[#ff2a85] shrink-0" />
                 <span className="font-semibold text-[#00f0ff]">{k.killerName}</span>
@@ -188,14 +217,21 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-RIGHT: Room Status + Health + Active Weapon & Ammo */}
+      {/* TOP-CENTER: Toast Notification Pill */}
+      {toastText && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#090616]/90 border border-[#00f0ff]/70 text-xs font-display font-bold tracking-wide text-[#00f0ff] shadow-neon-cyan backdrop-blur-md">
+          {toastText}
+        </div>
+      )}
+
+      {/* TOP-RIGHT: Room Status + Cash + Wanted Stars + Armor + Health + Weapons */}
       <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090616]/78 border border-[#ff2a85]/40 backdrop-blur-md text-xs">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090616]/80 border border-[#ff2a85]/40 backdrop-blur-md text-xs">
           {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
           <span className="font-display font-bold tracking-wide text-white max-w-[140px] truncate">
             {roomMeta?.name || 'Neon Vice'}
           </span>
-          {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" title="You are Host" />}
+          {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}
           <span className="text-white/25">|</span>
           <span className="flex items-center gap-1 font-mono text-[#00f0ff]">
             <Users className="w-3.5 h-3.5" />
@@ -208,11 +244,19 @@ export default function HUD({
           </span>
           <button
             type="button"
+            onClick={onOpenShop}
+            className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-emerald-300 transition"
+            title="Vice Stash Shop (B)"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={onToggleRadio}
             className={`pointer-events-auto p-1 rounded-md hover:bg-white/10 transition ${
               radioOn && !muted ? 'text-[#ff70b8]' : 'text-white/55 hover:text-[#ff70b8]'
             }`}
-            title={radioOn ? 'Turn off Vice FM Synthwave Radio (J)' : 'Play Vice FM Synthwave Radio (J)'}
+            title="Vice FM Synthwave Radio (J)"
           >
             <Radio className={`w-3.5 h-3.5 ${radioOn && !muted ? 'animate-pulse' : ''}`} />
           </button>
@@ -220,16 +264,54 @@ export default function HUD({
             type="button"
             onClick={onToggleMute}
             className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
-            title={muted ? 'Unmute SFX (M)' : 'Mute SFX (M)'}
+            title="Mute SFX (M)"
           >
             {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
         </div>
 
-        {/* Health + Weapon Card */}
-        <div className="w-64 rounded-xl bg-[#090616]/78 border border-[#00f0ff]/40 backdrop-blur-md p-3 shadow-xl">
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="flex items-center gap-1.5 font-display font-bold tracking-wider uppercase text-[#ff70b8]">
+        {/* Classic Vice City Cash + 5 Wanted Stars */}
+        <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[#090616]/82 border border-emerald-400/35 backdrop-blur-md">
+          <span className="font-mono text-lg font-extrabold tracking-wider text-emerald-400">
+            ${String(cash).padStart(6, '0')}
+          </span>
+          <div className="flex items-center gap-0.5" title={`Wanted Level: ${wantedStars}/5`}>
+            {[1, 2, 3, 4, 5].map((star) => {
+              const active = star <= wantedStars;
+              return (
+                <Star
+                  key={star}
+                  className={`w-4 h-4 transition ${
+                    active
+                      ? 'fill-[#ffb347] text-[#ff2a85] animate-pulse drop-shadow-[0_0_6px_rgba(255,179,71,0.9)]'
+                      : 'text-white/15'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Armor + Health + Weapon Card */}
+        <div className="w-64 rounded-xl bg-[#090616]/80 border border-[#00f0ff]/40 backdrop-blur-md p-3 shadow-xl">
+          {/* Blue Armor Bar */}
+          <div className="flex items-center justify-between text-[11px] mb-1">
+            <span className="flex items-center gap-1 font-display font-bold uppercase text-[#00f0ff]">
+              <Shield className="w-3 h-3 fill-[#00f0ff]/35" />
+              Armor
+            </span>
+            <span className="font-mono font-bold text-cyan-200">{armor}</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-2.5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#00b4d8] to-[#00f0ff] transition-all duration-200"
+              style={{ width: `${Math.max(0, Math.min(100, armor))}%` }}
+            />
+          </div>
+
+          {/* Pink Health Bar */}
+          <div className="flex items-center justify-between text-xs mb-1">
+            <span className="flex items-center gap-1.5 font-display font-bold uppercase text-[#ff70b8]">
               <Heart className="w-3.5 h-3.5 fill-[#ff2a85] text-[#ff2a85]" />
               Health
             </span>
@@ -246,7 +328,6 @@ export default function HUD({
             />
           </div>
 
-          {/* Weapon Slots */}
           <div className="grid grid-cols-3 gap-1.5 mb-2">
             {WEAPON_SLOTS.map((slot) => {
               const active = !driving && weapon.id === slot.id;
@@ -266,7 +347,6 @@ export default function HUD({
             })}
           </div>
 
-          {/* Ammo / Reload Status */}
           <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
             <span className="flex items-center gap-1.5 font-display font-bold text-white uppercase">
               <Crosshair className="w-3.5 h-3.5 text-[#00f0ff]" />
@@ -294,21 +374,45 @@ export default function HUD({
         </div>
       </div>
 
-      {/* BOTTOM-LEFT: Circular Radar Minimap (Roads + Players + Cars) */}
+      {/* BOTTOM-LEFT: Radar Minimap */}
       <div className="absolute bottom-5 left-5">
         <Minimap radarData={radarData} />
       </div>
 
-      {/* BOTTOM-RIGHT: Digital 80s Speedometer (Driving) OR District Tag (On Foot) */}
+      {/* BOTTOM-CENTER: Classic GTA Story Dialogue Subtitles */}
+      {storyDialogue && !paused && !shopOpen && (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[540px] max-w-[calc(100vw-24rem)] rounded-2xl bg-[#090616]/90 border border-[#ffb347]/60 px-5 py-3.5 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center justify-between mb-1">
+            <span
+              className="font-display text-xs font-extrabold uppercase tracking-wider"
+              style={{ color: storyDialogue.speakerColor || '#00f0ff' }}
+            >
+              {storyDialogue.speaker}
+            </span>
+            {storyDialogue.type === 'completed' && (
+              <span className="font-mono text-xs font-bold text-emerald-400">
+                MISSION PASSED! +${storyDialogue.rewardCash}
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-white/95 leading-relaxed">{storyDialogue.text}</p>
+        </div>
+      )}
+
+      {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) OR District Tag */}
       <div className="absolute bottom-5 right-5">
         {driving ? (
-          <div className="w-60 rounded-2xl bg-[#090616]/85 border border-[#ff2a85]/55 backdrop-blur-md p-4 shadow-neon-pink">
+          <div className="w-64 rounded-2xl bg-[#090616]/85 border border-[#ff2a85]/55 backdrop-blur-md p-4 shadow-neon-pink">
             <div className="flex items-center justify-between mb-1">
               <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff]">
                 <Car className="w-3.5 h-3.5" />
                 {driving.name}
               </span>
-              {driving.drifting ? (
+              {driving.nitroActive ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse">
+                  <Zap className="w-3 h-3" /> NITRO
+                </span>
+              ) : driving.drifting ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse">
                   <Flame className="w-3 h-3" /> DRIFT
                 </span>
@@ -333,15 +437,27 @@ export default function HUD({
               />
             </div>
 
+            {/* Nitro Fuel Bar */}
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-[9px] font-mono uppercase text-cyan-300">NOS</span>
+              <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full bg-[#00f0ff] transition-all duration-75"
+                  style={{ width: `${driving.nitroPct}%` }}
+                />
+              </div>
+              <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
+            </div>
+
             <div className="flex justify-between text-[10px] font-mono text-white/55">
+              <span>[Shift] Nitro</span>
               <span>[Space] Drift</span>
               <span>[H] Horn</span>
-              <span>[F] Exit</span>
             </div>
           </div>
         ) : (
           radarData?.self && (
-            <div className="px-3.5 py-2 rounded-xl bg-[#090616]/72 border border-white/10 backdrop-blur-md text-right">
+            <div className="px-3.5 py-2 rounded-xl bg-[#090616]/75 border border-white/10 backdrop-blur-md text-right">
               <div className="font-script text-base text-[#ff70b8] leading-none">
                 {radarData.self.x > 62
                   ? 'Vice Beach'
@@ -362,9 +478,9 @@ export default function HUD({
       </div>
 
       {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
-      {nearbyVehicle && !driving && !paused && !chatOpen && wastedCountdown === 0 && (
+      {nearbyVehicle && !driving && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
         <div className="absolute inset-x-0 bottom-28 flex justify-center">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#090616]/85 border border-[#00f0ff]/75 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md">
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#090616]/88 border border-[#00f0ff]/75 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md">
             <Car className="w-4 h-4 text-[#00f0ff]" />
             <span>
               Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
@@ -376,7 +492,7 @@ export default function HUD({
       )}
 
       {/* CENTER CROSSHAIR + HITMARKER */}
-      {pointerLocked && !paused && !chatOpen && !driving && wastedCountdown === 0 && (
+      {pointerLocked && !paused && !chatOpen && !shopOpen && !driving && wastedState.seconds === 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="relative flex items-center justify-center">
             <div className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]" />
@@ -399,9 +515,9 @@ export default function HUD({
         </div>
       )}
 
-      {/* CLICK TO LOCK MOUSE PROMPT */}
-      {!pointerLocked && !paused && !chatOpen && wastedCountdown === 0 && (
-        <div className="pointer-events-auto absolute inset-x-0 bottom-16 flex justify-center">
+      {/* CLICK TO LOCK MOUSE */}
+      {!pointerLocked && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
+        <div className="pointer-events-auto absolute inset-x-0 bottom-20 flex justify-center">
           <button
             type="button"
             onClick={onRequestPointerLock}
@@ -412,14 +528,18 @@ export default function HUD({
         </div>
       )}
 
-      {/* VICE CITY WASTED / 3-SECOND RESPAWN OVERLAY */}
-      {wastedCountdown > 0 && (
+      {/* BUSTED / WASTED OVERLAY */}
+      {wastedState.seconds > 0 && (
         <div className="fixed inset-0 z-30 bg-[#1a0518]/65 backdrop-blur-xs flex flex-col items-center justify-center">
-          <div className="font-display text-5xl sm:text-7xl font-black uppercase tracking-widest text-[#ff2a85] neon-text-pink">
-            WASTED
+          <div
+            className={`font-display text-5xl sm:text-7xl font-black uppercase tracking-widest ${
+              wastedState.busted ? 'text-[#00f0ff] neon-text-cyan' : 'text-[#ff2a85] neon-text-pink'
+            }`}
+          >
+            {wastedState.busted ? 'BUSTED' : 'WASTED'}
           </div>
           <div className="mt-3 px-4 py-1.5 rounded-full bg-black/60 border border-[#00f0ff]/40 font-mono text-sm text-cyan-200">
-            Respawning at safe point in {wastedCountdown}s...
+            Respawning at Ocean Beach in {wastedState.seconds}s...
           </div>
         </div>
       )}

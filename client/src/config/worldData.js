@@ -1,4 +1,4 @@
-// Deterministic Vice City world geometry, weapons & vehicles (mirrors server/src/worldData.js 1:1)
+// Deterministic Vice City world geometry, weapons, vehicles, police & landmarks (mirrors server 1:1)
 
 export const WORLD_BOUNDS = {
   minX: -145,
@@ -44,6 +44,20 @@ export const WEAPON_STATS = {
   },
 };
 
+export const PAY_N_SPRAY = {
+  x: -36,
+  z: 4,
+  radius: 5.5,
+  cost: 150,
+};
+
+export const SHOP_ITEMS = [
+  { id: 'armor', cost: 300, name: 'Neon Armor Vest', desc: 'Restores 100 Blue Armor Shield' },
+  { id: 'medkit', cost: 200, name: 'Full Medkit', desc: 'Restores 100% Health immediately' },
+  { id: 'bribe', cost: 400, name: 'VCPD Police Bribe', desc: 'Removes 2 Wanted Stars instantly' },
+  { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill', desc: 'Refills 100% Vehicle Nitro boost' },
+];
+
 export const ROADS = {
   vertical: [
     { x: 40, width: 14, minZ: -145, maxZ: 145, name: 'Ocean Drive' },
@@ -60,21 +74,18 @@ export const ROADS = {
 };
 
 export const BUILDINGS = [
-  // === OCEAN DRIVE STRIP (X: -8 to 28, facing East toward the Beach) ===
   { id: 'od-1', x: 10, z: -124, w: 28, d: 18, h: 18, color: '#f7b2d9', trim: '#00f0ff', neon: '#ff2a85', sign: 'PALM PLAZA', deco: 'stepped' },
   { id: 'od-2', x: 10, z: -70, w: 28, d: 24, h: 22, color: '#9ef2e8', trim: '#ff2a85', neon: '#00f0ff', sign: 'CORAL BAY', deco: 'tower' },
   { id: 'od-3', x: 10, z: -10, w: 30, d: 26, h: 26, color: '#ffd6e8', trim: '#00f0ff', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'stepped' },
   { id: 'od-4', x: 10, z: 50, w: 28, d: 24, h: 20, color: '#ffe0b5', trim: '#ff2a85', neon: '#ffb347', sign: 'SUNSET HOTEL', deco: 'marquee' },
   { id: 'od-5', x: 10, z: 112, w: 28, d: 22, h: 24, color: '#d6c2ff', trim: '#00f0ff', neon: '#c84bff', sign: 'NEON PALACE', deco: 'tower' },
 
-  // === MIDTOWN STRIP (X: -68 to -32) ===
-  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#b5e8ff', trim: '#ff2a85', neon: '#00f0ff', sign: 'STARLIGHT', deco: 'stepped' },
+  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#b5e8ff', trim: '#ff2a85', neon: '#00f0ff', sign: 'VCPD HQ', deco: 'stepped' },
   { id: 'mt-2', x: -50, z: -70, w: 28, d: 24, h: 30, color: '#ffc2d4', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'marquee' },
   { id: 'mt-3a', x: -58, z: -10, w: 14, d: 26, h: 28, color: '#c4f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'VICE ARCADE', deco: 'stepped' },
   { id: 'mt-4', x: -50, z: 50, w: 28, d: 24, h: 24, color: '#f5d0fe', trim: '#00f0ff', neon: '#ff2a85', sign: 'CHERRY POP', deco: 'tower' },
   { id: 'mt-5', x: -50, z: 112, w: 28, d: 22, h: 32, color: '#fed7aa', trim: '#ff2a85', neon: '#ffb347', sign: 'CLUB TROPIC', deco: 'stepped' },
 
-  // === DOWNTOWN SKYLINE (X: -122 to -92) ===
   { id: 'dt-1', x: -107, z: -124, w: 24, d: 22, h: 48, color: '#2b244d', trim: '#00f0ff', neon: '#00f0ff', sign: 'VICE TOWER', deco: 'skyscraper' },
   { id: 'dt-2', x: -107, z: -70, w: 24, d: 24, h: 42, color: '#3a2254', trim: '#ff2a85', neon: '#ff2a85', sign: 'SYNTH CORP', deco: 'skyscraper' },
   { id: 'dt-3', x: -107, z: -10, w: 24, d: 26, h: 56, color: '#20264a', trim: '#ffb347', neon: '#00f0ff', sign: 'MIAMI BANK', deco: 'skyscraper' },
@@ -90,3 +101,28 @@ export const BUILDING_AABBS = BUILDINGS.map((b) => ({
   maxZ: b.z + b.d / 2,
   maxY: b.h,
 }));
+
+export const INITIAL_VEHICLES = [
+  { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 36.5, z: -8, yaw: 0 },
+  { id: 'car-2', model: 'cheetah', name: 'Cheetah Spider', color: '#ff2a85', neon: '#ffb347', x: 43.5, z: 48, yaw: Math.PI },
+  { id: 'car-3', model: 'stinger', name: 'Stinger Turbo', color: '#00d9ff', neon: '#ff2a85', x: 36.5, z: -68, yaw: 0 },
+  { id: 'car-4', model: 'infernus', name: 'Infernus GT', color: '#ffb347', neon: '#ff2a85', x: 43.5, z: 108, yaw: Math.PI },
+  { id: 'car-5', model: 'cheetah', name: 'Cheetah Spider', color: '#a855f7', neon: '#00f0ff', x: -16.5, z: -12, yaw: 0 },
+  { id: 'car-6', model: 'stinger', name: 'Stinger Turbo', color: '#ff4d5a', neon: '#00f0ff', x: -23.5, z: 54, yaw: Math.PI },
+  { id: 'car-7', model: 'infernus', name: 'Infernus GT', color: '#2dd4bf', neon: '#ff2a85', x: -16.5, z: -72, yaw: 0 },
+  { id: 'car-8', model: 'cheetah', name: 'Cheetah Spider', color: '#fde047', neon: '#ff2a85', x: -76.5, z: 18, yaw: Math.PI / 2 },
+  { id: 'car-9', model: 'stinger', name: 'Stinger Turbo', color: '#3b82f6', neon: '#00f0ff', x: -83.5, z: -42, yaw: -Math.PI / 2 },
+  { id: 'car-10', model: 'infernus', name: 'Infernus GT', color: '#ec4899', neon: '#00f0ff', x: 12, z: 23.5, yaw: Math.PI / 2 },
+];
+
+export const INITIAL_PICKUPS = [
+  { id: 'pk-med-1', type: 'health', x: 28, z: -22, active: true },
+  { id: 'pk-med-2', type: 'health', x: 78, z: -18, active: true },
+  { id: 'pk-med-3', type: 'health', x: -32, z: -68, active: true },
+  { id: 'pk-arm-1', type: 'armor', x: -46, z: -10, active: true },
+  { id: 'pk-arm-2', type: 'armor', x: -88, z: -10, active: true },
+  { id: 'pk-cash-1', type: 'cash', x: 56, z: 20, active: true },
+  { id: 'pk-cash-2', type: 'cash', x: 75, z: 58, active: true },
+  { id: 'pk-cash-3', type: 'cash', x: -28, z: -115, active: true },
+  { id: 'pk-cash-4', type: 'cash', x: -90, z: 78, active: true },
+];

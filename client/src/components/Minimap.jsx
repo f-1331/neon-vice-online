@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { BUILDINGS, ROADS } from '../config/worldData';
+import { BUILDINGS, PAY_N_SPRAY, ROADS } from '../config/worldData';
 
-const SIZE = 172;
+const SIZE = 176;
 const RADIUS = SIZE / 2;
-const SCALE = 0.72; // pixels per meter
+const SCALE = 0.72;
 
 export default function Minimap({ radarData }) {
   const canvasRef = useRef(null);
@@ -12,7 +12,7 @@ export default function Minimap({ radarData }) {
     const canvas = canvasRef.current;
     if (!canvas || !radarData?.self) return;
     const ctx = canvas.getContext('2d');
-    const { self, others = [], vehicles = [] } = radarData;
+    const { self, others = [], vehicles = [], police = [], mission } = radarData;
 
     ctx.clearRect(0, 0, SIZE, SIZE);
 
@@ -21,7 +21,6 @@ export default function Minimap({ radarData }) {
     ctx.arc(RADIUS, RADIUS, RADIUS - 3, 0, Math.PI * 2);
     ctx.clip();
 
-    // Base dark city background
     ctx.fillStyle = '#150d29';
     ctx.fillRect(0, 0, SIZE, SIZE);
 
@@ -31,12 +30,11 @@ export default function Minimap({ radarData }) {
     ctx.scale(SCALE, SCALE);
     ctx.translate(-self.x, -self.z);
 
-    // Beach & Ocean on East (X > 62)
+    // Beach, Ocean & Bay
     ctx.fillStyle = '#c9a66b';
     ctx.fillRect(62, -260, 48, 520);
     ctx.fillStyle = '#07426b';
     ctx.fillRect(108, -260, 220, 520);
-    // Bay on West
     ctx.fillStyle = '#0e1b44';
     ctx.fillRect(-340, -260, 195, 520);
 
@@ -58,16 +56,34 @@ export default function Minimap({ radarData }) {
       ctx.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
     }
 
-    // Nearby Vehicles (small sleek retro car squares)
+    // Pay 'n' Spray Marker (Cyan "P")
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath();
+    ctx.arc(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Vehicles
     for (const v of vehicles) {
       ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
       ctx.strokeStyle = '#090616';
       ctx.lineWidth = 1.1;
-      ctx.fillRect(v.x - 3.2, v.z - 3.2, 6.4, 6.4);
-      ctx.strokeRect(v.x - 3.2, v.z - 3.2, 6.4, 6.4);
+      ctx.fillRect(v.x - 3.0, v.z - 3.0, 6.0, 6.0);
+      ctx.strokeRect(v.x - 3.0, v.z - 3.0, 6.0, 6.0);
     }
 
-    // Other Players (bright colored dots)
+    // VCPD Police Units (flashing Red/Blue when chasing!)
+    const policeBlink = Math.floor(Date.now() / 220) % 2 === 0;
+    for (const cop of police) {
+      ctx.beginPath();
+      ctx.arc(cop.x, cop.z, 4.8, 0, Math.PI * 2);
+      ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#3b82f6';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+
+    // Other Players
     for (const p of others) {
       ctx.beginPath();
       ctx.arc(p.x, p.z, 4.4, 0, Math.PI * 2);
@@ -75,6 +91,18 @@ export default function Minimap({ radarData }) {
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+
+    // Golden Story Mission Waypoint
+    if (mission?.waypoint) {
+      const wp = mission.waypoint;
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.z, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffb347';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ff2a85';
       ctx.stroke();
     }
 
@@ -90,7 +118,7 @@ export default function Minimap({ radarData }) {
     ctx.arc(RADIUS, RADIUS, RADIUS * 0.8, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Local Player Center Arrow
+    // Center Player Arrow
     ctx.save();
     ctx.translate(RADIUS, RADIUS);
     ctx.fillStyle = '#ffffff';
@@ -135,9 +163,12 @@ export default function Minimap({ radarData }) {
       <div className="rounded-full p-1 bg-black/55 shadow-neon-cyan backdrop-blur-md">
         <canvas ref={canvasRef} width={SIZE} height={SIZE} className="block rounded-full" />
       </div>
-      <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px] font-mono text-cyan-200/80 bg-black/50 px-2.5 py-0.5 rounded-full border border-white/10">
+      <div className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 bg-black/55 px-2.5 py-0.5 rounded-full border border-white/10">
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#ff2a85]" /> Players
+          <span className="w-2 h-2 rounded-full bg-[#ffb347]" /> Mission
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-[#3b82f6]" /> VCPD
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="w-2 h-2 bg-[#38bdf8]" /> Cars

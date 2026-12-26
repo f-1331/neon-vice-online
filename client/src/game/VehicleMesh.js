@@ -30,6 +30,7 @@ export class VehicleRig {
         metalness: 0.45,
       })
     );
+    this.paintMat = paintMat;
     const darkTrimMat = track(
       new THREE.MeshStandardMaterial({ color: '#141122', roughness: 0.65, metalness: 0.2 })
     );
@@ -196,6 +197,25 @@ export class VehicleRig {
     pipeR.position.set(0.55, 0.34, -2.26);
     this.chassisGroup.add(pipeL, pipeR);
 
+    // Twin Glowing Cyan-Pink Nitro Exhaust Flames (shown when holding Shift!)
+    const flameGeo = track(new THREE.ConeGeometry(0.14, 0.95, 8));
+    flameGeo.rotateX(-Math.PI / 2);
+    const flameMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#00f0ff',
+        transparent: true,
+        opacity: 0.88,
+      })
+    );
+    this.nitroFlames = new THREE.Group();
+    const flameL = new THREE.Mesh(flameGeo, flameMat);
+    flameL.position.set(-0.55, 0.34, -2.8);
+    const flameR = new THREE.Mesh(flameGeo, flameMat);
+    flameR.position.set(0.55, 0.34, -2.8);
+    this.nitroFlames.add(flameL, flameR);
+    this.nitroFlames.visible = false;
+    this.chassisGroup.add(this.nitroFlames);
+
     // Neon Underglow Plane
     const glowPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(2.35, 4.55)), this.underglowMat);
     glowPlane.rotation.x = -Math.PI / 2;
@@ -248,7 +268,18 @@ export class VehicleRig {
     this.chassisGroup.add(this.seatedDriver);
   }
 
-  updateVisuals({ speed = 0, steer = 0, drifting = false, occupied = false, dt = 0.016 }) {
+  setColors(color, neon) {
+    if (color && this.color !== color) {
+      this.color = color;
+      this.paintMat.color.set(color);
+    }
+    if (neon && this.neon !== neon) {
+      this.neon = neon;
+      this.underglowMat.color.set(neon);
+    }
+  }
+
+  updateVisuals({ speed = 0, steer = 0, drifting = false, nitro = false, occupied = false, dt = 0.016 }) {
     // Rotate wheels proportionally to velocity
     this.wheelSpin += (speed * dt) / 0.38;
     for (const w of this.wheelMeshes) {
@@ -270,6 +301,11 @@ export class VehicleRig {
     this.taillightMat.emissiveIntensity = drifting ? 3.2 : occupied ? 1.6 : 0.7;
     this.underglowMat.opacity = occupied ? 0.65 : 0.34;
     this.seatedDriver.visible = occupied;
+    this.nitroFlames.visible = nitro && occupied;
+    if (this.nitroFlames.visible) {
+      const flick = 0.85 + Math.random() * 0.45;
+      this.nitroFlames.scale.set(1, 1, flick);
+    }
   }
 
   dispose() {

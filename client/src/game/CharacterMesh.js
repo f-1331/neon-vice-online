@@ -8,8 +8,7 @@ function createNameTagSprite(nickname, isHost, accentHex) {
   const ctx = canvas.getContext('2d');
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = 'rgba(9, 6, 22, 0.78)';
+  ctx.fillStyle = 'rgba(9, 6, 22, 0.8)';
   ctx.strokeStyle = isHost ? '#ffb347' : accentHex;
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -33,17 +32,20 @@ function createNameTagSprite(nickname, isHost, accentHex) {
     depthWrite: false,
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(2.2, 0.5, 1);
-  sprite.position.set(0, 2.38, 0);
+  sprite.scale.set(2.15, 0.48, 1);
+  sprite.position.set(0, 2.32, 0);
   return { sprite, texture, material };
 }
 
+// Sculpted stylized 1980s GTA Vice City human character (smooth rounded proportions, collar, lapels,
+// gold chain, aviator shades, swept 80s hair, articulated elbows/knees & detailed weapons)
 export class CharacterRig {
-  constructor({ nickname, outfitId, isLocal = false, isHost = false }) {
+  constructor({ nickname, outfitId, isLocal = false, isHost = false, role = 'player' }) {
     this.outfit = getOutfitById(outfitId);
     this.isLocal = isLocal;
     this.nickname = nickname;
     this.isHost = isHost;
+    this.role = role; // 'player' | 'police' | 'syndicate' | 'citizen'
     this.weaponId = 'fists';
     this.animTime = Math.random() * Math.PI * 2;
     this.attackTimer = 0;
@@ -58,90 +60,230 @@ export class CharacterRig {
       return item;
     };
 
+    // Role palette overrides for VCPD Officers & Syndicate Enforcers
+    const palette =
+      role === 'police'
+        ? {
+            jacket: '#172554',
+            shirt: '#1e3a8a',
+            pants: '#0f172a',
+            shoes: '#111827',
+            skin: '#e8b892',
+            hair: '#1f1916',
+            accent: '#3b82f6',
+          }
+        : role === 'syndicate'
+        ? {
+            jacket: '#2e1065',
+            shirt: '#ff2a85',
+            pants: '#0f0a1f',
+            shoes: '#18181b',
+            skin: '#dfa67c',
+            hair: '#121018',
+            accent: '#ff2a85',
+          }
+        : this.outfit;
+
     const jacketMat = track(
-      new THREE.MeshStandardMaterial({ color: this.outfit.jacket, roughness: 0.55, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: palette.jacket, roughness: 0.48, metalness: 0.08 })
     );
     const shirtMat = track(
       new THREE.MeshStandardMaterial({
-        color: this.outfit.shirt,
-        emissive: this.outfit.shirt,
-        emissiveIntensity: 0.16,
-        roughness: 0.5,
+        color: palette.shirt,
+        emissive: palette.shirt,
+        emissiveIntensity: 0.14,
+        roughness: 0.45,
       })
     );
     const pantsMat = track(
-      new THREE.MeshStandardMaterial({ color: this.outfit.pants, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: palette.pants, roughness: 0.72 })
     );
     const shoesMat = track(
-      new THREE.MeshStandardMaterial({ color: this.outfit.shoes, roughness: 0.45 })
+      new THREE.MeshStandardMaterial({ color: palette.shoes, roughness: 0.42 })
+    );
+    const soleMat = track(
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.65 })
     );
     const skinMat = track(
-      new THREE.MeshStandardMaterial({ color: this.outfit.skin, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.58 })
     );
     const hairMat = track(
-      new THREE.MeshStandardMaterial({ color: this.outfit.hair, roughness: 0.75 })
+      new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.72 })
     );
-    const shadesMat = track(
-      new THREE.MeshStandardMaterial({ color: 0x0b0b14, roughness: 0.15, metalness: 0.85 })
+    const goldMat = track(
+      new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.9, roughness: 0.2 })
+    );
+    const beltMat = track(
+      new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.5, metalness: 0.25 })
+    );
+    const shadesFrameMat = track(
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.9, roughness: 0.15 })
+    );
+    const shadesLensMat = track(
+      new THREE.MeshStandardMaterial({ color: '#090914', metalness: 0.85, roughness: 0.1 })
     );
 
-    // Torso
-    const torso = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.66, 0.3)), jacketMat);
-    torso.position.y = 1.13;
+    // === PELVIS & BELTED WAIST ===
+    const pelvis = new THREE.Mesh(track(new THREE.CylinderGeometry(0.21, 0.2, 0.19, 10)), pantsMat);
+    pelvis.scale.set(1.18, 1, 0.76);
+    pelvis.position.y = 0.86;
+    pelvis.castShadow = true;
+    this.bodyPivot.add(pelvis);
+
+    const belt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.222, 0.222, 0.06, 10)), beltMat);
+    belt.scale.set(1.18, 1, 0.78);
+    belt.position.y = 0.95;
+    this.bodyPivot.add(belt);
+
+    const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.055, 0.04)), goldMat);
+    buckle.position.set(0, 0.95, 0.17);
+    this.bodyPivot.add(buckle);
+
+    // === SCULPTED TAPERED TORSO (80s Broad-Shouldered Blazer / Shirt) ===
+    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.26, 0.2, 0.56, 12)), jacketMat);
+    torso.scale.set(1.16, 1, 0.72);
+    torso.position.y = 1.24;
     torso.castShadow = true;
     this.bodyPivot.add(torso);
 
-    const shirt = new THREE.Mesh(track(new THREE.BoxGeometry(0.2, 0.6, 0.32)), shirtMat);
-    shirt.position.y = 1.14;
-    this.bodyPivot.add(shirt);
+    // Rounded shoulders cap
+    const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.115, 0.42, 6, 10)), jacketMat);
+    shoulders.rotation.z = Math.PI / 2;
+    shoulders.position.set(0, 1.46, 0);
+    shoulders.castShadow = true;
+    this.bodyPivot.add(shoulders);
 
-    // Head + Hair + Wayfarer Shades
-    const headGroup = new THREE.Group();
-    headGroup.position.y = 1.66;
-    this.bodyPivot.add(headGroup);
+    // Open-collar V-neck inner shirt front
+    const shirtFront = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.08, 0.48, 8)), shirtMat);
+    shirtFront.scale.set(1.15, 1, 0.55);
+    shirtFront.position.set(0, 1.24, 0.125);
+    this.bodyPivot.add(shirtFront);
 
-    const head = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.38, 0.36)), skinMat);
-    head.castShadow = true;
-    headGroup.add(head);
+    // Blazer lapels (left & right angled strips)
+    const lapelGeo = track(new THREE.BoxGeometry(0.065, 0.38, 0.035));
+    const lapelL = new THREE.Mesh(lapelGeo, jacketMat);
+    lapelL.position.set(-0.11, 1.32, 0.165);
+    lapelL.rotation.z = 0.18;
+    const lapelR = new THREE.Mesh(lapelGeo, jacketMat);
+    lapelR.position.set(0.11, 1.32, 0.165);
+    lapelR.rotation.z = -0.18;
+    this.bodyPivot.add(lapelL, lapelR);
 
-    const hair = new THREE.Mesh(track(new THREE.BoxGeometry(0.4, 0.14, 0.4)), hairMat);
-    hair.position.set(0, 0.17, -0.01);
-    headGroup.add(hair);
+    // Role detail: Gold Miami chain OR VCPD Brass Police Badge
+    if (role === 'police') {
+      const badge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 6)), goldMat);
+      badge.rotation.x = Math.PI / 2;
+      badge.position.set(-0.14, 1.36, 0.185);
+      this.bodyPivot.add(badge);
+    } else {
+      const chain = new THREE.Mesh(track(new THREE.TorusGeometry(0.095, 0.011, 6, 14, Math.PI)), goldMat);
+      chain.rotation.z = Math.PI;
+      chain.position.set(0, 1.46, 0.155);
+      this.bodyPivot.add(chain);
+    }
 
-    const backHair = new THREE.Mesh(track(new THREE.BoxGeometry(0.38, 0.22, 0.12)), hairMat);
-    backHair.position.set(0, 0.05, -0.15);
-    headGroup.add(backHair);
+    // === NECK & SCULPTED HEAD ===
+    const neck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.075, 0.09, 0.14, 10)), skinMat);
+    neck.position.y = 1.56;
+    this.bodyPivot.add(neck);
 
-    const shades = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.09, 0.06)), shadesMat);
-    shades.position.set(0, 0.03, 0.18);
-    headGroup.add(shades);
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.y = 1.72;
+    this.bodyPivot.add(this.headGroup);
 
-    // Arms
-    const armGeo = track(new THREE.BoxGeometry(0.18, 0.56, 0.2));
-    const handGeo = track(new THREE.BoxGeometry(0.15, 0.14, 0.15));
+    // Smooth sculpted cranium + slightly tapered jaw
+    const skull = new THREE.Mesh(track(new THREE.SphereGeometry(0.165, 14, 12)), skinMat);
+    skull.scale.set(0.92, 1.08, 0.98);
+    skull.castShadow = true;
+    this.headGroup.add(skull);
 
-    this.leftArm = new THREE.Group();
-    this.leftArm.position.set(-0.39, 1.4, 0);
-    const lArmMesh = new THREE.Mesh(armGeo, jacketMat);
-    lArmMesh.position.y = -0.24;
-    lArmMesh.castShadow = true;
-    const lHand = new THREE.Mesh(handGeo, skinMat);
-    lHand.position.y = -0.56;
-    this.leftArm.add(lArmMesh, lHand);
-    this.bodyPivot.add(this.leftArm);
+    // Subtle nose & ears for readable silhouette
+    const nose = new THREE.Mesh(track(new THREE.ConeGeometry(0.026, 0.065, 6)), skinMat);
+    nose.rotation.x = Math.PI / 2.2;
+    nose.position.set(0, -0.01, 0.165);
+    this.headGroup.add(nose);
 
-    this.rightArm = new THREE.Group();
-    this.rightArm.position.set(0.39, 1.4, 0);
-    const rArmMesh = new THREE.Mesh(armGeo, jacketMat);
-    rArmMesh.position.y = -0.24;
-    rArmMesh.castShadow = true;
-    const rHand = new THREE.Mesh(handGeo, skinMat);
-    rHand.position.y = -0.56;
-    this.rightArm.add(rArmMesh, rHand);
+    const earGeo = track(new THREE.SphereGeometry(0.036, 8, 6));
+    const earL = new THREE.Mesh(earGeo, skinMat);
+    earL.scale.set(0.55, 1.15, 0.85);
+    earL.position.set(-0.15, 0.0, -0.01);
+    const earR = new THREE.Mesh(earGeo, skinMat);
+    earR.scale.set(0.55, 1.15, 0.85);
+    earR.position.set(0.15, 0.0, -0.01);
+    this.headGroup.add(earL, earR);
 
-    // Procedural 3D Weapons attached to right hand
+    // Hair OR VCPD Peaked Police Cap
+    if (role === 'police') {
+      const capBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.15, 0.08, 12)), jacketMat);
+      capBase.position.set(0, 0.12, 0);
+      const capTop = new THREE.Mesh(track(new THREE.CylinderGeometry(0.19, 0.155, 0.07, 12)), jacketMat);
+      capTop.position.set(0, 0.18, -0.01);
+      const capBrim = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.02, 0.14)), beltMat);
+      capBrim.position.set(0, 0.095, 0.14);
+      capBrim.rotation.x = 0.14;
+      const capEmblem = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.05, 0.02)), goldMat);
+      capEmblem.position.set(0, 0.155, 0.16);
+      this.headGroup.add(capBase, capTop, capBrim, capEmblem);
+    } else {
+      // Sculpted 1980s Swept Miami Hair (top crown + back flow + side volume)
+      const hairCrown = new THREE.Mesh(track(new THREE.SphereGeometry(0.175, 12, 10)), hairMat);
+      hairCrown.scale.set(0.96, 0.72, 1.08);
+      hairCrown.position.set(0, 0.095, -0.015);
+      const hairWave = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.068, 0.16, 6, 8)), hairMat);
+      hairWave.rotation.z = Math.PI / 2;
+      hairWave.position.set(0, 0.135, 0.075);
+      const hairBack = new THREE.Mesh(track(new THREE.SphereGeometry(0.15, 10, 8)), hairMat);
+      hairBack.scale.set(0.96, 0.92, 0.78);
+      hairBack.position.set(0, 0.01, -0.085);
+      this.headGroup.add(hairCrown, hairWave, hairBack);
+    }
+
+    // 1980s Chrome-Framed Aviator Sunglasses
+    const lensGeo = track(new THREE.BoxGeometry(0.105, 0.062, 0.025));
+    const lensL = new THREE.Mesh(lensGeo, shadesLensMat);
+    lensL.position.set(-0.064, 0.024, 0.154);
+    const lensR = new THREE.Mesh(lensGeo, shadesLensMat);
+    lensR.position.set(0.064, 0.024, 0.154);
+    const bridge = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.014, 0.022)), shadesFrameMat);
+    bridge.position.set(0, 0.048, 0.158);
+    this.headGroup.add(lensL, lensR, bridge);
+
+    // === ARTICULATED ARMS (Upper sleeve + rolled forearm + hand) ===
+    const upperArmGeo = track(new THREE.CapsuleGeometry(0.072, 0.22, 6, 8));
+    const forearmGeo = track(new THREE.CapsuleGeometry(0.058, 0.21, 6, 8));
+    const handGeo = track(new THREE.SphereGeometry(0.056, 8, 8));
+
+    const buildArm = (xOffset) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(xOffset, 1.44, 0);
+
+      const upper = new THREE.Mesh(upperArmGeo, jacketMat);
+      upper.position.y = -0.15;
+      upper.castShadow = true;
+
+      // Rolled 80s Miami Vice blazer sleeves show forearm skin!
+      const fore = new THREE.Mesh(forearmGeo, role === 'police' ? jacketMat : skinMat);
+      fore.position.set(0, -0.4, 0.02);
+      fore.rotation.x = -0.08;
+      fore.castShadow = true;
+
+      const hand = new THREE.Mesh(handGeo, skinMat);
+      hand.position.set(0, -0.56, 0.04);
+
+      pivot.add(upper, fore, hand);
+      return pivot;
+    };
+
+    this.leftArm = buildArm(-0.34);
+    this.rightArm = buildArm(0.34);
+    this.bodyPivot.add(this.leftArm, this.rightArm);
+
+    // === DETAILED 3D WEAPONS IN RIGHT HAND ===
     const gunMetal = track(
-      new THREE.MeshStandardMaterial({ color: '#1e1b2e', metalness: 0.78, roughness: 0.28 })
+      new THREE.MeshStandardMaterial({ color: '#1e1b2e', metalness: 0.82, roughness: 0.24 })
+    );
+    const gunAccent = track(
+      new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.9, roughness: 0.2 })
     );
     const gunNeon = track(
       new THREE.MeshStandardMaterial({
@@ -151,27 +293,34 @@ export class CharacterRig {
       })
     );
 
-    // Pistol (slot 2)
+    // Vice 9mm Pistol
     this.pistolMesh = new THREE.Group();
-    this.pistolMesh.position.set(0, -0.56, 0.12);
-    const pSlide = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.1, 0.32)), gunMetal);
-    pSlide.position.set(0, 0.04, 0.1);
-    const pGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.07, 0.14, 0.09)), gunMetal);
-    pGrip.position.set(0, -0.05, 0);
-    this.pistolMesh.add(pSlide, pGrip);
+    this.pistolMesh.position.set(0, -0.56, 0.1);
+    const pSlide = new THREE.Mesh(track(new THREE.BoxGeometry(0.068, 0.082, 0.3)), gunMetal);
+    pSlide.position.set(0, 0.04, 0.11);
+    const pBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 8)), gunAccent);
+    pBarrel.rotation.x = Math.PI / 2;
+    pBarrel.position.set(0, 0.045, 0.27);
+    const pGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.14, 0.08)), gunMetal);
+    pGrip.position.set(0, -0.045, 0.0);
+    pGrip.rotation.x = 0.2;
+    this.pistolMesh.add(pSlide, pBarrel, pGrip);
     this.pistolMesh.visible = false;
     this.rightArm.add(this.pistolMesh);
 
-    // Neon SMG (slot 3)
+    // Neon SMG (Mac-10 style)
     this.smgMesh = new THREE.Group();
-    this.smgMesh.position.set(0, -0.56, 0.14);
-    const sBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.13, 0.42)), gunMetal);
-    sBody.position.set(0, 0.04, 0.14);
-    const sMag = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.24, 0.08)), gunMetal);
-    sMag.position.set(0, -0.1, 0.14);
-    const sTrim = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.03, 0.28)), gunNeon);
-    sTrim.position.set(0, 0.08, 0.15);
-    this.smgMesh.add(sBody, sMag, sTrim);
+    this.smgMesh.position.set(0, -0.56, 0.12);
+    const sBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.095, 0.12, 0.42)), gunMetal);
+    sBody.position.set(0, 0.045, 0.15);
+    const sBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.026, 0.026, 0.16, 8)), gunAccent);
+    sBarrel.rotation.x = Math.PI / 2;
+    sBarrel.position.set(0, 0.05, 0.42);
+    const sMag = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.25, 0.075)), gunMetal);
+    sMag.position.set(0, -0.11, 0.15);
+    const sTrim = new THREE.Mesh(track(new THREE.BoxGeometry(0.105, 0.024, 0.28)), gunNeon);
+    sTrim.position.set(0, 0.085, 0.16);
+    this.smgMesh.add(sBody, sBarrel, sMag, sTrim);
     this.smgMesh.visible = false;
     this.rightArm.add(this.smgMesh);
 
@@ -179,36 +328,41 @@ export class CharacterRig {
     this.muzzleAnchor.position.set(0, -0.52, 0.56);
     this.rightArm.add(this.muzzleAnchor);
 
-    this.bodyPivot.add(this.rightArm);
+    // === ARTICULATED LEGS (Tapered Thigh + Calf + Layered 80s Sneakers) ===
+    const thighGeo = track(new THREE.CapsuleGeometry(0.095, 0.26, 6, 10));
+    const calfGeo = track(new THREE.CapsuleGeometry(0.078, 0.27, 6, 10));
+    const shoeUpperGeo = track(new THREE.BoxGeometry(0.16, 0.09, 0.27));
+    const shoeSoleGeo = track(new THREE.BoxGeometry(0.17, 0.04, 0.29));
 
-    // Legs
-    const legGeo = track(new THREE.BoxGeometry(0.22, 0.66, 0.24));
-    const shoeGeo = track(new THREE.BoxGeometry(0.23, 0.14, 0.32));
+    const buildLeg = (xOffset) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(xOffset, 0.8, 0);
 
-    this.leftLeg = new THREE.Group();
-    this.leftLeg.position.set(-0.15, 0.78, 0);
-    const lLegMesh = new THREE.Mesh(legGeo, pantsMat);
-    lLegMesh.position.y = -0.33;
-    lLegMesh.castShadow = true;
-    const lShoe = new THREE.Mesh(shoeGeo, shoesMat);
-    lShoe.position.set(0, -0.71, 0.04);
-    this.leftLeg.add(lLegMesh, lShoe);
-    this.bodyPivot.add(this.leftLeg);
+      const thigh = new THREE.Mesh(thighGeo, pantsMat);
+      thigh.position.y = -0.18;
+      thigh.castShadow = true;
 
-    this.rightLeg = new THREE.Group();
-    this.rightLeg.position.set(0.15, 0.78, 0);
-    const rLegMesh = new THREE.Mesh(legGeo, pantsMat);
-    rLegMesh.position.y = -0.33;
-    rLegMesh.castShadow = true;
-    const rShoe = new THREE.Mesh(shoeGeo, shoesMat);
-    rShoe.position.set(0, -0.71, 0.04);
-    this.rightLeg.add(rLegMesh, rShoe);
-    this.bodyPivot.add(this.rightLeg);
+      const calf = new THREE.Mesh(calfGeo, pantsMat);
+      calf.position.y = -0.49;
+      calf.castShadow = true;
 
-    // Ground contact shadow
-    const shadowGeo = track(new THREE.CircleGeometry(0.45, 16));
+      const shoe = new THREE.Mesh(shoeUpperGeo, shoesMat);
+      shoe.position.set(0, -0.71, 0.05);
+      const sole = new THREE.Mesh(shoeSoleGeo, soleMat);
+      sole.position.set(0, -0.77, 0.05);
+
+      pivot.add(thigh, calf, shoe, sole);
+      return pivot;
+    };
+
+    this.leftLeg = buildLeg(-0.13);
+    this.rightLeg = buildLeg(0.13);
+    this.bodyPivot.add(this.leftLeg, this.rightLeg);
+
+    // Soft contact shadow
+    const shadowGeo = track(new THREE.CircleGeometry(0.42, 18));
     const shadowMat = track(
-      new THREE.MeshBasicMaterial({ color: 0x05020d, transparent: true, opacity: 0.38, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x05020d, transparent: true, opacity: 0.36, depthWrite: false })
     );
     const blobShadow = new THREE.Mesh(shadowGeo, shadowMat);
     blobShadow.rotation.x = -Math.PI / 2;
@@ -216,23 +370,23 @@ export class CharacterRig {
     this.group.add(blobShadow);
 
     this.nameTag = null;
-    if (!isLocal) {
-      this._attachNameTag(nickname, isHost);
+    if (!isLocal && role !== 'citizen') {
+      this._attachNameTag(nickname, isHost, palette.accent);
     }
   }
 
-  _attachNameTag(nickname, isHost) {
+  _attachNameTag(nickname, isHost, accent = this.outfit.accent) {
     if (this.nameTag) {
       this.group.remove(this.nameTag.sprite);
       this.nameTag.texture.dispose();
       this.nameTag.material.dispose();
     }
-    this.nameTag = createNameTagSprite(nickname, isHost, this.outfit.accent);
+    this.nameTag = createNameTagSprite(nickname, isHost, accent);
     this.group.add(this.nameTag.sprite);
   }
 
   setHost(isHost) {
-    if (this.isLocal || this.isHost === isHost) return;
+    if (this.isLocal || this.role !== 'player' || this.isHost === isHost) return;
     this.isHost = isHost;
     this._attachNameTag(this.nickname, isHost);
   }
@@ -261,30 +415,31 @@ export class CharacterRig {
     const holdingGun = this.weaponId === 'pistol' || this.weaponId === 'smg';
 
     if (animState === 'walk' || animState === 'sprint') {
-      const speed = animState === 'sprint' ? 13.5 : 8.5;
-      const amp = animState === 'sprint' ? 0.82 : 0.48;
+      const speed = animState === 'sprint' ? 13.5 : 8.2;
+      const amp = animState === 'sprint' ? 0.78 : 0.45;
       this.animTime += dt * speed;
 
       const swing = Math.sin(this.animTime) * amp;
       this.leftLeg.rotation.x = swing;
       this.rightLeg.rotation.x = -swing;
-      this.leftArm.rotation.x = -swing * 0.85;
-      this.rightArm.rotation.x = holdingGun ? -1.42 : swing * 0.85;
-      this.bodyPivot.position.y = Math.abs(Math.sin(this.animTime)) * (animState === 'sprint' ? 0.09 : 0.04);
-      this.bodyPivot.rotation.x = animState === 'sprint' ? 0.12 : 0.04;
+      this.leftArm.rotation.x = -swing * 0.78;
+      this.rightArm.rotation.x = holdingGun ? -1.42 : swing * 0.78;
+      this.bodyPivot.position.y = Math.abs(Math.sin(this.animTime)) * (animState === 'sprint' ? 0.08 : 0.035);
+      this.bodyPivot.rotation.x = animState === 'sprint' ? 0.11 : 0.03;
+      this.bodyPivot.rotation.y = Math.sin(this.animTime) * 0.04;
     } else if (animState === 'jump') {
-      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.45, dt * 12);
-      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.3, dt * 12);
-      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.65, dt * 12);
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.42, dt * 12);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.28, dt * 12);
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.62, dt * 12);
       this.rightArm.rotation.x = THREE.MathUtils.lerp(
         this.rightArm.rotation.x,
-        holdingGun ? -1.42 : -0.65,
+        holdingGun ? -1.42 : -0.62,
         dt * 12
       );
       this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.05, dt * 10);
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0.06, dt * 10);
     } else {
-      this.animTime += dt * 2.2;
+      this.animTime += dt * 2.1;
       const breath = Math.sin(this.animTime) * 0.025;
       this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0, dt * 10);
       this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0, dt * 10);
@@ -296,13 +451,13 @@ export class CharacterRig {
       );
       this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, Math.abs(breath) * 0.4, dt * 8);
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0, dt * 10);
+      this.bodyPivot.rotation.y = THREE.MathUtils.lerp(this.bodyPivot.rotation.y, 0, dt * 10);
     }
 
-    // Punch or weapon recoil kick on right arm
     if (this.attackTimer > 0) {
       const k = Math.sin((this.attackTimer / 0.22) * Math.PI);
       if (holdingGun) {
-        this.rightArm.rotation.x = -1.45 - k * 0.32;
+        this.rightArm.rotation.x = -1.45 - k * 0.3;
       } else {
         this.rightArm.rotation.x = -1.65 * k;
       }

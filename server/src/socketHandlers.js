@@ -297,9 +297,48 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
 
       ack?.({
         ok: true,
-        hit: Boolean(result.hitInfo),
+        hit: Boolean(result.hitInfo || result.policeHitInfo),
         killed: Boolean(result.killInfo),
       });
+    });
+
+    // === PAY 'N' SPRAY, STORY REWARDS & VICE SHOP ===
+    socket.on('world:payNSpray', (_payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'world:spray', 5, 10_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const result = roomManager.usePayNSpray(socket.id);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({ ok: true, clearedHeat: result.clearedHeat, player: roomManager.serializePlayer(result.player) });
+    });
+
+    socket.on('story:reward', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'story:reward', 6, 15_000)) {
+        return ack?.({ ok: false, error: 'Rate limit exceeded.' });
+      }
+      const result = roomManager.claimMissionReward(socket.id, payload || {});
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({ ok: true, player: roomManager.serializePlayer(result.player) });
+    });
+
+    socket.on('story:heat', (payload) => {
+      if (!rateLimiter.allow(socket.id, 'story:heat', 4, 15_000)) return;
+      const result = roomManager.triggerMissionHeat(socket.id, payload?.stars);
+      if (result) {
+        io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      }
+    });
+
+    socket.on('shop:buy', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'shop:buy', 10, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many purchases.' });
+      }
+      const result = roomManager.buyShopItem(socket.id, payload?.itemId);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({ ok: true, item: result.item, player: roomManager.serializePlayer(result.player) });
     });
 
     // === CHAT ===

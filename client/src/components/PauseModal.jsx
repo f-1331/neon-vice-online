@@ -83,7 +83,7 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">W A S D</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Sprint (On Foot)</span>
+                <span className="text-white/70">Sprint / Car Turbo Nitro</span>
                 <span className="font-mono text-cyan-300">Left Shift</span>
               </div>
               <div className="flex justify-between">
@@ -91,8 +91,8 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">Space</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Enter / Exit Vehicle</span>
-                <span className="font-mono text-cyan-300">F or E</span>
+                <span className="text-white/70">Enter / Exit Car & Horn</span>
+                <span className="font-mono text-cyan-300">F or E / H</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/70">Weapons (Fists / 9mm / SMG)</span>
@@ -103,8 +103,12 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">Left Click / R</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Chat / Scoreboard / Mute</span>
-                <span className="font-mono text-cyan-300">T / Tab / M</span>
+                <span className="text-white/70">Shop / Radio / Sky / Mute</span>
+                <span className="font-mono text-cyan-300">B / J / L / M</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Chat / Scoreboard</span>
+                <span className="font-mono text-cyan-300">T / Tab</span>
               </div>
             </div>
 

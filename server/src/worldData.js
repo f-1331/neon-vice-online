@@ -1,8 +1,8 @@
-// Shared deterministic Vice City world geometry, safe spawns, weapons & vehicles (matches client 1:1)
+// Shared deterministic Vice City world geometry, vehicles, police, pickups & story landmarks (matches client 1:1)
 
 export const WORLD_BOUNDS = {
   minX: -145,
-  maxX: 108, // Right into the shallow surf on the east beach
+  maxX: 108,
   minZ: -145,
   maxZ: 145,
   groundY: 0,
@@ -70,7 +70,6 @@ export const ROADS = {
   ],
 };
 
-// Building definitions: center (x, z), width (w along X), depth (d along Z), height (h)
 export const BUILDINGS = [
   // === OCEAN DRIVE STRIP (X: -8 to 28, facing East toward the Beach) ===
   { id: 'od-1', x: 10, z: -124, w: 28, d: 18, h: 18, color: '#f7b2d9', trim: '#00f0ff', neon: '#ff2a85', sign: 'PALM PLAZA', deco: 'stepped' },
@@ -80,7 +79,7 @@ export const BUILDINGS = [
   { id: 'od-5', x: 10, z: 112, w: 28, d: 22, h: 24, color: '#d6c2ff', trim: '#00f0ff', neon: '#c84bff', sign: 'NEON PALACE', deco: 'tower' },
 
   // === MIDTOWN STRIP (X: -68 to -32) ===
-  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#b5e8ff', trim: '#ff2a85', neon: '#00f0ff', sign: 'STARLIGHT', deco: 'stepped' },
+  { id: 'mt-1', x: -50, z: -124, w: 28, d: 20, h: 26, color: '#b5e8ff', trim: '#ff2a85', neon: '#00f0ff', sign: 'VCPD HQ', deco: 'stepped' },
   { id: 'mt-2', x: -50, z: -70, w: 28, d: 24, h: 30, color: '#ffc2d4', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'marquee' },
   { id: 'mt-3a', x: -58, z: -10, w: 14, d: 26, h: 28, color: '#c4f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'VICE ARCADE', deco: 'stepped' },
   { id: 'mt-4', x: -50, z: 50, w: 28, d: 24, h: 24, color: '#f5d0fe', trim: '#00f0ff', neon: '#ff2a85', sign: 'CHERRY POP', deco: 'tower' },
@@ -103,7 +102,15 @@ export const BUILDING_AABBS = BUILDINGS.map((b) => ({
   maxY: b.h,
 }));
 
-// 10 Stylized 1980s Retro Sports Cars & Convertibles spawned cleanly along boulevards
+// Drive-through Pay 'n' Spray Garage in the open South-Central Plaza lot (clears wanted stars & repaints car)
+export const PAY_N_SPRAY = {
+  x: -36,
+  z: 4,
+  radius: 5.5,
+  cost: 150,
+};
+
+// 10 Stylized 1980s Retro Sports Cars & Convertibles
 export const INITIAL_VEHICLES = [
   { id: 'car-1', model: 'infernus', name: 'Infernus GT', color: '#f8fafc', neon: '#00f0ff', x: 36.5, z: -8, yaw: 0 },
   { id: 'car-2', model: 'cheetah', name: 'Cheetah Spider', color: '#ff2a85', neon: '#ffb347', x: 43.5, z: 48, yaw: Math.PI },
@@ -117,7 +124,27 @@ export const INITIAL_VEHICLES = [
   { id: 'car-10', model: 'infernus', name: 'Infernus GT', color: '#ec4899', neon: '#00f0ff', x: 12, z: 23.5, yaw: Math.PI / 2 },
 ];
 
-// Safe spawn points along Ocean Drive, Central Plaza, Collins Ave, and Beach Boardwalk
+// VCPD Police Patrol spawn anchors around the city
+export const POLICE_PATROL_SPAWNS = [
+  { id: 'vcpd-1', kind: 'cruiser', x: -20, z: -105, yaw: 0 },
+  { id: 'vcpd-2', kind: 'cruiser', x: 40, z: 75, yaw: Math.PI },
+  { id: 'vcpd-3', kind: 'officer', x: 30, z: 24, yaw: 0 },
+  { id: 'vcpd-4', kind: 'swat', x: -80, z: -100, yaw: 0 },
+];
+
+// World Pickups (Medkits, Armor Vests, Neon Cash Stacks)
+export const INITIAL_PICKUPS = [
+  { id: 'pk-med-1', type: 'health', x: 28, z: -22, value: 50 },
+  { id: 'pk-med-2', type: 'health', x: 78, z: -18, value: 50 },
+  { id: 'pk-med-3', type: 'health', x: -32, z: -68, value: 50 },
+  { id: 'pk-arm-1', type: 'armor', x: -46, z: -10, value: 100 },
+  { id: 'pk-arm-2', type: 'armor', x: -88, z: -10, value: 100 },
+  { id: 'pk-cash-1', type: 'cash', x: 56, z: 20, value: 300 },
+  { id: 'pk-cash-2', type: 'cash', x: 75, z: 58, value: 350 },
+  { id: 'pk-cash-3', type: 'cash', x: -28, z: -115, value: 400 },
+  { id: 'pk-cash-4', type: 'cash', x: -90, z: 78, value: 450 },
+];
+
 export const SAFE_SPAWNS = [
   { x: 30, y: 0, z: -10, yaw: Math.PI / 2 },
   { x: 30, y: 0, z: 48, yaw: Math.PI / 2 },
@@ -131,6 +158,22 @@ export const SAFE_SPAWNS = [
   { x: -70, y: 0, z: 20, yaw: Math.PI / 2 },
   { x: -70, y: 0, z: -40, yaw: Math.PI / 2 },
   { x: 74, y: 0, z: 15, yaw: -Math.PI / 2 },
+];
+
+export const SHOP_ITEMS = {
+  armor: { id: 'armor', cost: 300, name: 'Neon Armor Vest' },
+  medkit: { id: 'medkit', cost: 200, name: 'Full Medkit' },
+  bribe: { id: 'bribe', cost: 400, name: 'VCPD Police Bribe' },
+  nitro: { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill' },
+};
+
+export const RESPRAY_COLORS = [
+  { color: '#00f0ff', neon: '#ff2a85' },
+  { color: '#ff2a85', neon: '#00f0ff' },
+  { color: '#ffb347', neon: '#c84bff' },
+  { color: '#a855f7', neon: '#00f0ff' },
+  { color: '#f8fafc', neon: '#ff2a85' },
+  { color: '#2dd4bf', neon: '#ffb347' },
 ];
 
 export function resolveCircleWorldCollision(x, z, radius = 0.55) {

@@ -26,6 +26,7 @@ export default function MainMenu({
   onCreateRoom,
   onJoinRoom,
   onQuickJoin,
+  onStartSolo,
   onRefreshRooms,
   banner,
   onDismissBanner,
@@ -209,31 +210,33 @@ export default function MainMenu({
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#00f0ff] focus:outline-none text-white font-medium placeholder-white/30 mb-4"
             />
 
-            {/* Outfit Preview Card */}
-            <div className="rounded-xl bg-gradient-to-br from-black/55 to-[#1f103d]/70 border border-white/10 p-3.5 mb-4 flex items-center gap-4">
-              <div className="relative w-16 h-20 rounded-lg bg-black/40 border border-white/10 flex flex-col items-center justify-center shrink-0 overflow-hidden">
-                {/* Stylized Character Preview Avatar */}
-                <div
-                  className="w-5 h-5 rounded-full border border-black/30"
-                  style={{ backgroundColor: selectedOutfit.skin }}
-                />
-                <div className="w-5 h-1.5 bg-black -mt-3 mb-1.5 rounded-sm" />
-                <div
-                  className="w-8 h-6 rounded-t-md flex justify-center items-start pt-0.5"
-                  style={{ backgroundColor: selectedOutfit.jacket }}
-                >
-                  <div
-                    className="w-2.5 h-5 rounded-sm"
-                    style={{ backgroundColor: selectedOutfit.shirt }}
-                  />
-                </div>
-                <div
-                  className="w-7 h-5 rounded-b-sm"
-                  style={{ backgroundColor: selectedOutfit.pants }}
-                />
+            {/* Detailed 80s Character Portrait Preview */}
+            <div className="rounded-xl bg-gradient-to-br from-black/60 to-[#241145]/80 border border-white/15 p-3.5 mb-4 flex items-center gap-4">
+              <div className="relative w-16 h-20 rounded-xl bg-gradient-to-b from-[#1a0b36] to-[#090616] border border-[#00f0ff]/30 flex items-center justify-center shrink-0 overflow-hidden">
+                <svg viewBox="0 0 80 100" className="w-14 h-18">
+                  {/* Swept 80s hair */}
+                  <ellipse cx="40" cy="24" rx="16" ry="13" fill={selectedOutfit.hair} />
+                  {/* Neck & sculpted face */}
+                  <rect x="35" y="37" width="10" height="8" rx="3" fill={selectedOutfit.skin} />
+                  <ellipse cx="40" cy="28" rx="12" ry="14" fill={selectedOutfit.skin} />
+                  {/* Top hair wave */}
+                  <path d="M26 24 Q40 10 54 22 Q48 16 28 20 Z" fill={selectedOutfit.hair} />
+                  {/* Chrome Aviator Sunglasses */}
+                  <rect x="29" y="24" width="9" height="6" rx="2" fill="#090914" stroke="#e2e8f0" strokeWidth="1.2" />
+                  <rect x="42" y="24" width="9" height="6" rx="2" fill="#090914" stroke="#e2e8f0" strokeWidth="1.2" />
+                  <line x1="38" y1="26" x2="42" y2="26" stroke="#e2e8f0" strokeWidth="1.2" />
+                  {/* Open-collar 80s blazer + inner neon shirt + gold chain */}
+                  <path d="M18 52 Q40 42 62 52 L66 84 L14 84 Z" fill={selectedOutfit.jacket} />
+                  <polygon points="33,45 47,45 43,84 37,84" fill={selectedOutfit.shirt} />
+                  <path d="M35 48 Q40 55 45 48" fill="none" stroke="#facc15" strokeWidth="1.8" />
+                  {/* Belted pants top */}
+                  <rect x="20" y="84" width="40" height="14" fill={selectedOutfit.pants} />
+                  <rect x="20" y="83" width="40" height="3.5" fill="#18181b" />
+                  <rect x="37" y="82.5" width="6" height="4.5" rx="1" fill="#facc15" />
+                </svg>
               </div>
               <div className="min-w-0">
-                <div className="text-xs uppercase tracking-wider text-white/50">Selected Style</div>
+                <div className="text-[11px] uppercase tracking-wider text-cyan-300/75">Character Style</div>
                 <div className="font-display text-base font-bold text-white truncate">
                   {selectedOutfit.name}
                 </div>
@@ -276,22 +279,29 @@ export default function MainMenu({
               })}
             </div>
 
-            <div className="mt-auto pt-4 border-t border-white/10 text-[11px] text-white/55 space-y-1">
-              <div className="flex justify-between">
-                <span>Move / Sprint / Jump</span>
-                <span className="font-mono text-cyan-300">WASD / Shift / Space</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Drive / Drift Cars</span>
-                <span className="font-mono text-cyan-300">F or E / Space</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Weapons / Shoot / Reload</span>
-                <span className="font-mono text-cyan-300">1-3 / Click / R</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Chat / Scoreboard / Menu</span>
-                <span className="font-mono text-cyan-300">T / Tab / ESC</span>
+            <div className="mt-4 pt-4 border-t border-white/10 space-y-3">
+              <button
+                type="button"
+                onClick={onStartSolo}
+                className="w-full py-3 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 shadow-neon-cyan transition flex items-center justify-center gap-2"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                Play Solo — 5-Chapter Story & Police (Instant)
+              </button>
+
+              <div className="text-[11px] text-white/55 space-y-1">
+                <div className="flex justify-between">
+                  <span>Move / Drive / Nitro</span>
+                  <span className="font-mono text-cyan-300">WASD / F / Shift</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Weapons / Shoot / Reload</span>
+                  <span className="font-mono text-cyan-300">1-3 / Click / R</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Shop / Radio / Sky / Menu</span>
+                  <span className="font-mono text-cyan-300">B / J / L / ESC</span>
+                </div>
               </div>
             </div>
           </section>

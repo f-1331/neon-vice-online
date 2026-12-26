@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { emitWithAck, getSocket } from './net/socketClient';
+import { LocalSoloSocket } from './net/LocalGameBridge';
 import MainMenu from './components/MainMenu';
 import GameView from './components/GameView';
 
@@ -137,9 +138,31 @@ export default function App() {
     return res;
   }, [nickname, outfit]);
 
+  const handleStartSolo = useCallback(() => {
+    const cleanNick = nickname.trim().length >= 2 ? nickname.trim() : 'TommyV';
+    const soloSocket = new LocalSoloSocket({ nickname: cleanNick, outfit });
+    setBanner('');
+    setSession({
+      selfId: soloSocket.id,
+      snapshot: soloSocket.getSnapshot(),
+      chatHistory: [
+        {
+          id: 'solo-welcome',
+          system: true,
+          text: 'Welcome to Neon Vice 1986! Follow the golden Story beacon or press B for the Shop.',
+          ts: Date.now(),
+        },
+      ],
+      soloSocket,
+    });
+  }, [nickname, outfit]);
+
   const handleExitToMenu = useCallback(
     (reason) => {
-      setSession(null);
+      setSession((prev) => {
+        prev?.soloSocket?.destroy?.();
+        return null;
+      });
       if (reason) setBanner(reason);
       handleRefreshRooms();
     },
@@ -161,6 +184,7 @@ export default function App() {
       onCreateRoom={handleCreateRoom}
       onJoinRoom={handleJoinRoom}
       onQuickJoin={handleQuickJoin}
+      onStartSolo={handleStartSolo}
       onRefreshRooms={handleRefreshRooms}
       banner={banner}
       onDismissBanner={() => setBanner('')}
