@@ -4579,7 +4579,7 @@ export class GameEngine {
       this.localState.onGround = true;
       this.localState.swimming = false;
       this.localState.yaw = sp.yaw;
-      this.camYaw = sp.yaw + Math.PI;
+      this.camYaw = 0;
       this.inMalibuVip = true;
       this.localRig.group.position.set(sp.x, sp.y, sp.z);
       this.localRig.group.rotation.y = sp.yaw;

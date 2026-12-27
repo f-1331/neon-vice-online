@@ -12,10 +12,10 @@ export const MALIBU_VIP_CONFIG = {
   exitReturn: { x: 279.0, y: 0, z: -102, yaw: Math.PI / 2 },
   // Walkable 3D VIP Penthouse Room bounds atop Malibu Club (maxY = 20)
   center: { x: 250, y: 20.05, z: -102 },
-  spawnInside: { x: 250, y: 20.05, z: -94.2, yaw: Math.PI },
-  bounds: { minX: 236.8, maxX: 263.2, minZ: -112.2, maxZ: -91.8 },
+  spawnInside: { x: 250, y: 20.05, z: -97.6, yaw: Math.PI },
+  bounds: { minX: 236.8, maxX: 263.2, minZ: -112.2, maxZ: -92.2 },
   stations: {
-    exit: { id: 'exit', x: 250, z: -92.3, radius: 3.1, label: 'Exit VIP Elevator to Ocean Drive' },
+    exit: { id: 'exit', x: 250, z: -92.6, radius: 2.6, label: 'Exit VIP Elevator to Ocean Drive' },
     bar: { id: 'bar', x: 239.2, z: -102, radius: 3.6, label: 'VIP Tropical Bar (Full HP + Speed Boost)' },
     sofa: { id: 'sofa', x: 250, z: -110.2, radius: 3.8, label: 'Velvet VIP Sofa (Full HP + 50 Armor)' },
     jukebox: { id: 'jukebox', x: 261.2, z: -102, radius: 3.6, label: '1986 Synthwave DJ Deck (Switch Track + Strobe)' },
@@ -456,13 +456,13 @@ export class MalibuVipLounge {
     mirrorGroup.add(mFrame, mGlass);
     room.add(mirrorGroup);
 
-    // 9. Glowing Gold VIP Elevator Exit Door (South Center, x = 0, z = 10.65)
+    // 9. Glowing Gold VIP Elevator Exit Door (recessed flush into South Wall, z = +10.88)
     const elevGroup = new THREE.Group();
-    elevGroup.position.set(0, 0, 10.55);
-    const elevFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.2, 3.4, 0.35)), neonGoldMat);
+    elevGroup.position.set(0, 0, 10.88);
+    const elevFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.2, 3.4, 0.16)), neonGoldMat);
     elevFrame.position.set(0, 1.7, 0);
     const elevDoor = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(2.65, 3.05, 0.4)),
+      this._track(new THREE.BoxGeometry(2.65, 3.05, 0.2)),
       this._track(new THREE.MeshStandardMaterial({ color: '#1e1035', metalness: 0.78, roughness: 0.2 }))
     );
     elevDoor.position.set(0, 1.55, -0.02);
