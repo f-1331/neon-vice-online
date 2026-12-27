@@ -20,6 +20,7 @@ import {
 import { EASTER_EGGS } from '../config/easterEggs';
 import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
+import { computeShortestRoadRoute } from '../game/RoadNavigator';
 
 // Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Vice City Mega-Archipelago + ocean
 const MAP_EXTENT = 1520;
@@ -103,6 +104,29 @@ export default function MapModal({
   const zoomFactor = zoomed ? 2.0 : 1.0;
   const focusX = zoomed && radarData?.self ? radarData.self.x : 0;
   const focusZ = zoomed && radarData?.self ? radarData.self.z : 0;
+
+  // Instant Google Maps-style shortest road route computation (updates live even while Map is paused!)
+  const liveRouteTarget = customWaypoint
+    ? { x: customWaypoint.x, z: customWaypoint.z, isCustom: true, label: customWaypoint.label }
+    : radarData?.mission?.waypoint
+      ? {
+          x: radarData.mission.waypoint.x,
+          z: radarData.mission.waypoint.z,
+          isCustom: false,
+          label: radarData.mission.title || 'Story Objective',
+        }
+      : null;
+
+  const liveRoute =
+    radarData?.self && liveRouteTarget
+      ? computeShortestRoadRoute(
+          radarData.self.x,
+          radarData.self.z,
+          liveRouteTarget.x,
+          liveRouteTarget.z,
+          { speedMps: 26, headingYaw: radarData.self.yaw }
+        )
+      : null;
 
   const projectToCanvas = (wx, wz) => ({
     x: CANVAS_W * 0.5 + (wx - focusX) * PX_PER_UNIT * zoomFactor,
@@ -1513,6 +1537,57 @@ export default function MapModal({
         ctx.restore();
       }
 
+      // 11d. Google Maps-Style Shortest Road-Network GPS Route Polyline (follows roads & bridges!)
+      if (liveRoute && liveRoute.points && liveRoute.points.length >= 2) {
+        const pts = liveRoute.points;
+        const routeStroke = liveRouteTarget?.isCustom ? '#ff2e97' : '#ffd84d';
+        const routeGlow = liveRouteTarget?.isCustom
+          ? 'rgba(255, 46, 151, 0.38)'
+          : 'rgba(255, 216, 77, 0.34)';
+
+        const traceRoute = () => {
+          ctx.beginPath();
+          const p0 = worldToCanvas(pts[0].x, pts[0].z);
+          ctx.moveTo(p0.x, p0.y);
+          for (let i = 1; i < pts.length; i++) {
+            const p = worldToCanvas(pts[i].x, pts[i].z);
+            ctx.lineTo(p.x, p.y);
+          }
+        };
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer neon halo
+        traceRoute();
+        ctx.strokeStyle = routeGlow;
+        ctx.lineWidth = 10.5 / zoomFactor;
+        ctx.stroke();
+
+        // Dark Google Maps casing outline for crisp legibility over sunlit streets & bridges
+        traceRoute();
+        ctx.strokeStyle = '#090616';
+        ctx.lineWidth = 6.6 / zoomFactor;
+        ctx.stroke();
+
+        // Core vibrant GPS route ribbon
+        traceRoute();
+        ctx.strokeStyle = routeStroke;
+        ctx.lineWidth = 3.8 / zoomFactor;
+        ctx.stroke();
+
+        // Animated flowing cyan/white directional dashes along the road
+        traceRoute();
+        ctx.strokeStyle = liveRouteTarget?.isCustom ? '#80ecff' : '#ffffff';
+        ctx.lineWidth = 1.6 / zoomFactor;
+        ctx.setLineDash([7 / zoomFactor, 9 / zoomFactor]);
+        ctx.lineDashOffset = -((now * 0.032) % (16 / zoomFactor));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       // 12. Custom Pink GPS Waypoint Pin (works on land OR open ocean water!)
       if (customWaypoint) {
         const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
@@ -1552,9 +1627,10 @@ export default function MapModal({
     };
 
     const hasPulse = Boolean(
-      (radarData?.sideJob &&
-        Number.isFinite(radarData.sideJob.targetX) &&
-        Number.isFinite(radarData.sideJob.targetZ)) ||
+      liveRoute ||
+        (radarData?.sideJob &&
+          Number.isFinite(radarData.sideJob.targetX) &&
+          Number.isFinite(radarData.sideJob.targetZ)) ||
         radarData?.police?.some((cop) => cop.sirenOn) ||
         (radarData?.submergedVehicles?.length || 0) > 0
     );
@@ -1676,6 +1752,10 @@ export default function MapModal({
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onSetWaypoint?.(null);
+                }}
                 onMouseMove={handleCanvasMove}
                 onMouseLeave={() => setHoverWorld(null)}
                 style={{
@@ -1938,6 +2018,19 @@ export default function MapModal({
                 <div className="font-mono text-[11px] text-cyan-200">
                   X {customWaypoint.x} &bull; Z {customWaypoint.z}
                 </div>
+                {liveRoute && (
+                  <div className="rounded-lg bg-black/50 border border-[#00f0ff]/40 px-2 py-1.5 space-y-0.5 text-[11px]">
+                    <div className="flex items-center justify-between font-mono text-[#80ecff] font-bold">
+                      <span>🛣️ {liveRoute.totalMeters}m</span>
+                      <span>⏱️ ~{liveRoute.etaSec}s</span>
+                    </div>
+                    {liveRoute.nextTurn?.label && (
+                      <div className="text-[10px] text-pink-200 leading-tight">
+                        {liveRoute.nextTurn.label}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {onTeleportLandmark && (
                   <button
                     type="button"

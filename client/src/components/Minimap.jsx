@@ -302,6 +302,7 @@ export default function Minimap({ radarData }) {
         mission,
         sideJob,
         customWaypoint,
+        gpsRoute,
         driving,
         helicopter,
         wantedStars = 0,
@@ -630,6 +631,46 @@ export default function Minimap({ radarData }) {
         ctx.moveTo(r.minX, r.z);
         ctx.lineTo(r.maxX, r.z);
         ctx.stroke();
+      }
+
+      // Google Maps-Style Shortest Road GPS Polyline on the rotating circular radar!
+      if (gpsRoute && Array.isArray(gpsRoute.points) && gpsRoute.points.length >= 2) {
+        const pts = gpsRoute.points;
+        const routeColor = gpsRoute.isCustom ? '#ff2e97' : gpsRoute.colorHex || '#ffd84d';
+
+        const traceGps = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].z);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i].x, pts[i].z);
+          }
+        };
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Crisp dark casing
+        traceGps();
+        ctx.strokeStyle = 'rgba(9, 6, 22, 0.90)';
+        ctx.lineWidth = 7.4 / scale;
+        ctx.stroke();
+
+        // Bright street-following GPS ribbon
+        traceGps();
+        ctx.strokeStyle = routeColor;
+        ctx.lineWidth = 4.4 / scale;
+        ctx.stroke();
+
+        // Moving white/cyan directional pulses along the road
+        traceGps();
+        ctx.strokeStyle = gpsRoute.isCustom ? '#80ecff' : '#ffffff';
+        ctx.lineWidth = 1.6 / scale;
+        ctx.setLineDash([7 / scale, 9 / scale]);
+        ctx.lineDashOffset = -((now * 0.045) / scale);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       }
 
       // Lightweight muted silhouettes of all 125 city filler blocks

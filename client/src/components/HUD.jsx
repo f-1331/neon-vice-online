@@ -443,6 +443,7 @@ export default function HUD({
   onOpenMap,
   onOpenStory,
   onOpenFeedback,
+  onClearWaypoint,
   onSkipIntro,
   onSkipCutscene,
   onRequestPointerLock,
@@ -955,11 +956,73 @@ export default function HUD({
       </div>
       )}
 
+      {/* TOP-CENTER: Google Maps-Style Live Turn-by-Turn GPS Navigation Pill (when Custom GPS Pin is set) */}
+      {customWaypoint &&
+        radarData?.gpsRoute &&
+        !introActive &&
+        !anyModalOpen &&
+        !radarData?.sniperZoom &&
+        wastedState.seconds === 0 && (
+          <div className="pointer-events-auto fixed left-1/2 -translate-x-1/2 top-14 z-20 flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl border-2 border-[#ff2e97]/80 shadow-xl backdrop-blur-md max-w-[92vw]"
+            style={{
+              backgroundColor: 'rgba(13, 6, 28, 0.92)',
+              boxShadow: '0 0 22px rgba(255, 46, 151, 0.35), 0 0 12px rgba(0, 240, 255, 0.25)',
+            }}
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#ff2e97]/25 border border-[#ff5fa2]/80 flex items-center justify-center text-base font-black text-[#80ecff] shrink-0">
+              {radarData.gpsRoute.nextTurn?.action === 'left'
+                ? '↰'
+                : radarData.gpsRoute.nextTurn?.action === 'right'
+                  ? '↱'
+                  : radarData.gpsRoute.nextTurn?.action === 'uturn'
+                    ? '↩'
+                    : radarData.gpsRoute.nextTurn?.action === 'arrive'
+                      ? '🏁'
+                      : '↑'}
+            </div>
+            <div className="min-w-0 leading-tight">
+              <div className="flex items-center gap-2 text-[11px] font-display font-bold text-white truncate">
+                <span className="truncate">
+                  {radarData.gpsRoute.nextTurn?.label || `Route to ${customWaypoint.label}`}
+                </span>
+                {radarData.gpsRoute.nextTurn?.distMeters > 0 && (
+                  <span className="font-mono text-[#ffd84d] shrink-0">
+                    in {radarData.gpsRoute.nextTurn.distMeters}m
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-200 mt-0.5 truncate">
+                <span className="text-pink-300 font-semibold truncate">{customWaypoint.label}</span>
+                <span>&bull;</span>
+                <span className="text-[#80ecff] font-bold shrink-0">
+                  {radarData.gpsRoute.totalMeters}m
+                </span>
+                <span>&bull;</span>
+                <span className="text-emerald-300 shrink-0">~{radarData.gpsRoute.etaSec}s</span>
+              </div>
+            </div>
+            {onClearWaypoint && (
+              <button
+                type="button"
+                onClick={onClearWaypoint}
+                className="ml-1 px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-rose-500/40 text-white/80 hover:text-white text-xs font-bold transition shrink-0"
+                title="Clear GPS Route"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
+
       {/* TOP-CENTER: Toast Notification Only (zero overlap with top-right server bar at any width!) */}
       {toastText && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
-            radioBanner && !introActive && !anyModalOpen ? 'top-3' : 'top-14'
+            radioBanner && !introActive && !anyModalOpen
+              ? 'top-3'
+              : customWaypoint && radarData?.gpsRoute
+                ? 'top-28'
+                : 'top-14'
           }`}
         >
           <div

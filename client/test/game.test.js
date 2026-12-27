@@ -61,6 +61,11 @@ import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
+import {
+  computeShortestRoadRoute,
+  getRoadGraphStats,
+  sampleRouteChevrons,
+} from '../src/game/RoadNavigator.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
 import {
@@ -1408,5 +1413,49 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
     assert.equal(solo.player.hairStyle, 'pompadour');
   } finally {
     solo.destroy();
+  }
+});
+
+test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islands & Mt. Vice switchbacks without water crossings', () => {
+  const stats = getRoadGraphStats();
+  assert.ok(stats.nodeCount >= 100, `Expected >= 100 road graph nodes, got ${stats.nodeCount}`);
+  assert.ok(stats.segmentCount >= 130, `Expected >= 130 road segments, got ${stats.segmentCount}`);
+
+  // 1. Cross-island route: Ocean View Hotel (288, 148) -> Sunshine Autos (-322, 148)
+  // Must use Starfish Island Bridge (z=78) or Viceport Bridge (z=222), NEVER cut straight across Vice Bay water!
+  const crossBay = computeShortestRoadRoute(288, 148, -322, 148);
+  assert.ok(crossBay, 'Cross-bay road route should succeed');
+  assert.equal(crossBay.isDirect, false, 'Cross-bay route must follow streets & bridges');
+  assert.ok(crossBay.points.length >= 4, `Expected multi-turn road route, got ${crossBay.points.length} pts`);
+  assert.ok(crossBay.totalMeters > 610 && crossBay.totalMeters < 1100, `Expected realistic shortest road distance, got ${crossBay.totalMeters}m`);
+  assert.ok(crossBay.etaSec > 0);
+  assert.ok(crossBay.nextTurn && typeof crossBay.nextTurn.label === 'string' && crossBay.nextTurn.label.length > 0);
+  assert.ok(crossBay.nextPoint && Number.isFinite(crossBay.nextPoint.x));
+
+  // Verify sampled points along the cross-bay bridge segment stay strictly on land/bridge (NEVER cutting across water!)
+  const crossSamples = sampleRouteChevrons(crossBay.points, { spacing: 18, maxCount: 60, startOffset: 2 });
+  const bridgeSamples = crossSamples.filter((p) => p.x > -130 && p.x < 130);
+  assert.ok(bridgeSamples.length >= 6, `Route should traverse Vice Bay bridge span, got ${bridgeSamples.length} samples`);
+  for (const p of bridgeSamples) {
+    assert.equal(isPointOnLand(p.x, p.z, 0), true, `Bridge sample (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) must be on land/bridge`);
+  }
+
+  // 2. Route to Mt. Vice Highlands Summit (-450, -1140) climbs mountain switchbacks
+  const toSummit = computeShortestRoadRoute(288, 148, -450, -1140);
+  assert.ok(toSummit && !toSummit.isDirect);
+  assert.ok(toSummit.totalMeters > 1500, `Expected mountain route > 1500m, got ${toSummit.totalMeters}m`);
+  const mountainPts = toSummit.points.filter((p) => p.z < -850 && p.x < -300);
+  assert.ok(mountainPts.length >= 4, 'Route to Mt. Vice Summit should include switchback mountain highway nodes');
+
+  // 3. Route to Paradise Island (938, -275) crosses Paradise causeway
+  const toParadise = computeShortestRoadRoute(288, 148, 938, -275);
+  assert.ok(toParadise && !toParadise.isDirect);
+  assert.ok(toParadise.points.some((p) => p.x >= 780), 'Route should reach Paradise Island avenues');
+
+  // 4. 3D Street Chevron sampler returns properly spaced ground-following markers
+  const chevrons = sampleRouteChevrons(crossBay.points, { spacing: 12, maxCount: 16 });
+  assert.ok(chevrons.length >= 10 && chevrons.length <= 16);
+  for (const c of chevrons) {
+    assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z) && Number.isFinite(c.yaw));
   }
 });

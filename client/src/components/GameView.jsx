@@ -849,6 +849,7 @@ export default function GameView({ session, onExitToMenu }) {
         onOpenMap={handleOpenMap}
         onOpenStory={handleOpenStory}
         onOpenFeedback={handleOpenFeedback}
+        onClearWaypoint={() => handleSetWaypoint(null)}
         onSkipIntro={handleSkipIntro}
         onSkipCutscene={() => engineRef.current?.skipCutscene?.()}
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}

@@ -15,6 +15,7 @@ import { AtmosphereFX } from './AtmosphereFX';
 import { CameraDirector } from './CameraDirector';
 import { StuntSystem } from './StuntRamps';
 import { SoundFX } from './SoundFX';
+import { computeShortestRoadRoute, sampleRouteChevrons } from './RoadNavigator';
 import { createSunsetEnvMap } from './ProceduralTextures';
 import { loadSaveData, writeSaveData } from '../net/SaveManager';
 import * as WorldData from '../config/worldData';
@@ -201,6 +202,12 @@ export class GameEngine {
     this.empireIncomeTimer = 30.0;
     this.gpsArrow = null;
     this._gpsArrowDisposables = [];
+    this.activeGpsRoute = null;
+    this._gpsRouteNextAt = 0;
+    this._gpsRouteLastKey = '';
+    this._gpsRoadMesh = null;
+    this._gpsRoadMat = null;
+    this._gpsRoadDummy = new THREE.Object3D();
 
     this.ammo = {
       fists: Infinity,
@@ -885,6 +892,9 @@ export class GameEngine {
   setCustomWaypoint(wp) {
     if (!wp || !Number.isFinite(Number(wp.x)) || !Number.isFinite(Number(wp.z))) {
       this.customWaypoint = null;
+      this.activeGpsRoute = null;
+      this._gpsRouteNextAt = 0;
+      this._gpsRouteLastKey = '';
       this.world?.setCustomWaypoint?.(null);
       this.lastHudEmit = 0;
       this._emitHudSnapshot(performance.now());
@@ -897,7 +907,11 @@ export class GameEngine {
     };
     this.customWaypoint = cleanWp;
     this.world?.setCustomWaypoint?.(cleanWp);
-    this.onToast?.(`GPS Waypoint set: ${cleanWp.label}`);
+    this._gpsRouteNextAt = 0;
+    this._gpsRouteLastKey = '';
+    this._recomputeGpsRoute(true);
+    const distTag = this.activeGpsRoute?.totalMeters ? ` • ${this.activeGpsRoute.totalMeters}m` : '';
+    this.onToast?.(`GPS Route: ${cleanWp.label}${distTag}`);
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
   }
@@ -1361,7 +1375,36 @@ export class GameEngine {
     this.gpsArrow = group;
     this._gpsArrowMat = mat;
     this._gpsArrowHalo = halo;
-    this._gpsArrowDisposables = [geo, mat, haloGeo, haloMat];
+
+    // 3D Street-Surface Animated Neon GPS Chevrons (1 InstancedMesh draw call, 0 PointLights!)
+    const roadChevShape = new THREE.Shape();
+    roadChevShape.moveTo(0, 1.35);
+    roadChevShape.lineTo(1.25, -0.55);
+    roadChevShape.lineTo(0.68, -0.55);
+    roadChevShape.lineTo(0, 0.45);
+    roadChevShape.lineTo(-0.68, -0.55);
+    roadChevShape.lineTo(-1.25, -0.55);
+    roadChevShape.closePath();
+
+    const roadChevGeo = new THREE.ShapeGeometry(roadChevShape);
+    roadChevGeo.rotateX(Math.PI / 2);
+    const roadChevMat = new THREE.MeshBasicMaterial({
+      color: 0xff2e97,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const roadChevMesh = new THREE.InstancedMesh(roadChevGeo, roadChevMat, 24);
+    roadChevMesh.count = 0;
+    roadChevMesh.frustumCulled = false;
+    roadChevMesh.visible = false;
+    this.scene.add(roadChevMesh);
+    this._gpsRoadMesh = roadChevMesh;
+    this._gpsRoadMat = roadChevMat;
+
+    this._gpsArrowDisposables = [geo, mat, haloGeo, haloMat, roadChevGeo, roadChevMat];
   }
 
   _initHeliLandingRing() {
@@ -1492,7 +1535,14 @@ export class GameEngine {
       };
     }
     if (this.customWaypoint) {
-      return { x: this.customWaypoint.x, z: this.customWaypoint.z, color: 0x00f0ff };
+      return {
+        x: this.customWaypoint.x,
+        z: this.customWaypoint.z,
+        color: 0xff2e97,
+        colorHex: '#ff2e97',
+        label: this.customWaypoint.label || 'GPS Pin',
+        isCustom: true,
+      };
     }
     if (!this.storyCompletedAll) {
       const ch = STORY_CHAPTERS[this.storyIndex];
@@ -1538,24 +1588,88 @@ export class GameEngine {
     return null;
   }
 
+  _recomputeGpsRoute(force = false) {
+    const now = performance.now();
+    const target = this._getActiveGpsTarget();
+    if (!target) {
+      this.activeGpsRoute = null;
+      this._gpsRouteLastKey = '';
+      return null;
+    }
+    const targetKey = `${Math.round(target.x)},${Math.round(target.z)},${target.isCustom ? 1 : 0}`;
+    if (!force && now < this._gpsRouteNextAt && targetKey === this._gpsRouteLastKey) {
+      return this.activeGpsRoute;
+    }
+    this._gpsRouteNextAt = now + 320;
+    this._gpsRouteLastKey = targetKey;
+
+    const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
+    const model = activeVeh?.meta?.model || '';
+    const isBoatOrAir = model === 'squalo' || model === 'maverick' || model === 'skimmer';
+    const speedMps = activeVeh
+      ? Math.max(18, Math.abs(this.vehicleSpeed || 0) || 26)
+      : 7.5;
+    const headingYaw = activeVeh ? activeVeh.current.yaw : this.localState.yaw;
+
+    const route = computeShortestRoadRoute(
+      this.localState.x,
+      this.localState.z,
+      target.x,
+      target.z,
+      { speedMps, headingYaw, isBoatOrAir }
+    );
+    if (!route) {
+      this.activeGpsRoute = null;
+      return null;
+    }
+    const colorHex =
+      target.colorHex ||
+      (target.color === 0xff2e97
+        ? '#ff2e97'
+        : target.color === 0x00f0ff
+          ? '#00f0ff'
+          : target.color === 0xfacc15
+            ? '#facc15'
+            : target.color === 0xff2a4d
+              ? '#ff2a4d'
+              : '#ffd84d');
+    this.activeGpsRoute = {
+      ...route,
+      label: target.label || (target.isCustom ? 'GPS Pin' : 'Mission Objective'),
+      isCustom: Boolean(target.isCustom),
+      color: target.color || 0xffd84d,
+      colorHex,
+      destX: target.x,
+      destZ: target.z,
+    };
+    return this.activeGpsRoute;
+  }
+
   _updateGpsArrow(dt) {
     if (!this.gpsArrow) return;
-    if (!this.localState.alive || this.introActive) {
+    if (!this.localState.alive || this.introActive || this.activeCutscene) {
       this.gpsArrow.visible = false;
+      if (this._gpsRoadMesh) this._gpsRoadMesh.visible = false;
       return;
     }
     const target = this._getActiveGpsTarget();
     if (!target) {
       this.gpsArrow.visible = false;
+      if (this._gpsRoadMesh) this._gpsRoadMesh.visible = false;
+      this.activeGpsRoute = null;
       return;
     }
-    const dx = target.x - this.localState.x;
-    const dz = target.z - this.localState.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 4.5) {
+    const directDist = Math.hypot(target.x - this.localState.x, target.z - this.localState.z);
+    if (directDist < 4.5) {
       this.gpsArrow.visible = false;
+      if (this._gpsRoadMesh) this._gpsRoadMesh.visible = false;
       return;
     }
+
+    const route = this._recomputeGpsRoute(false);
+    const aimPt = route?.nextPoint || target;
+    const dx = aimPt.x - this.localState.x;
+    const dz = aimPt.z - this.localState.z;
 
     this.gpsArrow.visible = true;
     const baseHeight = this.localState.vehicleId ? 3.45 : 2.72;
@@ -1575,6 +1689,41 @@ export class GameEngine {
       const pulse = 0.92 + Math.sin(this.elapsedSec * 5.2) * 0.14;
       this._gpsArrowHalo.scale.set(pulse, pulse, 1);
       this._gpsArrowHalo.material.color.setHex(target.color || 0xffd84d);
+    }
+
+    // Update 3D Street-Surface Animated GPS Chevrons along the shortest road route
+    if (this._gpsRoadMesh && route && route.points && route.points.length >= 2 && !route.isDirect) {
+      const spacing = 11.5;
+      const phaseOffset = (this.elapsedSec * 14.0) % spacing;
+      const chevrons = sampleRouteChevrons(route.points, {
+        spacing,
+        maxCount: 22,
+        phaseOffset,
+        startOffset: this.localState.vehicleId ? 8.5 : 5.5,
+      });
+      const dummy = this._gpsRoadDummy;
+      let count = 0;
+      for (let i = 0; i < chevrons.length && count < 24; i++) {
+        const c = chevrons[i];
+        const fadeScale = 1.0 - c.progress * 0.35;
+        dummy.position.set(c.x, c.y + 0.34, c.z);
+        dummy.rotation.set(0, c.yaw, 0);
+        dummy.scale.set(fadeScale, 1, fadeScale);
+        dummy.updateMatrix();
+        this._gpsRoadMesh.setMatrixAt(count, dummy.matrix);
+        count++;
+      }
+      this._gpsRoadMesh.count = count;
+      this._gpsRoadMesh.visible = count > 0;
+      if (count > 0) {
+        this._gpsRoadMesh.instanceMatrix.needsUpdate = true;
+        if (this._gpsRoadMat) {
+          this._gpsRoadMat.color.setHex(target.isCustom ? 0xff2e97 : target.color || 0x00f0ff);
+          this._gpsRoadMat.opacity = 0.56 + 0.18 * Math.sin(this.elapsedSec * 5.0);
+        }
+      }
+    } else if (this._gpsRoadMesh) {
+      this._gpsRoadMesh.visible = false;
     }
   }
 
@@ -7348,6 +7497,9 @@ export class GameEngine {
     );
     if (dist <= 10) {
       this.customWaypoint = null;
+      this.activeGpsRoute = null;
+      this._gpsRouteNextAt = 0;
+      this._gpsRouteLastKey = '';
       this.world?.setCustomWaypoint?.(null);
       this.sfx.playMissionChime();
       this.onToast?.('ARRIVED AT GPS WAYPOINT');
@@ -8028,6 +8180,22 @@ export class GameEngine {
       cameraMode: this.cameraDirector.getModeName(),
       rainEnabled: this.atmosphereFX.rainEnabled,
       customWaypoint: this.customWaypoint,
+      gpsRoute: this.activeGpsRoute
+        ? {
+            points: this.activeGpsRoute.points.map((p) => ({
+              x: Math.round(p.x),
+              z: Math.round(p.z),
+            })),
+            totalMeters: this.activeGpsRoute.totalMeters,
+            etaSec: this.activeGpsRoute.etaSec,
+            nextTurn: this.activeGpsRoute.nextTurn,
+            label: this.activeGpsRoute.label,
+            isCustom: this.activeGpsRoute.isCustom,
+            colorHex: this.activeGpsRoute.colorHex,
+            destX: this.activeGpsRoute.destX,
+            destZ: this.activeGpsRoute.destZ,
+          }
+        : null,
       storyIndex: this.storyIndex,
       storyCompletedAll: this.storyCompletedAll,
       introActive: this.introActive,
@@ -9099,6 +9267,11 @@ export class GameEngine {
       this.sideJobMarker.ringGeo.dispose();
       this.sideJobMarker.ringMat.dispose();
       this.sideJobMarker = null;
+    }
+    if (this._gpsRoadMesh) {
+      this.scene.remove(this._gpsRoadMesh);
+      this._gpsRoadMesh = null;
+      this._gpsRoadMat = null;
     }
     if (this.gpsArrow) {
       this.scene.remove(this.gpsArrow);
