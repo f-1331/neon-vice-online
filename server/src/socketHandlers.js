@@ -412,6 +412,23 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       roomManager.updateVehicleState(socket.id, payload);
     });
 
+    socket.on('vip:refresh', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vip:refresh', 8, 10_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const result = roomManager.vipRefresh(socket.id, payload?.kind);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        kind: result.kind,
+        cost: result.cost,
+        hp: result.player.hp,
+        armor: result.player.armor,
+        cash: result.player.cash,
+      });
+    });
+
     socket.on('vehicle:tow', (payload) => {
       if (!rateLimiter.allow(socket.id, 'vehicle:tow', 20, 1000)) return;
       roomManager.towVehicle(socket.id, payload);

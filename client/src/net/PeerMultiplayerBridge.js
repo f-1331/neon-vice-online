@@ -308,8 +308,8 @@ function resolvePlayerCollision(x, z, radius = 0.55, y = 0) {
   return resolveOpenWorldCollision(x, z, radius, y);
 }
 
-function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  return resolvePlayerCollision(x, z, radius, 0);
+function resolveSwimmableWorldCollision(x, z, radius = 0.55, y = 0) {
+  return resolvePlayerCollision(x, z, radius, y);
 }
 
 function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
@@ -1210,7 +1210,7 @@ export class P2PHostSocket {
         ? Boolean(payload?.seaways)
           ? resolveOpenWorldCollision(rawX, rawZ, 2.5, nextY)
           : resolveCircleWorldCollision(rawX, rawZ, 2.5)
-        : resolveSwimmableWorldCollision(rawX, rawZ, 0.55);
+        : resolveSwimmableWorldCollision(rawX, rawZ, 0.55, nextY);
       const rawVx = Number(payload?.vx);
       const rawVz = Number(payload?.vz);
       const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (safe.x - prevX) / dt;
@@ -1684,6 +1684,25 @@ export class P2PHostSocket {
         }
       }
       this._checkPickups(player, now);
+      return;
+    }
+
+    if (event === 'vip:refresh') {
+      if (!player.alive) return ack?.({ ok: false, error: 'Cannot relax while downed.' });
+      const kind = payload?.kind === 'bar' ? 'bar' : 'sofa';
+      const ownsMalibu = player.ownedProperties?.has('prop-malibu');
+      const cost = kind === 'bar' && !ownsMalibu ? 25 : 0;
+      if ((player.cash || 0) < cost) {
+        return ack?.({ ok: false, error: `Need $${cost} for a VIP Tropical Mocktail.` });
+      }
+      player.cash = Math.max(0, (player.cash || 0) - cost);
+      player.hp = 100;
+      if (kind === 'sofa') {
+        player.armor = Math.max(player.armor || 0, 50);
+      }
+      player.lastActivityAt = now;
+      this._broadcastState();
+      ack?.({ ok: true, kind, cost, hp: player.hp, armor: player.armor, cash: player.cash });
       return;
     }
 

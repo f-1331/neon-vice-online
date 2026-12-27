@@ -44,6 +44,7 @@ const QUICK_LANDMARKS = [
   { id: 'starlight-casino', label: '🎰 Starlight Ocean Casino', x: 282, z: 42, color: '#ffd84d' },
   { id: 'mt-vice-summit', label: '🏔️ Mt. Vice Highlands Summit', x: -450, z: -1140, color: '#34d399' },
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
+  { id: 'malibu-vip', label: '✨ Malibu VIP Lounge', x: 277, z: -102, color: '#ff2a85' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
   { id: 'stunt-park', label: 'Vice Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },
   { id: 'paradise-casino', label: 'Vice Grand Casino (Paradise)', x: 938, z: -275, color: '#ff2a85' },

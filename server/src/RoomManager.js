@@ -336,8 +336,8 @@ function resolvePlayerCollision(x, z, radius = 0.55, y = 0) {
   return resolveOpenWorldCollision(x, z, radius, y);
 }
 
-function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  return resolvePlayerCollision(x, z, radius, 0);
+function resolveSwimmableWorldCollision(x, z, radius = 0.55, y = 0) {
+  return resolvePlayerCollision(x, z, radius, y);
 }
 
 function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
@@ -959,7 +959,7 @@ export class RoomManager {
       nextZ = prevZ + dz * ratio;
     }
 
-    const resolved = resolveSwimmableWorldCollision(nextX, nextZ, 0.55);
+    const resolved = resolveSwimmableWorldCollision(nextX, nextZ, 0.55, y);
     const rawVx = Number(payload.vx);
     const rawVz = Number(payload.vz);
     const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
@@ -1429,6 +1429,26 @@ export class RoomManager {
     this._checkPickups(room, player, now);
 
     return { room, vehicle, player };
+  }
+
+  vipRefresh(socketId, kind = 'sofa') {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot relax right now.' };
+    const safeKind = kind === 'bar' ? 'bar' : 'sofa';
+    const ownsMalibu = player.ownedProperties?.has('prop-malibu');
+    const cost = safeKind === 'bar' && !ownsMalibu ? 25 : 0;
+    if ((player.cash || 0) < cost) {
+      return { error: `Need $${cost} for a VIP Tropical Mocktail.` };
+    }
+    player.cash = Math.max(0, (player.cash || 0) - cost);
+    player.hp = 100;
+    if (safeKind === 'sofa') {
+      player.armor = Math.max(player.armor || 0, 50);
+    }
+    player.lastActivityAt = Date.now();
+    return { room, player, kind: safeKind, cost };
   }
 
   towVehicle(socketId, payload = {}) {

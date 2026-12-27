@@ -11,6 +11,7 @@ import { PoliceUnitRig } from './PoliceMesh';
 import { TrafficSystem } from './TrafficSystem';
 import { CombatEffects } from './CombatEffects';
 import { CityLandmarks } from './CityLandmarks';
+import { MALIBU_VIP_CONFIG, MalibuVipLounge } from './MalibuVipLounge';
 import { AtmosphereFX } from './AtmosphereFX';
 import { CameraDirector } from './CameraDirector';
 import { StuntSystem } from './StuntRamps';
@@ -242,6 +243,8 @@ export class GameEngine {
     this.nearHealKiosk = null;
     this.nearAmmuNation = null;
     this.nearCasino = null;
+    this.inMalibuVip = false;
+    this.nearVipAction = null;
     this.nearSubmergedVehicle = null;
     this.towingVehicleId = null;
     this._towCableMesh = null;
@@ -423,6 +426,7 @@ export class GameEngine {
     this._initGpsArrow();
     this._initHeliLandingRing();
     this.landmarks = new CityLandmarks(this.scene);
+    this.malibuVip = new MalibuVipLounge(this.scene);
     this.atmosphereFX = new AtmosphereFX(this.scene);
     this.collectedPackages = new Set(saved.collectedPackages || []);
     this.discoveredEggs = new Set(Array.isArray(saved.discoveredEggs) ? saved.discoveredEggs : []);
@@ -2186,6 +2190,41 @@ export class GameEngine {
     }
     this.nearCasino = closestCasino && bestCD <= 8.5 ? closestCasino : null;
 
+    // Malibu Club 3D VIP Penthouse Lounge proximity (street entrance & interior stations)
+    const vipBounds = MALIBU_VIP_CONFIG.bounds;
+    const isInsideVip =
+      !this.localState.vehicleId &&
+      (this.localState.y || 0) >= 18.5 &&
+      this.localState.x >= vipBounds.minX - 2.5 &&
+      this.localState.x <= vipBounds.maxX + 2.5 &&
+      this.localState.z >= vipBounds.minZ - 2.5 &&
+      this.localState.z <= vipBounds.maxZ + 2.5;
+    this.inMalibuVip = isInsideVip;
+
+    if (this.localState.vehicleId) {
+      this.nearVipAction = null;
+    } else if (isInsideVip) {
+      let bestStation = null;
+      let bestDist = Infinity;
+      const stations = Object.values(MALIBU_VIP_CONFIG.stations);
+      for (let i = 0; i < stations.length; i++) {
+        const st = stations[i];
+        const d = Math.hypot(st.x - this.localState.x, st.z - this.localState.z);
+        if (d <= st.radius && d < bestDist) {
+          bestDist = d;
+          bestStation = st;
+        }
+      }
+      this.nearVipAction = bestStation;
+    } else {
+      const ent = MALIBU_VIP_CONFIG.entrance;
+      const dEnt = Math.hypot(ent.x - this.localState.x, ent.z - this.localState.z);
+      this.nearVipAction =
+        dEnt <= ent.radius && (this.localState.y || 0) < 4
+          ? { id: 'enter', label: 'Enter Malibu Club VIP Lounge' }
+          : null;
+    }
+
     // Check nearby submerged car/motorcycle that can be salvaged back to dry shore with [R]
     let closestSub = null;
     let bestSD = Infinity;
@@ -2655,11 +2694,13 @@ export class GameEngine {
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
+    const py = this.localState.y || 0;
     const nearby = this.collision._queryNearby
       ? this.collision._queryNearby(nx, nz)
       : this.collision.aabbs || [];
     for (let i = 0; i < nearby.length; i++) {
       const b = nearby[i];
+      if (b.maxY && py >= b.maxY - 0.6) continue;
       const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
       const dx = nx - closestX;
@@ -2697,11 +2738,13 @@ export class GameEngine {
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
+    const py = this.localState.y || 0;
     const nearby = this.collision._queryNearby
       ? this.collision._queryNearby(nx, nz)
       : this.collision.aabbs || [];
     for (let i = 0; i < nearby.length; i++) {
       const b = nearby[i];
+      if (b.maxY && py >= b.maxY - 0.6) continue;
       const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
       const dx = nx - closestX;
@@ -4525,6 +4568,104 @@ export class GameEngine {
     return { x: openPos.x, y: onLand ? 0 : -2.05, z: openPos.z, swimming: !onLand };
   }
 
+  _handleMalibuVipAction(action) {
+    if (!action || this.localState.vehicleId) return;
+    if (action.id === 'enter') {
+      const sp = MALIBU_VIP_CONFIG.spawnInside;
+      this.localState.x = sp.x;
+      this.localState.y = sp.y;
+      this.localState.z = sp.z;
+      this.localState.vy = 0;
+      this.localState.onGround = true;
+      this.localState.swimming = false;
+      this.localState.yaw = sp.yaw;
+      this.camYaw = sp.yaw + Math.PI;
+      this.inMalibuVip = true;
+      this.localRig.group.position.set(sp.x, sp.y, sp.z);
+      this.localRig.group.rotation.y = sp.yaw;
+      this.socket.emit('player:move', {
+        x: sp.x,
+        y: sp.y,
+        z: sp.z,
+        yaw: sp.yaw,
+        anim: 'idle',
+        weapon: this.localState.weapon,
+      });
+      this.sfx.playMissionChime?.();
+      this.effects?.spawnSparks?.(sp.x, sp.y + 1.1, sp.z, 14);
+      this.onToast?.('✨ Welcome to Malibu Club VIP Lounge! Bar • Velvet Sofa • DJ Deck • Wardrobe Mirror');
+      this.lastHudEmit = 0;
+      return;
+    }
+
+    if (action.id === 'exit') {
+      const ex = MALIBU_VIP_CONFIG.exitReturn;
+      this.localState.x = ex.x;
+      this.localState.y = ex.y;
+      this.localState.z = ex.z;
+      this.localState.vy = 0;
+      this.localState.onGround = true;
+      this.localState.yaw = ex.yaw;
+      this.inMalibuVip = false;
+      this.localRig.group.position.set(ex.x, ex.y, ex.z);
+      this.localRig.group.rotation.y = ex.yaw;
+      this.socket.emit('player:move', {
+        x: ex.x,
+        y: ex.y,
+        z: ex.z,
+        yaw: ex.yaw,
+        anim: 'idle',
+        weapon: this.localState.weapon,
+      });
+      this.sfx.playPackagePickup?.();
+      this.onToast?.('🚪 Exited Malibu VIP Lounge — Ocean Drive');
+      this.lastHudEmit = 0;
+      return;
+    }
+
+    if (action.id === 'bar') {
+      this.socket.emit('vip:refresh', { kind: 'bar' }, (res) => {
+        if (res?.ok) {
+          this.colaBuffSec = Math.max(this.colaBuffSec || 0, 25);
+          this.sfx.playMissionChime?.();
+          this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.2, this.localState.z, 10);
+          const costTag = res.cost > 0 ? ` (-$${res.cost})` : ' (VIP Owner Free)';
+          this.onToast?.(`🍸 Vice Sunset Mocktail! Full 100 HP + 25s Speed Boost${costTag}`);
+          this.lastHudEmit = 0;
+        } else {
+          this.onToast?.(res?.error || 'Need $25 for a VIP Tropical Mocktail.');
+        }
+      });
+      return;
+    }
+
+    if (action.id === 'sofa') {
+      this.socket.emit('vip:refresh', { kind: 'sofa' }, (res) => {
+        if (res?.ok) {
+          this.sfx.playMissionChime?.();
+          this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.1, this.localState.z, 12);
+          this.onToast?.('🛋️ Relaxed in the Malibu VIP Booth — 100 HP & 50+ Armor Restored!');
+          this.lastHudEmit = 0;
+        }
+      });
+      return;
+    }
+
+    if (action.id === 'jukebox') {
+      this._cycleRadioStation?.();
+      this.malibuVip?.triggerStrobeBoost?.(5.0);
+      this.sfx.playPackagePickup?.();
+      this.onToast?.('🎧 Malibu DJ Synthwave Deck — Track Switched & Disco Strobe Boost!');
+      return;
+    }
+
+    if (action.id === 'mirror') {
+      this.exitPointerLock();
+      this.onOpenShop?.();
+      return;
+    }
+  }
+
   _toggleVehicle() {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
     if (this.towingVehicleId) this._releaseTowRope(false);
@@ -4543,6 +4684,12 @@ export class GameEngine {
       this.exitPointerLock();
       this.onOpenShop?.();
       this.onToast?.(`🔫 Welcome to ${this.nearAmmuNation.name}!`);
+      return;
+    }
+
+    // Enter or interact inside the 3D Malibu Club VIP Penthouse Lounge!
+    if (!this.localState.vehicleId && this.nearVipAction && !this.nearPayphone) {
+      this._handleMalibuVipAction(this.nearVipAction);
       return;
     }
 
@@ -6396,8 +6543,14 @@ export class GameEngine {
         this.localState.z + footVz * dt,
         0.55
       );
-      this.localState.x = resolved.x;
-      this.localState.z = resolved.z;
+      if (this.inMalibuVip) {
+        const vb = MALIBU_VIP_CONFIG.bounds;
+        this.localState.x = Math.max(vb.minX, Math.min(vb.maxX, resolved.x));
+        this.localState.z = Math.max(vb.minZ, Math.min(vb.maxZ, resolved.z));
+      } else {
+        this.localState.x = resolved.x;
+        this.localState.z = resolved.z;
+      }
 
       const targetYaw = Math.atan2(moveX, moveZ);
       this.localState.yaw = lerpAngle(this.localState.yaw, targetYaw, Math.min(1, dt * 14));
@@ -8322,6 +8475,8 @@ export class GameEngine {
       nearHealKiosk: this.nearHealKiosk,
       nearAmmuNation: this.nearAmmuNation,
       nearCasino: this.nearCasino,
+      inMalibuVip: Boolean(this.inMalibuVip),
+      nearVipAction: this.nearVipAction,
       nearSubmergedVehicle: this.nearSubmergedVehicle,
       towingVehicle: this.towingVehicleId
         ? {
@@ -8679,6 +8834,7 @@ export class GameEngine {
     this._checkCustomWaypoint();
     this._updateSandboxInteractions(dt, now);
     this._updateGpsArrow(dt);
+    this.malibuVip?.update?.(simDt, this.elapsedSec, this.localState.x, this.localState.z, this.inMalibuVip);
     this._updateCamera(dt);
     // 1986 VCPD VHF Police Dispatch audio whenever Wanted Stars escalate
     if (this.localWantedStars > this._prevWantedStars) {
@@ -9491,6 +9647,7 @@ export class GameEngine {
     }
     this.traffic.dispose();
     this.landmarks?.dispose();
+    this.malibuVip?.dispose?.();
     this.atmosphereFX?.dispose();
     this.stunts?.dispose();
     this.composer?.dispose();

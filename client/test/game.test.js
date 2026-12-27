@@ -66,6 +66,7 @@ import {
   getRoadGraphStats,
   sampleRouteChevrons,
 } from '../src/game/RoadNavigator.js';
+import { MALIBU_VIP_CONFIG } from '../src/game/MalibuVipLounge.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
 import {
@@ -1500,6 +1501,40 @@ test('True Underwater Sinking (y down to -5.2m) & Manual [R] Tow-Rope Swim-Pull 
     assert.equal(car.x, 158);
     assert.equal(car.z, 160);
     assert.equal(solo.player.cash, 500);
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('1986 Malibu Club VIP Penthouse Lounge: rooftop walkability at y=20.05 & VIP Bar/Sofa refresh work cleanly', () => {
+  const solo = new LocalSoloSocket({ nickname: 'VipTommy', outfit: 'tuxedo-boss' });
+  try {
+    // 1. Entering Malibu VIP Penthouse at (250, 20.05, -94.2) must NOT push player off Malibu Club roof!
+    const sp = MALIBU_VIP_CONFIG.spawnInside;
+    solo.emit('player:move', { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, anim: 'idle', weapon: 'fists' });
+    assert.equal(Math.round(solo.player.x), Math.round(sp.x));
+    assert.equal(Math.round(solo.player.z), Math.round(sp.z));
+    assert.ok(solo.player.y >= 20, `Expected penthouse floor y >= 20, got ${solo.player.y}`);
+
+    // 2. Velvet VIP Sofa rest restores 100 HP & 50+ Armor for $0 free
+    solo.player.hp = 42;
+    solo.player.armor = 10;
+    let sofaRes = null;
+    solo.emit('vip:refresh', { kind: 'sofa' }, (r) => { sofaRes = r; });
+    assert.equal(sofaRes?.ok, true);
+    assert.equal(sofaRes?.cost, 0);
+    assert.equal(solo.player.hp, 100);
+    assert.ok(solo.player.armor >= 50);
+
+    // 3. VIP Tropical Bar mocktail restores 100 HP ($25 if not owner, $0 if Malibu owner)
+    solo.player.hp = 60;
+    solo.player.cash = 100;
+    let barRes = null;
+    solo.emit('vip:refresh', { kind: 'bar' }, (r) => { barRes = r; });
+    assert.equal(barRes?.ok, true);
+    assert.equal(barRes?.cost, 25);
+    assert.equal(solo.player.hp, 100);
+    assert.equal(solo.player.cash, 75);
   } finally {
     solo.destroy();
   }

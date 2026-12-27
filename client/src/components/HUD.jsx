@@ -1397,6 +1397,39 @@ export default function HUD({
         </div>
       )}
 
+      {/* BOTTOM-CENTER: 1986 Malibu Club VIP Penthouse Lounge Prompts & Inside Badge */}
+      {radarData?.inMalibuVip && !anyModalOpen && !introActive && wastedState.seconds === 0 && (
+        <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-14 z-20">
+          <div
+            className="px-4 py-1 rounded-full border-2 border-[#ff2a85]/90 text-[11px] font-display font-black uppercase tracking-widest text-[#ffd84d] backdrop-blur-md shadow-xl"
+            style={{
+              backgroundColor: 'rgba(28, 6, 36, 0.90)',
+              boxShadow: '0 0 22px rgba(255, 42, 133, 0.45)',
+            }}
+          >
+            ✨ MALIBU CLUB — 1986 VIP PENTHOUSE LOUNGE
+          </div>
+        </div>
+      )}
+
+      {radarData?.nearVipAction && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#ff2a85]/90 text-xs font-display font-bold tracking-wider text-pink-100 backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(34, 6, 36, 0.94)',
+              boxShadow: '0 0 22px rgba(255, 42, 133, 0.55)',
+            }}
+          >
+            ✨ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearVipAction.label}
+          </div>
+        </div>
+      )}
+
       {/* BOTTOM-CENTER: 1986 Neon Casino Entrance Prompt */}
       {radarData?.nearCasino && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
