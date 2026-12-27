@@ -43,7 +43,7 @@ function createNeonSignTexture(text, neonColor, bgHex = '#120826') {
   ctx.fillStyle = '#ffffff';
   ctx.shadowColor = neonColor;
   ctx.shadowBlur = 24;
-  ctx.fillText(text, 256, 66);
+  ctx.fillText(text, 256, 66, 468);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

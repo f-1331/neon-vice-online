@@ -1039,20 +1039,21 @@ export class CombatEffects {
     ctx.shadowBlur = 6;
     ctx.shadowOffsetY = 3;
     ctx.lineWidth = 8;
+    const maxTextW = canvas.width - 28;
     ctx.strokeStyle = '#120824';
-    ctx.strokeText(label, canvas.width * 0.5, canvas.height * 0.52);
+    ctx.strokeText(label, canvas.width * 0.5, canvas.height * 0.52, maxTextW);
 
     // Bright neon fill
     ctx.shadowColor = cssColor;
     ctx.shadowBlur = 14;
     ctx.shadowOffsetY = 0;
     ctx.fillStyle = cssColor;
-    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.52);
+    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.52, maxTextW);
 
     // Subtle white inner specular highlight
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.5);
+    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.5, maxTextW);
 
     slot.tex.needsUpdate = true;
 
