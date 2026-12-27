@@ -34,7 +34,7 @@ import {
 } from './security.js';
 
 const MAX_ROOMS = 100;
-const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive', 'swim']);
+const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive', 'swim', 'sink']);
 const RESPAWN_DELAY_MS = 3000;
 const VEHICLE_RESPAWN_DELAY_MS = 8000;
 const PICKUP_RESPAWN_MS = 22000;
@@ -967,7 +967,7 @@ export class RoomManager {
 
     player.x = resolved.x;
     player.z = resolved.z;
-    player.y = Math.max(-1.0, Math.min(18, y));
+    player.y = Math.max(-6.0, Math.min(72, y));
     player.yaw = yaw;
     player.vx = Math.max(-80, Math.min(80, vx));
     player.vz = Math.max(-80, Math.min(80, vz));
@@ -1431,7 +1431,35 @@ export class RoomManager {
     return { room, vehicle, player };
   }
 
-  salvageVehicle(socketId, vehicleId) {
+  towVehicle(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return null;
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return null;
+    const vehicle = room.vehicles.get(payload?.vehicleId);
+    if (!vehicle || vehicle.hp <= 0 || (vehicle.driverId && vehicle.driverId !== socketId)) return null;
+    const isBoat = vehicle.model === 'squalo';
+    const isHeli = vehicle.model === 'maverick';
+    const isPlane = vehicle.model === 'skimmer';
+    if (isBoat || isHeli || isPlane) return null;
+    const nx = Number(payload?.x);
+    const ny = Number(payload?.y);
+    const nz = Number(payload?.z);
+    const nyaw = Number(payload?.yaw);
+    if (!Number.isFinite(nx) || !Number.isFinite(nz)) return null;
+    if (Math.hypot((player.x || 0) - nx, (player.z || 0) - nz) > 18) return null;
+    vehicle.x = Math.max(OCEAN_BOUNDS.minX + 6, Math.min(OCEAN_BOUNDS.maxX - 6, nx));
+    vehicle.z = Math.max(OCEAN_BOUNDS.minZ + 6, Math.min(OCEAN_BOUNDS.maxZ - 6, nz));
+    vehicle.y = Number.isFinite(ny) ? Math.max(-3.0, Math.min(55, ny)) : vehicle.y;
+    if (Number.isFinite(nyaw)) vehicle.yaw = nyaw;
+    vehicle.submerged = !isPointOnLand(vehicle.x, vehicle.z, 1.25);
+    vehicle.speed = 0;
+    vehicle.lastUpdate = Date.now();
+    player.lastActivityAt = vehicle.lastUpdate;
+    return { room, vehicle };
+  }
+
+  salvageVehicle(socketId, vehicleId, options = {}) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
     const player = room.players.get(socketId);
@@ -1458,14 +1486,24 @@ export class RoomManager {
     }
 
     const now = Date.now();
-    const dry = clampToNearestLand(vehicle.x, vehicle.z, 3.2);
-    const fee = (vehicle.y || 0) < -0.55 && player.cash >= 75 ? 75 : 0;
+    const pulledByPlayer = Boolean(options?.pulledByPlayer);
+    const reqX = Number(options?.x);
+    const reqZ = Number(options?.z);
+    const usePulledSpot =
+      pulledByPlayer &&
+      Number.isFinite(reqX) &&
+      Number.isFinite(reqZ) &&
+      Math.hypot((player.x || 0) - reqX, (player.z || 0) - reqZ) <= 16 &&
+      isPointOnLand(reqX, reqZ, 1.1);
+    const dry = usePulledSpot ? { x: reqX, z: reqZ } : clampToNearestLand(vehicle.x, vehicle.z, 3.2);
+    const fee = pulledByPlayer ? 0 : (vehicle.y || 0) < -0.55 && player.cash >= 75 ? 75 : 0;
     player.cash = Math.max(0, player.cash - fee);
     player.lastActivityAt = now;
 
     vehicle.x = dry.x;
     vehicle.y = 0;
     vehicle.z = dry.z;
+    if (Number.isFinite(Number(options?.yaw))) vehicle.yaw = Number(options.yaw);
     vehicle.submerged = false;
     vehicle.speed = 0;
     vehicle.vx = 0;

@@ -243,6 +243,14 @@ export class GameEngine {
     this.nearAmmuNation = null;
     this.nearCasino = null;
     this.nearSubmergedVehicle = null;
+    this.towingVehicleId = null;
+    this._towCableMesh = null;
+    this._towEmitTimer = 0;
+    this._towDistToShore = null;
+    this._towVecStart = new THREE.Vector3();
+    this._towVecEnd = new THREE.Vector3();
+    this._towVecDir = new THREE.Vector3();
+    this._towUpAxis = new THREE.Vector3(0, 1, 0);
     this.ownedWeapons = new Set(['fists']);
     this.ownedOutfits = new Set(['tommy-hawaiian']);
     this.ownedHairStyles = new Set(['pompadour']);
@@ -552,8 +560,10 @@ export class GameEngine {
         this.socket.emit('player:outfit', { outfit: nextOutfit });
       }
       else if (e.code === 'KeyR') {
-        if (!this.localState.vehicleId && this.nearSubmergedVehicle) {
-          this._salvageSubmergedVehicle();
+        if (!this.localState.vehicleId && this.towingVehicleId) {
+          this._releaseTowRope(true);
+        } else if (!this.localState.vehicleId && this.nearSubmergedVehicle) {
+          this._attachTowRope(this.nearSubmergedVehicle);
         } else {
           this._startReload();
         }
@@ -1404,7 +1414,20 @@ export class GameEngine {
     this._gpsRoadMesh = roadChevMesh;
     this._gpsRoadMat = roadChevMat;
 
-    this._gpsArrowDisposables = [geo, mat, haloGeo, haloMat, roadChevGeo, roadChevMat];
+    // 3D Taut Amber Tow-Rope Mesh for manually swimming & pulling sunken cars ashore (0 PointLights!)
+    const towGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
+    const towMat = new THREE.MeshBasicMaterial({
+      color: 0xffd84d,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const towMesh = new THREE.Mesh(towGeo, towMat);
+    towMesh.visible = false;
+    towMesh.frustumCulled = false;
+    this.scene.add(towMesh);
+    this._towCableMesh = towMesh;
+
+    this._gpsArrowDisposables = [geo, mat, haloGeo, haloMat, roadChevGeo, roadChevMat, towGeo, towMat];
   }
 
   _initHeliLandingRing() {
@@ -2222,32 +2245,187 @@ export class GameEngine {
     this._applyExplosionDamageToPlayer(ex, ey, ez, 11.5, 95, `${entry?.meta?.name || 'Vehicle'} Explosion`);
   }
 
-  _salvageSubmergedVehicle() {
-    if (!this.nearSubmergedVehicle || this.vehicleToggleBusy) return;
-    const target = this.nearSubmergedVehicle;
+  _attachTowRope(target) {
+    if (!target || this.localState.vehicleId) return;
+    const entry = this.vehicles.get(target.id);
+    if (!entry || (entry.meta.hp ?? 100) <= 0) return;
+    if (entry.meta.driverId && entry.meta.driverId !== this.selfId) {
+      this.onToast?.('Cannot hook tow rope while someone is driving it.');
+      return;
+    }
+    this.towingVehicleId = target.id;
+    this._towEmitTimer = 0;
+    this.sfx.playTowWinch?.();
+    this.onToast?.(
+      `🪝 Tow rope hooked to ${target.name}! Swim & pull it to dry shore ([WASD] + [SPACE]) • [R] Release`
+    );
+    this.lastHudEmit = 0;
+  }
+
+  _releaseTowRope(notify = false) {
+    if (!this.towingVehicleId) return;
+    this.towingVehicleId = null;
+    this._towDistToShore = null;
+    if (this._towCableMesh) this._towCableMesh.visible = false;
+    if (notify) {
+      this.onToast?.('🪝 Tow rope released.');
+    }
+    this.lastHudEmit = 0;
+  }
+
+  _completePulledSalvage(entry) {
+    if (!entry || this.vehicleToggleBusy) return;
+    const targetId = entry.meta.id;
+    const targetName = entry.meta.name || 'Vehicle';
+    const shoreY = this._getTerrainY(entry.current.x, entry.current.z);
     this.vehicleToggleBusy = true;
-    this.socket.emit('vehicle:salvage', { vehicleId: target.id }, (res) => {
-      this.vehicleToggleBusy = false;
-      if (res?.ok && res.vehicle) {
-        const entry = this.vehicles.get(target.id);
-        if (entry) {
+    this._releaseTowRope(false);
+    this.socket.emit(
+      'vehicle:salvage',
+      {
+        vehicleId: targetId,
+        x: Number(entry.current.x.toFixed(2)),
+        z: Number(entry.current.z.toFixed(2)),
+        yaw: Number((entry.current.yaw || 0).toFixed(3)),
+        pulledByPlayer: true,
+      },
+      (res) => {
+        this.vehicleToggleBusy = false;
+        if (res?.ok && res.vehicle) {
           entry.current.x = res.vehicle.x;
-          entry.current.y = res.vehicle.y || 0;
+          entry.current.y = res.vehicle.y ?? shoreY;
           entry.current.z = res.vehicle.z;
+          entry.target.x = entry.current.x;
+          entry.target.y = entry.current.y;
+          entry.target.z = entry.current.z;
           entry.meta.submerged = false;
-          entry.rig.group.position.set(res.vehicle.x, res.vehicle.y || 0, res.vehicle.z);
+          entry.rig.group.position.set(entry.current.x, entry.current.y, entry.current.z);
+          this.sfx.playTowWinch?.();
+          this.sfx.playMissionChime?.();
+          this.effects?.spawnSparks?.(entry.current.x, entry.current.y + 0.85, entry.current.z, 12);
+          this.onToast?.(`🪝 ${targetName} pulled onto dry shore! Engine drained — ready to drive!`);
+          this.nearSubmergedVehicle = null;
+          this.lastHudEmit = 0;
+        } else {
+          this.onToast?.(res?.error || 'Could not recover vehicle on shore.');
         }
-        this.sfx.playTowWinch?.();
-        this.sfx.playMissionChime?.();
-        this.effects?.spawnSparks?.(res.vehicle.x, (res.vehicle.y || 0) + 0.8, res.vehicle.z, 10);
-        const feeText = res.fee > 0 ? ` (-$${res.fee} Tow Fee)` : ' (Free Coastal Rescue)';
-        this.onToast?.(`🪝 ${target.name} salvaged back onto dry shore!${feeText}`);
-        this.nearSubmergedVehicle = null;
-        this.lastHudEmit = 0;
-      } else {
-        this.onToast?.(res?.error || 'Could not salvage vehicle from water.');
       }
-    });
+    );
+  }
+
+  _updateTowingVehicle(dt) {
+    if (!this.towingVehicleId) {
+      if (this._towCableMesh) this._towCableMesh.visible = false;
+      this._towDistToShore = null;
+      return;
+    }
+    if (!this.localState.alive || this.localState.vehicleId) {
+      this._releaseTowRope(false);
+      return;
+    }
+    const entry = this.vehicles.get(this.towingVehicleId);
+    if (!entry || (entry.meta.hp ?? 100) <= 0 || (entry.meta.driverId && entry.meta.driverId !== this.selfId)) {
+      this._releaseTowRope(false);
+      return;
+    }
+
+    const px = this.localState.x;
+    const py = this.localState.y;
+    const pz = this.localState.z;
+    const vx = entry.current.x;
+    const vz = entry.current.z;
+    const dx = px - vx;
+    const dz = pz - vz;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 28) {
+      this._releaseTowRope(true);
+      return;
+    }
+
+    const ROPE_LEN = 5.2;
+    let pulled = false;
+    if (dist > ROPE_LEN) {
+      const pullExcess = dist - ROPE_LEN;
+      const pullStep = Math.min(pullExcess, Math.max(2.6, pullExcess * 4.2) * dt);
+      const nx = vx + (dx / dist) * pullStep;
+      const nz = vz + (dz / dist) * pullStep;
+      const resolved = this.collision.resolveOpenVehicleCircle(nx, nz, 1.9);
+      entry.current.x = resolved.x;
+      entry.current.z = resolved.z;
+      const pullYaw = Math.atan2(dx, dz);
+      entry.current.yaw = lerpAngle(entry.current.yaw || 0, pullYaw, Math.min(1, dt * 4.5));
+      pulled = true;
+    }
+
+    // Distance to nearest dry shore determines buoyancy rise as you pull the vehicle up the beach!
+    const nearestShore = clampToNearestLand(entry.current.x, entry.current.z, 2.0);
+    const distToShore = Math.hypot(nearestShore.x - entry.current.x, nearestShore.z - entry.current.z);
+    this._towDistToShore = Math.round(distToShore);
+
+    const onDryLand = isPointOnLand(entry.current.x, entry.current.z, 1.35);
+    const shoreFloorY = onDryLand ? this._getTerrainY(entry.current.x, entry.current.z) : 0;
+    const desiredCarY = onDryLand
+      ? shoreFloorY
+      : distToShore < 8
+        ? THREE.MathUtils.lerp(-0.12, -1.05, Math.min(1, distToShore / 8))
+        : -1.12;
+    entry.current.y = THREE.MathUtils.lerp(entry.current.y ?? -1.1, desiredCarY, Math.min(1, dt * 3.8));
+    entry.target.x = entry.current.x;
+    entry.target.y = entry.current.y;
+    entry.target.z = entry.current.z;
+    entry.target.yaw = entry.current.yaw;
+    entry.rig.group.position.set(entry.current.x, entry.current.y, entry.current.z);
+    entry.rig.group.rotation.y = entry.current.yaw || 0;
+
+    if (pulled && !onDryLand && Math.random() < 0.35) {
+      this.effects?.spawnSwimRipple?.(entry.current.x, entry.current.z);
+      this.effects?.spawnWaterBubbles?.(entry.current.x, entry.current.y + 0.5, entry.current.z);
+    }
+
+    // Position 3D taut tow rope from player's torso/hands to vehicle's front bumper hook
+    if (this._towCableMesh) {
+      const hookDist = 1.9;
+      const vehYaw = entry.current.yaw || 0;
+      const hookX = entry.current.x + Math.sin(vehYaw) * hookDist;
+      const hookZ = entry.current.z + Math.cos(vehYaw) * hookDist;
+      const hookY = entry.current.y + 0.55;
+      const playerHookY = py + (this.localState.swimming ? 1.15 : 0.98);
+
+      this._towVecStart.set(px, playerHookY, pz);
+      this._towVecEnd.set(hookX, hookY, hookZ);
+      this._towVecDir.subVectors(this._towVecEnd, this._towVecStart);
+      const cableLen = this._towVecDir.length();
+      if (cableLen > 0.15) {
+        this._towCableMesh.visible = true;
+        this._towCableMesh.position
+          .copy(this._towVecStart)
+          .addScaledVector(this._towVecDir, 0.5);
+        this._towCableMesh.scale.set(1, cableLen, 1);
+        this._towVecDir.normalize();
+        this._towCableMesh.quaternion.setFromUnitVectors(this._towUpAxis, this._towVecDir);
+      } else {
+        this._towCableMesh.visible = false;
+      }
+    }
+
+    // Sync dragged vehicle position to Solo / P2P / Online server (~10 Hz)
+    this._towEmitTimer -= dt;
+    if (pulled && this._towEmitTimer <= 0) {
+      this._towEmitTimer = 0.1;
+      this.socket.emit('vehicle:tow', {
+        vehicleId: entry.meta.id,
+        x: Number(entry.current.x.toFixed(2)),
+        y: Number(entry.current.y.toFixed(2)),
+        z: Number(entry.current.z.toFixed(2)),
+        yaw: Number((entry.current.yaw || 0).toFixed(3)),
+      });
+    }
+
+    // Once YOU pull the vehicle onto dry land, it recovers right there on the shore!
+    if (onDryLand) {
+      this._completePulledSalvage(entry);
+    }
   }
 
   _detonateExplosiveBarrel(bx, bz, depth = 0) {
@@ -4344,11 +4522,12 @@ export class GameEngine {
     const sideZ = boatZ + Math.sin(boatYaw) * 2.8;
     const openPos = this._resolveOpenOnFootCircle(sideX, sideZ, 0.6);
     const onLand = isPointOnLand(openPos.x, openPos.z, 0.25);
-    return { x: openPos.x, y: onLand ? 0 : -0.58, z: openPos.z, swimming: !onLand };
+    return { x: openPos.x, y: onLand ? 0 : -2.05, z: openPos.z, swimming: !onLand };
   }
 
   _toggleVehicle() {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
+    if (this.towingVehicleId) this._releaseTowRope(false);
     this.sniperScopeToggle = false;
     this.playerSirenOn = false;
     this._playerSirenTimer = 0;
@@ -5814,6 +5993,7 @@ export class GameEngine {
     this.localState.swimming = false;
     this.swimOxygen = 100;
     this._drownDmgTimer = 0;
+    this._releaseTowRope(false);
     this.localState.alive = true;
     this.localState.vehicleId = null;
     this.carState.id = null;
@@ -6101,7 +6281,7 @@ export class GameEngine {
       } else {
         entry.meta = { ...v, x: vx, z: vz };
         entry.rig.setColors(v.color, v.neon);
-        if (v.id !== this.localState.vehicleId) {
+        if (v.id !== this.localState.vehicleId && v.id !== this.towingVehicleId) {
           const nowMs = performance.now();
           const segDt = Math.max(0.02, Math.min(0.25, (nowMs - (entry.target.receivedAt || nowMs - 33)) / 1000));
           const estVx = Number.isFinite(Number(v.vx)) ? Number(v.vx) : (vx - entry.target.x) / segDt;
@@ -6188,9 +6368,11 @@ export class GameEngine {
     const wasOnLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
     const sprintMult =
       (this.ownedPerks?.has('perk_stamina') ? 1.18 : 1.0) * (this.colaBuffSec > 0 ? 1.25 : 1.0);
-    const speed = wasOnLand
-      ? (sprinting ? SPRINT_SPEED * sprintMult : WALK_SPEED)
-      : (sprinting ? 10.5 * sprintMult : 7.5);
+    const towMult = this.towingVehicleId ? (sprinting ? 0.78 : 0.65) : 1.0;
+    const speed =
+      (wasOnLand
+        ? (sprinting ? SPRINT_SPEED * sprintMult : WALK_SPEED)
+        : (sprinting ? 10.2 * sprintMult : 7.2)) * towMult;
     let footVx = 0;
     let footVz = 0;
 
@@ -6255,7 +6437,7 @@ export class GameEngine {
         this.localState.z = glideRes.z;
       }
       if (this.localState.y <= floorY + 0.08) {
-        this.localState.y = onLand ? floorY : -0.58;
+        this.localState.y = onLand ? floorY : -2.05;
         this.localState.vy = 0;
         this.localState.onGround = true;
         this._setParachuteActive(false);
@@ -6263,10 +6445,12 @@ export class GameEngine {
       }
       this.localState.anim = 'jump';
     } else if (!onLand && this.localState.y <= 0.35) {
-      // Active Button-Controlled Swimming: Hold [SPACE] to tread/rise, [WASD] to swim, [C/Ctrl] to dive — standing idle SINKS & drains O2!
+      // TRUE Button-Controlled Swimming calibrated to the -0.78m ocean surface!
+      // Ocean surface = -0.78m -> Breathing waterline for character = -2.02m.
+      // Standing IDLE stops swimming (anim='sink') and SINKS straight underwater down to -5.2m!
       if (!wasSwimming) {
         this.sfx.playSplash?.();
-        this.localState.y = Math.min(this.localState.y, -0.56);
+        this.localState.y = Math.min(this.localState.y, -2.05);
       }
       this.localState.swimming = true;
       this.localState.onGround = true;
@@ -6279,29 +6463,31 @@ export class GameEngine {
         (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyC'));
 
       if (treading) {
-        // Strong upward kick toward the breathing surface (-0.52m)!
-        this.localState.y = Math.min(-0.52, this.localState.y + 2.45 * dt);
+        // Active [SPACE] upward kick toward the breathing waterline (-2.02m, head at -0.78m ocean surface)!
+        const riseRate = this.towingVehicleId ? 2.55 : 3.25;
+        this.localState.y = Math.min(-2.02, this.localState.y + riseRate * dt);
+        this.localState.anim = 'swim';
       } else if (diving) {
-        this.localState.y = Math.max(-3.8, this.localState.y - 1.95 * dt);
+        // Active [C / Ctrl] dive downward to seabed (-5.2m)
+        this.localState.y = Math.max(-5.2, this.localState.y - 2.6 * dt);
+        this.localState.anim = 'swim';
       } else if (moving) {
-        // Active WASD strokes keep you gently swimming at current depth (slight buoyancy near surface)
-        if (this.localState.y > -0.78) {
-          this.localState.y = THREE.MathUtils.lerp(this.localState.y, -0.62, Math.min(1, dt * 3.5));
-        } else {
-          this.localState.y = Math.min(-0.62, this.localState.y + 0.35 * dt);
-        }
+        // Active [WASD] swim strokes move forward with gentle water gravity (tap/hold [SPACE] to stay on top!)
+        const swimSink = this.towingVehicleId ? 0.42 : 0.28;
+        this.localState.y = Math.max(-5.2, this.localState.y - swimSink * dt);
+        this.localState.anim = 'swim';
       } else {
-        // IDLE IN WATER -> SINKS steadily downward! Must press [SPACE] or [WASD] to stay afloat!
-        this.localState.y = Math.max(-3.8, this.localState.y - 0.72 * dt);
+        // IDLE IN WATER -> NO automatic swimming! Body goes heavy upright ('sink') and SINKS underwater fast!
+        const idleSink = this.towingVehicleId ? 1.85 : 1.55;
+        this.localState.y = Math.max(-5.2, this.localState.y - idleSink * dt);
+        this.localState.anim = 'sink';
       }
 
-      this.localState.anim = 'swim';
-
-      // Underwater Oxygen (O2) & Drowning Damage
-      if (this.localState.y < -1.08) {
-        this.swimOxygen = Math.max(0, (this.swimOxygen ?? 100) - dt * 11.5);
-        if (Math.random() < 0.25) {
-          this.effects?.spawnWaterBubbles?.(this.localState.x, this.localState.y + 1.25, this.localState.z);
+      // Underwater Oxygen (O2) & Drowning Damage (head goes fully below -0.78m water surface when y < -2.35!)
+      if (this.localState.y < -2.35) {
+        this.swimOxygen = Math.max(0, (this.swimOxygen ?? 100) - dt * 14.0);
+        if (Math.random() < 0.32) {
+          this.effects?.spawnWaterBubbles?.(this.localState.x, this.localState.y + 1.55, this.localState.z);
         }
         if (this.swimOxygen <= 0) {
           this._drownDmgTimer = (this._drownDmgTimer || 0) - dt;
@@ -6314,12 +6500,12 @@ export class GameEngine {
           }
         }
       } else {
-        this.swimOxygen = Math.min(100, (this.swimOxygen ?? 100) + dt * 38);
+        this.swimOxygen = Math.min(100, (this.swimOxygen ?? 100) + dt * 42);
         this._drownDmgTimer = 0;
       }
 
       this.swimRippleTimer -= dt;
-      if (this.swimRippleTimer <= 0 && this.localState.y > -1.2) {
+      if (this.swimRippleTimer <= 0 && this.localState.y > -2.55) {
         this.swimRippleTimer = 0.26;
         this.effects?.spawnSwimRipple?.(this.localState.x, this.localState.z);
       }
@@ -6364,7 +6550,7 @@ export class GameEngine {
           this._setParachuteActive(true, true);
           this.onToast?.('🪂 Skyscraper Base Jump — Parachute Auto-Deployed!');
         } else if (this.localState.y <= floorY) {
-          this.localState.y = onLand ? floorY : -0.58;
+          this.localState.y = onLand ? floorY : -2.05;
           this.localState.vy = 0;
           this.localState.onGround = true;
         }
@@ -6375,6 +6561,8 @@ export class GameEngine {
       else if (moving) this.localState.anim = 'walk';
       else this.localState.anim = 'idle';
     }
+
+    this._updateTowingVehicle(dt);
 
     this.localRig.group.position.set(this.localState.x, this.localState.y, this.localState.z);
     this.localRig.group.rotation.y = this.localState.yaw;
@@ -7374,7 +7562,12 @@ export class GameEngine {
     }
 
     for (const [id, entry] of this.vehicles.entries()) {
-      if (id === this.localState.vehicleId && this.localSeatRole === 'driver') continue;
+      if (
+        (id === this.localState.vehicleId && this.localSeatRole === 'driver') ||
+        id === this.towingVehicleId
+      ) {
+        continue;
+      }
       const c = entry.current;
       const t = entry.target;
       const ty = Number.isFinite(Number(t.y)) ? Number(t.y) : 0;
@@ -8130,9 +8323,20 @@ export class GameEngine {
       nearAmmuNation: this.nearAmmuNation,
       nearCasino: this.nearCasino,
       nearSubmergedVehicle: this.nearSubmergedVehicle,
+      towingVehicle: this.towingVehicleId
+        ? {
+            id: this.towingVehicleId,
+            name: this.vehicles.get(this.towingVehicleId)?.meta?.name || 'Vehicle',
+            distToShore: this._towDistToShore ?? 0,
+          }
+        : null,
       bustProgress: Number((this.bustProgress || 0).toFixed(2)),
       swimOxygen: Math.round(this.swimOxygen ?? 100),
-      isSinking: Boolean(this.localState.swimming && this.localState.y < -1.05),
+      isSubmerged: Boolean(this.localState.swimming && this.localState.y < -2.35),
+      isSinking: Boolean(
+        this.localState.swimming &&
+          (this.localState.anim === 'sink' || this.localState.y < -2.35)
+      ),
       colaBuffSec: Math.ceil(this.colaBuffSec || 0),
       bodyguardSec: this.bodyguard ? Math.ceil(this.bodyguard.timeLeft || 0) : 0,
       challenge: this._getActiveChallengeHud(),
@@ -9267,6 +9471,10 @@ export class GameEngine {
       this.sideJobMarker.ringGeo.dispose();
       this.sideJobMarker.ringMat.dispose();
       this.sideJobMarker = null;
+    }
+    if (this._towCableMesh) {
+      this.scene.remove(this._towCableMesh);
+      this._towCableMesh = null;
     }
     if (this._gpsRoadMesh) {
       this.scene.remove(this._gpsRoadMesh);

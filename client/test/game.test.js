@@ -1459,3 +1459,48 @@ test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islan
     assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z) && Number.isFinite(c.yaw));
   }
 });
+
+test('True Underwater Sinking (y down to -5.2m) & Manual [R] Tow-Rope Swim-Pull Vehicle Recovery onto exact dry shore', () => {
+  const solo = new LocalSoloSocket({ nickname: 'DiverTommy', outfit: 'tommy-hawaiian' });
+  try {
+    // 1. Verify LocalSoloSocket permits full underwater sinking depth (-4.6m) without clamping back to -1.0m surface
+    solo.emit('player:move', { x: 115, y: -4.6, z: 160, yaw: 0, anim: 'sink', weapon: 'fists' });
+    assert.ok(solo.player.y <= -4.5, `Expected deep underwater y <= -4.5m, got ${solo.player.y}`);
+
+    // 2. Place a submerged car in Vice Bay water and manually pull it ashore with vehicle:tow + pulledByPlayer salvage
+    const car = Array.from(solo.vehicles.values()).find(
+      (v) => v.model !== 'squalo' && v.model !== 'maverick' && v.model !== 'skimmer'
+    );
+    assert.ok(car);
+    car.x = 128;
+    car.y = -1.3;
+    car.z = 160;
+    car.submerged = true;
+    car.driverId = null;
+
+    // Player swims close and pulls vehicle step-by-step toward East Island shore (x=152, z=160)
+    solo.emit('player:move', { x: 136, y: -2.05, z: 160, yaw: Math.PI / 2, anim: 'swim', weapon: 'fists' });
+    solo.emit('vehicle:tow', { vehicleId: car.id, x: 134, y: -0.9, z: 160, yaw: Math.PI / 2 });
+    assert.equal(car.x, 134);
+    assert.equal(car.submerged, true);
+
+    // Pull onto dry land (x=158, z=160) -> recovers right there for $0 free!
+    solo.player.cash = 500;
+    solo.emit('player:move', { x: 164, y: 0, z: 160, yaw: Math.PI / 2, anim: 'walk', weapon: 'fists' });
+    solo.emit('vehicle:tow', { vehicleId: car.id, x: 158, y: 0, z: 160, yaw: Math.PI / 2 });
+    let salvRes = null;
+    solo.emit(
+      'vehicle:salvage',
+      { vehicleId: car.id, x: 158, z: 160, yaw: Math.PI / 2, pulledByPlayer: true },
+      (r) => { salvRes = r; }
+    );
+    assert.equal(salvRes?.ok, true, 'Manual swim-pull recovery onto dry shore should succeed');
+    assert.equal(salvRes?.fee, 0, 'Manual player swim-pull recovery should cost $0');
+    assert.equal(car.submerged, false);
+    assert.equal(car.x, 158);
+    assert.equal(car.z, 160);
+    assert.equal(solo.player.cash, 500);
+  } finally {
+    solo.destroy();
+  }
+});

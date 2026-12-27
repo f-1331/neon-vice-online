@@ -3007,9 +3007,41 @@ export class CharacterRig {
     const aimLeftZ = isRpg ? 0.14 : 0.12;
     const aimLeftElbowX = isRpg ? -0.42 : -0.48;
 
+    if (animState === 'sink') {
+      // Heavy upright sinking pose when idle in water (NO automatic swimming!)
+      this.animTime += safeDt * 2.2;
+      const flail = Math.sin(this.animTime * 1.4) * 0.16;
+      const sway = Math.cos(this.animTime * 1.1) * 0.08;
+
+      this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0.08 + sway * 0.4, kSlow);
+      this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.0, kSlow);
+      this.bodyPivot.rotation.y = THREE.MathUtils.lerp(this.bodyPivot.rotation.y, sway, kSlow);
+      this.bodyPivot.rotation.z = THREE.MathUtils.lerp(this.bodyPivot.rotation.z, sway * 0.7, kSlow);
+
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -0.32 + flail * 0.3, kSlow);
+      this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, sway * 1.5, kSlow);
+
+      // Arms drift upward heavily as the body sinks downward
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -2.25 + flail, kSlow);
+      this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, 0.15, kSlow);
+      this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, -0.52 - flail * 0.5, kSlow);
+      if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, -0.45, kSlow);
+
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -2.25 - flail, kSlow);
+      this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, -0.15, kSlow);
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, 0.52 + flail * 0.5, kSlow);
+      if (rightElbow) rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, -0.45, kSlow);
+
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.18 + flail * 0.5, kSlow);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.10 - flail * 0.5, kSlow);
+      if (leftKnee) leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.35, kSlow);
+      if (rightKnee) rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.28, kSlow);
+      return;
+    }
+
     if (animState === 'swim') {
-      // Smooth 3D freestyle crawl stroke: prone float, rhythmic body roll, alternating reach & pull, flutter kick
-      const swimRate = speed > 0.4 ? Math.min(9.5, 4.8 + speed * 0.65) : 5.0;
+      // Smooth 3D freestyle crawl stroke: prone float aligned to the -0.78m ocean waterline!
+      const swimRate = speed > 0.4 ? Math.min(9.5, 4.8 + speed * 0.65) : 5.4;
       this.animTime += safeDt * swimRate;
 
       const strokeL = Math.sin(this.animTime);
@@ -3022,7 +3054,7 @@ export class CharacterRig {
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, Math.PI * 0.43, kSlow);
       this.bodyPivot.position.y = THREE.MathUtils.lerp(
         this.bodyPivot.position.y,
-        -0.22 + Math.sin(this.animTime * 2) * 0.032,
+        0.95 + Math.sin(this.animTime * 2) * 0.032,
         kSlow
       );
       this.bodyPivot.rotation.y = THREE.MathUtils.lerp(

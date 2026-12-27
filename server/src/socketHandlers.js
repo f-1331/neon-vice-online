@@ -412,12 +412,17 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       roomManager.updateVehicleState(socket.id, payload);
     });
 
+    socket.on('vehicle:tow', (payload) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:tow', 20, 1000)) return;
+      roomManager.towVehicle(socket.id, payload);
+    });
+
     socket.on('vehicle:salvage', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'vehicle:salvage', 6, 10_000)) {
         return ack?.({ ok: false, error: 'Too fast.' });
       }
       const vehicleId = typeof payload?.vehicleId === 'string' ? payload.vehicleId : '';
-      const result = roomManager.salvageVehicle(socket.id, vehicleId);
+      const result = roomManager.salvageVehicle(socket.id, vehicleId, payload);
       if (result.error) return ack?.({ ok: false, error: result.error });
       io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
       ack?.({

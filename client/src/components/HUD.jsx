@@ -573,6 +573,18 @@ export default function HUD({
         style={{ boxShadow: 'inset 0 0 110px 35px rgba(255, 25, 85, 0.75)' }}
       />
 
+      {/* DEEP UNDERWATER SUBMERGED BLUE SCREEN TINT */}
+      {radarData?.isSubmerged && !anyModalOpen && !introActive && (
+        <div
+          className="pointer-events-none fixed inset-0 z-10 transition-opacity duration-300"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(4, 52, 82, 0.28) 0%, rgba(2, 28, 56, 0.62) 100%)',
+            boxShadow: 'inset 0 0 120px 28px rgba(0, 185, 225, 0.35)',
+          }}
+        />
+      )}
+
       {/* TROPICAL MIAMI STORM LIGHTNING FLASH */}
       {(radarData?.lightningFlash || 0) > 0.02 && (
         <div
@@ -1404,11 +1416,29 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Salvage Submerged Vehicle from Water Prompt */}
-      {radarData?.nearSubmergedVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+      {/* BOTTOM-CENTER: Active Manual Tow-Rope Pulling Banner OR Hook Tow Rope Prompt */}
+      {radarData?.towingVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-44' : !pointerLocked ? 'bottom-28' : 'bottom-20'
+            storyDialogue ? 'bottom-48' : !pointerLocked ? 'bottom-32' : 'bottom-24'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#ffd84d]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(32, 20, 6, 0.92)',
+              boxShadow: '0 0 22px rgba(255, 216, 77, 0.45)',
+            }}
+          >
+            🪝 PULLING <span className="text-white">{radarData.towingVehicle.name}</span> &bull; Swim to shore ({radarData.towingVehicle.distToShore}m) &bull; <span className="text-[#80ecff]">[WASD]+[SPACE]</span> &bull; <span className="text-rose-300">[R] Release</span>
+          </div>
+        </div>
+      )}
+
+      {!radarData?.towingVehicle && radarData?.nearSubmergedVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-48' : !pointerLocked ? 'bottom-32' : 'bottom-24'
           }`}
         >
           <div
@@ -1418,7 +1448,7 @@ export default function HUD({
               boxShadow: '0 0 20px rgba(0, 240, 255, 0.45)',
             }}
           >
-            🪝 Press <span className="text-[#ffd84d]">R</span> &bull; Salvage {radarData.nearSubmergedVehicle.name} from Water ({radarData.nearSubmergedVehicle.deep ? '$75 Tow' : 'Free Rescue'})
+            🪝 Press <span className="text-[#ffd84d]">R</span> &bull; Hook Tow Rope to Pull {radarData.nearSubmergedVehicle.name} Ashore
           </div>
         </div>
       )}

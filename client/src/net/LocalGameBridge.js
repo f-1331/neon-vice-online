@@ -1084,7 +1084,7 @@ export class LocalSoloSocket {
       if (!this.player.alive || this.player.vehicleId) return;
       const inRhino = Boolean(payload?.inRhino);
       const rawY = Number(payload.y);
-      const nextY = Number.isFinite(rawY) ? Math.max(-1.0, Math.min(72, rawY)) : 0;
+      const nextY = Number.isFinite(rawY) ? Math.max(-6.0, Math.min(72, rawY)) : 0;
       // On-foot players can swim anywhere inside WORLD_BOUNDS while respecting BUILDING_AABBS!
       const safe = inRhino
         ? Boolean(payload?.seaways)
@@ -1341,6 +1341,29 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'vehicle:tow') {
+      const v = this.vehicles.get(payload?.vehicleId);
+      if (!v || v.hp <= 0 || v.driverId) return;
+      const isBoat = v.model === 'squalo';
+      const isHeli = v.model === 'maverick';
+      const isPlane = v.model === 'skimmer';
+      if (isBoat || isHeli || isPlane) return;
+      const nx = Number(payload?.x);
+      const ny = Number(payload?.y);
+      const nz = Number(payload?.z);
+      const nyaw = Number(payload?.yaw);
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) return;
+      const distPlayer = Math.hypot((this.player.x || 0) - nx, (this.player.z || 0) - nz);
+      if (distPlayer > 18) return;
+      v.x = Math.max(OCEAN_BOUNDS.minX + 6, Math.min(OCEAN_BOUNDS.maxX - 6, nx));
+      v.z = Math.max(OCEAN_BOUNDS.minZ + 6, Math.min(OCEAN_BOUNDS.maxZ - 6, nz));
+      v.y = Number.isFinite(ny) ? Math.max(-3.0, Math.min(55, ny)) : v.y;
+      if (Number.isFinite(nyaw)) v.yaw = nyaw;
+      v.submerged = !isPointOnLand(v.x, v.z, 1.25);
+      v.speed = 0;
+      return;
+    }
+
     if (event === 'vehicle:salvage') {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
@@ -1356,12 +1379,22 @@ export class LocalSoloSocket {
       if (!isInside && dist > 18) {
         return ack?.({ ok: false, error: 'Move within 18m of the vehicle to salvage it.' });
       }
-      const dry = clampToNearestLand(v.x, v.z, 3.2);
-      const fee = (v.y || 0) < -0.55 && this.player.cash >= 75 ? 75 : 0;
+      const pulledByPlayer = Boolean(payload?.pulledByPlayer);
+      const reqX = Number(payload?.x);
+      const reqZ = Number(payload?.z);
+      const usePulledSpot =
+        pulledByPlayer &&
+        Number.isFinite(reqX) &&
+        Number.isFinite(reqZ) &&
+        Math.hypot((this.player.x || 0) - reqX, (this.player.z || 0) - reqZ) <= 16 &&
+        isPointOnLand(reqX, reqZ, 1.1);
+      const dry = usePulledSpot ? { x: reqX, z: reqZ } : clampToNearestLand(v.x, v.z, 3.2);
+      const fee = pulledByPlayer ? 0 : (v.y || 0) < -0.55 && this.player.cash >= 75 ? 75 : 0;
       this.player.cash = Math.max(0, this.player.cash - fee);
       v.x = dry.x;
       v.y = 0;
       v.z = dry.z;
+      if (Number.isFinite(Number(payload?.yaw))) v.yaw = Number(payload.yaw);
       v.submerged = false;
       v.speed = 0;
       v.vx = 0;
