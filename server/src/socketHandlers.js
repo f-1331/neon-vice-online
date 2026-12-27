@@ -244,12 +244,17 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         return ack?.({ ok: false, error: 'Too fast.' });
       }
       const vehicleId = typeof payload?.vehicleId === 'string' ? payload.vehicleId : '';
-      const result = roomManager.enterVehicle(socket.id, vehicleId);
+      const result = roomManager.enterVehicle(socket.id, vehicleId, {
+        asPassenger: Boolean(payload?.asPassenger),
+      });
       if (result.error) return ack?.({ ok: false, error: result.error });
 
       io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
       ack?.({
         ok: true,
+        role: result.role || 'driver',
+        seatIndex: result.seatIndex ?? 0,
+        stolenHeat: result.stolenHeat || 0,
         vehicle: roomManager.serializeVehicle(result.vehicle),
       });
     });
@@ -265,6 +270,65 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       ack?.({
         ok: true,
         player: roomManager.serializePlayer(result.player),
+      });
+    });
+
+    socket.on('vehicle:hijack', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:hijack', 8, 5_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const vehicleId = typeof payload?.vehicleId === 'string' ? payload.vehicleId : '';
+      const result = roomManager.hijackVehicle(socket.id, vehicleId);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+
+      if (result.stage === 1) {
+        const hijacker = result.room.players.get(socket.id);
+        io.to(result.driverId).emit('chat:system', {
+          id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text: `⚠️ ${hijacker?.nickname || 'Someone'} is trying to pull you out of the driver seat! Hit the gas!`,
+          ts: Date.now(),
+        });
+        return ack?.({
+          ok: true,
+          hijacked: false,
+          stage: 1,
+          message: result.message,
+        });
+      }
+
+      if (result.ejectedDriverId) {
+        io.to(result.ejectedDriverId).emit('chat:system', {
+          id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text: `🚗 ${result.player.nickname} pulled you out and hijacked your vehicle!`,
+          ts: Date.now(),
+        });
+      }
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        hijacked: true,
+        vehicle: roomManager.serializeVehicle(result.vehicle),
+        player: roomManager.serializePlayer(result.player),
+      });
+    });
+
+    socket.on('vehicle:damage', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:damage', 20, 5_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const result = roomManager.applyVehicleSelfDamage(socket.id, payload, (room) => {
+        io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+      });
+      if (!result || result.error || !result.hitInfo) {
+        return ack?.({ ok: false, error: result?.error || 'Unavailable.' });
+      }
+      const roomChannel = `room:${result.room.id}`;
+      io.to(roomChannel).emit('vehicle:damaged', result.hitInfo);
+      io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        hp: result.hitInfo.hp,
+        destroyed: result.hitInfo.destroyed,
       });
     });
 
@@ -350,7 +414,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
 
     socket.on('story:heat', (payload) => {
       if (!rateLimiter.allow(socket.id, 'story:heat', 4, 15_000)) return;
-      const result = roomManager.triggerMissionHeat(socket.id, payload?.stars);
+      const result = roomManager.triggerMissionHeat(socket.id, payload);
       if (result) {
         io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
       }

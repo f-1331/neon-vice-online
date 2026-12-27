@@ -455,10 +455,38 @@ function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
   return false;
 }
 
+function computeHeatStars(crimeHeat) {
+  if (crimeHeat >= 22) return 5;
+  if (crimeHeat >= 14) return 4;
+  if (crimeHeat >= 8) return 3;
+  if (crimeHeat >= 4) return 2;
+  if (crimeHeat >= 1) return 1;
+  return 0;
+}
+
+function computeCopHitChance(cop, player) {
+  const baseHit = cop.kind === 'swat' ? 0.48 : 0.34;
+  const penalty = player.vehicleId ? 0.14 : 0;
+  return Math.max(0.18, Math.min(0.55, baseHit - penalty));
+}
+
+function computeMissHitPoint(player) {
+  const signX = Math.random() < 0.5 ? -1 : 1;
+  const signZ = Math.random() < 0.5 ? -1 : 1;
+  const offsetX = signX * (1.0 + Math.random() * 1.4);
+  const offsetZ = signZ * (1.0 + Math.random() * 1.4);
+  return {
+    x: player.x + offsetX,
+    y: (player.y || 0) + 1.0 + Math.random() * 0.6,
+    z: player.z + offsetZ,
+  };
+}
+
 export class LocalSoloSocket {
   constructor({ nickname, outfit }) {
     this.id = 'solo-local';
     this.isSolo = true;
+    this.paused = false;
     this.listeners = new Map();
 
     this.roomMeta = {
@@ -485,6 +513,7 @@ export class LocalSoloSocket {
       armor: 25,
       cash: saved.cash,
       wantedStars: 0,
+      crimeHeat: 0,
       lastCrimeAt: 0,
       storyChapter: saved.storyIndex,
       completedChapters: new Set(),
@@ -494,6 +523,7 @@ export class LocalSoloSocket {
       deaths: saved.deaths,
       weapon: 'fists',
       vehicleId: null,
+      seatRole: null,
       inRhino: false,
       spawnShieldUntil: Date.now() + 2000,
     };
@@ -514,6 +544,7 @@ export class LocalSoloSocket {
         drifting: false,
         nitro: false,
         driverId: null,
+        passengerIds: [],
       });
     }
 
@@ -570,12 +601,81 @@ export class LocalSoloSocket {
     };
   }
 
+  setPaused(p) {
+    this.paused = Boolean(p);
+    this.lastTick = Date.now();
+  }
+
+  _applyCrimeHeat(payload = {}) {
+    const now = Date.now();
+    if (this.player.wantedStars === 0 && !payload?.force) {
+      if (payload?.deltaHeat !== undefined || Number(payload?.stars || 0) < 3) {
+        this.player.crimeHeat = 0;
+      }
+    }
+    const rawStars = Number(payload?.stars);
+    const isForced = payload?.force === true;
+    const isLegacyStoryHeat =
+      payload?.deltaHeat === undefined && Number.isFinite(rawStars) && rawStars >= 3;
+
+    if (isForced || isLegacyStoryHeat) {
+      const targetStars = Math.max(1, Math.min(5, Math.round(rawStars || 2)));
+      this.player.wantedStars = Math.max(this.player.wantedStars, targetStars);
+      this.player.lastCrimeAt = now;
+      return;
+    }
+
+    const delta = Math.max(1, Number(payload?.deltaHeat) || 1);
+    this.player.crimeHeat = (this.player.crimeHeat || 0) + delta;
+    const heatStars = computeHeatStars(this.player.crimeHeat);
+    const minStars = Math.max(1, Math.min(5, Math.round(Number(payload?.minStars) || 1)));
+    this.player.wantedStars = Math.max(this.player.wantedStars, Math.min(5, Math.max(minStars, heatStars)));
+    this.player.lastCrimeAt = now;
+  }
+
+  _placePlayerAtVehicleExit(v) {
+    const isHeli = v.model === 'maverick';
+    const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
+    const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
+    if (isHeli && (v.y || 0) > 0.6) {
+      let rooftopY = 0;
+      for (let i = 0; i < BUILDING_AABBS.length; i++) {
+        const b = BUILDING_AABBS[i];
+        if (v.x >= b.minX - 0.8 && v.x <= b.maxX + 0.8 && v.z >= b.minZ - 0.8 && v.z <= b.maxZ + 0.8 && v.y >= b.maxY - 1.5) {
+          if (b.maxY > rooftopY) rooftopY = b.maxY;
+        }
+      }
+      const agl = v.y - rooftopY;
+      const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
+      this.player.x = safeAir.x;
+      this.player.y = agl <= 2.6 ? rooftopY : v.y;
+      this.player.z = safeAir.z;
+      v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
+      if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
+        const landSpot = clampToNearestLand(v.x, v.z, 2.4);
+        v.x = landSpot.x;
+        v.z = landSpot.z;
+      }
+    } else {
+      const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
+        ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
+        : resolveCircleWorldCollision(exitX, exitZ, 0.6);
+      this.player.x = safe.x;
+      this.player.y = 0;
+      this.player.z = safe.z;
+      v.y = 0;
+    }
+  }
+
   getSnapshot() {
     return {
       t: Date.now(),
       room: this.roomMeta,
       players: [this._serializePlayer()],
-      vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
+      vehicles: [...this.vehicles.values()].map((v) => ({
+        ...v,
+        passengerIds: [...(v.passengerIds || [])],
+      })),
       police: [...this.police.values()].map((c) => ({ ...c })),
       pickups: [...this.pickups.values()].map((p) => ({
         id: p.id,
@@ -640,8 +740,30 @@ export class LocalSoloSocket {
       if (!v || v.driverId || v.hp <= 0 || !this.player.alive) return ack?.({ ok: false });
       v.driverId = this.id;
       this.player.vehicleId = v.id;
-      this.player.inRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
-      ack?.({ ok: true, vehicle: { ...v } });
+      this.player.seatRole = 'driver';
+      const modelLower = String(v.model || '').toLowerCase();
+      const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
+      const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
+      this.player.inRhino = isRhino;
+      let stolenHeat = 0;
+      if (isRhino) {
+        this.player.wantedStars = Math.max(this.player.wantedStars, 2);
+        this.player.crimeHeat = Math.max(this.player.crimeHeat || 0, 4);
+        this.player.lastCrimeAt = now;
+        stolenHeat = 2;
+      } else if (isPoliceVeh) {
+        this.player.wantedStars = Math.max(this.player.wantedStars, 1);
+        this.player.crimeHeat = Math.max(this.player.crimeHeat || 0, 1);
+        this.player.lastCrimeAt = now;
+        stolenHeat = 1;
+      }
+      ack?.({
+        ok: true,
+        role: 'driver',
+        seatIndex: 0,
+        stolenHeat,
+        vehicle: { ...v, passengerIds: [...(v.passengerIds || [])] },
+      });
       this._dispatch('room:state', this.getSnapshot());
       return;
     }
@@ -649,46 +771,55 @@ export class LocalSoloSocket {
     if (event === 'vehicle:exit') {
       const v = this.vehicles.get(this.player.vehicleId);
       if (v) {
-        const isHeli = v.model === 'maverick';
-        const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
-        const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
-        if (isHeli && (v.y || 0) > 0.6) {
-          let rooftopY = 0;
-          for (let i = 0; i < BUILDING_AABBS.length; i++) {
-            const b = BUILDING_AABBS[i];
-            if (v.x >= b.minX - 0.8 && v.x <= b.maxX + 0.8 && v.z >= b.minZ - 0.8 && v.z <= b.maxZ + 0.8 && v.y >= b.maxY - 1.5) {
-              if (b.maxY > rooftopY) rooftopY = b.maxY;
-            }
-          }
-          const agl = v.y - rooftopY;
-          const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
-          this.player.x = safeAir.x;
-          this.player.y = agl <= 2.6 ? rooftopY : v.y;
-          this.player.z = safeAir.z;
-          v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
-          if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
-            const landSpot = clampToNearestLand(v.x, v.z, 2.4);
-            v.x = landSpot.x;
-            v.z = landSpot.z;
-          }
-        } else {
-          const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
-            ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
-            : resolveCircleWorldCollision(exitX, exitZ, 0.6);
-          this.player.x = safe.x;
-          this.player.y = 0;
-          this.player.z = safe.z;
-          v.y = 0;
-        }
+        this._placePlayerAtVehicleExit(v);
         v.driverId = null;
+        v.passengerIds = [];
         v.speed = 0;
         v.drifting = false;
         v.nitro = false;
       }
       this.player.vehicleId = null;
+      this.player.seatRole = null;
       this.player.inRhino = false;
       ack?.({ ok: true, player: this._serializePlayer() });
       this._dispatch('room:state', this.getSnapshot());
+      return;
+    }
+
+    if (event === 'vehicle:damage') {
+      if (!this.player.alive || !this.player.vehicleId) return ack?.({ ok: false });
+      const v = this.vehicles.get(this.player.vehicleId);
+      if (!v || v.hp <= 0 || (payload?.vehicleId && payload.vehicleId !== v.id)) {
+        return ack?.({ ok: false });
+      }
+      const dmg = Math.max(1, Math.min(45, Math.round(Number(payload?.damage) || 1)));
+      v.hp = Math.max(0, Math.round(v.hp - dmg));
+      const destroyed = v.hp <= 0;
+      let ejectedPlayerId = null;
+      if (destroyed) {
+        this._placePlayerAtVehicleExit(v);
+        v.driverId = null;
+        v.passengerIds = [];
+        v.y = 0;
+        v.speed = 0;
+        v.steer = 0;
+        v.drifting = false;
+        v.nitro = false;
+        v.respawnAt = now + 8000;
+        this.player.vehicleId = null;
+        this.player.seatRole = null;
+        this.player.inRhino = false;
+        ejectedPlayerId = this.id;
+      }
+      this._dispatch('vehicle:damaged', {
+        vehicleId: v.id,
+        hp: v.hp,
+        maxHp: v.maxHp,
+        destroyed,
+        ejectedPlayerId,
+      });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, hp: v.hp, destroyed });
       return;
     }
 
@@ -735,8 +866,7 @@ export class LocalSoloSocket {
         const cop = this.police.get(copId);
         if (!cop || !cop.alive) return;
         cop.hp = Math.max(0, cop.hp - dmgAmount);
-        this.player.wantedStars = Math.max(2, this.player.wantedStars);
-        this.player.lastCrimeAt = now;
+        this._applyCrimeHeat({ deltaHeat: 2, minStars: 2 });
         hit = true;
         if (cop.hp <= 0) {
           cop.alive = false;
@@ -745,7 +875,7 @@ export class LocalSoloSocket {
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
           this.player.cash += cop.kind === 'boat' ? 350 : 250;
           this.player.kills += 1;
-          this.player.wantedStars = Math.min(5, this.player.wantedStars + 1);
+          this._applyCrimeHeat({ deltaHeat: 4, minStars: 2 });
           killed = true;
           this._dispatch('combat:kill', {
             id: `kill-${now}-${cop.id}`,
@@ -787,16 +917,26 @@ export class LocalSoloSocket {
             hit = true;
             const destroyed = v.hp <= 0;
             if (destroyed) {
+              let ejectedPlayerId = null;
+              if (this.player.vehicleId === v.id) {
+                this._placePlayerAtVehicleExit(v);
+                this.player.vehicleId = null;
+                this.player.seatRole = null;
+                this.player.inRhino = false;
+                ejectedPlayerId = this.id;
+              }
               v.driverId = null;
+              v.passengerIds = [];
               v.y = 0;
               v.speed = 0;
               v.drifting = false;
               v.nitro = false;
               v.respawnAt = now + 8000;
-              this.player.wantedStars = Math.min(5, Math.max(1, this.player.wantedStars));
-              this.player.lastCrimeAt = now;
+              this._applyCrimeHeat({ deltaHeat: 2, minStars: 1 });
+              vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId };
+            } else {
+              vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId: null };
             }
-            vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId: null };
             this._dispatch('vehicle:damaged', vehicleHit);
           }
         }
@@ -830,13 +970,17 @@ export class LocalSoloSocket {
         this.player.alive = false;
         this.player.deaths += 1;
         this.player.wantedStars = 0;
+        this.player.crimeHeat = 0;
         if (this.player.vehicleId) {
           const v = this.vehicles.get(this.player.vehicleId);
           if (v) {
             v.driverId = null;
+            v.passengerIds = [];
             v.speed = 0;
           }
           this.player.vehicleId = null;
+          this.player.seatRole = null;
+          this.player.inRhino = false;
         }
         this._dispatch('combat:kill', {
           id: `ko-${now}`,
@@ -859,6 +1003,8 @@ export class LocalSoloSocket {
           this.player.armor = 0;
           this.player.alive = true;
           this.player.wantedStars = 0;
+          this.player.crimeHeat = 0;
+          this.player.seatRole = null;
           this.player.spawnShieldUntil = Date.now() + 2000;
           this._dispatch('player:respawned', { player: this._serializePlayer() });
         }, 3000);
@@ -875,6 +1021,7 @@ export class LocalSoloSocket {
       const cost = freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 50;
       this.player.cash = Math.max(0, this.player.cash - cost);
       this.player.wantedStars = 0;
+      this.player.crimeHeat = 0;
       this.player.lastCrimeAt = 0;
       this.player.health = Math.min(100, this.player.health + 35);
       if (this.player.vehicleId) {
@@ -951,8 +1098,7 @@ export class LocalSoloSocket {
     }
 
     if (event === 'story:heat') {
-      this.player.wantedStars = Math.max(this.player.wantedStars, Math.min(5, Number(payload?.stars) || 2));
-      this.player.lastCrimeAt = now;
+      this._applyCrimeHeat(payload);
       this._dispatch('room:state', this.getSnapshot());
       return;
     }
@@ -969,7 +1115,13 @@ export class LocalSoloSocket {
       this.player.cash -= item.cost;
       if (item.id === 'armor') this.player.armor = 100;
       else if (item.id === 'medkit') this.player.health = 100;
-      else if (item.id === 'bribe') this.player.wantedStars = Math.max(0, this.player.wantedStars - 2);
+      else if (item.id === 'bribe') {
+        this.player.wantedStars = Math.max(0, this.player.wantedStars - 2);
+        if (this.player.wantedStars === 0) {
+          this.player.crimeHeat = 0;
+          this.player.lastCrimeAt = 0;
+        }
+      }
       writeSaveData({ cash: this.player.cash });
       this._dispatch('room:state', this.getSnapshot());
       ack?.({ ok: true, item, player: this._serializePlayer() });
@@ -1035,6 +1187,7 @@ export class LocalSoloSocket {
         drifting: false,
         nitro: false,
         driverId: null,
+        passengerIds: [],
       };
       this.vehicles.set(veh.id, veh);
       writeSaveData({ cash: this.player.cash });
@@ -1126,6 +1279,7 @@ export class LocalSoloSocket {
         pk.respawnAt = now + 60000;
       } else if (pk.type === 'bribe' && this.player.wantedStars > 0) {
         this.player.wantedStars = Math.max(0, this.player.wantedStars - 1);
+        if (this.player.wantedStars === 0) this.player.crimeHeat = 0;
         pk.active = false;
         pk.respawnAt = now + 35000;
       } else if (pk.type === 'outfit') {
@@ -1140,6 +1294,10 @@ export class LocalSoloSocket {
   }
 
   _tick() {
+    if (this.paused) {
+      this.lastTick = Date.now();
+      return;
+    }
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.12, (now - this.lastTick) / 1000));
     this.lastTick = now;
@@ -1156,12 +1314,14 @@ export class LocalSoloSocket {
         v.hp = v.maxHp;
         v.speed = 0;
         v.driverId = null;
+        v.passengerIds = [];
         v.respawnAt = 0;
       }
     }
 
     if (this.player.alive && this.player.wantedStars > 0 && now - this.player.lastCrimeAt >= 28000) {
       this.player.wantedStars = Math.max(0, this.player.wantedStars - 1);
+      if (this.player.wantedStars === 0) this.player.crimeHeat = 0;
       this.player.lastCrimeAt = this.player.wantedStars > 0 ? now : 0;
     }
 
@@ -1217,57 +1377,73 @@ export class LocalSoloSocket {
                 hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.4, z: this.player.z },
               });
             } else if (now >= this.player.spawnShieldUntil) {
-              let rem = 8;
-              if (this.player.armor > 0) {
-                const abs = Math.min(this.player.armor, rem);
-                this.player.armor -= abs;
-                rem -= abs;
-              }
-              this.player.health = Math.max(0, this.player.health - rem);
-              this._dispatch('combat:shot', {
-                shooterId: cop.id,
-                weapon: 'smg',
-                origin: { x: cop.x, y: 1.15, z: cop.z },
-                hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.2, z: this.player.z },
-              });
-              this._dispatch('combat:hit', { victimId: this.id, damage: rem });
-
-              if (this.player.health <= 0) {
-                this.player.alive = false;
-                this.player.deaths += 1;
-                this.player.wantedStars = 0;
-                if (this.player.vehicleId) {
-                  const v = this.vehicles.get(this.player.vehicleId);
-                  if (v) {
-                    v.driverId = null;
-                    v.speed = 0;
-                  }
-                  this.player.vehicleId = null;
+              const hitChance = computeCopHitChance(cop, this.player);
+              if (Math.random() <= hitChance) {
+                let rem = 8;
+                if (this.player.armor > 0) {
+                  const abs = Math.min(this.player.armor, rem);
+                  this.player.armor -= abs;
+                  rem -= abs;
                 }
-                this._dispatch('combat:kill', {
-                  id: `busted-${now}`,
-                  killerId: cop.id,
-                  killerName: 'VCPD Predator Boat',
-                  victimId: this.id,
-                  victimName: this.player.nickname,
-                  weapon: 'Busted',
-                  busted: true,
-                  respawnMs: 3000,
+                this.player.health = Math.max(0, this.player.health - rem);
+                this._dispatch('combat:shot', {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.2, z: this.player.z },
                 });
-                clearTimeout(this.respawnTimer);
-                this.respawnTimer = setTimeout(() => {
-                  const spawn = SAFE_SPAWNS[0];
-                  this.player.x = spawn.x;
-                  this.player.y = spawn.y;
-                  this.player.z = spawn.z;
-                  this.player.yaw = spawn.yaw;
-                  this.player.health = 100;
-                  this.player.armor = 0;
-                  this.player.alive = true;
+                this._dispatch('combat:hit', { victimId: this.id, damage: rem });
+
+                if (this.player.health <= 0) {
+                  this.player.alive = false;
+                  this.player.deaths += 1;
                   this.player.wantedStars = 0;
-                  this.player.spawnShieldUntil = Date.now() + 2000;
-                  this._dispatch('player:respawned', { player: this._serializePlayer() });
-                }, 3000);
+                  this.player.crimeHeat = 0;
+                  if (this.player.vehicleId) {
+                    const v = this.vehicles.get(this.player.vehicleId);
+                    if (v) {
+                      v.driverId = null;
+                      v.passengerIds = [];
+                      v.speed = 0;
+                    }
+                    this.player.vehicleId = null;
+                    this.player.seatRole = null;
+                    this.player.inRhino = false;
+                  }
+                  this._dispatch('combat:kill', {
+                    id: `busted-${now}`,
+                    killerId: cop.id,
+                    killerName: 'VCPD Predator Boat',
+                    victimId: this.id,
+                    victimName: this.player.nickname,
+                    weapon: 'Busted',
+                    busted: true,
+                    respawnMs: 3000,
+                  });
+                  clearTimeout(this.respawnTimer);
+                  this.respawnTimer = setTimeout(() => {
+                    const spawn = SAFE_SPAWNS[0];
+                    this.player.x = spawn.x;
+                    this.player.y = spawn.y;
+                    this.player.z = spawn.z;
+                    this.player.yaw = spawn.yaw;
+                    this.player.health = 100;
+                    this.player.armor = 0;
+                    this.player.alive = true;
+                    this.player.wantedStars = 0;
+                    this.player.crimeHeat = 0;
+                    this.player.seatRole = null;
+                    this.player.spawnShieldUntil = Date.now() + 2000;
+                    this._dispatch('player:respawned', { player: this._serializePlayer() });
+                  }, 3000);
+                }
+              } else {
+                this._dispatch('combat:shot', {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: computeMissHitPoint(this.player),
+                });
               }
             }
           }
@@ -1326,57 +1502,73 @@ export class LocalSoloSocket {
               hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.4, z: this.player.z },
             });
           } else if (now >= this.player.spawnShieldUntil) {
-            let rem = cop.kind === 'swat' ? 11 : 7;
-            if (this.player.armor > 0) {
-              const abs = Math.min(this.player.armor, rem);
-              this.player.armor -= abs;
-              rem -= abs;
-            }
-            this.player.health = Math.max(0, this.player.health - rem);
-            this._dispatch('combat:shot', {
-              shooterId: cop.id,
-              weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
-              origin: { x: cop.x, y: 1.45, z: cop.z },
-              hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.2, z: this.player.z },
-            });
-            this._dispatch('combat:hit', { victimId: this.id, damage: rem });
-
-            if (this.player.health <= 0) {
-              this.player.alive = false;
-              this.player.deaths += 1;
-              this.player.wantedStars = 0;
-              if (this.player.vehicleId) {
-                const v = this.vehicles.get(this.player.vehicleId);
-                if (v) {
-                  v.driverId = null;
-                  v.speed = 0;
-                }
-                this.player.vehicleId = null;
+            const hitChance = computeCopHitChance(cop, this.player);
+            if (Math.random() <= hitChance) {
+              let rem = cop.kind === 'swat' ? 11 : 7;
+              if (this.player.armor > 0) {
+                const abs = Math.min(this.player.armor, rem);
+                this.player.armor -= abs;
+                rem -= abs;
               }
-              this._dispatch('combat:kill', {
-                id: `busted-${now}`,
-                killerId: cop.id,
-                killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
-                victimId: this.id,
-                victimName: this.player.nickname,
-                weapon: 'Busted',
-                busted: true,
-                respawnMs: 3000,
+              this.player.health = Math.max(0, this.player.health - rem);
+              this._dispatch('combat:shot', {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: { x: this.player.x, y: (this.player.y || 0) + 1.2, z: this.player.z },
               });
-              clearTimeout(this.respawnTimer);
-              this.respawnTimer = setTimeout(() => {
-                const spawn = SAFE_SPAWNS[0];
-                this.player.x = spawn.x;
-                this.player.y = spawn.y;
-                this.player.z = spawn.z;
-                this.player.yaw = spawn.yaw;
-                this.player.health = 100;
-                this.player.armor = 0;
-                this.player.alive = true;
+              this._dispatch('combat:hit', { victimId: this.id, damage: rem });
+
+              if (this.player.health <= 0) {
+                this.player.alive = false;
+                this.player.deaths += 1;
                 this.player.wantedStars = 0;
-                this.player.spawnShieldUntil = Date.now() + 2000;
-                this._dispatch('player:respawned', { player: this._serializePlayer() });
-              }, 3000);
+                this.player.crimeHeat = 0;
+                if (this.player.vehicleId) {
+                  const v = this.vehicles.get(this.player.vehicleId);
+                  if (v) {
+                    v.driverId = null;
+                    v.passengerIds = [];
+                    v.speed = 0;
+                  }
+                  this.player.vehicleId = null;
+                  this.player.seatRole = null;
+                  this.player.inRhino = false;
+                }
+                this._dispatch('combat:kill', {
+                  id: `busted-${now}`,
+                  killerId: cop.id,
+                  killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
+                  victimId: this.id,
+                  victimName: this.player.nickname,
+                  weapon: 'Busted',
+                  busted: true,
+                  respawnMs: 3000,
+                });
+                clearTimeout(this.respawnTimer);
+                this.respawnTimer = setTimeout(() => {
+                  const spawn = SAFE_SPAWNS[0];
+                  this.player.x = spawn.x;
+                  this.player.y = spawn.y;
+                  this.player.z = spawn.z;
+                  this.player.yaw = spawn.yaw;
+                  this.player.health = 100;
+                  this.player.armor = 0;
+                  this.player.alive = true;
+                  this.player.wantedStars = 0;
+                  this.player.crimeHeat = 0;
+                  this.player.seatRole = null;
+                  this.player.spawnShieldUntil = Date.now() + 2000;
+                  this._dispatch('player:respawned', { player: this._serializePlayer() });
+                }, 3000);
+              }
+            } else {
+              this._dispatch('combat:shot', {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: computeMissHitPoint(this.player),
+              });
             }
           }
         }

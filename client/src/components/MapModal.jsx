@@ -42,6 +42,7 @@ const QUICK_LANDMARKS = [
   { id: 'ocean-view', label: 'Ocean View Hotel', x: 288, z: 148, color: '#ff5fa2' },
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
+  { id: 'stunt-park', label: 'Vice Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },
   { id: 'paradise-casino', label: 'Vice Grand Casino (Paradise)', x: 938, z: -275, color: '#ff2a85' },
   { id: 'royal-casino', label: 'Royal Vice Casino (North Keys)', x: 305, z: -1004, color: '#f472b6' },
   { id: 'sunshine-speedway', label: 'Sunshine Speedway (West)', x: -1196, z: 85, color: '#38bdf8' },
@@ -624,6 +625,9 @@ export default function MapModal({
         ctx.lineTo(p2.x, p2.y);
         ctx.stroke();
       }
+
+      // 5a. Dedicated Vice Stunt Park Arena Pad (x: 30..106, z: -1205..-1043)
+      rectWorld(30, -1205, 106, -1043, '#1a152e', '#ff2a85', 1.2);
 
       // 5b. Lightweight Muted Silhouettes of all 125 Instanced City Filler Blocks
       ctx.fillStyle = 'rgba(218, 206, 190, 0.72)';

@@ -82,6 +82,124 @@ function createRampDeckTexture(accentHex) {
   return tex;
 }
 
+function createArenaPadTexture() {
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  // Sleek dark-asphalt stunt arena surface
+  ctx.fillStyle = '#151224';
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Subtle synthwave asphalt grid & stunt lane markings
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= 512; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 1024);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= 1024; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  // Twin vertical pink stunt lane lines
+  ctx.strokeStyle = 'rgba(255, 42, 133, 0.24)';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([22, 18]);
+  for (const lx of [168, 344]) {
+    ctx.beginPath();
+    ctx.moveTo(lx, 28);
+    ctx.lineTo(lx, 996);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Outer perimeter safety stripe
+  ctx.strokeStyle = 'rgba(255, 216, 77, 0.35)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 492, 1004);
+
+  // Center arena medallion ring
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.28)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(256, 512, 86, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 42, 133, 0.28)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(256, 512, 68, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createPortalBannerTexture() {
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // 1986 Synthwave night backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 256);
+  bg.addColorStop(0, '#130724');
+  bg.addColorStop(0.5, '#250a3c');
+  bg.addColorStop(1, '#0c1b36');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 256);
+
+  // Neon outer & inner borders
+  ctx.strokeStyle = '#ff2a85';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(12, 12, 1000, 232);
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(26, 26, 972, 204);
+
+  // Glowing retro title
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.save();
+  ctx.font = '900 92px Impact, "Arial Black", sans-serif';
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = '#ff5fa2';
+  ctx.fillText('VICE STUNT PARK', 512, 108);
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('VICE STUNT PARK', 512, 108);
+  ctx.restore();
+
+  ctx.save();
+  ctx.font = '700 30px "Arial Black", sans-serif';
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#7ef9ff';
+  ctx.fillText('12 MEGA RAMPS  •  HIGH-AIR ARENA', 512, 188);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export class StuntSystem {
   constructor(scene) {
     this.scene = scene;
@@ -102,6 +220,7 @@ export class StuntSystem {
       sin: Math.sin(r.yaw),
     }));
 
+    this._buildStuntParkArena();
     this._buildRamps();
     this._buildPackages();
 
@@ -113,6 +232,193 @@ export class StuntSystem {
   _track(resource) {
     if (resource) this._disposables.push(resource);
     return resource;
+  }
+
+  _buildStuntParkArena() {
+    const arenaGroup = new THREE.Group();
+    arenaGroup.name = 'ViceStuntParkArena';
+
+    const centerX = 68;
+    const centerZ = -1124;
+    const width = 76;
+    const depth = 162;
+    const halfW = width * 0.5;   // 38 -> X: 30..106
+    const halfD = depth * 0.5;   // 81 -> Z: -1205..-1043
+
+    // 1. Sleek dark-asphalt stunt arena ground slab (76m x 162m) centered at (68, 0.03, -1124)
+    const padTex = this._track(createArenaPadTexture());
+    const padMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#201b32',
+        map: padTex,
+        roughness: 0.78,
+        metalness: 0.14,
+      })
+    );
+    const padGeo = this._track(new THREE.BoxGeometry(width, 0.06, depth));
+    const padMesh = new THREE.Mesh(padGeo, padMat);
+    padMesh.position.set(centerX, 0.03, centerZ);
+    padMesh.receiveShadow = true;
+    arenaGroup.add(padMesh);
+
+    // 2. Low glowing neon pink / cyan perimeter curb rails (open 22m entrance on West at x=30, z=-1124)
+    const curbBaseMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#1b142c',
+        roughness: 0.55,
+        metalness: 0.4,
+      })
+    );
+    const neonPinkMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ff2a85',
+        emissive: '#ff2a85',
+        emissiveIntensity: 1.9,
+        roughness: 0.2,
+        metalness: 0.25,
+      })
+    );
+    const neonCyanMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#00f0ff',
+        emissive: '#00f0ff',
+        emissiveIntensity: 1.85,
+        roughness: 0.2,
+        metalness: 0.25,
+      })
+    );
+    const neonGoldMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffd84d',
+        emissive: '#ffd84d',
+        emissiveIntensity: 1.75,
+        roughness: 0.22,
+        metalness: 0.35,
+      })
+    );
+
+    const addCurbRail = (x, z, lenX, lenZ, neonMat) => {
+      const baseGeo = this._track(new THREE.BoxGeometry(lenX, 0.16, lenZ));
+      const baseMesh = new THREE.Mesh(baseGeo, curbBaseMat);
+      baseMesh.position.set(x, 0.11, z);
+      baseMesh.receiveShadow = true;
+      arenaGroup.add(baseMesh);
+
+      const railGeo = this._track(
+        new THREE.BoxGeometry(Math.max(0.18, lenX - 0.16), 0.08, Math.max(0.18, lenZ - 0.16))
+      );
+      const railMesh = new THREE.Mesh(railGeo, neonMat);
+      railMesh.position.set(x, 0.23, z);
+      arenaGroup.add(railMesh);
+    };
+
+    const minX = centerX - halfW; // 30
+    const maxX = centerX + halfW; // 106
+    const minZ = centerZ - halfD; // -1205
+    const maxZ = centerZ + halfD; // -1043
+    const gateHalfSpan = 11;      // 22m wide open West entrance centered at z = -1124
+    const gateMinZ = centerZ - gateHalfSpan; // -1135
+    const gateMaxZ = centerZ + gateHalfSpan; // -1113
+
+    // North, South, East full perimeter rails
+    addCurbRail(centerX, minZ, width, 0.44, neonCyanMat);
+    addCurbRail(centerX, maxZ, width, 0.44, neonPinkMat);
+    addCurbRail(maxX, centerZ, 0.44, depth, neonCyanMat);
+
+    // West perimeter rails leaving open entrance at (30, z: -1135..-1113)
+    const westNorthLen = gateMinZ - minZ; // 70m
+    const westSouthLen = maxZ - gateMaxZ; // 70m
+    addCurbRail(minX, minZ + westNorthLen * 0.5, 0.44, westNorthLen, neonPinkMat);
+    addCurbRail(minX, gateMaxZ + westSouthLen * 0.5, 0.44, westSouthLen, neonCyanMat);
+
+    // Glowing corner bollards
+    const bollardGeo = this._track(new THREE.CylinderGeometry(0.28, 0.34, 0.9, 10));
+    const bollardCapGeo = this._track(new THREE.CylinderGeometry(0.3, 0.3, 0.18, 10));
+    for (const [bx, bz, capMat] of [
+      [minX, minZ, neonPinkMat],
+      [maxX, minZ, neonCyanMat],
+      [maxX, maxZ, neonPinkMat],
+      [minX, maxZ, neonCyanMat],
+    ]) {
+      const post = new THREE.Mesh(bollardGeo, curbBaseMat);
+      post.position.set(bx, 0.45, bz);
+      const cap = new THREE.Mesh(bollardCapGeo, capMat);
+      cap.position.set(bx, 0.98, bz);
+      arenaGroup.add(post, cap);
+    }
+
+    // 3. Retro "VICE STUNT PARK" Overhead Neon Portal Arch at (30, 0, -1124) facing West toward Royal Casino Blvd
+    const archGroup = new THREE.Group();
+    archGroup.name = 'ViceStuntParkArch';
+    archGroup.position.set(minX, 0, centerZ);
+
+    const pillarGeo = this._track(new THREE.BoxGeometry(1.15, 8.2, 1.15));
+    const pillarBaseGeo = this._track(new THREE.BoxGeometry(1.65, 0.65, 1.65));
+    const pillarTubeGeo = this._track(new THREE.BoxGeometry(0.16, 7.6, 0.16));
+
+    for (const signZ of [-1, 1]) {
+      const pz = signZ * gateHalfSpan;
+      const base = new THREE.Mesh(pillarBaseGeo, curbBaseMat);
+      base.position.set(0, 0.325, pz);
+      archGroup.add(base);
+
+      const pillar = new THREE.Mesh(pillarGeo, curbBaseMat);
+      pillar.position.set(0, 4.1, pz);
+      pillar.castShadow = true;
+      archGroup.add(pillar);
+
+      const outerTube = new THREE.Mesh(pillarTubeGeo, neonCyanMat);
+      outerTube.position.set(-0.58, 4.1, pz + signZ * 0.45);
+      const innerTube = new THREE.Mesh(pillarTubeGeo, neonPinkMat);
+      innerTube.position.set(-0.58, 4.1, pz - signZ * 0.45);
+      archGroup.add(outerTube, innerTube);
+    }
+
+    // Overhead portal beam + double-sided glowing retro "VICE STUNT PARK" sign
+    const beamSpan = gateHalfSpan * 2 + 1.6;
+    const beamGeo = this._track(new THREE.BoxGeometry(1.1, 2.4, beamSpan));
+    const beam = new THREE.Mesh(beamGeo, curbBaseMat);
+    beam.position.set(0, 7.8, 0);
+    beam.castShadow = true;
+    archGroup.add(beam);
+
+    const trimBarGeo = this._track(new THREE.BoxGeometry(1.22, 0.14, beamSpan + 0.3));
+    const topTrim = new THREE.Mesh(trimBarGeo, neonPinkMat);
+    topTrim.position.set(0, 9.05, 0);
+    const botTrim = new THREE.Mesh(trimBarGeo, neonCyanMat);
+    botTrim.position.set(0, 6.55, 0);
+    const crownAccentGeo = this._track(new THREE.BoxGeometry(0.6, 0.28, beamSpan * 0.55));
+    const crownAccent = new THREE.Mesh(crownAccentGeo, neonGoldMat);
+    crownAccent.position.set(0, 9.24, 0);
+    archGroup.add(topTrim, botTrim, crownAccent);
+
+    const bannerTex = this._track(createPortalBannerTexture());
+    const bannerMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: bannerTex,
+        emissiveMap: bannerTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.45,
+        roughness: 0.3,
+        metalness: 0.1,
+      })
+    );
+    this._deckMaterials.push(bannerMat);
+
+    const bannerGeo = this._track(new THREE.PlaneGeometry(beamSpan - 0.8, 2.05));
+    // West-facing sign (-X toward Royal Casino Blvd)
+    const westSign = new THREE.Mesh(bannerGeo, bannerMat);
+    westSign.position.set(-0.57, 7.8, 0);
+    westSign.rotation.y = -Math.PI / 2;
+    // East-facing sign (+X inside arena)
+    const eastSign = new THREE.Mesh(bannerGeo, bannerMat);
+    eastSign.position.set(0.57, 7.8, 0);
+    eastSign.rotation.y = Math.PI / 2;
+    archGroup.add(westSign, eastSign);
+
+    arenaGroup.add(archGroup);
+    this.group.add(arenaGroup);
   }
 
   _buildRamps() {

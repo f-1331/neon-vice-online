@@ -89,7 +89,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(getLandZone(865, 20), 'paradise');
   assert.equal(getLandZone(-1095, 85), 'industrial');
 
-  assert.equal(INITIAL_VEHICLES.length, 37);
+  assert.equal(INITIAL_VEHICLES.length, 38);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
   assert.equal(SAFE_SPAWNS[0].x, 288);
@@ -111,7 +111,9 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in server INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in server INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in server INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 31, 'Expected 31 land/heli vehicles in server INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 32, 'Expected 32 land/heli/plane vehicles in server INITIAL_VEHICLES');
+  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
+  assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in server INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -1037,6 +1039,87 @@ test('Regression: Dedicated Server pays full $25,000 Ch.7 Boss reward & allows b
     assert.equal(room.vehicles.get('heli-1').y, 66, 'Server Maverick landed on VCN rooftop must stay at y=66');
   } finally {
     host.disconnect();
+    await server.close();
+  }
+});
+
+test('Multiplayer Co-Op Passenger Seats, Hard Resistible Driver Hijack (2-step slow speed) & Police Vehicle Theft Stars', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+      sock.once('connect', () => resolve(sock));
+      sock.once('connect_error', reject);
+    });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+
+  const host = await connectClient();
+  const guest = await connectClient();
+  try {
+    const created = await emitAck(host, 'room:create', {
+      nickname: 'DriverTommy',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Co-Op Car Room',
+      isPrivate: false,
+      maxPlayers: 4,
+    });
+    assert.equal(created.ok, true);
+    const roomId = created.snapshot.room.id;
+    const joined = await emitAck(guest, 'room:join', {
+      roomId,
+      nickname: 'CoopLance',
+      outfit: 'vice-white',
+    });
+    assert.equal(joined.ok, true);
+
+    const room = server.roomManager.rooms.get(roomId);
+    const pHost = room.players.get(host.id);
+    const pGuest = room.players.get(guest.id);
+    const car = [...room.vehicles.values()].find((v) => v.model === 'vcpd');
+    assert.ok(car, 'VCPD Cruiser must exist on server');
+    pHost.x = car.x;
+    pHost.z = car.z;
+    pGuest.x = car.x + 1.5;
+    pGuest.z = car.z;
+
+    // 1. Entering VCPD Cruiser grants +1 Wanted Star
+    const enterDriver = await emitAck(host, 'vehicle:enter', { vehicleId: car.id });
+    assert.equal(enterDriver.ok, true);
+    assert.equal(enterDriver.stolenHeat, 1);
+    assert.ok(pHost.wantedStars >= 1);
+
+    // 2. Guest boards same car as Co-Op Passenger via { asPassenger: true }
+    const enterPass = await emitAck(guest, 'vehicle:enter', { vehicleId: car.id, asPassenger: true });
+    assert.equal(enterPass.ok, true);
+    assert.equal(enterPass.role, 'passenger');
+    assert.ok(car.passengerIds.includes(guest.id));
+
+    // 3. Hijack fails when car is moving too fast (> 7.5 m/s)
+    car.speed = 18;
+    const fastHijack = await emitAck(guest, 'vehicle:hijack', { vehicleId: car.id });
+    assert.equal(fastHijack.ok, false);
+
+    // 4. Hard 2-step resistible hijack when car slows down
+    car.speed = 2;
+    const step1 = await emitAck(guest, 'vehicle:hijack', { vehicleId: car.id });
+    assert.equal(step1.ok, true);
+    assert.equal(step1.stage, 1);
+    assert.equal(car.driverId, host.id, 'First hijack attempt must struggle and NOT immediately steal wheel');
+
+    // Bypass 3.5s cooldown for test and finish 2nd attempt
+    pGuest.lastHijackAt = Date.now() - 5000;
+    const step2 = await emitAck(guest, 'vehicle:hijack', { vehicleId: car.id });
+    assert.equal(step2.ok, true);
+    assert.equal(step2.hijacked, true);
+    assert.equal(car.driverId, guest.id, 'Second hijack attempt must transfer driver wheel to hijacker');
+    assert.equal(pHost.vehicleId, null, 'Original driver must be ejected next to vehicle');
+  } finally {
+    host.disconnect();
+    guest.disconnect();
     await server.close();
   }
 });

@@ -19,8 +19,8 @@ export const STORY_CHAPTERS = [
       "Whoa, Tommy! Those Forelli hitmen nearly iced us both! Colonel Juan Cortez set up the deal — he's throwing a huge yacht party at Pier 2 tonight. Go see him!",
     waypoint: { x: 286, z: 274, radius: 11 },
     guards: [
-      { id: 'ch1-amb1', x: 294, z: 256, name: 'Forelli Hitman', weapon: 'pistol', hp: 55 },
-      { id: 'ch1-amb2', x: 294, z: 292, name: 'Forelli Gunman', weapon: 'pistol', hp: 55 },
+      { id: 'ch1-amb1', x: 294, z: 256, name: 'Forelli Hitman', weapon: 'pistol', hp: 80 },
+      { id: 'ch1-amb2', x: 294, z: 292, name: 'Forelli Gunman', weapon: 'smg', hp: 85 },
     ],
     stages: [
       {
@@ -32,8 +32,8 @@ export const STORY_CHAPTERS = [
         kind: 'eliminate',
         objective: 'Survive the Forelli Ambush! Eliminate 2 Hitmen',
         guards: [
-          { id: 'ch1-amb1', x: 294, z: 256, name: 'Forelli Hitman', weapon: 'pistol', hp: 55 },
-          { id: 'ch1-amb2', x: 294, z: 292, name: 'Forelli Gunman', weapon: 'pistol', hp: 55 },
+          { id: 'ch1-amb1', x: 294, z: 256, name: 'Forelli Hitman', weapon: 'pistol', hp: 80 },
+          { id: 'ch1-amb2', x: 294, z: 292, name: 'Forelli Gunman', weapon: 'smg', hp: 85 },
         ],
         waypoint: { x: 286, z: 274, radius: 14 },
         toast: "AMBUSH! Forelli hitmen outside Ken's office — press [2] Colt .45 or run them down!",
@@ -57,7 +57,7 @@ export const STORY_CHAPTERS = [
     completion:
       "You left those supercars in the dust, Tommy! Word is a chef named Leo Teal near Malibu Club knows who ambushed your deal — and Lance Vance is waiting to meet you!",
     waypoint: { x: 128, z: 256, radius: 11 },
-    timeLimitSec: 95,
+    timeLimitSec: 85,
     checkpoints: [
       { x: 195, z: 222, label: 'Washington Ave South' },
       { x: 305, z: 222, label: 'Ocean Drive Entry' },
@@ -74,10 +74,10 @@ export const STORY_CHAPTERS = [
       {
         kind: 'race',
         objective: 'Beat 2 Rival Street Racers to Malibu Club!',
-        timeLimitSec: 95,
+        timeLimitSec: 85,
         rivals: [
-          { name: 'Miami Cheetah', model: 'cheetah', color: '#ff2a85', speed: 24.5 },
-          { name: 'Sunset Infernus', model: 'infernus', color: '#facc15', speed: 26.5 },
+          { name: 'Miami Cheetah', model: 'cheetah', color: '#ff2a85', speed: 26.0 },
+          { name: 'Sunset Infernus', model: 'infernus', color: '#facc15', speed: 28.5 },
         ],
         checkpoints: [
           { x: 195, z: 222, label: 'Washington Ave South' },
@@ -107,10 +107,10 @@ export const STORY_CHAPTERS = [
     completion:
       "Now THAT'S how you handle Vice City! Ricardo Diaz on Starfish Island wants us to intercept a rival Syndicate armored convoy. Let's roll!",
     guards: [
-      { id: 'malibu-g1', x: 286, z: -118, name: 'Shark Enforcer', weapon: 'smg', hp: 70 },
-      { id: 'malibu-g2', x: 286, z: -86, name: 'Leo Teal', weapon: 'pistol', hp: 80 },
-      { id: 'malibu-g3', x: 214, z: -102, name: 'Alley Gunman', weapon: 'smg', hp: 65 },
-      { id: 'malibu-g4', x: 294, z: -102, name: 'Malibu Lookout', weapon: 'pistol', hp: 65 },
+      { id: 'malibu-g1', x: 286, z: -118, name: 'Shark Enforcer', weapon: 'smg', hp: 105 },
+      { id: 'malibu-g2', x: 286, z: -86, name: 'Leo Teal', weapon: 'shotgun', hp: 120 },
+      { id: 'malibu-g3', x: 214, z: -102, name: 'Alley Gunman', weapon: 'smg', hp: 95 },
+      { id: 'malibu-g4', x: 294, z: -102, name: 'Malibu Lookout', weapon: 'smg', hp: 95 },
     ],
     waypoint: { x: 286, z: -102, radius: 15 },
     stages: [
@@ -118,10 +118,10 @@ export const STORY_CHAPTERS = [
         kind: 'eliminate',
         objective: 'Eliminate 4 armed Shark Enforcers at Malibu Club',
         guards: [
-          { id: 'malibu-g1', x: 286, z: -118, name: 'Shark Enforcer', weapon: 'smg', hp: 70 },
-          { id: 'malibu-g2', x: 286, z: -86, name: 'Leo Teal', weapon: 'pistol', hp: 80 },
-          { id: 'malibu-g3', x: 214, z: -102, name: 'Alley Gunman', weapon: 'smg', hp: 65 },
-          { id: 'malibu-g4', x: 294, z: -102, name: 'Malibu Lookout', weapon: 'pistol', hp: 65 },
+          { id: 'malibu-g1', x: 286, z: -118, name: 'Shark Enforcer', weapon: 'smg', hp: 105 },
+          { id: 'malibu-g2', x: 286, z: -86, name: 'Leo Teal', weapon: 'shotgun', hp: 120 },
+          { id: 'malibu-g3', x: 214, z: -102, name: 'Alley Gunman', weapon: 'smg', hp: 95 },
+          { id: 'malibu-g4', x: 294, z: -102, name: 'Malibu Lookout', weapon: 'smg', hp: 95 },
         ],
         waypoint: { x: 286, z: -102, radius: 15 },
       },
@@ -161,7 +161,7 @@ export const STORY_CHAPTERS = [
           color: '#111827',
           neon: '#ef4444',
           hp: 220,
-          speed: 18.5,
+          speed: 20.5,
           route: [
             { x: 195, z: 78 },
             { x: 0, z: 78 },
@@ -199,11 +199,11 @@ export const STORY_CHAPTERS = [
     completion:
       "Prawn Island is smoking rubble! We're ready for the biggest score in 1986 Vice City — El Banco Corrupto Grande!",
     guards: [
-      { id: 'prawn-g1', x: -30, z: -290, name: 'Shark Rifleman', weapon: 'smg', hp: 75 },
-      { id: 'prawn-g2', x: 30, z: -290, name: 'Shark Enforcer', weapon: 'smg', hp: 75 },
-      { id: 'prawn-g3', x: 0, z: -282, name: 'Studio Heavy', weapon: 'shotgun', hp: 90 },
-      { id: 'prawn-g4', x: -18, z: -308, name: 'Mansion Guard', weapon: 'smg', hp: 75 },
-      { id: 'prawn-g5', x: 22, z: -308, name: 'Shark Captain', weapon: 'smg', hp: 95 },
+      { id: 'prawn-g1', x: -30, z: -290, name: 'Shark Rifleman', weapon: 'smg', hp: 115 },
+      { id: 'prawn-g2', x: 30, z: -290, name: 'Shark Enforcer', weapon: 'smg', hp: 115 },
+      { id: 'prawn-g3', x: 0, z: -282, name: 'Studio Heavy', weapon: 'shotgun', hp: 135 },
+      { id: 'prawn-g4', x: -18, z: -308, name: 'Mansion Guard', weapon: 'shotgun', hp: 115 },
+      { id: 'prawn-g5', x: 22, z: -308, name: 'Shark Captain', weapon: 'shotgun', hp: 140 },
     ],
     waypoint: { x: 0, z: -295, radius: 18 },
     stages: [
@@ -211,11 +211,11 @@ export const STORY_CHAPTERS = [
         kind: 'eliminate',
         objective: 'Assault Prawn Island & eliminate 5 Shark Gang Gunmen',
         guards: [
-          { id: 'prawn-g1', x: -30, z: -290, name: 'Shark Rifleman', weapon: 'smg', hp: 75 },
-          { id: 'prawn-g2', x: 30, z: -290, name: 'Shark Enforcer', weapon: 'smg', hp: 75 },
-          { id: 'prawn-g3', x: 0, z: -282, name: 'Studio Heavy', weapon: 'shotgun', hp: 90 },
-          { id: 'prawn-g4', x: -18, z: -308, name: 'Mansion Guard', weapon: 'smg', hp: 75 },
-          { id: 'prawn-g5', x: 22, z: -308, name: 'Shark Captain', weapon: 'smg', hp: 95 },
+          { id: 'prawn-g1', x: -30, z: -290, name: 'Shark Rifleman', weapon: 'smg', hp: 115 },
+          { id: 'prawn-g2', x: 30, z: -290, name: 'Shark Enforcer', weapon: 'smg', hp: 115 },
+          { id: 'prawn-g3', x: 0, z: -282, name: 'Studio Heavy', weapon: 'shotgun', hp: 135 },
+          { id: 'prawn-g4', x: -18, z: -308, name: 'Mansion Guard', weapon: 'shotgun', hp: 115 },
+          { id: 'prawn-g5', x: 22, z: -308, name: 'Shark Captain', weapon: 'shotgun', hp: 140 },
         ],
         waypoint: { x: 0, z: -295, radius: 18 },
       },
@@ -230,7 +230,7 @@ export const STORY_CHAPTERS = [
             color: '#7f1d1d',
             x: -36,
             z: -286,
-            hp: 110,
+            hp: 160,
           },
           {
             id: 'truck-2',
@@ -239,7 +239,7 @@ export const STORY_CHAPTERS = [
             color: '#991b1b',
             x: 36,
             z: -286,
-            hp: 110,
+            hp: 160,
           },
         ],
         toast: 'Blow up both red Syndicate vehicles ([5] RPG, [4] Shotgun, or ram them)!',
@@ -277,9 +277,9 @@ export const STORY_CHAPTERS = [
         objective: 'Crack the Bank Vault! Hold inside zone (8s) under SWAT fire!',
         waypoint: { x: -216, z: -102, radius: 9.5 },
         guards: [
-          { id: 'bank-s1', x: -206, z: -116, name: 'Bank SWAT', weapon: 'smg', hp: 80 },
-          { id: 'bank-s2', x: -206, z: -88, name: 'Bank SWAT', weapon: 'smg', hp: 80 },
-          { id: 'bank-s3', x: -195, z: -102, name: 'SWAT Breacher', weapon: 'shotgun', hp: 95 },
+          { id: 'bank-s1', x: -206, z: -116, name: 'Bank SWAT', weapon: 'smg', hp: 120 },
+          { id: 'bank-s2', x: -206, z: -88, name: 'Bank SWAT', weapon: 'shotgun', hp: 120 },
+          { id: 'bank-s3', x: -195, z: -102, name: 'SWAT Breacher', weapon: 'shotgun', hp: 140 },
         ],
         toast: 'VAULT ALARM TRIPPED! Hold the gold zone for 8 seconds while SWAT closes in!',
       },
@@ -308,11 +308,11 @@ export const STORY_CHAPTERS = [
     completion:
       "VICE CITY IS YOURS, TOMMY VERCETTI! Sonny Forelli is finished — from Ocean View Hotel to Vercetti Estate, you are the undisputed King of 1986 Vice City! +$25,000!",
     guards: [
-      { id: 'est-g1', x: -24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 80 },
-      { id: 'est-g2', x: 24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 80 },
-      { id: 'est-g3', x: 0, z: 72, name: 'Forelli Enforcer', weapon: 'shotgun', hp: 90 },
-      { id: 'est-g4', x: -16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 80 },
-      { id: 'est-g5', x: 16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 80 },
+      { id: 'est-g1', x: -24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
+      { id: 'est-g2', x: 24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
+      { id: 'est-g3', x: 0, z: 72, name: 'Forelli Enforcer', weapon: 'shotgun', hp: 135 },
+      { id: 'est-g4', x: -16, z: 88, name: 'Forelli Gunman', weapon: 'shotgun', hp: 120 },
+      { id: 'est-g5', x: 16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 120 },
     ],
     waypoint: { x: 0, z: 68, radius: 18 },
     stages: [
@@ -320,11 +320,11 @@ export const STORY_CHAPTERS = [
         kind: 'eliminate',
         objective: 'Defend Vercetti Estate! Eliminate 5 Forelli Hitmen',
         guards: [
-          { id: 'est-g1', x: -24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 80 },
-          { id: 'est-g2', x: 24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 80 },
-          { id: 'est-g3', x: 0, z: 72, name: 'Forelli Enforcer', weapon: 'shotgun', hp: 90 },
-          { id: 'est-g4', x: -16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 80 },
-          { id: 'est-g5', x: 16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 80 },
+          { id: 'est-g1', x: -24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
+          { id: 'est-g2', x: 24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
+          { id: 'est-g3', x: 0, z: 72, name: 'Forelli Enforcer', weapon: 'shotgun', hp: 135 },
+          { id: 'est-g4', x: -16, z: 88, name: 'Forelli Gunman', weapon: 'shotgun', hp: 120 },
+          { id: 'est-g5', x: 16, z: 88, name: 'Forelli Gunman', weapon: 'smg', hp: 120 },
         ],
         waypoint: { x: 0, z: 68, radius: 18 },
       },
@@ -342,8 +342,8 @@ export const STORY_CHAPTERS = [
             isBoss: true,
             outfit: 'vice-white',
           },
-          { id: 'boss-bg1', x: -14, z: 64, name: 'Forelli Capo', weapon: 'smg', hp: 90 },
-          { id: 'boss-bg2', x: 14, z: 64, name: 'Forelli Capo', weapon: 'smg', hp: 90 },
+          { id: 'boss-bg1', x: -14, z: 64, name: 'Forelli Capo', weapon: 'shotgun', hp: 135 },
+          { id: 'boss-bg2', x: 14, z: 64, name: 'Forelli Capo', weapon: 'smg', hp: 135 },
         ],
         waypoint: { x: 0, z: 62, radius: 18 },
         toast: 'SONNY FORELLI HAS ARRIVED! Take him down to claim Vice City!',

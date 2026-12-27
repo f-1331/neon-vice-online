@@ -1627,7 +1627,12 @@ export default function HUD({
                 </div>
               )}
 
-              {/* Vehicle Armor / Condition bar (when damaged) */}
+              {/* Vehicle Armor / Condition bar + Engine Fire Critical Alert */}
+              {typeof driving.hp === 'number' && driving.hp > 0 && driving.hp <= 18 && (
+                <div className="mb-2 px-2 py-1 rounded-lg bg-red-600/35 border border-rose-400 text-center font-display text-[10px] font-black uppercase tracking-wider text-amber-200 animate-pulse">
+                  🔥 ENGINE ON FIRE! BAIL OUT [F]
+                </div>
+              )}
               {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[9px] font-mono uppercase text-rose-300">HP</span>
@@ -1648,7 +1653,28 @@ export default function HUD({
                 </div>
               )}
 
-              {driving.model === 'maverick' ? (
+              {driving.seatRole === 'passenger' ? (
+                <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
+                  🤝 CO-OP PASSENGER SEAT
+                  <br />
+                  <span className="text-[#ffd84d]">[Click] Drive-By &bull; [U] Hijack Wheel &bull; [F] Exit</span>
+                </div>
+              ) : driving.model === 'skimmer' ? (
+                <>
+                  {driving.planeStall && (
+                    <div className="mb-1.5 px-2 py-0.5 rounded bg-red-600/40 border border-red-400 text-center font-display text-[10px] font-black uppercase text-amber-200 animate-pulse">
+                      ⚠ STALL WARNING — HOLD [W] &amp; DIVE!
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
+                    <span className="text-[#80ecff] font-bold">ALT {altitudeMeters}m</span>
+                    <span className="text-[#ffd84d]">TAKEOFF &ge; 80 KM/H</span>
+                  </div>
+                  <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
+                    [W] Thrust &bull; [Space] Pitch Up &bull; [Shift] Dive
+                  </div>
+                </>
+              ) : driving.model === 'maverick' ? (
                 <>
                   <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
                     <span className={driving.canLand ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
@@ -1735,6 +1761,13 @@ export default function HUD({
                   CARJACK
                 </strong>{' '}
                 <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
+              </span>
+            ) : nearbyVehicle.occupied ? (
+              <span>
+                Press <span className="font-mono font-bold text-[#ffb347]">F</span> to ride{' '}
+                <strong className="text-emerald-300">PASSENGER</strong> in{' '}
+                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong> &bull;{' '}
+                <span className="font-mono font-bold text-[#ff5fa2]">[U]</span> Pull Driver Out
               </span>
             ) : (
               <span>

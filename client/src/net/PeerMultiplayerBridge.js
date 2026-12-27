@@ -447,6 +447,37 @@ export function generateRoomCode() {
   return code;
 }
 
+function computeHeatStars(crimeHeat) {
+  if (crimeHeat >= 22) return 5;
+  if (crimeHeat >= 14) return 4;
+  if (crimeHeat >= 8) return 3;
+  if (crimeHeat >= 4) return 2;
+  if (crimeHeat >= 1) return 1;
+  return 0;
+}
+
+function computeCopHitChance(cop, target) {
+  const baseHit = cop.kind === 'swat' ? 0.48 : 0.34;
+  const penalty = target.vehicleId ? 0.14 : 0;
+  return Math.max(0.18, Math.min(0.55, baseHit - penalty));
+}
+
+function computeMissHitPoint(target) {
+  const signX = Math.random() < 0.5 ? -1 : 1;
+  const signZ = Math.random() < 0.5 ? -1 : 1;
+  const offsetX = signX * (1.0 + Math.random() * 1.4);
+  const offsetZ = signZ * (1.0 + Math.random() * 1.4);
+  return {
+    x: target.x + offsetX,
+    y: (target.y || 0) + 1.0 + Math.random() * 0.6,
+    z: target.z + offsetZ,
+  };
+}
+
+function getMaxPassengers(model) {
+  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' ? 1 : 3;
+}
+
 // === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 25Hz) ===
 export class P2PHostSocket {
   constructor({ nickname, outfit, roomName, isPrivate, password, maxPlayers }) {
@@ -490,6 +521,9 @@ export class P2PHostSocket {
         drifting: false,
         nitro: false,
         driverId: null,
+        passengerIds: [],
+        hijackProgress: 0,
+        lastHijackAttemptAt: 0,
       });
     }
 
@@ -673,11 +707,7 @@ export class P2PHostSocket {
       this.connections.delete(guestId);
       if (p) {
         if (p.vehicleId) {
-          const v = this.vehicles.get(p.vehicleId);
-          if (v && v.driverId === guestId) {
-            v.driverId = null;
-            v.speed = 0;
-          }
+          this._vacateVehicle(p);
         }
         this.players.delete(guestId);
         this.roomMeta.playerCount = this.players.size;
@@ -707,6 +737,7 @@ export class P2PHostSocket {
       armor: 25,
       cash: 500,
       wantedStars: 0,
+      crimeHeat: 0,
       lastCrimeAt: 0,
       storyChapter: 0,
       completedChapters: new Set(),
@@ -716,9 +747,102 @@ export class P2PHostSocket {
       deaths: 0,
       weapon: 'fists',
       vehicleId: null,
+      seatRole: null,
+      lastHijackAt: 0,
       inRhino: false,
       spawnShieldUntil: Date.now() + 2000,
     };
+  }
+
+  _sendSystemToPlayer(playerId, text) {
+    const ev = { id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, text, ts: Date.now() };
+    if (playerId === this.id) this._dispatchLocal('chat:system', ev);
+    else this.connections.get(playerId)?.send({ type: 'p2p:push', event: 'chat:system', payload: ev });
+  }
+
+  _applyCrimeHeat(player, payload = {}) {
+    const now = Date.now();
+    if (player.wantedStars === 0 && !payload?.force) {
+      if (payload?.deltaHeat !== undefined || Number(payload?.stars || 0) < 3) {
+        player.crimeHeat = 0;
+      }
+    }
+    const rawStars = Number(payload?.stars);
+    const isForced = payload?.force === true;
+    const isLegacyStoryHeat =
+      payload?.deltaHeat === undefined && Number.isFinite(rawStars) && rawStars >= 3;
+
+    if (isForced || isLegacyStoryHeat) {
+      const targetStars = Math.max(1, Math.min(5, Math.round(rawStars || 2)));
+      player.wantedStars = Math.max(player.wantedStars, targetStars);
+      player.lastCrimeAt = now;
+      return;
+    }
+
+    const delta = Math.max(1, Number(payload?.deltaHeat) || 1);
+    player.crimeHeat = (player.crimeHeat || 0) + delta;
+    const heatStars = computeHeatStars(player.crimeHeat);
+    const minStars = Math.max(1, Math.min(5, Math.round(Number(payload?.minStars) || 1)));
+    player.wantedStars = Math.max(player.wantedStars, Math.min(5, Math.max(minStars, heatStars)));
+    player.lastCrimeAt = now;
+  }
+
+  _placePlayerAtVehicleExit(player, v, adjustVehicle = false) {
+    const isHeli = v.model === 'maverick';
+    const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
+    const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
+    if (isHeli && (v.y || 0) > 0.6) {
+      let rooftopY = 0;
+      for (let i = 0; i < BUILDING_AABBS.length; i++) {
+        const b = BUILDING_AABBS[i];
+        if (v.x >= b.minX - 0.8 && v.x <= b.maxX + 0.8 && v.z >= b.minZ - 0.8 && v.z <= b.maxZ + 0.8 && v.y >= b.maxY - 1.5) {
+          if (b.maxY > rooftopY) rooftopY = b.maxY;
+        }
+      }
+      const agl = v.y - rooftopY;
+      const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
+      player.x = safeAir.x;
+      player.y = agl <= 2.6 ? rooftopY : v.y;
+      player.z = safeAir.z;
+      if (adjustVehicle) {
+        v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
+        if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
+          const landSpot = clampToNearestLand(v.x, v.z, 2.4);
+          v.x = landSpot.x;
+          v.z = landSpot.z;
+        }
+      }
+    } else {
+      const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
+        ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
+        : resolveCircleWorldCollision(exitX, exitZ, 0.6);
+      player.x = safe.x;
+      player.y = 0;
+      player.z = safe.z;
+      if (adjustVehicle) v.y = 0;
+    }
+  }
+
+  _vacateVehicle(player) {
+    if (!player?.vehicleId) return;
+    const v = this.vehicles.get(player.vehicleId);
+    if (v) {
+      if (v.driverId === player.id) {
+        v.driverId = null;
+        v.speed = 0;
+        v.steer = 0;
+        v.drifting = false;
+        v.nitro = false;
+        v.hijackProgress = 0;
+      }
+      if (Array.isArray(v.passengerIds)) {
+        const idx = v.passengerIds.indexOf(player.id);
+        if (idx !== -1) v.passengerIds.splice(idx, 1);
+      }
+    }
+    player.vehicleId = null;
+    player.seatRole = null;
+    player.inRhino = false;
   }
 
   on(event, fn) {
@@ -753,7 +877,10 @@ export class P2PHostSocket {
         completedChapters: undefined,
         ownedProperties: [...(p.ownedProperties || [])],
       })),
-      vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
+      vehicles: [...this.vehicles.values()].map((v) => ({
+        ...v,
+        passengerIds: [...(v.passengerIds || [])],
+      })),
       police: [...this.police.values()].map((c) => ({ ...c })),
       pickups: [...this.pickups.values()].map((pk) => ({
         id: pk.id,
@@ -821,11 +948,72 @@ export class P2PHostSocket {
 
     if (event === 'vehicle:enter') {
       const v = this.vehicles.get(payload?.vehicleId);
-      if (!v || v.driverId || v.hp <= 0 || !player.alive) return ack?.({ ok: false });
-      v.driverId = actorId;
+      if (!v || v.hp <= 0 || !player.alive || player.vehicleId) {
+        return ack?.({ ok: false, error: 'Cannot enter vehicle right now.' });
+      }
+      const modelLower = String(v.model || '').toLowerCase();
+      const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
+      if (!v.driverId) {
+        v.driverId = actorId;
+        v.hijackProgress = 0;
+        player.vehicleId = v.id;
+        player.seatRole = 'driver';
+        player.x = v.x;
+        player.y = v.y || 0;
+        player.z = v.z;
+        player.yaw = v.yaw;
+        player.inRhino = isRhino;
+        const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
+        let stolenHeat = 0;
+        if (isRhino) {
+          player.wantedStars = Math.max(player.wantedStars, 2);
+          player.crimeHeat = Math.max(player.crimeHeat || 0, 4);
+          player.lastCrimeAt = now;
+          stolenHeat = 2;
+        } else if (isPoliceVeh) {
+          player.wantedStars = Math.max(player.wantedStars, 1);
+          player.crimeHeat = Math.max(player.crimeHeat || 0, 1);
+          player.lastCrimeAt = now;
+          stolenHeat = 1;
+        }
+        ack?.({
+          ok: true,
+          role: 'driver',
+          seatIndex: 0,
+          stolenHeat,
+          vehicle: { ...v, passengerIds: [...(v.passengerIds || [])] },
+        });
+        this._broadcastAll('room:state', this.getSnapshot());
+        return;
+      }
+
+      if (payload?.asPassenger !== true) {
+        return ack?.({ ok: false, error: 'Vehicle already occupied.' });
+      }
+      if (!Array.isArray(v.passengerIds)) v.passengerIds = [];
+      if (v.passengerIds.includes(actorId)) {
+        return ack?.({ ok: false, error: 'Already inside this vehicle.' });
+      }
+      const maxPassengers = getMaxPassengers(v.model);
+      if (v.passengerIds.length >= maxPassengers) {
+        return ack?.({ ok: false, error: 'No passenger seats available.' });
+      }
+      v.passengerIds.push(actorId);
+      const seatIndex = v.passengerIds.length - 1;
       player.vehicleId = v.id;
-      player.inRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
-      ack?.({ ok: true, vehicle: { ...v } });
+      player.seatRole = 'passenger';
+      player.x = v.x;
+      player.y = v.y || 0;
+      player.z = v.z;
+      player.yaw = v.yaw;
+      player.inRhino = isRhino;
+      ack?.({
+        ok: true,
+        role: 'passenger',
+        seatIndex,
+        stolenHeat: 0,
+        vehicle: { ...v, passengerIds: [...v.passengerIds] },
+      });
       this._broadcastAll('room:state', this.getSnapshot());
       return;
     }
@@ -833,47 +1021,167 @@ export class P2PHostSocket {
     if (event === 'vehicle:exit') {
       const v = this.vehicles.get(player.vehicleId);
       if (v) {
-        const isHeli = v.model === 'maverick';
-        const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
-        const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
-        if (isHeli && (v.y || 0) > 0.6) {
-          let rooftopY = 0;
-          for (let i = 0; i < BUILDING_AABBS.length; i++) {
-            const b = BUILDING_AABBS[i];
-            if (v.x >= b.minX - 0.8 && v.x <= b.maxX + 0.8 && v.z >= b.minZ - 0.8 && v.z <= b.maxZ + 0.8 && v.y >= b.maxY - 1.5) {
-              if (b.maxY > rooftopY) rooftopY = b.maxY;
-            }
-          }
-          const agl = v.y - rooftopY;
-          const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
-          player.x = safeAir.x;
-          player.y = agl <= 2.6 ? rooftopY : v.y;
-          player.z = safeAir.z;
-          v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
-          if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
-            const landSpot = clampToNearestLand(v.x, v.z, 2.4);
-            v.x = landSpot.x;
-            v.z = landSpot.z;
-          }
-        } else {
-          const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
-            ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
-            : resolveCircleWorldCollision(exitX, exitZ, 0.6);
-          player.x = safe.x;
-          player.y = 0;
-          player.z = safe.z;
-          v.y = 0;
+        const isDriver = v.driverId === actorId;
+        this._placePlayerAtVehicleExit(player, v, isDriver);
+        if (isDriver) {
+          v.driverId = null;
+          v.speed = 0;
+          v.steer = 0;
+          v.drifting = false;
+          v.nitro = false;
+          v.hijackProgress = 0;
+        } else if (Array.isArray(v.passengerIds)) {
+          const idx = v.passengerIds.indexOf(actorId);
+          if (idx !== -1) v.passengerIds.splice(idx, 1);
         }
-        v.driverId = null;
-        v.speed = 0;
-        v.drifting = false;
-        v.nitro = false;
       }
       player.vehicleId = null;
+      player.seatRole = null;
       player.inRhino = false;
       ack?.({ ok: true, player: { ...player, completedChapters: undefined } });
       this._broadcastAll('room:state', this.getSnapshot());
       return;
+    }
+
+    if (event === 'vehicle:hijack') {
+      if (!player.alive) return ack?.({ ok: false, error: 'Cannot hijack right now.' });
+      const v = this.vehicles.get(payload?.vehicleId);
+      if (!v || v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle not found or wrecked.' });
+      if (!v.driverId) return ack?.({ ok: false, error: 'Vehicle has no driver.' });
+      if (v.driverId === actorId) return ack?.({ ok: false, error: 'You are already driving this vehicle.' });
+
+      const isPassengerInside =
+        player.vehicleId === v.id && Array.isArray(v.passengerIds) && v.passengerIds.includes(actorId);
+      if (!isPassengerInside) {
+        if (player.vehicleId) return ack?.({ ok: false, error: 'Exit your current vehicle first.' });
+        const dist = Math.hypot(player.x - v.x, player.z - v.z);
+        const maxReach = v.model === 'squalo' ? 11.5 : 7.0;
+        if (dist > maxReach) return ack?.({ ok: false, error: 'Move closer to pull the driver out!' });
+      }
+
+      if (Math.abs(v.speed || 0) > 7.5) {
+        return ack?.({ ok: false, error: 'Too fast to pull the driver out! Slow the vehicle down first.' });
+      }
+
+      if (now - (player.lastHijackAt || 0) < 3500) {
+        return ack?.({ ok: false, error: 'Recovering from hijack attempt! Wait a moment.' });
+      }
+      player.lastHijackAt = now;
+
+      if (now - (v.lastHijackAttemptAt || 0) > 8000) {
+        v.hijackProgress = 0;
+      }
+      v.lastHijackAttemptAt = now;
+      v.hijackProgress = (v.hijackProgress || 0) + 1;
+
+      if (v.hijackProgress < 2) {
+        this._sendSystemToPlayer(
+          v.driverId,
+          `⚠️ ${player.nickname} is trying to pull you out of the driver seat! Hit the gas!`
+        );
+        return ack?.({
+          ok: true,
+          hijacked: false,
+          stage: 1,
+          message: '💪 Driver is resisting! Keep them slow & press [U] again!',
+        });
+      }
+
+      // Stage 2: Hijack succeeds!
+      v.hijackProgress = 0;
+      v.lastHijackAttemptAt = 0;
+      const oldDriverId = v.driverId;
+      const oldDriver = this.players.get(oldDriverId);
+      if (oldDriver) {
+        this._placePlayerAtVehicleExit(oldDriver, v, false);
+        oldDriver.vehicleId = null;
+        oldDriver.seatRole = null;
+        oldDriver.inRhino = false;
+        this._sendSystemToPlayer(oldDriver.id, `🚗 ${player.nickname} pulled you out and hijacked your vehicle!`);
+      }
+
+      if (Array.isArray(v.passengerIds)) {
+        const idx = v.passengerIds.indexOf(actorId);
+        if (idx !== -1) v.passengerIds.splice(idx, 1);
+      }
+      const modelLower = String(v.model || '').toLowerCase();
+      const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
+      v.driverId = actorId;
+      v.speed = 0;
+      v.drifting = false;
+      v.nitro = false;
+      player.vehicleId = v.id;
+      player.seatRole = 'driver';
+      player.x = v.x;
+      player.y = v.y || 0;
+      player.z = v.z;
+      player.yaw = v.yaw;
+      player.inRhino = isRhino;
+      player.wantedStars = Math.min(5, (player.wantedStars || 0) + 1);
+      player.crimeHeat = (player.crimeHeat || 0) + 2;
+      player.lastCrimeAt = now;
+
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        hijacked: true,
+        vehicle: { ...v, passengerIds: [...(v.passengerIds || [])] },
+        player: { ...player, completedChapters: undefined },
+      });
+    }
+
+    if (event === 'vehicle:damage') {
+      if (!player.alive || !player.vehicleId) return ack?.({ ok: false });
+      const v = this.vehicles.get(player.vehicleId);
+      if (!v || v.hp <= 0 || (payload?.vehicleId && payload.vehicleId !== v.id) || v.driverId !== actorId) {
+        return ack?.({ ok: false });
+      }
+      const dmg = Math.max(1, Math.min(45, Math.round(Number(payload?.damage) || 1)));
+      v.hp = Math.max(0, Math.round(v.hp - dmg));
+      const destroyed = v.hp <= 0;
+      let ejectedPlayerId = null;
+      if (destroyed) {
+        if (v.driverId) {
+          const drv = this.players.get(v.driverId);
+          if (drv) {
+            this._placePlayerAtVehicleExit(drv, v, false);
+            drv.vehicleId = null;
+            drv.seatRole = null;
+            drv.inRhino = false;
+            ejectedPlayerId = drv.id;
+          }
+          v.driverId = null;
+        }
+        if (Array.isArray(v.passengerIds)) {
+          for (const pid of v.passengerIds) {
+            const pass = this.players.get(pid);
+            if (pass) {
+              this._placePlayerAtVehicleExit(pass, v, false);
+              pass.vehicleId = null;
+              pass.seatRole = null;
+              pass.inRhino = false;
+            }
+          }
+          v.passengerIds = [];
+        }
+        v.y = 0;
+        v.speed = 0;
+        v.steer = 0;
+        v.drifting = false;
+        v.nitro = false;
+        v.hijackProgress = 0;
+        v.lastHijackAttemptAt = 0;
+        v.respawnAt = now + 8000;
+      }
+      this._broadcastAll('vehicle:damaged', {
+        vehicleId: v.id,
+        hp: v.hp,
+        maxHp: v.maxHp,
+        destroyed,
+        ejectedPlayerId,
+      });
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, hp: v.hp, destroyed });
     }
 
     if (event === 'vehicle:update') {
@@ -904,6 +1212,18 @@ export class P2PHostSocket {
       player.z = v.z;
       player.yaw = v.yaw;
       player.inRhino = isRhino;
+      if (Array.isArray(v.passengerIds)) {
+        for (const pid of v.passengerIds) {
+          const pass = this.players.get(pid);
+          if (pass) {
+            pass.x = v.x;
+            pass.y = v.y;
+            pass.z = v.z;
+            pass.yaw = v.yaw;
+            pass.inRhino = isRhino;
+          }
+        }
+      }
       this._checkPickups(player, now);
       return;
     }
@@ -927,8 +1247,7 @@ export class P2PHostSocket {
         const cop = this.police.get(copId);
         if (!cop || !cop.alive) return;
         cop.hp = Math.max(0, cop.hp - dmgAmount);
-        player.wantedStars = Math.max(2, player.wantedStars);
-        player.lastCrimeAt = now;
+        this._applyCrimeHeat(player, { deltaHeat: 2, minStars: 2 });
         hit = true;
         if (cop.hp <= 0) {
           cop.alive = false;
@@ -937,7 +1256,7 @@ export class P2PHostSocket {
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
           player.cash += cop.kind === 'boat' ? 350 : 250;
           player.kills += 1;
-          player.wantedStars = Math.min(5, player.wantedStars + 1);
+          this._applyCrimeHeat(player, { deltaHeat: 4, minStars: 2 });
           killed = true;
           this._broadcastAll('combat:kill', {
             id: `kill-${now}-${cop.id}`,
@@ -987,8 +1306,7 @@ export class P2PHostSocket {
             rem -= abs;
           }
           victim.health = Math.max(0, victim.health - rem);
-          player.wantedStars = Math.min(5, Math.max(1, player.wantedStars));
-          player.lastCrimeAt = now;
+          this._applyCrimeHeat(player, { deltaHeat: victim.health <= 0 ? 3 : 1, minStars: 1 });
           hit = true;
           this._broadcastAll('combat:hit', { victimId: victim.id, damage: stats.damage });
           if (victim.health <= 0) {
@@ -1010,27 +1328,34 @@ export class P2PHostSocket {
             if (v.driverId) {
               const drv = this.players.get(v.driverId);
               if (drv) {
-                const exitX = v.x - Math.cos(v.yaw) * 2.45;
-                const exitZ = v.z + Math.sin(v.yaw) * 2.45;
-                const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
-                  ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
-                  : resolveCircleWorldCollision(exitX, exitZ, 0.6);
-                drv.x = safe.x;
-                drv.y = 0;
-                drv.z = safe.z;
+                this._placePlayerAtVehicleExit(drv, v, false);
                 drv.vehicleId = null;
+                drv.seatRole = null;
                 drv.inRhino = false;
                 ejectedPlayerId = drv.id;
               }
               v.driverId = null;
             }
+            if (Array.isArray(v.passengerIds)) {
+              for (const pid of v.passengerIds) {
+                const pass = this.players.get(pid);
+                if (pass) {
+                  this._placePlayerAtVehicleExit(pass, v, false);
+                  pass.vehicleId = null;
+                  pass.seatRole = null;
+                  pass.inRhino = false;
+                }
+              }
+              v.passengerIds = [];
+            }
             v.y = 0;
             v.speed = 0;
             v.drifting = false;
             v.nitro = false;
+            v.hijackProgress = 0;
+            v.lastHijackAttemptAt = 0;
             v.respawnAt = now + 8000;
-            player.wantedStars = Math.min(5, Math.max(1, player.wantedStars));
-            player.lastCrimeAt = now;
+            this._applyCrimeHeat(player, { deltaHeat: 2, minStars: 1 });
           }
           vehicleHit = { vehicleId: v.id, hp: v.hp, maxHp: v.maxHp, destroyed, ejectedPlayerId };
           this._broadcastAll('vehicle:damaged', vehicleHit);
@@ -1046,6 +1371,7 @@ export class P2PHostSocket {
       const hadHeat = player.wantedStars > 0;
       player.cash = Math.max(0, player.cash - (hadHeat ? PAY_N_SPRAY.cost : 50));
       player.wantedStars = 0;
+      player.crimeHeat = 0;
       player.lastCrimeAt = 0;
       player.health = Math.min(100, player.health + 35);
       if (player.vehicleId) {
@@ -1109,8 +1435,8 @@ export class P2PHostSocket {
     }
 
     if (event === 'story:heat') {
-      player.wantedStars = Math.max(player.wantedStars, Math.min(5, Number(payload?.stars) || 2));
-      player.lastCrimeAt = now;
+      this._applyCrimeHeat(player, payload);
+      this._broadcastAll('room:state', this.getSnapshot());
       return;
     }
 
@@ -1125,7 +1451,13 @@ export class P2PHostSocket {
       player.cash -= item.cost;
       if (item.id === 'armor') player.armor = 100;
       else if (item.id === 'medkit') player.health = 100;
-      else if (item.id === 'bribe') player.wantedStars = Math.max(0, player.wantedStars - 2);
+      else if (item.id === 'bribe') {
+        player.wantedStars = Math.max(0, player.wantedStars - 2);
+        if (player.wantedStars === 0) {
+          player.crimeHeat = 0;
+          player.lastCrimeAt = 0;
+        }
+      }
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true, item });
     }
@@ -1181,6 +1513,9 @@ export class P2PHostSocket {
         drifting: false,
         nitro: false,
         driverId: null,
+        passengerIds: [],
+        hijackProgress: 0,
+        lastHijackAttemptAt: 0,
       };
       this.vehicles.set(veh.id, veh);
       this._broadcastAll('room:state', this.getSnapshot());
@@ -1280,13 +1615,9 @@ export class P2PHostSocket {
     victim.alive = false;
     victim.deaths += 1;
     victim.wantedStars = 0;
+    victim.crimeHeat = 0;
     if (victim.vehicleId) {
-      const v = this.vehicles.get(victim.vehicleId);
-      if (v && v.driverId === victim.id) {
-        v.driverId = null;
-        v.speed = 0;
-      }
-      victim.vehicleId = null;
+      this._vacateVehicle(victim);
     }
 
     this._broadcastAll('combat:kill', {
@@ -1312,6 +1643,9 @@ export class P2PHostSocket {
         victim.health = 100;
         victim.armor = 0;
         victim.alive = true;
+        victim.wantedStars = 0;
+        victim.crimeHeat = 0;
+        victim.seatRole = null;
         victim.spawnShieldUntil = Date.now() + 2000;
         this._broadcastAll('player:respawned', { player: { ...victim, completedChapters: undefined } });
       }, 3000)
@@ -1336,6 +1670,7 @@ export class P2PHostSocket {
         pk.respawnAt = now + 22000;
       } else if (pk.type === 'bribe' && player.wantedStars > 0) {
         player.wantedStars = Math.max(0, player.wantedStars - 1);
+        if (player.wantedStars === 0) player.crimeHeat = 0;
         pk.active = false;
         pk.respawnAt = now + 35000;
       } else if (pk.type === 'outfit') {
@@ -1365,6 +1700,9 @@ export class P2PHostSocket {
         v.hp = v.maxHp;
         v.speed = 0;
         v.driverId = null;
+        v.passengerIds = [];
+        v.hijackProgress = 0;
+        v.lastHijackAttemptAt = 0;
         v.respawnAt = 0;
       }
     }
@@ -1374,6 +1712,7 @@ export class P2PHostSocket {
       if (!p.alive) continue;
       if (p.wantedStars > 0 && now - p.lastCrimeAt >= 28000) {
         p.wantedStars = Math.max(0, p.wantedStars - 1);
+        if (p.wantedStars === 0) p.crimeHeat = 0;
         p.lastCrimeAt = p.wantedStars > 0 ? now : 0;
       }
       if (p.wantedStars > 0) wanted.push(p);
@@ -1436,22 +1775,32 @@ export class P2PHostSocket {
                 hitPoint: { x: target.x, y: (target.y || 0) + 1.4, z: target.z },
               });
             } else if (now >= target.spawnShieldUntil) {
-              let rem = 8;
-              if (target.armor > 0) {
-                const abs = Math.min(target.armor, rem);
-                target.armor -= abs;
-                rem -= abs;
-              }
-              target.health = Math.max(0, target.health - rem);
-              this._broadcastAll('combat:shot', {
-                shooterId: cop.id,
-                weapon: 'smg',
-                origin: { x: cop.x, y: 1.15, z: cop.z },
-                hitPoint: { x: target.x, y: (target.y || 0) + 1.2, z: target.z },
-              });
-              this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
-              if (target.health <= 0) {
-                this._eliminatePlayer(target, cop.id, 'VCPD Predator Boat', 'Busted', true);
+              const hitChance = computeCopHitChance(cop, target);
+              if (Math.random() <= hitChance) {
+                let rem = 8;
+                if (target.armor > 0) {
+                  const abs = Math.min(target.armor, rem);
+                  target.armor -= abs;
+                  rem -= abs;
+                }
+                target.health = Math.max(0, target.health - rem);
+                this._broadcastAll('combat:shot', {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: { x: target.x, y: (target.y || 0) + 1.2, z: target.z },
+                });
+                this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
+                if (target.health <= 0) {
+                  this._eliminatePlayer(target, cop.id, 'VCPD Predator Boat', 'Busted', true);
+                }
+              } else {
+                this._broadcastAll('combat:shot', {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: computeMissHitPoint(target),
+                });
               }
             }
           }
@@ -1516,22 +1865,32 @@ export class P2PHostSocket {
               hitPoint: { x: target.x, y: (target.y || 0) + 1.4, z: target.z },
             });
           } else if (now >= target.spawnShieldUntil) {
-            let rem = cop.kind === 'swat' ? 11 : 7;
-            if (target.armor > 0) {
-              const abs = Math.min(target.armor, rem);
-              target.armor -= abs;
-              rem -= abs;
-            }
-            target.health = Math.max(0, target.health - rem);
-            this._broadcastAll('combat:shot', {
-              shooterId: cop.id,
-              weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
-              origin: { x: cop.x, y: 1.45, z: cop.z },
-              hitPoint: { x: target.x, y: (target.y || 0) + 1.2, z: target.z },
-            });
-            this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
-            if (target.health <= 0) {
-              this._eliminatePlayer(target, cop.id, cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol', 'Busted', true);
+            const hitChance = computeCopHitChance(cop, target);
+            if (Math.random() <= hitChance) {
+              let rem = cop.kind === 'swat' ? 11 : 7;
+              if (target.armor > 0) {
+                const abs = Math.min(target.armor, rem);
+                target.armor -= abs;
+                rem -= abs;
+              }
+              target.health = Math.max(0, target.health - rem);
+              this._broadcastAll('combat:shot', {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: { x: target.x, y: (target.y || 0) + 1.2, z: target.z },
+              });
+              this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
+              if (target.health <= 0) {
+                this._eliminatePlayer(target, cop.id, cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol', 'Busted', true);
+              }
+            } else {
+              this._broadcastAll('combat:shot', {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: computeMissHitPoint(target),
+              });
             }
           }
         }

@@ -150,6 +150,13 @@ export class GameEngine {
 
     this.destroyed = false;
     this.inputEnabled = true;
+    this.simPaused = false;
+    this.localSeatRole = null;
+    this._crimeHeat = 0;
+    this._engineFireDamageTimer = 0;
+    this._planePitch = 0;
+    this._planeStall = false;
+    this._lastCrashDmgAt = 0;
     this.pointerLocked = false;
     this.mouseDown = false;
     this.rightDragging = false;
@@ -490,6 +497,7 @@ export class GameEngine {
       }
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
+      else if (e.code === 'KeyU') this._attemptHijackVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
       else if (e.code === 'KeyH' && this.localState.vehicleId) {
         const entry = this.vehicles.get(this.localState.vehicleId);
@@ -610,7 +618,7 @@ export class GameEngine {
         this.camYaw -= e.movementX * sensitivity;
         this.camPitch = THREE.MathUtils.clamp(
           this.camPitch + e.movementY * sensitivity,
-          -0.22,
+          -1.15,
           1.02
         );
       } else if (this.rightDragging) {
@@ -621,7 +629,7 @@ export class GameEngine {
         const dragSensX = isScoped ? 0.0018 : 0.0055;
         const dragSensY = isScoped ? 0.0015 : 0.0045;
         this.camYaw -= dx * dragSensX;
-        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * dragSensY, -0.22, 1.02);
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * dragSensY, -1.15, 1.02);
       }
     };
 
@@ -680,6 +688,13 @@ export class GameEngine {
 
   setPaused(isPaused) {
     this.setInputEnabled(!isPaused);
+    const soloPause = Boolean(isPaused && typeof this.socket?.setPaused === 'function');
+    this.simPaused = soloPause;
+    this.socket?.setPaused?.(Boolean(isPaused));
+    if (isPaused) {
+      this.sfx?.stopEngine?.();
+      this.sfx?.stopHelicopterAudio?.();
+    }
   }
 
   _emitCurrentChapterBriefing() {
@@ -2140,12 +2155,17 @@ export class GameEngine {
 
   _reportCrime(minStars = 1) {
     const now = performance.now();
+    if (this.localWantedStars === 0) this._crimeHeat = 0;
     const wantHigher = minStars > this.localWantedStars;
-    if (!wantHigher && now - this.lastCrimeReportAt < 3500) return;
+    if (!wantHigher && now - this.lastCrimeReportAt < 3800) return;
     this.lastCrimeReportAt = now;
-    const nextStars = Math.min(5, Math.max(minStars, this.localWantedStars + 1));
+    const deltaHeat = minStars >= 2 ? 2 : 1;
+    this._crimeHeat = Math.min(30, (this._crimeHeat || 0) + deltaHeat);
+    const heatTier =
+      this._crimeHeat >= 22 ? 5 : this._crimeHeat >= 14 ? 4 : this._crimeHeat >= 8 ? 3 : this._crimeHeat >= 4 ? 2 : 1;
+    const nextStars = Math.min(5, Math.max(this.localWantedStars, minStars, heatTier));
     this.localWantedStars = nextStars;
-    this.socket.emit('story:heat', { stars: nextStars });
+    this.socket.emit('story:heat', { stars: nextStars, deltaHeat, minStars });
   }
 
   _unlockEasterEgg(eggId) {
@@ -3827,9 +3847,14 @@ export class GameEngine {
     let best = null;
     let bestDist = Infinity;
     for (const entry of this.vehicles.values()) {
-      if (entry.meta.driverId || (entry.meta.hp ?? 100) <= 0) continue;
+      if ((entry.meta.hp ?? 100) <= 0) continue;
       if (Math.abs((entry.current.y || 0) - (this.localState.y || 0)) > 4.2) continue;
-      const maxReach = entry.meta.model === 'squalo' ? 10.5 : 5.4;
+      const isOccupied = Boolean(entry.meta.driverId && entry.meta.driverId !== this.selfId);
+      const passengers = Array.isArray(entry.meta.passengerIds) ? entry.meta.passengerIds : [];
+      const maxPass =
+        entry.meta.model === 'pcj600' || entry.meta.model === 'squalo' || entry.meta.model === 'skimmer' ? 1 : 3;
+      if (isOccupied && (passengers.length >= maxPass || passengers.includes(this.selfId))) continue;
+      const maxReach = entry.meta.model === 'squalo' ? 10.5 : entry.meta.model === 'skimmer' ? 7.2 : 5.4;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
       if (d <= maxReach && d < bestDist) {
         bestDist = d;
@@ -3837,6 +3862,53 @@ export class GameEngine {
       }
     }
     return best;
+  }
+
+  _attemptHijackVehicle() {
+    if (!this.localState.alive || this.vehicleToggleBusy) return;
+    let targetId = null;
+    if (this.localState.vehicleId && this.localSeatRole === 'passenger') {
+      targetId = this.localState.vehicleId;
+    } else if (!this.localState.vehicleId) {
+      let bestDist = 5.6;
+      for (const entry of this.vehicles.values()) {
+        if (!entry.meta.driverId || entry.meta.driverId === this.selfId || (entry.meta.hp ?? 100) <= 0) continue;
+        const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
+        if (d < bestDist) {
+          bestDist = d;
+          targetId = entry.meta.id;
+        }
+      }
+    }
+    if (!targetId) {
+      this.onToast?.('Move close to a player-driven vehicle (or ride as Passenger) and press [U] to hijack!');
+      return;
+    }
+    this.vehicleToggleBusy = true;
+    this.socket.emit('vehicle:hijack', { vehicleId: targetId }, (res) => {
+      this.vehicleToggleBusy = false;
+      if (res?.ok && res.hijacked && res.vehicle) {
+        this.localState.vehicleId = res.vehicle.id;
+        this.localSeatRole = 'driver';
+        this.localRig.group.visible = false;
+        this.carState.id = res.vehicle.id;
+        this.carState.x = res.vehicle.x;
+        this.carState.y = res.vehicle.y || 0;
+        this.carState.z = res.vehicle.z;
+        this.carState.yaw = res.vehicle.yaw;
+        this.carState.speed = 0;
+        this.sfx.playCarDoor?.();
+        this.cameraDirector.addShake(0.28);
+        this.onToast?.('🚗 HIJACKED! Pulled driver out & took the wheel! (+1 Wanted Star)');
+        this.lastHudEmit = 0;
+      } else if (res?.ok && res.stage === 1) {
+        this.sfx.playPedHit?.();
+        this.cameraDirector.addShake(0.18);
+        this.onToast?.(res.message || '💪 Driver is resisting! Keep them slow & press [U] again!');
+      } else {
+        this.onToast?.(res?.error || 'Could not pull driver out!');
+      }
+    });
   }
 
   _computeBoatExitPosition(boatX, boatZ, boatYaw) {
@@ -4020,6 +4092,7 @@ export class GameEngine {
             ? this._computeBoatExitPosition(savedBoatX, savedBoatZ, savedBoatYaw)
             : null;
           this.localState.vehicleId = null;
+          this.localSeatRole = null;
           this.localState.x = boatExit ? boatExit.x : res.player.x;
           this.localState.y = boatExit ? boatExit.y : isHeliExit ? heliLandY : 0;
           this.localState.z = boatExit ? boatExit.z : res.player.z;
@@ -4081,18 +4154,23 @@ export class GameEngine {
       }
 
       this.vehicleToggleBusy = true;
-      this.socket.emit('vehicle:enter', { vehicleId: nearest.meta.id }, (res) => {
+      const asPassenger = Boolean(nearest.meta.driverId && nearest.meta.driverId !== this.selfId);
+      this.socket.emit('vehicle:enter', { vehicleId: nearest.meta.id, asPassenger }, (res) => {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.vehicle) {
           const isBoatEnter = res.vehicle.model === 'squalo';
+          const isPlaneEnter = res.vehicle.model === 'skimmer';
           const startPos = isBoatEnter
             ? this.collision.resolveBoatCircle(res.vehicle.x, res.vehicle.z, 2.6)
             : { x: res.vehicle.x, z: res.vehicle.z };
           this.localState.vehicleId = res.vehicle.id;
+          this.localSeatRole = res.role === 'passenger' ? 'passenger' : 'driver';
           this.localState.swimming = false;
           this.localRig.group.visible = false;
           const enteredEntry = this.vehicles.get(res.vehicle.id);
-          enteredEntry?.rig?.setHeadlights?.(this.headlightsOn);
+          if (this.localSeatRole === 'driver') {
+            enteredEntry?.rig?.setHeadlights?.(this.headlightsOn);
+          }
           this.carState.id = res.vehicle.id;
           this.carState.x = startPos.x;
           this.carState.y = isBoatEnter ? 0 : res.vehicle.y || 0;
@@ -4111,12 +4189,25 @@ export class GameEngine {
           this.carState.lastRampName = null;
           this.wasNitroActive = false;
           this.wheeliePitch = 0;
+          this._planePitch = 0;
+          this._planeStall = false;
           this.camYaw = res.vehicle.yaw + Math.PI;
           this.sfx.playCarDoor();
-          if (res.vehicle.model === 'maverick') {
+          if (this.localSeatRole === 'passenger') {
+            this.onToast?.(`🤝 Riding Passenger in ${res.vehicle.name}! [Click] Drive-By · [U] Hijack Wheel · [F] Exit`);
+          } else if (res.stolenHeat > 0) {
+            this.localWantedStars = Math.max(this.localWantedStars, res.stolenHeat);
+            this.onToast?.(
+              res.stolenHeat >= 2
+                ? `🚨 MILITARY VEHICLE STOLEN (${res.vehicle.name})! +${res.stolenHeat} Wanted Stars!`
+                : `🚨 VCPD VEHICLE STOLEN (${res.vehicle.name})! +1 Wanted Star!`
+            );
+          } else if (isPlaneEnter) {
+            this.onToast?.('✈️ SKIMMER SEAPLANE: Build 80+ KM/H on runway [W], then [Space] Pitch Up! Watch for STALL!');
+          } else if (res.vehicle.model === 'maverick') {
             this.heliRotorSpin = 0.25;
             this._setParachuteActive(false);
-            this.onToast?.('🚁 Maverick Ready: [Space] Climb · [Shift] Land · [Click] Nose Guns · [F] Exit / Parachute!');
+            this.onToast?.('🚁 Maverick (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute');
           } else if (isBoatEnter) {
             this.onToast?.('🚤 Squalo Speedboat: Cruise freely across Vice Bay & Atlantic Ocean!');
           } else if (res.vehicle.model === 'taxi') {
@@ -4737,7 +4828,7 @@ export class GameEngine {
       this.sfx.playShotgun();
       this.traffic?.notifyPanic?.(muzzleOrigin.x, muzzleOrigin.z, 32);
       this.cameraDirector.addShake(0.34);
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 0.03, -0.22, 1.02);
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 0.03, -1.15, 1.02);
 
       // Build perpendicular basis vectors for the 5-pellet tight cone
       const worldUp = Math.abs(aimDir.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
@@ -4922,7 +5013,7 @@ export class GameEngine {
       }
       this.sfx.playExplosion();
       this.cameraDirector.addShake(0.82);
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 0.044, -0.22, 1.02);
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 0.044, -1.15, 1.02);
       this.traffic?.notifyPanic?.(hx, hz, 44);
 
       const blastRes = this.traffic?.triggerBigBang?.(hx, hz, 13);
@@ -5065,7 +5156,7 @@ export class GameEngine {
       this.cameraDirector.addShake(stats.id === 'sniper' ? 0.34 : stats.id === 'pistol' ? 0.2 : 0.11);
       this.camPitch = THREE.MathUtils.clamp(
         this.camPitch - (stats.id === 'sniper' ? 0.022 : stats.id === 'pistol' ? 0.016 : 0.008),
-        -0.22,
+        -1.15,
         1.02
       );
 
@@ -5138,11 +5229,36 @@ export class GameEngine {
       this._damageVigilanteTarget(hitDmg, hitPoint.x, hitPoint.y, hitPoint.z);
     }
 
+    // Compute localized vehicle hit zone (tires / hood / trunk / left / right) when shooting a vehicle!
+    let hitZone = null;
+    if (vehicleTargetId) {
+      const tv = this.vehicles.get(vehicleTargetId);
+      if (tv) {
+        const relX = hitPoint.x - tv.current.x;
+        const relZ = hitPoint.z - tv.current.z;
+        const cosY = Math.cos(tv.current.yaw || 0);
+        const sinY = Math.sin(tv.current.yaw || 0);
+        const localX = relX * cosY - relZ * sinY;
+        const localZ = relX * sinY + relZ * cosY;
+        if (hitPoint.y < (tv.current.y || 0) + 0.56) {
+          hitZone = 'tires';
+        } else if (localZ > 0.95) {
+          hitZone = 'hood';
+        } else if (localZ < -0.95) {
+          hitZone = 'trunk';
+        } else {
+          hitZone = localX < 0 ? 'left' : 'right';
+        }
+        tv.rig?.applyZoneDamage?.(hitZone, hitZone === 'hood' ? 2 : 1);
+      }
+    }
+
     this.socket.emit(
       'combat:fire',
       {
         weapon: stats.id,
         headshot: isHeadshot,
+        hitZone,
         origin: { x: muzzleOrigin.x, y: muzzleOrigin.y, z: muzzleOrigin.z },
         hitPoint: { x: hitPoint.x, y: hitPoint.y, z: hitPoint.z },
         targetId: hitTargetId,
@@ -5159,12 +5275,31 @@ export class GameEngine {
           this.onHitmarker?.(Boolean(res.killed || res.vehicleHit?.destroyed));
           if (res.vehicleHit) {
             this.effects.spawnWallSparks(hitPoint.x, hitPoint.y, hitPoint.z);
+            if (hitZone === 'tires') this.sfx.playTireBlowout?.();
+            if (hitZone === 'hood') this.effects?.spawnFireSmoke?.(hitPoint.x, hitPoint.y + 0.2, hitPoint.z, false);
+            const zoneLabel =
+              hitZone === 'tires'
+                ? 'TIRE BLOWN!'
+                : hitZone === 'hood'
+                  ? `ENGINE HIT -${stats.damage}`
+                  : hitZone === 'trunk'
+                    ? `TRUNK -${stats.damage}`
+                    : hitZone === 'left'
+                      ? `LEFT DOOR -${stats.damage}`
+                      : hitZone === 'right'
+                        ? `RIGHT DOOR -${stats.damage}`
+                        : `-${stats.damage} HP`;
+            if (res.vehicleHit.destroyed) {
+              this.effects?.spawnExplosion?.(hitPoint.x, hitPoint.y + 0.6, hitPoint.z);
+              this.sfx.playExplosion?.();
+              this.cameraDirector.addShake(0.65);
+            }
             this.effects.spawnFloatingText(
               hitPoint.x,
               hitPoint.y + 0.65,
               hitPoint.z,
-              res.vehicleHit.destroyed ? 'WRECKED!' : `-${stats.damage} HP`,
-              res.vehicleHit.destroyed ? '#ff2a85' : '#ffb347'
+              res.vehicleHit.destroyed ? '💥 VEHICLE EXPLODED!' : zoneLabel,
+              res.vehicleHit.destroyed ? '#ff2a85' : hitZone === 'tires' ? '#ffd84d' : '#ffb347'
             );
           } else {
             this.effects.spawnFloatingText(
@@ -5725,42 +5860,64 @@ export class GameEngine {
       else this.carState.speed -= Math.sign(this.carState.speed) * airDrag;
     }
 
-    // Smooth rudder yaw (reduced on ground so parked skids stay stable!)
-    this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, yawInput, Math.min(1, dt * 9));
-    this.carState.yaw += this.carState.steer * (isGrounded ? 0.55 : 2.25) * dt;
+    // Challenging Maverick flight physics: rotor torque drift + altitude wind gusts + momentum inertia!
+    const torqueDrift = isGrounded ? 0 : (ascend ? -0.14 : -0.05) + Math.sin(this.elapsedSec * 0.9) * 0.06;
+    this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, yawInput, Math.min(1, dt * 6.5));
+    this.carState.yaw += (this.carState.steer * (isGrounded ? 0.55 : 2.15) + torqueDrift) * dt;
 
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
-    const desiredVx = fwdX * this.carState.speed;
-    const desiredVz = fwdZ * this.carState.speed;
-    const blend = 1 - Math.exp(-4.6 * dt);
+    const windX = isGrounded ? 0 : Math.sin(this.elapsedSec * 0.55) * (1.8 + Math.min(3.5, this.carState.y * 0.04));
+    const windZ = isGrounded ? 0 : Math.cos(this.elapsedSec * 0.43) * (1.8 + Math.min(3.5, this.carState.y * 0.04));
+    const desiredVx = fwdX * this.carState.speed + windX;
+    const desiredVz = fwdZ * this.carState.speed + windZ;
+    const blend = 1 - Math.exp(-2.6 * dt);
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
     this.carState.vz = THREE.MathUtils.lerp(this.carState.vz, desiredVz, blend);
 
+    const prevVy = this.carState.vy;
     let nextY = THREE.MathUtils.clamp(this.carState.y + this.carState.vy * dt, 0, 140);
-    let nextX = this.carState.x + this.carState.vx * dt;
-    let nextZ = this.carState.z + this.carState.vz * dt;
+    // 2-step swept building collision at radius=3.8m so helicopters NEVER clip through buildings!
+    let curX = this.carState.x;
+    let curZ = this.carState.z;
+    let collidedAny = false;
+    const steps = Math.hypot(this.carState.vx * dt, this.carState.vz * dt) > 1.2 ? 2 : 1;
+    for (let s = 0; s < steps; s++) {
+      const stepRes = this._resolveHelicopterCollision(
+        curX + (this.carState.vx * dt) / steps,
+        curZ + (this.carState.vz * dt) / steps,
+        nextY,
+        3.8
+      );
+      curX = stepRes.x;
+      curZ = stepRes.z;
+      if (stepRes.collided) collidedAny = true;
+    }
+    let nextX = curX;
+    let nextZ = curZ;
 
     // Rooftop landing support + Vice Bay open-water hover cushion
     const rooftopY = this._getRooftopHeightAt(nextX, nextZ, Math.max(this.carState.y, nextY));
     const onLand = isPointOnLand(nextX, nextZ, 0.8);
     const minFloorY = rooftopY > 0 ? rooftopY : onLand ? 0 : 0.75;
     if (nextY <= minFloorY) {
+      if (prevVy < -10.5) {
+        this._applyVehicleSelfDamage(entry, Math.round(Math.abs(prevVy) * 1.4), 'hood');
+      }
       nextY = minFloorY;
       if (this.carState.vy < 0) this.carState.vy = 0;
     }
 
-    const res = this._resolveHelicopterCollision(nextX, nextZ, nextY, 2.4);
-    nextX = res.x;
-    nextZ = res.z;
-    if (res.collided) {
-      if (Math.abs(this.carState.speed) > 9) {
-        this.sfx.playCrash(Math.min(1.0, Math.abs(this.carState.speed) / 30));
-        this.cameraDirector.addShake(0.24);
+    if (collidedAny) {
+      if (Math.abs(this.carState.speed) > 7) {
+        this.sfx.playCrash(Math.min(1.0, Math.abs(this.carState.speed) / 26));
+        this.effects?.spawnWallSparks?.(nextX, nextY + 1.2, nextZ);
+        this.cameraDirector.addShake(0.32);
+        this._applyVehicleSelfDamage(entry, Math.round(Math.max(8, Math.abs(this.carState.speed) * 0.7)), 'hood');
       }
-      this.carState.speed *= 0.45;
-      this.carState.vx *= 0.4;
-      this.carState.vz *= 0.4;
+      this.carState.speed *= 0.3;
+      this.carState.vx *= -0.25;
+      this.carState.vz *= -0.25;
     }
 
     this.carState.x = nextX;
@@ -5860,8 +6017,29 @@ export class GameEngine {
     const entry = this.vehicles.get(this.localState.vehicleId);
     if (!entry) return;
 
+    // Co-Op Passenger mode: follow vehicle position smoothly & allow Drive-By shooting!
+    if (this.localSeatRole === 'passenger') {
+      this.carState.x = entry.current.x;
+      this.carState.y = entry.current.y || 0;
+      this.carState.z = entry.current.z;
+      this.carState.yaw = entry.current.yaw;
+      this.carState.speed = entry.current.speed || 0;
+      this.localState.x = entry.current.x;
+      this.localState.y = entry.current.y || 0;
+      this.localState.z = entry.current.z;
+      this.localState.yaw = entry.current.yaw;
+      if (this.mouseDown && this.inputEnabled && !this.introActive) {
+        this._tryDriveByOrTankFire();
+      }
+      return;
+    }
+
     if (entry.meta.model === 'maverick') {
       this._updateHelicopterFlight(dt, entry);
+      return;
+    }
+    if (entry.meta.model === 'skimmer') {
+      this._updateAirplaneFlight(dt, entry);
       return;
     }
 
@@ -5984,6 +6162,10 @@ export class GameEngine {
       } else {
         const hitWall = prevSpeed > 11;
         if (hitWall || impactSpeed > 7.5) {
+          // Real crash damage + localized hood damage on hard impacts!
+          if (impactSpeed > 13.5) {
+            this._applyVehicleSelfDamage(entry, Math.round((impactSpeed - 11.5) * 1.45), 'hood');
+          }
           // Compute front/side bumper scrape point toward wall
           const wallDx = candX - nextX;
           const wallDz = candZ - nextZ;
@@ -7262,7 +7444,11 @@ export class GameEngine {
           : 0,
       },
       nearbyVehicle: nearby
-        ? { id: nearby.meta.id, name: nearby.meta.name }
+        ? {
+            id: nearby.meta.id,
+            name: nearby.meta.name,
+            occupied: Boolean(nearby.meta.driverId && nearby.meta.driverId !== this.selfId),
+          }
         : nearTraffic
           ? { id: nearTraffic.id, name: nearTraffic.name || 'Traffic Car', isTraffic: true }
           : null,
@@ -7285,6 +7471,8 @@ export class GameEngine {
             headlightsOn: this.headlightsOn,
             sirenOn: Boolean(this.playerSirenOn),
             flatTires: this.flatTireTimer > 0,
+            seatRole: this.localSeatRole || 'driver',
+            planeStall: Boolean(this._planeStall && activeVehicle.meta.model === 'skimmer'),
             radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
             radioTrack: this.sfx.getCurrentStation?.()?.trackTitle || '',
             radioColor: this.sfx.getCurrentStation?.()?.color || '#ff5fa2',
@@ -7305,7 +7493,7 @@ export class GameEngine {
     const ry = dead(pad.axes[3] || 0);
 
     if (rx !== 0) this.camYaw -= rx * 2.6 * dt;
-    if (ry !== 0) this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 1.8 * dt, -0.22, 1.02);
+    if (ry !== 0) this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 1.8 * dt, -1.15, 1.02);
 
     // Map stick directions cleanly onto virtual keys
     const setVirtual = (code, active) => {
@@ -7340,6 +7528,14 @@ export class GameEngine {
     this.rafId = requestAnimationFrame(this._loop);
 
     const dt = Math.min(0.05, this.clock.getDelta());
+    if (this.simPaused) {
+      if (this.graphicsQuality === 'high' && this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+      return;
+    }
     this.elapsedSec += dt;
     const now = performance.now();
 
@@ -7506,14 +7702,27 @@ export class GameEngine {
       this.damageSmokeTimer = 0.14;
       for (const v of this.vehicles.values()) {
         const hp = v.meta.hp ?? 100;
-        if (hp < 45) {
+        if (hp > 0 && hp < 60) {
           const hoodX = v.current.x + Math.sin(v.current.yaw) * 1.45;
           const hoodZ = v.current.z + Math.cos(v.current.yaw) * 1.45;
           const baseY = v.current.y || 0;
-          this.effects?.spawnFireSmoke?.(hoodX, baseY + 1.05, hoodZ, false);
-          if (hp < 30) {
-            this.effects?.spawnFirePuff?.(hoodX, baseY + 0.95, hoodZ);
+          // Progressive GTA Vice City smoke -> thick black smoke -> roaring engine fire!
+          this.effects?.spawnFireSmoke?.(hoodX, baseY + 1.05, hoodZ, hp >= 35);
+          if (hp < 22) {
+            this.effects?.spawnFirePuff?.(hoodX, baseY + 0.98, hoodZ);
           }
+        }
+      }
+    }
+    // Engine Fire Burn-Down (< 18% HP): drains vehicle HP until catastrophic explosion!
+    if (this.localState.vehicleId && this.localSeatRole === 'driver') {
+      const curV = this.vehicles.get(this.localState.vehicleId);
+      const curHp = curV?.meta?.hp ?? 100;
+      if (curV && curHp > 0 && curHp <= 18) {
+        this._engineFireDamageTimer -= dt;
+        if (this._engineFireDamageTimer <= 0) {
+          this._engineFireDamageTimer = 0.75;
+          this._applyVehicleSelfDamage(curV, 4, 'hood');
         }
       }
     }
@@ -7714,13 +7923,181 @@ export class GameEngine {
     return true;
   }
 
+  _applyVehicleSelfDamage(entry, amount, zone = 'hood') {
+    if (!entry || !amount || amount <= 0) return;
+    const now = performance.now();
+    if (now - this._lastCrashDmgAt < 450) return;
+    this._lastCrashDmgAt = now;
+    const dmg = Math.max(1, Math.min(45, Math.round(amount)));
+    entry.rig?.applyZoneDamage?.(zone, dmg > 18 ? 2 : 1);
+    if (this._isLocalOnlyVehicle(entry.meta.id)) {
+      entry.meta.hp = Math.max(0, (entry.meta.hp ?? 100) - dmg);
+      if (entry.meta.hp <= 0) this._explodeLocalVehicle(entry);
+      return;
+    }
+    this.socket.emit('vehicle:damage', { vehicleId: entry.meta.id, damage: dmg, zone }, (res) => {
+      if (res?.ok && typeof res.hp === 'number') {
+        entry.meta.hp = res.hp;
+        if (res.destroyed) {
+          this._explodeLocalVehicle(entry);
+        } else if (res.hp <= 18 && res.hp + dmg > 18) {
+          this.onToast?.('🔥 ENGINE ON FIRE! Press [F] to BAIL OUT before it blows!');
+        }
+      }
+    });
+  }
+
+  _explodeLocalVehicle(entry) {
+    if (!entry) return;
+    const ex = entry.current.x;
+    const ey = (entry.current.y || 0) + 0.85;
+    const ez = entry.current.z;
+    this.effects?.spawnExplosion?.(ex, ey, ez, 2.2);
+    this.sfx.playExplosion?.();
+    this.cameraDirector.addShake(0.85);
+    this.onToast?.(`💥 ${entry.meta.name} EXPLODED!`);
+    if (this.localState.vehicleId === entry.meta.id) {
+      this.socket.emit('combat:selfDamage', { damage: 120, source: `${entry.meta.name} Explosion` });
+    }
+  }
+
+  _updateAirplaneFlight(dt, entry) {
+    let throttle = 0;
+    let steerInput = 0;
+    let pitchUp = false;
+    let pitchDown = false;
+    if (this.inputEnabled && !this.introActive) {
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steerInput += 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steerInput -= 1;
+      pitchUp = this.keys.has('Space');
+      pitchDown = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    }
+
+    // Challenging propeller thrust + air drag + gravity coupling
+    if (throttle > 0) {
+      this.carState.speed = Math.min(62.0, this.carState.speed + 18.5 * dt);
+    } else if (throttle < 0) {
+      this.carState.speed = Math.max(-4.0, this.carState.speed - 16.0 * dt);
+    } else {
+      this.carState.speed = Math.max(0, this.carState.speed - (this.carState.y > 0.6 ? 4.8 : 7.5) * dt);
+    }
+
+    const airborne = this.carState.y > 0.65;
+    const stall = airborne && this.carState.speed < 14.5;
+    this._planeStall = stall;
+
+    // Challenging nose pitch & lift aerodynamics (must hit >= 22 m/s on runway/water to lift off!)
+    const targetPitch = stall
+      ? -0.42
+      : pitchUp && (airborne || this.carState.speed >= 22.0)
+        ? 0.34
+        : pitchDown
+          ? -0.30
+          : 0;
+    this._planePitch = THREE.MathUtils.lerp(this._planePitch || 0, targetPitch, Math.min(1, dt * 3.4));
+    // Climbing bleeds airspeed; diving gains airspeed!
+    if (airborne) {
+      this.carState.speed = THREE.MathUtils.clamp(this.carState.speed - Math.sin(this._planePitch) * 14.0 * dt, 6, 68);
+    }
+
+    const liftVy = stall
+      ? -13.5
+      : airborne || this.carState.speed >= 22.0
+        ? Math.sin(this._planePitch) * this.carState.speed * 0.65
+        : 0;
+    this.carState.vy = THREE.MathUtils.lerp(this.carState.vy, liftVy, Math.min(1, dt * 4.5));
+
+    const yawRate = airborne ? 1.45 : Math.min(1, Math.abs(this.carState.speed) / 10) * 1.1;
+    const windYaw = airborne ? Math.sin(this.elapsedSec * 0.75) * 0.08 : 0;
+    this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, steerInput, Math.min(1, dt * 5.0));
+    this.carState.yaw += (this.carState.steer * yawRate + windYaw) * dt;
+
+    const fwdX = Math.sin(this.carState.yaw);
+    const fwdZ = Math.cos(this.carState.yaw);
+    this.carState.vx = fwdX * this.carState.speed;
+    this.carState.vz = fwdZ * this.carState.speed;
+
+    let nextY = THREE.MathUtils.clamp(this.carState.y + this.carState.vy * dt, 0, 155);
+    let curX = this.carState.x;
+    let curZ = this.carState.z;
+    let collided = false;
+    for (let s = 0; s < 2; s++) {
+      const r = this._resolveHelicopterCollision(
+        curX + (this.carState.vx * dt) / 2,
+        curZ + (this.carState.vz * dt) / 2,
+        nextY,
+        4.6
+      );
+      curX = r.x;
+      curZ = r.z;
+      if (r.collided) collided = true;
+    }
+
+    if (collided) {
+      if (this.carState.speed > 10) {
+        this.sfx.playCrash(1.0);
+        this.effects?.spawnWallSparks?.(curX, nextY + 1.0, curZ);
+        this.cameraDirector.addShake(0.48);
+        this._applyVehicleSelfDamage(entry, Math.round(this.carState.speed * 0.9), 'hood');
+      }
+      this.carState.speed *= 0.25;
+    }
+
+    this.carState.x = curX;
+    this.carState.y = nextY;
+    this.carState.z = curZ;
+    this.localState.x = curX;
+    this.localState.y = nextY;
+    this.localState.z = curZ;
+    this.localState.yaw = this.carState.yaw;
+
+    entry.current.x = curX;
+    entry.current.y = nextY;
+    entry.current.z = curZ;
+    entry.current.yaw = this.carState.yaw;
+    entry.current.speed = this.carState.speed;
+    entry.rig.group.position.set(curX, nextY, curZ);
+    entry.rig.group.rotation.y = this.carState.yaw;
+    entry.rig.group.rotation.x = -this._planePitch;
+    entry.rig.group.rotation.z = airborne ? this.carState.steer * 0.45 : 0;
+    entry.rig.updateVisuals({
+      speed: this.carState.speed,
+      steer: this.carState.steer,
+      drifting: false,
+      nitro: false,
+      occupied: true,
+      headlightsOn: this.headlightsOn,
+      altitude: nextY,
+      dt,
+    });
+
+    if (this.carState.speed > 4) {
+      this.camYaw = lerpAngle(this.camYaw, this.carState.yaw + Math.PI, Math.min(1, dt * 2.5));
+    }
+    this.sfx.updateEngine(Math.abs(this.carState.speed), 62, false);
+  }
+
   _tryHitVcpdHelicopter(origin, dir, range, damage) {
+    const h = this.landmarks?.getHelicopterState?.();
+    if (!h || !h.alive) return false;
+    const maxR = Math.max(range || 120, 175);
     const meshes = this.landmarks?.getHelicopterHitMeshes?.();
-    if (!meshes || meshes.length === 0) return false;
-    const rc = new THREE.Raycaster(origin, dir, 0.5, Math.max(range, 130));
-    const hits = rc.intersectObjects(meshes, false);
-    if (hits.length > 0) {
-      return this._applyHelicopterDamage(damage);
+    if (meshes && meshes.length > 0) {
+      const rc = new THREE.Raycaster(origin, dir, 0.5, maxR);
+      if (rc.intersectObjects(meshes, false).length > 0) {
+        return this._applyHelicopterDamage(damage);
+      }
+    }
+    // Generous analytical ray-to-sphere check against VCPD Air 1 fuselage/rotors so looking up reliably hits!
+    const toH = new THREE.Vector3(h.x - origin.x, (h.y || 40) - origin.y, h.z - origin.z);
+    const proj = toH.dot(dir);
+    if (proj > 2 && proj <= maxR) {
+      const closest = origin.clone().addScaledVector(dir, proj);
+      if (closest.distanceTo(new THREE.Vector3(h.x, h.y || 40, h.z)) <= 4.8) {
+        return this._applyHelicopterDamage(damage);
+      }
     }
     return false;
   }
@@ -7739,18 +8116,21 @@ export class GameEngine {
     this._heliFireCooldown -= dt;
     if (this._heliFireCooldown > 0) return;
     this._heliFireCooldown = 2.6;
+    const heliHitChance = this.localState.vehicleId ? 0.30 : 0.42;
+    const landedHit = Math.random() <= heliHitChance;
+    const spread = landedHit ? 0.8 : 4.2;
     this.effects?.spawnShot?.(
       { x: h.x, y: (h.y || 30) - 1.4, z: h.z },
-      { x: tx + (Math.random() - 0.5) * 1.6, y: ty + 0.9, z: tz + (Math.random() - 0.5) * 1.6 },
+      { x: tx + (Math.random() - 0.5) * spread, y: ty + 0.9, z: tz + (Math.random() - 0.5) * spread },
       'smg'
     );
-    this.effects?.spawnSparks?.(tx, ty + 0.5, tz, 5);
+    this.effects?.spawnSparks?.(tx + (Math.random() - 0.5) * spread, ty + 0.5, tz + (Math.random() - 0.5) * spread, 5);
     const inRhino = Boolean(
       this.localState.vehicleId &&
         (this.vehicles.get(this.localState.vehicleId)?.meta?.model === 'rhino' ||
           String(this.localState.vehicleId).startsWith('panzer-'))
     );
-    if (!inRhino && this.localState.alive) {
+    if (landedHit && !inRhino && this.localState.alive) {
       this.handleLocalHurt();
       this.effects?.spawnFloatingText?.(tx, ty + 2.25, tz, '-6 HP', '#ff2a4d');
       this.socket.emit('combat:selfDamage', { damage: 6, source: 'VCPD Air 1' });

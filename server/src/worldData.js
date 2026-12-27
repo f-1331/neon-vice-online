@@ -919,6 +919,7 @@ export const INITIAL_VEHICLES = [
   { id: 'heli-5', model: 'maverick', name: 'North Bay Maverick', color: '#c084fc', neon: '#00f0ff', x: 0, z: -1010, yaw: 0 },
   { id: 'car-24', model: 'cheetah', name: 'Overseas Cheetah', color: '#ef4444', neon: '#ffd84d', x: 305, z: 1020, yaw: -Math.PI / 2 },
   { id: 'heli-6', model: 'maverick', name: 'Vice Keys Naval Heli', color: '#3f4f2f', neon: '#00f0ff', x: 0, z: 1020, yaw: Math.PI },
+  { id: 'plane-1', model: 'skimmer', name: 'Escobar Skimmer Seaplane', color: '#f8fafc', neon: '#ff2a85', x: -345, z: 365, yaw: Math.PI / 2 },
   { id: 'boat-5', model: 'squalo', name: 'Atlantic Lagoon Squalo', color: '#ff5fa2', neon: '#ffd84d', x: 605, z: 40, yaw: 0 },
   { id: 'boat-6', model: 'squalo', name: 'South Keys Offshore', color: '#22d3ee', neon: '#ff2a85', x: 0, z: 920, yaw: Math.PI },
 ];

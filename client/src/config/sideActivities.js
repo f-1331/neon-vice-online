@@ -1,24 +1,23 @@
 // 1986 GTA Vice City Side Activities (3.2km 10-Island Mega-Archipelago):
 // 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 4 AI Supercar Street Races
 
-export const STUNT_REWARD = 400;
-export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$400!';
+export const STUNT_REWARD = 250;
+export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$250!';
 export const PACKAGE_PICKUP_RADIUS = 2.6;
 
 export const STUNT_RAMPS = [
-  { id: 'ramp-ocean-drive', name: 'Ocean Drive Beach Launch', x: 322, z: 78, yaw: Math.PI / 2, width: 5.4, length: 10.0, height: 2.8, color: '#00f0ff' },
-  { id: 'ramp-vice-beach', name: 'Vice Beach Boardwalk Jump', x: 362, z: -95, yaw: 0, width: 5.4, length: 10.0, height: 2.8, color: '#ff2a85' },
-  { id: 'ramp-starfish-east', name: 'Starfish Bridge Leap', x: 48, z: 78, yaw: -Math.PI / 2, width: 5.4, length: 10.0, height: 2.8, color: '#ffb347' },
-  { id: 'ramp-leaf-links', name: 'Leaf Links Fairway Jump', x: 0, z: -92, yaw: Math.PI, width: 5.4, length: 10.0, height: 2.8, color: '#52e685' },
-  { id: 'ramp-downtown', name: 'Downtown Bayshore Jump', x: -195, z: -180, yaw: Math.PI, width: 5.4, length: 10.0, height: 2.8, color: '#00f0ff' },
-  { id: 'ramp-airport-runway', name: "Escobar Int'l Runway Jump", x: -348, z: 378, yaw: Math.PI / 2, width: 6.0, length: 10.5, height: 3.0, color: '#ff2a85' },
-  { id: 'ramp-washington', name: 'Washington Ave Overpass', x: 195, z: -60, yaw: 0, width: 5.4, length: 10.0, height: 2.8, color: '#c84bff' },
-  { id: 'ramp-havana', name: 'Little Havana Boulevard Jump', x: -305, z: 78, yaw: 0, width: 5.4, length: 10.0, height: 2.8, color: '#ffb347' },
-  // 4 NEW Expansion Island Unique Stunt Jumps
-  { id: 'ramp-paradise-casino', name: 'Paradise Casino Strip Launch', x: 950, z: -85, yaw: 0, width: 5.8, length: 10.5, height: 3.0, color: '#ff2a85' },
-  { id: 'ramp-sunshine-speedway', name: 'Sunshine Speedway Leap', x: -1210, z: 0, yaw: 0, width: 5.8, length: 10.5, height: 3.0, color: '#facc15' },
-  { id: 'ramp-north-bay', name: 'North Bay Skyway Jump', x: 0, z: -1010, yaw: Math.PI / 2, width: 5.6, length: 10.0, height: 2.9, color: '#00f0ff' },
-  { id: 'ramp-south-keys', name: 'Overseas Keys Pier Launch', x: 0, z: 1020, yaw: -Math.PI / 2, width: 5.6, length: 10.0, height: 2.9, color: '#4ade80' },
+  { id: 'ramp-arena-1', name: 'Stunt Park North Launch', x: 44, z: -1192, yaw: 0, width: 5.8, length: 10.5, height: 2.9, color: '#00f0ff' },
+  { id: 'ramp-arena-2', name: 'Stunt Park East Crossover', x: 44, z: -1158, yaw: Math.PI / 2, width: 5.8, length: 10.5, height: 3.0, color: '#ff2a85' },
+  { id: 'ramp-arena-3', name: 'Stunt Park Center Entry', x: 44, z: -1124, yaw: Math.PI / 2, width: 6.2, length: 11.0, height: 3.2, color: '#ffd84d' },
+  { id: 'ramp-arena-4', name: 'Stunt Park South Launch', x: 44, z: -1090, yaw: Math.PI, width: 5.8, length: 10.5, height: 2.9, color: '#52e685' },
+  { id: 'ramp-arena-5', name: 'Stunt Park Entry Kicker', x: 44, z: -1056, yaw: Math.PI, width: 5.6, length: 10.0, height: 2.7, color: '#c84bff' },
+  { id: 'ramp-arena-6', name: 'Turbo Spine North', x: 68, z: -1192, yaw: 0, width: 6.0, length: 11.0, height: 3.1, color: '#00f0ff' },
+  { id: 'ramp-arena-7', name: 'Skyline Spine Jump', x: 68, z: -1158, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.2, color: '#ff2a85' },
+  { id: 'ramp-arena-8', name: 'Vice Mega-Ramp Center', x: 68, z: -1124, yaw: 0, width: 6.8, length: 12.5, height: 3.7, color: '#ffd84d' },
+  { id: 'ramp-arena-9', name: 'Neon Gap South', x: 68, z: -1090, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.1, color: '#38bdf8' },
+  { id: 'ramp-arena-10', name: 'High-Flyer South', x: 68, z: -1056, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.2, color: '#52e685' },
+  { id: 'ramp-arena-11', name: 'East Ridge Westbound', x: 92, z: -1192, yaw: -Math.PI / 2, width: 5.8, length: 10.5, height: 3.0, color: '#f472b6' },
+  { id: 'ramp-arena-12', name: 'Arena Finale Leap', x: 92, z: -1124, yaw: -Math.PI / 2, width: 6.4, length: 11.5, height: 3.4, color: '#00f0ff' },
 ];
 
 export const HIDDEN_PACKAGES = [

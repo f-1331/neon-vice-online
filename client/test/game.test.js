@@ -81,7 +81,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
 
   assert.equal(STUNT_RAMPS.length, 12);
   assert.equal(HIDDEN_PACKAGES.length, 30);
-  assert.equal(INITIAL_VEHICLES.length, 37);
+  assert.equal(INITIAL_VEHICLES.length, 38);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -112,7 +112,9 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 31, 'Expected 31 land/heli vehicles in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 32, 'Expected 32 land/heli/plane vehicles in INITIAL_VEHICLES');
+  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
+  assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -1032,5 +1034,63 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
   ]) {
     assert.equal(isPointOnLand(shop.x, shop.z), true, `${shop.name} must sit on LAND_ZONES`);
     assert.equal(overlapsBuilding(shop.x, shop.z, 0.5), null, `${shop.name} must not overlap buildings`);
+  }
+});
+
+test('Vice Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/Military Theft Heat & Vehicle Crash Damage Explosion', () => {
+  // 1. All 12 STUNT_RAMPS sit strictly inside the single dedicated Vice Stunt Park ploshadka
+  for (const r of STUNT_RAMPS) {
+    assert.ok(r.x >= 34 && r.x <= 104, `Ramp ${r.id} X (${r.x}) must be inside Vice Stunt Park`);
+    assert.ok(r.z >= -1202 && r.z <= -1046, `Ramp ${r.id} Z (${r.z}) must be inside Vice Stunt Park`);
+  }
+
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'SoloTester', outfit: 'tommy-hawaiian' });
+  try {
+    // 2. True Solo Pause freezes _tick()
+    solo.setPaused(true);
+    assert.equal(solo.paused, true);
+    solo.player.wantedStars = 2;
+    solo.player.lastCrimeAt = Date.now() - 60_000;
+    solo._tick();
+    assert.equal(solo.player.wantedStars, 2, 'Wanted star decay must stay frozen while Solo mode is paused');
+    solo.setPaused(false);
+    assert.equal(solo.paused, false);
+
+    // 3. Entering VCPD Cruiser grants +1 Wanted Star; entering Rhino grants +2 Wanted Stars
+    solo.player.wantedStars = 0;
+    const vcpd = [...solo.vehicles.values()].find((v) => v.model === 'vcpd');
+    assert.ok(vcpd, 'VCPD Cruiser must exist');
+    solo.player.x = vcpd.x;
+    solo.player.z = vcpd.z;
+    let enterAck = null;
+    solo.emit('vehicle:enter', { vehicleId: vcpd.id }, (r) => { enterAck = r; });
+    assert.equal(enterAck?.ok, true);
+    assert.equal(enterAck?.stolenHeat, 1);
+    assert.ok(solo.player.wantedStars >= 1, 'Entering VCPD Cruiser must trigger at least 1 Wanted Star');
+
+    // 4. Vehicle crash/fire self-damage reduces HP to 0 and wrecks/ejects driver
+    let dmgRes = null;
+    for (let i = 0; i < 6; i++) {
+      solo.emit('vehicle:damage', { vehicleId: vcpd.id, damage: 35, zone: 'hood' }, (r) => { dmgRes = r; });
+      if (dmgRes?.destroyed) break;
+    }
+    assert.equal(dmgRes?.ok, true);
+    assert.equal(dmgRes?.destroyed, true);
+    assert.equal(solo.player.vehicleId, null, 'Driver must be ejected when vehicle HP reaches 0');
+
+    // 5. Entering Fort Baxter Rhino grants +2 Wanted Stars
+    solo.player.wantedStars = 0;
+    const rhino = [...solo.vehicles.values()].find((v) => v.model === 'rhino');
+    assert.ok(rhino, 'Fort Baxter Rhino must exist');
+    solo.player.x = rhino.x;
+    solo.player.z = rhino.z;
+    let rhinoAck = null;
+    solo.emit('vehicle:enter', { vehicleId: rhino.id }, (r) => { rhinoAck = r; });
+    assert.equal(rhinoAck?.ok, true);
+    assert.equal(rhinoAck?.stolenHeat, 2);
+    assert.ok(solo.player.wantedStars >= 2, 'Entering Rhino Tank must trigger at least 2 Wanted Stars');
+  } finally {
+    solo.destroy();
   }
 });
