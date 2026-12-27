@@ -1,5 +1,5 @@
 // 1986 GTA Vice City Side Activities (3.2km 10-Island Mega-Archipelago):
-// 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 4 AI Supercar Street Races
+// 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 5 AI Supercar Street Races
 
 export const STUNT_REWARD = 250;
 export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$250!';
@@ -132,6 +132,23 @@ export const STREET_RACES = [
       { x: -980, z: -475 },
       { x: -1210, z: -475 },
       { x: -1210, z: -295 },
+    ],
+  },
+  {
+    id: 'race-mt-vice-hillclimb',
+    name: 'Mt. Vice Summit Hillclimb',
+    startX: -450,
+    startZ: -772,
+    startYaw: Math.PI,
+    reward: 950,
+    entryFee: 0,
+    checkpoints: [
+      { x: -450, z: -830 },
+      { x: -470, z: -900 },
+      { x: -450, z: -960 },
+      { x: -428, z: -1030 },
+      { x: -450, z: -1090 },
+      { x: -450, z: -1135 },
     ],
   },
 ];

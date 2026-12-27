@@ -242,6 +242,10 @@ export class GameEngine {
     this._aaMissileTimer = 2.8;
     this._submergedSec = 0;
     this._lastExplosionSelfDmgAt = 0;
+    this.bustProgress = 0;
+    this._stallAlarmTimer = 0;
+    this._wasThrottlingFast = false;
+    this._bubbleTimer = 0;
     this.activeCutscene = null;
     this._cutsceneActorRig = null;
     this.missionMode = initialSnapshot?.room?.missionMode === 'individual' ? 'individual' : 'coop';
@@ -2064,6 +2068,7 @@ export class GameEngine {
           entry.meta.submerged = false;
           entry.rig.group.position.set(res.vehicle.x, res.vehicle.y || 0, res.vehicle.z);
         }
+        this.sfx.playTowWinch?.();
         this.sfx.playMissionChime?.();
         this.effects?.spawnSparks?.(res.vehicle.x, (res.vehicle.y || 0) + 0.8, res.vehicle.z, 10);
         const feeText = res.fee > 0 ? ` (-$${res.fee} Tow Fee)` : ' (Free Coastal Rescue)';
@@ -5391,6 +5396,14 @@ export class GameEngine {
         );
         if (meleeHit.knockedOut) {
           this._reportCrime(1);
+          if (meleeHit.cashDrop > 0) {
+            const drop = Math.min(80, Math.round(meleeHit.cashDrop));
+            this.socket.emit('story:reward', {
+              chapterId: `combo-ko-${Date.now().toString(36)}`,
+              rewardCash: drop,
+            });
+            this.effects?.spawnFloatingText?.(mp.x, (mp.y ?? 1.2) + 1.05, mp.z, `+$${drop}`, '#4ade80');
+          }
         } else if (meleeHit.foughtBack) {
           this.onToast?.('🥊 Watch out! Local street brawler is fighting back!');
         }
@@ -5420,6 +5433,14 @@ export class GameEngine {
         const sp = pedShot.point || pedShot.hitPos || hitPoint;
         if (this.effects?.spawnSparks) this.effects.spawnSparks(sp.x, sp.y ?? 1.0, sp.z);
         else this.effects?.spawnWallSparks?.(sp.x, sp.y ?? 1.0, sp.z);
+        if ((pedShot.knockedOut || pedShot.killed) && pedShot.cashDrop > 0) {
+          const drop = Math.min(80, Math.round(pedShot.cashDrop));
+          this.socket.emit('story:reward', {
+            chapterId: `combo-ko-${Date.now().toString(36)}`,
+            rewardCash: drop,
+          });
+          this.effects?.spawnFloatingText?.(sp.x, (sp.y ?? 1.0) + 1.05, sp.z, `+$${drop}`, '#4ade80');
+        }
         this._reportCrime(1);
       }
 
@@ -6762,7 +6783,21 @@ export class GameEngine {
 
     if (wantNitro && !this.wasNitroActive) {
       this.cameraDirector.addShake(0.18);
+      if (!isBoat && !isTank) {
+        const exX = nextX - fwdX * (isBike ? 1.15 : 2.15);
+        const exZ = nextZ - fwdZ * (isBike ? 1.15 : 2.15);
+        this.effects?.spawnExhaustPop?.(exX, this.carState.y + 0.44, exZ, this.carState.yaw);
+        this.sfx.playExhaustPop?.();
+      }
     }
+    const throttlingFastNow = throttle > 0 && Math.abs(this.carState.speed) > 19;
+    if (this._wasThrottlingFast && throttle <= 0 && !isBoat && !isTank && Math.abs(this.carState.speed) > 17) {
+      const exX = nextX - fwdX * (isBike ? 1.15 : 2.15);
+      const exZ = nextZ - fwdZ * (isBike ? 1.15 : 2.15);
+      this.effects?.spawnExhaustPop?.(exX, this.carState.y + 0.44, exZ, this.carState.yaw);
+      this.sfx.playExhaustPop?.();
+    }
+    this._wasThrottlingFast = throttlingFastNow;
     this.wasNitroActive = wantNitro;
 
     // Neon Stunt Ramp + Mt. Vice Highlands Terrain Elevation + Water Immersion & Sinking Physics!
@@ -6884,6 +6919,25 @@ export class GameEngine {
     this.localState.z = nextZ;
     this.localState.yaw = this.carState.yaw;
 
+    // Mt. Vice Highlands terrain slope pitch/roll + realistic uphill gravity resistance & downhill coast!
+    let slopePitch = 0;
+    let slopeRoll = 0;
+    if (!isBoat && !inOpenWater && terrainFloorY > 0.05 && this.carState.y <= terrainFloorY + 0.35) {
+      const yAhead = this._getTerrainY(nextX + fwdX * 1.8, nextZ + fwdZ * 1.8);
+      const yBehind = this._getTerrainY(nextX - fwdX * 1.8, nextZ - fwdZ * 1.8);
+      const sideX = Math.cos(this.carState.yaw);
+      const sideZ = -Math.sin(this.carState.yaw);
+      const yRight = this._getTerrainY(nextX + sideX * 1.2, nextZ + sideZ * 1.2);
+      const yLeft = this._getTerrainY(nextX - sideX * 1.2, nextZ - sideZ * 1.2);
+      slopePitch = THREE.MathUtils.clamp(Math.atan2(yAhead - yBehind, 3.6), -0.34, 0.34);
+      slopeRoll = THREE.MathUtils.clamp(Math.atan2(yRight - yLeft, 2.4), -0.26, 0.26);
+      this.carState.speed = THREE.MathUtils.clamp(
+        this.carState.speed - Math.sin(slopePitch) * 9.5 * dt,
+        CAR_MAX_REVERSE,
+        maxSpd
+      );
+    }
+
     entry.current.x = nextX;
     entry.current.y = this.carState.y;
     entry.current.z = nextZ;
@@ -6892,19 +6946,22 @@ export class GameEngine {
     entry.current.steer = this.carState.steer;
     entry.rig.group.position.set(nextX, this.carState.y, nextZ);
     entry.rig.group.rotation.y = this.carState.yaw;
-    entry.rig.group.rotation.x =
+    const targetRotX =
       isBoat && this.carState.y <= 0.15
         ? -Math.min(0.14, Math.max(0, this.carState.speed * 0.0042))
-        : this.carState.y > 0.06
+        : this.carState.y > terrainFloorY + 0.25
           ? THREE.MathUtils.clamp(-this.carState.vy * 0.028, -0.34, 0.34)
           : rampInfo.onRamp
             ? -0.24
-            : -this.wheeliePitch;
+            : -slopePitch - this.wheeliePitch;
+    entry.rig.group.rotation.x = THREE.MathUtils.lerp(entry.rig.group.rotation.x, targetRotX, Math.min(1, dt * 11));
     entry.rig.group.rotation.z = isBike
-      ? THREE.MathUtils.lerp(entry.rig.group.rotation.z, -this.carState.steer * speedNorm * 0.32, Math.min(1, dt * 10))
+      ? THREE.MathUtils.lerp(entry.rig.group.rotation.z, -this.carState.steer * speedNorm * 0.32 + slopeRoll * 0.5, Math.min(1, dt * 10))
       : isBoat
         ? THREE.MathUtils.lerp(entry.rig.group.rotation.z, -this.carState.steer * speedNorm * 0.16, Math.min(1, dt * 7))
-        : 0;
+        : THREE.MathUtils.lerp(entry.rig.group.rotation.z, slopeRoll, Math.min(1, dt * 9));
+    const isBrakingNow = Boolean((throttle < 0 && this.carState.speed > 0.5) || handbrake);
+    const isReversingNow = this.carState.speed < -0.5;
     entry.rig.updateVisuals({
       speed: this.carState.speed,
       steer: this.carState.steer,
@@ -6913,6 +6970,9 @@ export class GameEngine {
       occupied: true,
       headlightsOn: this.headlightsOn,
       altitude: this.carState.y,
+      braking: isBrakingNow,
+      reversing: isReversingNow,
+      submerged: Boolean(entry.meta.submerged),
       dt,
     });
 
@@ -7768,6 +7828,10 @@ export class GameEngine {
       nearAmmuNation: this.nearAmmuNation,
       nearCasino: this.nearCasino,
       nearSubmergedVehicle: this.nearSubmergedVehicle,
+      bustProgress: Number((this.bustProgress || 0).toFixed(2)),
+      submergedVehicles: Array.from(this.vehicles.values())
+        .filter((v) => v.meta.submerged && (v.meta.hp ?? 100) > 0)
+        .map((v) => ({ id: v.meta.id, name: v.meta.name, x: v.current.x, z: v.current.z })),
       ownedWeapons: Array.from(this.ownedWeapons || ['fists']),
       cutscene: this.activeCutscene
         ? {
@@ -8040,6 +8104,29 @@ export class GameEngine {
       }
     }
     this.traffic.update(simDt, this.localState.x, this.localState.z, trafficObstacles);
+    // Process furious carjacked NPC melee fight-back hits!
+    const aggroHits = this.traffic?.consumeAggroHits?.() || [];
+    for (let i = 0; i < aggroHits.length; i++) {
+      const ah = aggroHits[i];
+      if (!this.localState.alive || this._isDrivingRhino()) continue;
+      const dmg = Math.max(4, Math.min(15, Number(ah.damage) || 7));
+      this.handleLocalHurt();
+      this.effects?.spawnFloatingText?.(this.localState.x, this.localState.y + 2.1, this.localState.z, `👊 -${dmg} HP`, '#ff5fa2');
+      this.socket.emit('combat:selfDamage', { damage: dmg, source: ah.attackerName || 'Angry Driver' });
+    }
+    this._updatePoliceBusting(dt);
+    // Cockpit Stall / Overheat Warning Audio
+    const needStallBeep =
+      Boolean(this.localState.vehicleId) && (Boolean(this._planeStall) || Boolean(this._heliOverheated));
+    if (needStallBeep) {
+      this._stallAlarmTimer = (this._stallAlarmTimer || 0) - dt;
+      if (this._stallAlarmTimer <= 0) {
+        this._stallAlarmTimer = 0.65;
+        this.sfx.playStallAlarm?.();
+      }
+    } else {
+      this._stallAlarmTimer = 0;
+    }
     this._updateStory(dt);
     this._updateOpenWorldActivities(dt, now);
     this._updateSideJob(dt);
@@ -8104,6 +8191,9 @@ export class GameEngine {
           if (hp < 22) {
             this.effects?.spawnFirePuff?.(hoodX, baseY + 0.98, hoodZ);
           }
+        }
+        if (v.meta.submerged && hp > 0 && Math.random() < 0.55) {
+          this.effects?.spawnWaterBubbles?.(v.current.x, (v.current.y || -1.2) + 0.6, v.current.z);
         }
       }
     }
@@ -8506,6 +8596,37 @@ export class GameEngine {
       }
     }
     return false;
+  }
+
+  _updatePoliceBusting(dt) {
+    if (!this.localState.alive || this.localWantedStars < 1 || this._isDrivingRhino()) {
+      this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 2.5);
+      return;
+    }
+    const stoppedOrOnFoot = !this.localState.vehicleId || Math.abs(this.carState.speed) < 2.2;
+    let copGrabbing = false;
+    if (stoppedOrOnFoot) {
+      const px = this.localState.vehicleId ? this.carState.x : this.localState.x;
+      const pz = this.localState.vehicleId ? this.carState.z : this.localState.z;
+      for (const cop of this.policeUnits.values()) {
+        if (!cop.meta.alive || cop.meta.kind === 'boat') continue;
+        const reach = cop.meta.kind === 'officer' || cop.meta.kind === 'swat' ? 2.85 : 3.2;
+        if (Math.hypot(cop.current.x - px, cop.current.z - pz) <= reach) {
+          copGrabbing = true;
+          break;
+        }
+      }
+    }
+    if (copGrabbing) {
+      this.bustProgress = Math.min(1, (this.bustProgress || 0) + dt / 1.95);
+      if (this.bustProgress >= 1) {
+        this.bustProgress = 0;
+        this.onToast?.('🚨 BUSTED BY VCPD! Released at Washington Beach Precinct.');
+        this.socket.emit('combat:selfDamage', { damage: 100, source: 'VCPD Arrest (Busted)', explosive: true });
+      }
+    } else {
+      this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 1.6);
+    }
   }
 
   _updateHostileHelicopterFire(dt) {

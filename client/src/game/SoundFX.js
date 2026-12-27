@@ -1869,6 +1869,314 @@ export class SoundFX {
     src.stop(now + dur + 0.02);
   }
 
+  playCasinoSpin() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Subtle mechanical reel whir bed
+    const whirDur = 0.42;
+    const len = Math.floor(ctx.sampleRate * whirDur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const tNorm = i / len;
+      data[i] = (Math.random() * 2 - 1) * Math.sin(Math.min(1, tNorm * 5) * (Math.PI / 2)) * Math.exp(-tNorm * 1.4);
+    }
+    const whir = ctx.createBufferSource();
+    whir.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(980, now);
+    bp.frequency.exponentialRampToValueAtTime(480, now + whirDur);
+    bp.Q.value = 1.8;
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.06, now);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + whirDur);
+    whir.connect(bp).connect(wGain).connect(ctx.destination);
+    whir.start(now);
+    whir.stop(now + whirDur + 0.01);
+
+    // Crisp decelerating retro mechanical reel clicking ticks
+    const tickOffsets = [0, 0.045, 0.095, 0.15, 0.21, 0.28, 0.36];
+    tickOffsets.forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const baseFreq = idx % 2 === 0 ? 960 : 1140;
+      osc.frequency.setValueAtTime(baseFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(340, t + 0.022);
+      gain.gain.setValueAtTime(0.095, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.026);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.03);
+    });
+  }
+
+  playCasinoWin(big = false) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const isBig = Boolean(big);
+
+    // Joyous 1986 Miami synth arpeggio (extra fanfare notes + chord swell when big === true)
+    const notes = isBig
+      ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98]
+      : [523.25, 659.25, 783.99, 1046.5];
+
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.068;
+      const isLast = idx === notes.length - 1;
+      const dur = isLast ? (isBig ? 0.62 : 0.38) : 0.2;
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * 1.004, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(isBig ? 3800 : 3100, t);
+      filter.frequency.exponentialRampToValueAtTime(1100, t + dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(isBig ? 0.11 : 0.09, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain).connect(ctx.destination);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + dur + 0.02);
+      osc2.stop(t + dur + 0.02);
+    });
+
+    if (isBig) {
+      const chordStart = now + 0.34;
+      [523.25, 659.25, 783.99].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, chordStart);
+        gain.gain.setValueAtTime(0.001, chordStart);
+        gain.gain.linearRampToValueAtTime(0.065, chordStart + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, chordStart + 0.65);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(chordStart);
+        osc.stop(chordStart + 0.68);
+      });
+    }
+
+    // Metallic casino coin cascade
+    const coinCount = isBig ? 12 : 6;
+    for (let i = 0; i < coinCount; i++) {
+      const t = now + 0.16 + i * 0.055;
+      const baseCoin = 2250 + (i % 4) * 280;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseCoin, t);
+      osc.frequency.setValueAtTime(baseCoin * 1.25, t + 0.022);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(isBig ? 0.07 : 0.055, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    }
+  }
+
+  playCardDeal() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Crisp short filtered noise card-flick swoosh
+    const dur = 0.068;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const tNorm = i / len;
+      const env = Math.min(1, tNorm * 6) * Math.exp(-tNorm * 3.8);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.exponentialRampToValueAtTime(1050, now + dur);
+    bp.Q.value = 2.0;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.18, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(bp).connect(nGain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.01);
+
+    // Subtle crisp paper snap
+    const snap = ctx.createOscillator();
+    const sGain = ctx.createGain();
+    snap.type = 'triangle';
+    snap.frequency.setValueAtTime(1750, now);
+    snap.frequency.exponentialRampToValueAtTime(580, now + 0.018);
+    sGain.gain.setValueAtTime(0.055, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+    snap.connect(sGain).connect(ctx.destination);
+    snap.start(now);
+    snap.stop(now + 0.024);
+  }
+
+  playStallAlarm() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Urgent twin-tone cockpit stall / overheat warning beep (880Hz -> 660Hz)
+    [
+      { offset: 0, freq: 880, dur: 0.11 },
+      { offset: 0.125, freq: 660, dur: 0.13 },
+    ].forEach((tone) => {
+      const t = now + tone.offset;
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(tone.freq, t);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2400, t);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.095, t + 0.008);
+      gain.gain.setValueAtTime(0.09, t + tone.dur - 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + tone.dur);
+
+      osc.connect(lp).connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + tone.dur + 0.015);
+    });
+  }
+
+  playExhaustPop() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Punchy low-mid turbo backfire thump
+    const pop = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    pop.type = 'sawtooth';
+    pop.frequency.setValueAtTime(195, now);
+    pop.frequency.exponentialRampToValueAtTime(44, now + 0.095);
+    popGain.gain.setValueAtTime(0.2, now);
+    popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.105);
+    pop.connect(popGain).connect(ctx.destination);
+    pop.start(now);
+    pop.stop(now + 0.115);
+
+    // Double turbo overrun crackle noise bursts
+    [
+      { offset: 0, dur: 0.075, freqStart: 1380, gain: 0.24 },
+      { offset: 0.055, dur: 0.055, freqStart: 1120, gain: 0.15 },
+    ].forEach((burst) => {
+      const t = now + burst.offset;
+      const len = Math.floor(ctx.sampleRate * burst.dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.26));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(burst.freqStart, t);
+      bp.frequency.exponentialRampToValueAtTime(320, t + burst.dur);
+      bp.Q.value = 1.3;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(burst.gain, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + burst.dur);
+      src.connect(bp).connect(ng).connect(ctx.destination);
+      src.start(t);
+      src.stop(t + burst.dur + 0.01);
+    });
+  }
+
+  playTowWinch() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Rhythmic mechanical cable winch ratchet clicks
+    [0, 0.105, 0.21, 0.315].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(idx % 2 === 0 ? 580 : 640, t);
+      osc.frequency.exponentialRampToValueAtTime(210, t + 0.03);
+      gain.gain.setValueAtTime(0.075, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.034);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.038);
+    });
+
+    // Layer 2: Electric winch motor cable tension whine
+    const motor = ctx.createOscillator();
+    const mFilter = ctx.createBiquadFilter();
+    const mGain = ctx.createGain();
+    motor.type = 'sawtooth';
+    motor.frequency.setValueAtTime(210, now);
+    motor.frequency.linearRampToValueAtTime(295, now + 0.42);
+    mFilter.type = 'lowpass';
+    mFilter.frequency.setValueAtTime(720, now);
+    mGain.gain.setValueAtTime(0.001, now);
+    mGain.gain.linearRampToValueAtTime(0.04, now + 0.04);
+    mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    motor.connect(mFilter).connect(mGain).connect(ctx.destination);
+    motor.start(now);
+    motor.stop(now + 0.44);
+
+    // Layer 3: Water splash pull swoosh
+    const splashDur = 0.42;
+    const len = Math.floor(ctx.sampleRate * splashDur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const tNorm = i / len;
+      const env = Math.sin(tNorm * Math.PI) * (0.65 + 0.35 * Math.sin(tNorm * Math.PI * 4));
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const splash = ctx.createBufferSource();
+    splash.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(860, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + splashDur);
+    bp.Q.value = 1.1;
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(0.11, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + splashDur);
+    splash.connect(bp).connect(sGain).connect(ctx.destination);
+    splash.start(now);
+    splash.stop(now + splashDur + 0.01);
+  }
+
   dispose() {
     this._stopRadioLoop();
     this._stopRainAudio();

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../game/GameEngine';
 import { RADIO_STATIONS } from '../game/SoundFX';
-import { loadSaveData } from '../net/SaveManager';
+import { loadSaveData, resetSaveData } from '../net/SaveManager';
 import { getSocket } from '../net/socketClient';
 import HUD from './HUD';
 import ScoreboardModal from './ScoreboardModal';
@@ -859,6 +859,11 @@ export default function GameView({ session, onExitToMenu }) {
           cash={selfPlayer?.cash ?? 0}
           casinoName={casinoName}
           onCasinoBet={handleCasinoBet}
+          onSound={{
+            spin: () => engineRef.current?.sfx?.playCasinoSpin?.(),
+            win: (big) => engineRef.current?.sfx?.playCasinoWin?.(big),
+            deal: () => engineRef.current?.sfx?.playCardDeal?.(),
+          }}
           onClose={handleCloseCasino}
         />
       )}
@@ -884,6 +889,10 @@ export default function GameView({ session, onExitToMenu }) {
           onOpenStory={handleOpenStory}
           onResume={handleResume}
           onLeaveRoom={handleLeaveRoom}
+          onResetHardcoreSave={() => {
+            resetSaveData();
+            handleLeaveRoom();
+          }}
           onKickPlayer={(targetId) => emitRoomAck('room:kick', { targetId })}
           onUpdateSettings={(settings) => emitRoomAck('room:updateSettings', settings)}
         />

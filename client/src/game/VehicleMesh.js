@@ -1686,6 +1686,8 @@ export class VehicleRig {
     this.headlightMats = [];
     this.headlightMeshes = [];
     this.taillightMats = [];
+    this.brakeLightMats = [];
+    this.reverseLightMats = [];
     this.taillightGlows = [];
     this.policeBeaconGlowLMat = null;
     this.policeBeaconGlowRMat = null;
@@ -1799,10 +1801,12 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({
         color: '#f8fafc',
         emissive: '#e2e8f0',
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.15,
         roughness: 0.2,
       })
     );
+    this.reverseLightMat = reverseLightMat;
+    this.reverseLightMats.push(reverseLightMat);
     const caliperMat = track(
       new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.32, metalness: 0.42 })
     );
@@ -1822,10 +1826,11 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({
         color: '#ff183f',
         emissive: '#ff1238',
-        emissiveIntensity: 1.5,
+        emissiveIntensity: 0.85,
       })
     );
     this.taillightMats.push(this.taillightMat);
+    this.brakeLightMats.push(this.taillightMat);
     this.taillightGlowMat = track(
       new THREE.MeshBasicMaterial({
         color: '#ff1a3c',
@@ -6446,6 +6451,9 @@ export class VehicleRig {
     if (this.headlightBeams) {
       this.headlightBeams.traverse((obj) => {
         if (obj.isMesh) {
+          if (obj.material && obj.material.userData._baseOpacity === undefined) {
+            obj.material.userData._baseOpacity = obj.material.opacity;
+          }
           this.beamMeshes.push(obj);
         }
       });
@@ -6643,8 +6651,11 @@ export class VehicleRig {
     pitch,
     climb = 0,
     altitude,
+    braking = false,
+    reversing = false,
+    submerged = false,
     dt = 0.016,
-  }) {
+  } = {}) {
     if (typeof headlightsOn === 'boolean' && headlightsOn !== this.headlightsOn) {
       this.setHeadlights(headlightsOn);
     }
@@ -6910,45 +6921,73 @@ export class VehicleRig {
       suspTarget.position.y = this._suspBounce;
     }
 
-    // Respect player headlight toggle (`setHeadlights(on)`) across lenses, beams & taillights
+    // Respect player headlight toggle (`setHeadlights(on)`) across lenses, beams, brake & reverse lights
+    const isSubmerged = Boolean(submerged);
+    const subDim = isSubmerged ? 0.35 : 1.0;
+    const isBraking = Boolean(braking || drifting);
+    const isReversing = Boolean(reversing) || speed < -0.5;
+
     for (const mat of this.headlightMats) {
       if (lightsActive) {
         mat.color.set('#fffce8');
         mat.emissive.set('#fff2b0');
-        mat.emissiveIntensity = 2.2;
+        mat.emissiveIntensity = 2.2 * subDim;
       } else if (!this.headlightsOn) {
         mat.color.set('#475569');
         mat.emissive.set('#1e293b');
-        mat.emissiveIntensity = 0.05;
+        mat.emissiveIntensity = 0.05 * subDim;
       } else {
         // Parked & unoccupied with headlights switch left on: subtle ambient glass glint
         mat.color.set('#cbd5e1');
         mat.emissive.set('#fff2b0');
-        mat.emissiveIntensity = 0.25;
+        mat.emissiveIntensity = 0.25 * subDim;
       }
     }
     for (const mat of this.taillightMats) {
-      if (drifting && occupied) {
-        mat.color.set('#ff183f');
-        mat.emissive.set('#ff1238');
-        mat.emissiveIntensity = 4.2;
+      if (isBraking) {
+        mat.color.set('#ff1e38');
+        mat.emissive.set('#ff1e38');
+        mat.emissiveIntensity = 3.2 * subDim;
       } else if (lightsActive) {
         mat.color.set('#ff183f');
         mat.emissive.set('#ff1238');
-        mat.emissiveIntensity = 1.5;
+        mat.emissiveIntensity = 0.85 * subDim;
       } else if (!this.headlightsOn) {
         mat.color.set('#5c1020');
         mat.emissive.set('#ff1238');
-        mat.emissiveIntensity = 0.15;
+        mat.emissiveIntensity = 0.15 * subDim;
       } else {
         mat.color.set('#991b1b');
         mat.emissive.set('#ff1238');
-        mat.emissiveIntensity = 0.4;
+        mat.emissiveIntensity = 0.4 * subDim;
+      }
+    }
+    for (const mat of this.brakeLightMats) {
+      if (this.taillightMats.includes(mat)) continue;
+      if (isBraking) {
+        mat.color.set('#ff1e38');
+        mat.emissive.set('#ff1e38');
+        mat.emissiveIntensity = 3.2 * subDim;
+      } else {
+        mat.color.set('#ff183f');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = (lightsActive ? 0.85 : 0.15) * subDim;
+      }
+    }
+    for (const mat of this.reverseLightMats) {
+      if (isReversing) {
+        mat.color.set('#f8fafc');
+        mat.emissive.set('#f8fafc');
+        mat.emissiveIntensity = 2.6 * subDim;
+      } else {
+        mat.color.set('#f8fafc');
+        mat.emissive.set('#e2e8f0');
+        mat.emissiveIntensity = 0.15 * subDim;
       }
     }
     if (this.taillightGlowMat) {
-      this.taillightGlowMat.opacity =
-        drifting && occupied ? 0.85 : lightsActive ? 0.42 : !this.headlightsOn ? 0.03 : 0.14;
+      const baseGlow = isBraking ? 0.85 : lightsActive ? 0.42 : !this.headlightsOn ? 0.03 : 0.14;
+      this.taillightGlowMat.opacity = baseGlow * subDim;
     }
 
     // Sleek neon underglow illuminates ONLY during Nitro boost; invisible during normal cruising!
@@ -6965,6 +7004,9 @@ export class VehicleRig {
     }
     for (const bm of this.beamMeshes) {
       bm.visible = lightsActive;
+      if (bm.material && typeof bm.material.userData?._baseOpacity === 'number') {
+        bm.material.opacity = bm.material.userData._baseOpacity * subDim;
+      }
     }
     this.seatedDriver.visible = occupied;
     this.nitroFlames.visible = Boolean(nitro && occupied);

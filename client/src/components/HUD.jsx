@@ -33,6 +33,183 @@ import {
 import Minimap from './Minimap';
 import { CharacterPortrait } from './StoryModal';
 import { getDistrictAt } from '../config/worldData';
+import { CASINO_LOCATIONS } from '../config/economy';
+
+const RADAR_SIZE = 176;
+const RADAR_RADIUS = RADAR_SIZE / 2;
+const RADAR_SCALE_FOOT = 0.68;
+const RADAR_SCALE_FAST = 0.44;
+const RADAR_MAX_KMH = 160;
+
+function MinimapRadarOverlay({ radarData }) {
+  const canvasRef = useRef(null);
+  const dataRef = useRef(radarData);
+  const scaleRef = useRef(RADAR_SCALE_FOOT);
+
+  dataRef.current = radarData;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(RADAR_SIZE * dpr);
+    canvas.height = Math.round(RADAR_SIZE * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const drawOverlay = (now) => {
+      rafId = requestAnimationFrame(drawOverlay);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const data = dataRef.current;
+      if (!data?.self) return;
+
+      const { self, driving, submergedVehicles = [] } = data;
+
+      const kmh = driving?.kmh || 0;
+      const speedNorm = driving ? Math.min(1, Math.max(0, kmh / RADAR_MAX_KMH)) : 0;
+      const targetScale = RADAR_SCALE_FOOT - speedNorm * (RADAR_SCALE_FOOT - RADAR_SCALE_FAST);
+      const smoothAlpha = 1 - Math.exp(-5.5 * dt);
+      scaleRef.current += (targetScale - scaleRef.current) * smoothAlpha;
+      const scale = scaleRef.current;
+
+      const camYaw = self.camYaw || 0;
+      const cosYaw = Math.cos(camYaw);
+      const sinYaw = Math.sin(camYaw);
+
+      const project = (wx, wz) => {
+        const dx = wx - self.x;
+        const dz = wz - self.z;
+        const rx = (dx * cosYaw - dz * sinYaw) * scale;
+        const ry = (dx * sinYaw + dz * cosYaw) * scale;
+        return { x: RADAR_RADIUS + rx, y: RADAR_RADIUS + ry, rx, ry };
+      };
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, RADAR_SIZE, RADAR_SIZE);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(RADAR_RADIUS, RADAR_RADIUS, RADAR_RADIUS - 5, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 1. Subtle topographic green/amber contour rings for Mt. Vice Highlands when near northern highland sector
+      if (self.z < -520 || Math.hypot(self.x + 450, self.z + 1070) < 460) {
+        ctx.save();
+        ctx.translate(RADAR_RADIUS, RADAR_RADIUS);
+        ctx.rotate(camYaw);
+        ctx.scale(scale, scale);
+        ctx.translate(-self.x, -self.z);
+
+        const contours = [
+          { x: -450, z: -1080, rx: 220, rz: 262, stroke: 'rgba(52, 211, 153, 0.42)', fill: 'rgba(45, 138, 86, 0.16)' },
+          { x: -450, z: -1105, rx: 175, rz: 205, stroke: 'rgba(110, 231, 183, 0.42)', fill: null },
+          { x: -450, z: -1125, rx: 132, rz: 148, stroke: 'rgba(245, 158, 11, 0.52)', fill: 'rgba(200, 107, 86, 0.14)' },
+          { x: -450, z: -1140, rx: 80, rz: 82, stroke: 'rgba(251, 191, 36, 0.62)', fill: null },
+          { x: -450, z: -1140, rx: 43, rz: 43, stroke: 'rgba(0, 240, 255, 0.72)', fill: 'rgba(43, 36, 59, 0.35)' },
+        ];
+        for (let i = 0; i < contours.length; i++) {
+          const c = contours[i];
+          ctx.beginPath();
+          ctx.ellipse(c.x, c.z, c.rx, c.rz, 0, 0, Math.PI * 2);
+          if (c.fill) {
+            ctx.fillStyle = c.fill;
+            ctx.fill();
+          }
+          ctx.strokeStyle = c.stroke;
+          ctx.lineWidth = 1.4 / scale;
+          ctx.stroke();
+        }
+
+        // Turquoise Crystal Waterfall indicator at (-275, -1060)
+        ctx.beginPath();
+        ctx.arc(-275, -1060, 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.65)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Gleaming golden casino dots (#ffd84d with pink border) for CASINO_LOCATIONS
+      for (let i = 0; i < CASINO_LOCATIONS.length; i++) {
+        const casino = CASINO_LOCATIONS[i];
+        const cp = project(casino.x, casino.z);
+        const dist = Math.hypot(cp.rx, cp.ry);
+        if (dist <= RADAR_RADIUS - 8 && dist > 6) {
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 216, 77, 0.24)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffd84d';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#ff2a85';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 1.4, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 3. Pulsing cyan dots for submerged vehicles (sunken cars/bikes)
+      if (submergedVehicles.length > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.0085);
+        for (let i = 0; i < submergedVehicles.length; i++) {
+          const sv = submergedVehicles[i];
+          if (!Number.isFinite(sv.x) || !Number.isFinite(sv.z)) continue;
+          const sp = project(sv.x, sv.z);
+          const dist = Math.hypot(sp.rx, sp.ry);
+          const maxR = RADAR_RADIUS - 13;
+          const clamped = dist > maxR;
+          const sx = clamped ? RADAR_RADIUS + (sp.rx / dist) * maxR : sp.x;
+          const sy = clamped ? RADAR_RADIUS + (sp.ry / dist) * maxR : sp.y;
+
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.4 + pulse * 3.6, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0, 240, 255, ${(0.85 - pulse * 0.5).toFixed(2)})`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, clamped ? 3.8 : 4.4, 0, Math.PI * 2);
+          ctx.fillStyle = '#00f0ff';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#062030';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    };
+
+    rafId = requestAnimationFrame(drawOverlay);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{ width: RADAR_SIZE, height: RADAR_SIZE, top: 4, left: 4 }}
+      className="pointer-events-none absolute rounded-full"
+    />
+  );
+}
 
 const WEAPON_SLOTS = [
   { id: 'fists', key: '1', label: 'Fists' },
@@ -351,7 +528,8 @@ export default function HUD({
       : null;
   const rampageHud = missionHud?.rampage || null;
   const raceHud = missionHud?.race || null;
-  const hasTopCenterAction = Boolean(bossHud || holdProgress !== null || rampageHud);
+  const bustProgress = Math.max(0, Math.min(1, Number(radarData?.bustProgress || 0)));
+  const hasTopCenterAction = Boolean(bossHud || holdProgress !== null || rampageHud || bustProgress > 0);
   const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
   const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
   const altitudeMeters = driving
@@ -730,6 +908,38 @@ export default function HUD({
               : 'top-14'
           }`}
         >
+          {/* BUSTED ARREST WARNING BAR */}
+          {bustProgress > 0 && (
+            <div
+              className="w-full rounded-xl border-2 border-rose-500/90 px-3.5 py-2.5 backdrop-blur-md animate-pulse"
+              style={{
+                backgroundColor: 'rgba(20, 6, 28, 0.92)',
+                boxShadow:
+                  '0 0 26px rgba(255, 30, 66, 0.65), 0 0 18px rgba(0, 162, 255, 0.55), inset 0 0 12px rgba(255, 30, 66, 0.25)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="font-display text-xs font-black uppercase tracking-wider text-white">
+                  🚨 VCPD ARRESTING — RUN OR DRIVE AWAY!
+                </span>
+                <span className="font-mono text-xs font-black tabular-nums text-[#80ecff] shrink-0">
+                  {Math.round(bustProgress * 100)}%
+                </span>
+              </div>
+              <div className="w-full h-3 rounded-full bg-black/80 border border-sky-400/60 overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full transition-all duration-100"
+                  style={{
+                    width: `${Math.round(bustProgress * 100)}%`,
+                    background:
+                      'linear-gradient(90deg, #ff1e42 0%, #ff2a85 45%, #00a2ff 100%)',
+                    boxShadow: '0 0 12px rgba(0, 162, 255, 0.85)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Boss / Convoy Target Health Bar */}
           {bossHud && (
             <div
@@ -1472,7 +1682,10 @@ export default function HUD({
           title="Click or press M to open Full-Screen Interactive Vice City Map"
           aria-label="Open Full-Screen Vice City Map"
         >
-          <Minimap radarData={radarData} />
+          <div className="relative">
+            <Minimap radarData={radarData} />
+            <MinimapRadarOverlay radarData={radarData} />
+          </div>
           <div
             className="mt-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/60 group-hover:border-[#ff5fa2] text-[9px] font-display font-bold uppercase tracking-widest text-[#80ecff] group-hover:text-white transition shadow"
             style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}

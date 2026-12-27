@@ -15,9 +15,12 @@ const GEYSER_POOL_SIZE = 6;
 const WATER_DROPLET_POOL_SIZE = 64;
 const SWIM_RIPPLE_POOL_SIZE = 20;
 const PED_IMPACT_POOL_SIZE = 48;
+const WATER_BUBBLE_POOL_SIZE = 32;
+const EXHAUST_POP_POOL_SIZE = 16;
 
 const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp additive muzzle flash halo
 const EXPLOSION_LIGHT_DURATION = 0.52;
+const EXPLOSION_SHOCKWAVE_DURATION = 0.42;
 const SKID_HOLD_DURATION = 7.0; // Stays visible at 0.62 opacity for 7s
 const SKID_FADE_DURATION = 3.0; // Smoothly fades to 0 over 3s
 const SKID_Y = 0.068;
@@ -142,6 +145,7 @@ export class CombatEffects {
     this._fireColorYellow = new THREE.Color(0xffe047);
     this.swimRippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
     this.swimRippleGeo.rotateX(-Math.PI / 2);
+    this.waterBubbleGeo = new THREE.SphereGeometry(0.11, 8, 6);
 
     // Shared Explosion & Water Geyser geometries
     this.explosionSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
@@ -173,6 +177,8 @@ export class CombatEffects {
     this._initWaterDropletPool();
     this._initSwimRipplePool();
     this._initPedImpactPool();
+    this._initWaterBubblePool();
+    this._initExhaustPopPool();
   }
 
   _initMuzzleLights() {
@@ -551,7 +557,7 @@ export class CombatEffects {
       }
 
       const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xffd166,
+        color: 0xff9f1c,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -571,8 +577,11 @@ export class CombatEffects {
         ring,
         ringMat,
         active: false,
+        scale: 1,
         life: 0,
         maxLife: 0.88,
+        ringLife: 0,
+        ringMaxLife: EXPLOSION_SHOCKWAVE_DURATION,
       });
     }
   }
@@ -746,6 +755,82 @@ export class CombatEffects {
     }
   }
 
+  _initWaterBubblePool() {
+    this.waterBubbles = [];
+    this.waterBubbleCursor = 0;
+
+    const bubblePalette = [0x99f6e4, 0x67e8f9, 0xe0f9ff];
+    for (let i = 0; i < WATER_BUBBLE_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: bubblePalette[i % bubblePalette.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.waterBubbleGeo, mat);
+      mesh.visible = false;
+      this.root.add(mesh);
+
+      this.waterBubbles.push({
+        mesh,
+        mat,
+        active: false,
+        baseX: 0,
+        baseZ: 0,
+        vy: 1.5,
+        wobblePhase: 0,
+        wobbleAmp: 0.08,
+        baseScale: 0.8,
+        life: 0,
+        maxLife: 1.1,
+      });
+    }
+  }
+
+  _initExhaustPopPool() {
+    this.exhaustPops = [];
+    this.exhaustPopCursor = 0;
+
+    for (let i = 0; i < EXHAUST_POP_POOL_SIZE; i++) {
+      const outerMat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0xff7b00,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const outer = new THREE.Sprite(outerMat);
+      outer.visible = false;
+      this.root.add(outer);
+
+      const innerMat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0x00f0ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const inner = new THREE.Sprite(innerMat);
+      inner.visible = false;
+      this.root.add(inner);
+
+      this.exhaustPops.push({
+        outer,
+        outerMat,
+        inner,
+        innerMat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 0.15,
+      });
+    }
+  }
+
   _triggerMuzzleLight(origin, weaponId) {
     const slot = this.muzzleLights[this.muzzleLightCursor];
     this.muzzleLightCursor = (this.muzzleLightCursor + 1) % MUZZLE_LIGHT_POOL_SIZE;
@@ -761,22 +846,24 @@ export class CombatEffects {
     slot.active = true;
   }
 
-  _triggerExplosionLight(x, y, z) {
+  _triggerExplosionLight(x, y, z, scale = 1) {
     const slot = this.explosionLights[this.explosionLightCursor];
     this.explosionLightCursor = (this.explosionLightCursor + 1) % EXPLOSION_LIGHT_POOL_SIZE;
+    const sc = Number.isFinite(scale) && scale > 0 ? scale : 1;
 
     slot.discMat.color.setHex(0xff8c2b);
     slot.discMat.opacity = 0.88;
     slot.disc.position.set(x, 0.11, z);
-    slot.disc.scale.setScalar(4.0);
+    slot.disc.scale.setScalar(4.0 * sc);
     slot.disc.visible = true;
 
     slot.haloMat.color.setHex(0xffc966);
     slot.haloMat.opacity = 0.95;
-    slot.halo.position.set(x, y + 1.4, z);
-    slot.halo.scale.set(5.5, 5.5, 1);
+    slot.halo.position.set(x, y + 1.4 * sc, z);
+    slot.halo.scale.set(5.5 * sc, 5.5 * sc, 1);
     slot.halo.visible = true;
 
+    slot.scale = sc;
     slot.life = EXPLOSION_LIGHT_DURATION;
     slot.maxLife = EXPLOSION_LIGHT_DURATION;
     slot.active = true;
@@ -1077,40 +1164,46 @@ export class CombatEffects {
   // NEW 60 FPS VICE CITY ARCADE MAYHEM VFX METHODS
   // =========================================================================
 
-  spawnExplosion(x, y = 0.9, z = 0) {
+  spawnExplosion(x, y = 0.9, z = 0, scale = 1) {
     const sy = Number.isFinite(y) ? y : 0.9;
+    const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
 
-    // 1. Multi-layered 3D fireball + shockwave ring
+    // 1. Multi-layered 3D fireball + fast-expanding golden-orange ground shockwave ring (0.42s)
     const slot = this.explosions[this.explosionCursor];
     this.explosionCursor = (this.explosionCursor + 1) % EXPLOSION_POOL_SIZE;
 
     slot.group.position.set(x, Math.max(0.2, sy), z);
     slot.group.rotation.y = Math.random() * Math.PI * 2;
     slot.group.visible = true;
-    slot.core.scale.setScalar(0.5);
+    slot.scale = safeScale;
+    slot.core.scale.setScalar(0.5 * safeScale);
     slot.coreMat.opacity = 1.0;
 
     for (let i = 0; i < slot.lobes.length; i++) {
       const lobe = slot.lobes[i];
       lobe.mesh.position.set(0, 0, 0);
-      lobe.mesh.scale.setScalar(0.6);
+      lobe.mesh.scale.setScalar(0.6 * safeScale);
       lobe.mat.opacity = 0.95;
     }
 
     slot.ring.position.y = Math.max(0.14 - sy, -sy + 0.14);
-    slot.ring.scale.setScalar(0.8);
-    slot.ringMat.opacity = 0.95;
+    slot.ring.scale.setScalar(0.8 * safeScale);
+    slot.ringMat.color.setHex(0xff9f1c);
+    slot.ringMat.opacity = 0.98;
+    slot.ring.visible = true;
 
     slot.life = slot.maxLife;
+    slot.ringLife = EXPLOSION_SHOCKWAVE_DURATION;
+    slot.ringMaxLife = EXPLOSION_SHOCKWAVE_DURATION;
     slot.active = true;
 
     // 2. Brief intense orange additive ground flash disc + halo sprite (zero PointLights)
-    this._triggerExplosionLight(x, sy, z);
+    this._triggerExplosionLight(x, sy, z, safeScale);
 
     // 3. Rising dark charcoal smoke plumes
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
-      const spread = 0.8 + Math.random() * 1.4;
+      const spread = (0.8 + Math.random() * 1.4) * safeScale;
       this._spawnFireSmokeSprite(
         x + Math.cos(ang) * spread * 0.55,
         sy + 0.4 + Math.random() * 0.8,
@@ -1119,8 +1212,8 @@ export class CombatEffects {
         2.8 + Math.random() * 2.2,
         Math.sin(ang) * (1.2 + Math.random() * 1.4),
         i % 2 === 0 ? 0x1c1917 : 0x334155,
-        1.25 + Math.random() * 0.45,
-        3.8 + Math.random() * 1.2,
+        (1.25 + Math.random() * 0.45) * safeScale,
+        (3.8 + Math.random() * 1.2) * safeScale,
         0.78,
         1.35 + Math.random() * 0.5
       );
@@ -1130,12 +1223,12 @@ export class CombatEffects {
     const emberColors = [0xfff8c4, 0xffd166, 0xff7b00, 0xff3b1f];
     for (let i = 0; i < 16; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const horiz = 4.5 + Math.random() * 10.5;
-      const vy = 4.2 + Math.random() * 9.0;
+      const horiz = (4.5 + Math.random() * 10.5) * Math.sqrt(safeScale);
+      const vy = (4.2 + Math.random() * 9.0) * Math.sqrt(safeScale);
       this._spawnSparkInternal(
-        x + (Math.random() - 0.5) * 0.8,
+        x + (Math.random() - 0.5) * 0.8 * safeScale,
         sy + 0.3 + Math.random() * 0.6,
-        z + (Math.random() - 0.5) * 0.8,
+        z + (Math.random() - 0.5) * 0.8 * safeScale,
         Math.cos(ang) * horiz,
         vy,
         Math.sin(ang) * horiz,
@@ -1143,7 +1236,7 @@ export class CombatEffects {
         0.48 + Math.random() * 0.38,
         17,
         0.42,
-        1.15 + Math.random() * 0.65
+        (1.15 + Math.random() * 0.65) * Math.min(1.8, safeScale)
       );
     }
   }
@@ -1354,6 +1447,87 @@ export class CombatEffects {
     }
   }
 
+  spawnWaterBubbles(x, y = -0.8, z = 0) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const sy = Number.isFinite(y) ? Math.min(-0.08, y) : -0.8;
+    const count = 3 + Math.floor(Math.random() * 3); // 3-5 bubbles per burst
+
+    for (let i = 0; i < count; i++) {
+      const slot = this.waterBubbles[this.waterBubbleCursor];
+      this.waterBubbleCursor = (this.waterBubbleCursor + 1) % WATER_BUBBLE_POOL_SIZE;
+
+      const bx = x + (Math.random() - 0.5) * 0.85;
+      const by = sy + (Math.random() - 0.5) * 0.25;
+      const bz = z + (Math.random() - 0.5) * 0.85;
+      const sc = 0.65 + Math.random() * 0.75;
+      const life = 0.85 + Math.random() * 0.55;
+
+      slot.baseX = bx;
+      slot.baseZ = bz;
+      slot.mesh.position.set(bx, by, bz);
+      slot.mesh.scale.setScalar(sc);
+      slot.mat.opacity = 0.78;
+      slot.mesh.visible = true;
+      slot.vy = 1.25 + Math.random() * 0.95;
+      slot.wobblePhase = Math.random() * Math.PI * 2;
+      slot.wobbleAmp = 0.06 + Math.random() * 0.08;
+      slot.baseScale = sc;
+      slot.life = life;
+      slot.maxLife = life;
+      slot.active = true;
+    }
+  }
+
+  spawnExhaustPop(x, y = 0.35, z = 0, yaw = 0) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const sy = Number.isFinite(y) ? y : 0.35;
+    const safeYaw = Number.isFinite(yaw) ? yaw : 0;
+
+    // Behind tailpipe (-Z in local space rotated by yaw)
+    const backX = -Math.sin(safeYaw);
+    const backZ = -Math.cos(safeYaw);
+
+    const slot = this.exhaustPops[this.exhaustPopCursor];
+    this.exhaustPopCursor = (this.exhaustPopCursor + 1) % EXHAUST_POP_POOL_SIZE;
+
+    slot.outer.position.set(x, sy, z);
+    slot.outer.scale.set(0.65, 0.65, 1);
+    slot.outerMat.opacity = 0.95;
+    slot.outer.visible = true;
+
+    slot.inner.position.set(x + backX * 0.08, sy, z + backZ * 0.08);
+    slot.inner.scale.set(0.42, 0.42, 1);
+    slot.innerMat.opacity = 1.0;
+    slot.inner.visible = true;
+
+    slot.vx = backX * 4.8;
+    slot.vy = 0.35 + Math.random() * 0.35;
+    slot.vz = backZ * 4.8;
+    slot.life = 0.15;
+    slot.maxLife = 0.15;
+    slot.active = true;
+
+    // Snappy orange + neon cyan backfire sparks kicking behind tailpipe
+    const popColors = [0xff7b00, 0x00f0ff, 0xffd166, 0x7ef9ff];
+    for (let i = 0; i < 4; i++) {
+      const spreadAngle = safeYaw + Math.PI + (Math.random() - 0.5) * 0.65;
+      const spd = 4.2 + Math.random() * 4.4;
+      this._spawnSparkInternal(
+        x,
+        sy,
+        z,
+        Math.sin(spreadAngle) * spd,
+        0.5 + Math.random() * 1.4,
+        Math.cos(spreadAngle) * spd,
+        popColors[i % popColors.length],
+        0.16 + Math.random() * 0.1,
+        12,
+        0.2,
+        0.72 + Math.random() * 0.35
+      );
+    }
+  }
+
   // =========================================================================
   // MAIN VFX UPDATE LOOP (60 FPS, ZERO PER-FRAME ALLOCATION)
   // =========================================================================
@@ -1390,10 +1564,11 @@ export class CombatEffects {
       } else {
         const ratio = l.life / l.maxLife;
         const expand = 1 - ratio;
+        const sc = l.scale || 1;
         l.discMat.opacity = 0.88 * ratio * ratio;
-        l.disc.scale.setScalar(4.0 + expand * 10.5);
+        l.disc.scale.setScalar((4.0 + expand * 10.5) * sc);
         l.haloMat.opacity = 0.95 * ratio * ratio;
-        const hs = 5.5 + expand * 9.0;
+        const hs = (5.5 + expand * 9.0) * sc;
         l.halo.scale.set(hs, hs, 1);
       }
     }
@@ -1595,33 +1770,40 @@ export class CombatEffects {
       }
 
       const p = 1 - ex.life / ex.maxLife; // 0 -> 1
+      const exScale = ex.scale || 1;
 
       // Bright yellow-white core expands & burns out quickly (first 50%)
       const coreP = Math.min(1, p / 0.5);
       const coreEase = 1 - Math.pow(1 - coreP, 2.5);
-      ex.core.scale.setScalar(0.55 + coreEase * 2.85);
+      ex.core.scale.setScalar((0.55 + coreEase * 2.85) * exScale);
       ex.coreMat.opacity = Math.max(0, (1 - coreP) * (1 - coreP));
 
       // 3 billowing orange/red flame spheres expand & rise
       const lobeEase = 1 - Math.pow(1 - p, 2.2);
       for (let j = 0; j < ex.lobes.length; j++) {
         const lobe = ex.lobes[j];
-        const dist = lobeEase * 2.15;
+        const dist = lobeEase * 2.15 * exScale;
         lobe.mesh.position.set(
           lobe.dir.x * dist,
           lobe.dir.y * dist * 1.15,
           lobe.dir.z * dist
         );
-        const sc = 0.65 + lobeEase * (2.6 + j * 0.35);
+        const sc = (0.65 + lobeEase * (2.6 + j * 0.35)) * exScale;
         lobe.mesh.scale.setScalar(sc);
         lobe.mat.opacity = Math.max(0, (1 - p) * 0.92);
       }
 
-      // Ground shockwave ring blasts outward in first 60%
-      const ringP = Math.min(1, p / 0.6);
-      const ringEase = 1 - Math.pow(1 - ringP, 2.0);
-      ex.ring.scale.setScalar(0.9 + ringEase * 11.2);
-      ex.ringMat.opacity = Math.max(0, (1 - ringP) * 0.92);
+      // Fast-expanding glowing golden-orange ground shockwave ring over 0.42s
+      if (ex.ringLife > 0) {
+        ex.ringLife = Math.max(0, ex.ringLife - safeDt);
+        const ringP = 1 - ex.ringLife / (ex.ringMaxLife || EXPLOSION_SHOCKWAVE_DURATION);
+        const ringEase = 1 - Math.pow(1 - ringP, 2.2);
+        ex.ring.scale.setScalar((0.9 + ringEase * 12.2) * exScale);
+        ex.ringMat.opacity = Math.max(0, (1 - ringP) * 0.95);
+        ex.ring.visible = ex.ringLife > 0;
+      } else {
+        ex.ring.visible = false;
+      }
     }
 
     // 9. Persistent Fire Hydrant Water Geysers (6s roaring vertical column)
@@ -1747,6 +1929,54 @@ export class CombatEffects {
       b.mesh.scale.set(sc, sc, 1);
       b.mat.opacity = b.startOpacity * (1 - p) * (1 - p * 0.3);
     }
+
+    // 13. Rising Underwater Turquoise-White Bubbles (sunken vehicles in Vice Bay)
+    for (let i = 0; i < WATER_BUBBLE_POOL_SIZE; i++) {
+      const wb = this.waterBubbles[i];
+      if (!wb.active) continue;
+      wb.life -= safeDt;
+      wb.mesh.position.y += wb.vy * safeDt;
+      if (wb.life <= 0 || wb.mesh.position.y >= 0.02) {
+        wb.active = false;
+        wb.mesh.visible = false;
+        continue;
+      }
+      const elapsed = wb.maxLife - wb.life;
+      const ratio = wb.life / wb.maxLife;
+      wb.mesh.position.x = wb.baseX + Math.sin(elapsed * 6.5 + wb.wobblePhase) * wb.wobbleAmp;
+      wb.mesh.position.z = wb.baseZ + Math.cos(elapsed * 5.2 + wb.wobblePhase) * wb.wobbleAmp;
+      const sc = wb.baseScale * (0.75 + (1 - ratio) * 0.55);
+      wb.mesh.scale.setScalar(sc);
+      wb.mat.opacity = 0.78 * Math.min(1, ratio * 2.2);
+    }
+
+    // 14. Snappy Orange-Blue Exhaust Backfire Pops
+    for (let i = 0; i < EXHAUST_POP_POOL_SIZE; i++) {
+      const ep = this.exhaustPops[i];
+      if (!ep.active) continue;
+      ep.life -= safeDt;
+      if (ep.life <= 0) {
+        ep.active = false;
+        ep.outer.visible = false;
+        ep.inner.visible = false;
+        continue;
+      }
+      const ratio = ep.life / ep.maxLife;
+      const expand = 1 - ratio;
+      ep.outer.position.x += ep.vx * safeDt;
+      ep.outer.position.y += ep.vy * safeDt;
+      ep.outer.position.z += ep.vz * safeDt;
+      ep.inner.position.x += ep.vx * 1.15 * safeDt;
+      ep.inner.position.y += ep.vy * safeDt;
+      ep.inner.position.z += ep.vz * 1.15 * safeDt;
+
+      const osc = 0.55 + expand * 0.85;
+      ep.outer.scale.set(osc, osc, 1);
+      ep.outerMat.opacity = 0.95 * ratio;
+      const isc = 0.35 + ratio * 0.45;
+      ep.inner.scale.set(isc, isc, 1);
+      ep.innerMat.opacity = ratio;
+    }
   }
 
   dispose() {
@@ -1817,6 +2047,15 @@ export class CombatEffects {
     for (const b of this.pedImpacts) b.mat.dispose();
     this.pedImpacts = [];
 
+    for (const wb of this.waterBubbles) wb.mat.dispose();
+    this.waterBubbles = [];
+
+    for (const ep of this.exhaustPops) {
+      ep.outerMat.dispose();
+      ep.innerMat.dispose();
+    }
+    this.exhaustPops = [];
+
     this.flashGeo.dispose();
     this.sparkGeo.dispose();
     this.puffTex.dispose();
@@ -1824,6 +2063,7 @@ export class CombatEffects {
     this.skidGeo.dispose();
     this.skidTex.dispose();
     this.swimRippleGeo.dispose();
+    this.waterBubbleGeo.dispose();
     this.explosionSphereGeo.dispose();
     this.shockwaveGeo.dispose();
     this.explosionFlashDiscGeo.dispose();

@@ -301,7 +301,7 @@ test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding c
     assert.equal(overlapsBuilding(r.x, r.z, 0.8), null, `Rampage ${r.id} overlaps building`);
   }
 
-  assert.equal(STREET_RACES.length, 4, 'Expected 4 STREET_RACES');
+  assert.equal(STREET_RACES.length, 5, 'Expected 5 STREET_RACES including Mt. Vice Summit Hillclimb');
   const raceIds = new Set();
   for (const race of STREET_RACES) {
     assert.ok(typeof race.id === 'string' && race.id.length > 0, 'Street race missing id');
@@ -901,6 +901,12 @@ test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX ho
   assert.doesNotThrow(() => sfx.updateHelicopterAudio(true, 0.85, 0.7, 25));
   assert.doesNotThrow(() => sfx.stopHelicopterAudio());
   assert.doesNotThrow(() => sfx.playParachuteDeploy());
+  assert.doesNotThrow(() => sfx.playCasinoSpin());
+  assert.doesNotThrow(() => sfx.playCasinoWin(true));
+  assert.doesNotThrow(() => sfx.playCardDeal());
+  assert.doesNotThrow(() => sfx.playStallAlarm());
+  assert.doesNotThrow(() => sfx.playExhaustPop());
+  assert.doesNotThrow(() => sfx.playTowWinch());
 
   for (const spot of [
     { name: 'Washington Beach Payphone', x: 284, z: 62 },

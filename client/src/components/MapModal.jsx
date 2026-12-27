@@ -18,7 +18,7 @@ import {
   STUNT_RAMPS,
 } from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
-import { MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
+import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
 
 // Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Vice City Mega-Archipelago + ocean
@@ -537,6 +537,137 @@ export default function MapModal({
         }
       }
 
+      // 3b. Mt. Vice Highlands Mountain Peninsula (x: -690..-210, z: -1360..-775)
+      {
+        const mtPts = [
+          [-690, -775],
+          [-690, -1220],
+          [-620, -1330],
+          [-450, -1360],
+          [-265, -1330],
+          [-210, -1210],
+          [-210, -775],
+        ];
+        // Shallow-water turquoise shoreline glow
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        tracePolygon(mtPts);
+        ctx.strokeStyle = 'rgba(56, 240, 232, 0.36)';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // Base sandy-emerald peninsula footprint
+        tracePolygon(mtPts);
+        ctx.fillStyle = '#3a8f58';
+        ctx.fill();
+        ctx.strokeStyle = '#245e3a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Clip layered topographic elevation contour ellipses inside the mountain landmass
+        tracePolygon(mtPts);
+        ctx.clip();
+
+        const drawContourEllipse = (wx, wz, rxW, rzW, fill, stroke, lineW = 1.1) => {
+          const c = worldToCanvas(wx, wz);
+          ctx.beginPath();
+          ctx.ellipse(c.x, c.y, rxW * PX_PER_UNIT, rzW * PX_PER_UNIT, 0, 0, Math.PI * 2);
+          if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fill();
+          }
+          if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lineW;
+            ctx.stroke();
+          }
+        };
+
+        // Emerald foothills -> mid green terrace -> terracotta ridge -> alpine crest
+        drawContourEllipse(-450, -1080, 224, 268, '#2d8a56', 'rgba(52, 211, 153, 0.72)', 1.2);
+        drawContourEllipse(-450, -1105, 182, 212, '#3d9d62', 'rgba(110, 231, 183, 0.65)', 1.1);
+        drawContourEllipse(-450, -1125, 138, 156, '#c86b56', 'rgba(251, 146, 60, 0.85)', 1.3);
+        drawContourEllipse(-590, -1180, 58, 52, '#a85549', 'rgba(253, 186, 116, 0.75)', 1.0);
+        drawContourEllipse(-295, -1080, 50, 46, '#b05a4d', 'rgba(253, 186, 116, 0.75)', 1.0);
+        drawContourEllipse(-450, -1140, 84, 86, '#7f6ca3', 'rgba(255, 216, 77, 0.82)', 1.25);
+
+        // Winding switchback mountain road line from Downtown (z=-775) up to Summit Plaza (z=-1118)
+        const getSwitchbackX = (z) => {
+          const t = Math.max(0, Math.min(1, (-775 - z) / 335));
+          return -450 + Math.sin(t * Math.PI * 2) * 38;
+        };
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let z = -772; z >= -1118; z -= 6) {
+          const rp = worldToCanvas(getSwitchbackX(z), z);
+          if (z === -772) ctx.moveTo(rp.x, rp.y);
+          else ctx.lineTo(rp.x, rp.y);
+        }
+        ctx.strokeStyle = '#1f242e';
+        ctx.lineWidth = Math.max(3.6, 13 * PX_PER_UNIT);
+        ctx.stroke();
+
+        ctx.beginPath();
+        for (let z = -772; z >= -1118; z -= 6) {
+          const rp = worldToCanvas(getSwitchbackX(z), z);
+          if (z === -772) ctx.moveTo(rp.x, rp.y);
+          else ctx.lineTo(rp.x, rp.y);
+        }
+        ctx.strokeStyle = '#ffd84d';
+        ctx.lineWidth = 1.05;
+        ctx.setLineDash([4, 3.5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing cyan-gold Summit Plaza at (-450, -1140)
+        const sp = worldToCanvas(-450, -1140);
+        const plazaR = Math.max(7.5, 43 * PX_PER_UNIT);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, plazaR + 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.34)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, plazaR, 0, Math.PI * 2);
+        ctx.fillStyle = '#2b243b';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#00f0ff';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, plazaR * 0.56, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd84d';
+        ctx.fill();
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Turquoise Crystal Waterfall splash badge at (-275, -1060)
+        const wfTopPt = worldToCanvas(-288, -1072);
+        const wfPt = worldToCanvas(-275, -1060);
+        const wfBotPt = worldToCanvas(-244, -1032);
+        ctx.beginPath();
+        ctx.moveTo(wfTopPt.x, wfTopPt.y);
+        ctx.lineTo(wfBotPt.x, wfBotPt.y);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
+        ctx.lineWidth = 3.6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(wfPt.x, wfPt.y, 7.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.36)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(wfPt.x, wfPt.y, 4.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Docked White Colonel Cortez Yacht at (76, 256) right beside Ocean Beach Marina Pier 2!
       {
         const yp = worldToCanvas(76, 256);
@@ -764,6 +895,7 @@ export default function MapModal({
 
       // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
       const landDistricts = [
+        { label: 'MT. VICE HIGHLANDS', x: -450, z: -1245 },
         { label: 'NORTH BAY RESORT KEYS', x: 0, z: -1285 },
         { label: 'PARADISE ISLAND', x: 965, z: -435 },
         { label: 'WEST INDUSTRIAL', x: -1120, z: -520 },
@@ -1037,6 +1169,49 @@ export default function MapModal({
         ctx.restore();
       }
 
+      // 9d. All 3 1986 Neon Casinos (Gleaming Gold-Pink Diamond / Chip Badges)
+      for (const casino of CASINO_LOCATIONS) {
+        const cp = worldToCanvas(casino.x, casino.z);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+
+        // Soft gold-pink neon aura
+        ctx.beginPath();
+        ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 216, 77, 0.28)';
+        ctx.fill();
+
+        // Gold-pink diamond badge
+        const r = 9.0;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#24082c';
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = '#ffd84d';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, -(r - 2.3));
+        ctx.lineTo(r - 2.3, 0);
+        ctx.lineTo(0, r - 2.3);
+        ctx.lineTo(-(r - 2.3), 0);
+        ctx.closePath();
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = '#ff2a85';
+        ctx.stroke();
+
+        ctx.font = '9.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🎰', 0, 0.8);
+        ctx.restore();
+      }
+
       // 10. All 20 Vehicles: Cars/Bikes, 3 Cyan Maverick Diamonds, 3 Hot-Pink Squalo Boat Triangles in Vice Bay!
       for (const v of radarData?.vehicles || []) {
         const pt = worldToCanvas(v.x, v.z);
@@ -1096,6 +1271,36 @@ export default function MapModal({
           ctx.strokeStyle = '#090616';
           ctx.lineWidth = 1;
           ctx.strokeRect(pt.x - 2.8, pt.y - 2.8, 5.6, 5.6);
+        }
+      }
+
+      // 10b. Submerged Vehicles (Pulsing Cyan Salvage Anchor Rings 🪝)
+      if (radarData?.submergedVehicles?.length > 0) {
+        const salvagePulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+        for (const sv of radarData.submergedVehicles) {
+          if (!Number.isFinite(sv.x) || !Number.isFinite(sv.z)) continue;
+          const sp = worldToCanvas(sv.x, sv.z);
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 10.5 + salvagePulse * 4.8, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0, 240, 255, ${(0.88 - salvagePulse * 0.52).toFixed(2)})`;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#062030';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#00f0ff';
+          ctx.stroke();
+
+          ctx.font = '9.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🪝', 0, 0.8);
+          ctx.restore();
         }
       }
 
@@ -1350,7 +1555,8 @@ export default function MapModal({
       (radarData?.sideJob &&
         Number.isFinite(radarData.sideJob.targetX) &&
         Number.isFinite(radarData.sideJob.targetZ)) ||
-        radarData?.police?.some((cop) => cop.sirenOn)
+        radarData?.police?.some((cop) => cop.sirenOn) ||
+        (radarData?.submergedVehicles?.length || 0) > 0
     );
 
     if (hasPulse) {
@@ -1536,6 +1742,20 @@ export default function MapModal({
                 </span>{' '}
                 Owned Assets
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rotate-45 bg-[#24082c] border border-[#ffd84d] text-[8px] inline-flex items-center justify-center">
+                  <span className="-rotate-45">🎰</span>
+                </span>{' '}
+                Casinos ({CASINO_LOCATIONS.length})
+              </span>
+              {radarData?.submergedVehicles?.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-[8px] inline-flex items-center justify-center">
+                    🪝
+                  </span>{' '}
+                  Sunken ({radarData.submergedVehicles.length})
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff2e97] border border-white" /> Custom GPS
               </span>

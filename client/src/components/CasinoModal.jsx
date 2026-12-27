@@ -163,6 +163,7 @@ export default function CasinoModal({
   cash = 0,
   casinoName = 'Vice Grand Casino',
   onCasinoBet,
+  onSound,
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('slots');
@@ -227,6 +228,7 @@ export default function CasinoModal({
     clearTimers();
     setBusy(true);
     setSpinningSlots(true);
+    onSound?.spin?.();
     setBanner({ text: 'Spinning the 1986 Neon Reels...', tone: 'neutral' });
 
     const generatedReels = [
@@ -281,6 +283,7 @@ export default function CasinoModal({
 
       setReels(finalReels);
       if (netDelta > 0) {
+        onSound?.win?.(evaluated.multiplier >= 5 || netDelta >= bet * 4);
         setBanner({
           text: `${evaluated.label} (+$${netDelta.toLocaleString()} net / $${payout.toLocaleString()} payout)`,
           tone: 'win',
@@ -303,6 +306,7 @@ export default function CasinoModal({
     clearTimers();
     setBusy(true);
     setSpinningRoulette(true);
+    onSound?.spin?.();
     setBanner({
       text: `Bet $${bet.toLocaleString()} on ${activeChoice.toUpperCase()} — spinning wheel...`,
       tone: 'neutral',
@@ -351,6 +355,7 @@ export default function CasinoModal({
 
       setRouletteNumber(finalNum);
       if (netDelta > 0) {
+        onSound?.win?.(evaluated.multiplier >= 10 || netDelta >= bet * 5);
         setBanner({
           text: `${evaluated.label} (+$${netDelta.toLocaleString()} net)`,
           tone: 'win',
@@ -397,6 +402,9 @@ export default function CasinoModal({
     }
 
     const finalDelta = Number.isFinite(Number(res?.netDelta)) ? Number(res.netDelta) : netDelta;
+    if (finalDelta > 0) {
+      onSound?.win?.(finalDelta > activeBet);
+    }
     setBanner({
       text:
         finalDelta > 0
@@ -410,6 +418,7 @@ export default function CasinoModal({
 
   const handleDealBlackjack = async () => {
     if (busy || bjPhase === 'playing' || !canAffordBet) return;
+    onSound?.deal?.();
     const deck = createShuffledDeck();
     const pHand = [deck.pop(), deck.pop()];
     const dHand = [deck.pop(), deck.pop()];
@@ -507,6 +516,7 @@ export default function CasinoModal({
 
   const handleBlackjackHit = async () => {
     if (busy || bjPhase !== 'playing') return;
+    onSound?.deal?.();
     const deck = [...deckRef.current];
     if (deck.length === 0) return;
     const nextHand = [...playerHand, deck.pop()];
@@ -536,6 +546,7 @@ export default function CasinoModal({
     if (busy || bjPhase !== 'playing' || playerHand.length !== 2 || cash < bjActiveBet * 2) return;
     const doubledBet = bjActiveBet * 2;
     setBjActiveBet(doubledBet);
+    onSound?.deal?.();
 
     const deck = [...deckRef.current];
     if (deck.length === 0) return;

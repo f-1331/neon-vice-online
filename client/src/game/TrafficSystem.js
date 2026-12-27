@@ -12,6 +12,11 @@ const MAX_CASH_DROPS = 24;
 const CASH_EXPIRE_SEC = 45;
 const MAX_EJECTED_DRIVERS = 6;
 const DOWNED_RESPAWN_SEC = 4.5;
+const ANGRY_DRIVER_CHANCE = 0.45;
+const ANGRY_DRIVER_SPEED = 6.2;
+const ANGRY_DRIVER_PUNCH_RANGE = 2.1;
+const ANGRY_DRIVER_DAMAGE = 7;
+const TURF_SPAWN_CHANCE = 0.35;
 const DRIVER_OUTFITS = [
   'vice-white',
   'neon-pink',
@@ -20,6 +25,40 @@ const DRIVER_OUTFITS = [
   'midnight-purple',
   'tommy-hawaiian',
 ];
+
+const TURF_GANGS = {
+  cubans: {
+    id: 'cubans',
+    name: 'Cuban',
+    jacketColors: ['#ffffff'],
+    pantsColor: '#475569',
+    accentHex: 0xdc2626,
+    hp: 70,
+  },
+  haitians: {
+    id: 'haitians',
+    name: 'Haitian',
+    jacketColors: ['#38bdf8', '#9333ea'],
+    pantsColor: '#1e293b',
+    accentHex: 0x38bdf8,
+    hp: 70,
+  },
+  sharks: {
+    id: 'sharks',
+    name: 'Shark',
+    jacketColors: ['#14b8a6'],
+    pantsColor: '#1d4ed8',
+    accentHex: 0x2dd4bf,
+    hp: 70,
+  },
+};
+
+function getNeighborhoodTurfGang(x, z) {
+  if (x < -160 && z > 40) return 'cubans';
+  if (x < -160 && z < 40 && z > -220) return 'haitians';
+  if (x > 160 && z < -160) return 'sharks';
+  return null;
+}
 
 export const TRAFFIC_ROUTES = [
   // East Island — Ocean Drive (x = 305) — lively traffic right past Ocean View Hotel across 1.8km!
@@ -101,12 +140,25 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-star-3', axis: 'x', laneZ: 91.5, min: -38, max: 38, pos: 12, dir: 1, speed: 1.9, outfit: 'neon-pink' },
   { id: 'ped-star-4', axis: 'x', laneZ: 95.5, min: -36, max: 36, pos: -18, dir: -1, speed: 2.0, outfit: 'miami-cyan' },
 
-  // === 5. DOWNTOWN, LITTLE HAITI & LITTLE HAVANA SIDEWALKS (5) ===
+  // === 5. DOWNTOWN, LITTLE HAITI & LITTLE HAVANA SIDEWALKS (13) ===
   { id: 'ped-dt-1', axis: 'z', laneX: -214.0, min: -370, max: -200, pos: -280, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
   { id: 'ped-dt-2', axis: 'z', laneX: -286.0, min: -370, max: -195, pos: -260, dir: -1, speed: 2.2, outfit: 'vice-white' },
   { id: 'ped-dt-3', axis: 'z', laneX: -322.0, min: -370, max: -200, pos: -310, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
-  { id: 'ped-lh-1', axis: 'z', laneX: -214.0, min: -140, max: 60, pos: -40, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
-  { id: 'ped-lh-2', axis: 'z', laneX: -322.0, min: -135, max: 200, pos: 45, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
+  { id: 'ped-lh-1', axis: 'z', laneX: -214.0, min: -140, max: 35, pos: -40, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
+  { id: 'ped-lh-2', axis: 'z', laneX: -322.0, min: 55, max: 205, pos: 115, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
+  // Little Havana Cuban Turf Sidewalks (x < -160, z > 40)
+  { id: 'ped-havana-1', axis: 'z', laneX: -286.0, min: 65, max: 205, pos: 110, dir: 1, speed: 2.1, outfit: 'vice-white' },
+  { id: 'ped-havana-2', axis: 'x', laneZ: 96.0, min: -440, max: -220, pos: -340, dir: -1, speed: 2.0, outfit: 'sunset-gold' },
+  { id: 'ped-havana-3', axis: 'z', laneX: -442.0, min: 60, max: 210, pos: 130, dir: 1, speed: 2.1, outfit: 'vice-white' },
+  // Little Haiti Haitian Turf Sidewalks (x < -160, z < 40 && z > -220)
+  { id: 'ped-haiti-1', axis: 'z', laneX: -286.0, min: -195, max: 20, pos: -45, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
+  { id: 'ped-haiti-2', axis: 'z', laneX: -442.0, min: -195, max: 20, pos: -120, dir: -1, speed: 2.0, outfit: 'midnight-purple' },
+  { id: 'ped-haiti-3', axis: 'x', laneZ: -145.0, min: -440, max: -220, pos: -310, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
+  // Vice Point Shark Turf Sidewalks (x > 160, z < -160)
+  { id: 'ped-vp-1', axis: 'z', laneX: 286.0, min: -420, max: -180, pos: -240, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
+  { id: 'ped-vp-2', axis: 'z', laneX: 322.0, min: -420, max: -180, pos: -330, dir: -1, speed: 2.2, outfit: 'tommy-hawaiian' },
+  { id: 'ped-vp-3', axis: 'z', laneX: 214.0, min: -420, max: -180, pos: -290, dir: 1, speed: 2.1, outfit: 'vice-white' },
+  { id: 'ped-vp-4', axis: 'z', laneX: 356.0, min: -420, max: -180, pos: -360, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
 
   // === 6. PARADISE ISLAND, WEST INDUSTRIAL, NORTH BAY KEYS & SOUTH VICE KEYS (12 — 175m culled!) ===
   { id: 'ped-par-1', axis: 'z', laneX: 934.0, min: -340, max: -195, pos: -265, dir: 1, speed: 2.1, outfit: 'neon-pink' },
@@ -169,6 +221,8 @@ export class TrafficSystem {
     this._elapsed = 0;
     this._frameCount = 0;
     this._driverSeq = 0;
+    this._aggroHits = [];
+    this._hostileSteppedThisFrame = false;
     this.nightMode = false;
 
     // Shared 60 FPS geometries & materials for collectible glowing 3D green cash stacks
@@ -176,6 +230,14 @@ export class TrafficSystem {
     this._cashBandGeo = new THREE.BoxGeometry(0.11, 0.155, 0.255);
     this._cashGlowGeo = new THREE.RingGeometry(0.24, 0.48, 16);
     this._cashGlowGeo.rotateX(-Math.PI / 2);
+
+    this._turfBandGeo = new THREE.TorusGeometry(0.095, 0.015, 6, 16);
+    this._turfKnotGeo = new THREE.ConeGeometry(0.022, 0.075, 6);
+    this._turfBandMats = {
+      cubans: new THREE.MeshStandardMaterial({ color: TURF_GANGS.cubans.accentHex, roughness: 0.45 }),
+      haitians: new THREE.MeshStandardMaterial({ color: TURF_GANGS.haitians.accentHex, roughness: 0.45 }),
+      sharks: new THREE.MeshStandardMaterial({ color: TURF_GANGS.sharks.accentHex, roughness: 0.45 }),
+    };
 
     this._cashBillMat = new THREE.MeshStandardMaterial({
       color: 0x22c55e,
@@ -266,12 +328,6 @@ export class TrafficSystem {
     }
 
     for (const cfg of PEDESTRIAN_ROUTES) {
-      const rig = new CharacterRig({
-        nickname: cfg.id,
-        outfitId: cfg.outfit,
-        isLocal: false,
-        role: 'citizen',
-      });
       const rawX = cfg.axis === 'z' ? cfg.laneX : cfg.pos;
       const rawZ = cfg.axis === 'z' ? cfg.pos : cfg.laneZ;
       const safeLand = clampToNearestLand(rawX, rawZ, 0.8);
@@ -279,13 +335,24 @@ export class TrafficSystem {
       const x = safePos.x;
       const z = safePos.z;
       const yaw = getRouteYaw(cfg.axis, cfg.dir);
+
+      const zoneGang = getNeighborhoodTurfGang(x, z);
+      const turfGang = zoneGang && Math.random() < TURF_SPAWN_CHANCE ? zoneGang : null;
+      const gangInfo = turfGang ? TURF_GANGS[turfGang] : null;
+      const rig = this._createPedestrianRig(cfg, turfGang);
       rig.group.position.set(x, 0, z);
       rig.group.rotation.y = yaw;
       this.scene.add(rig.group);
 
+      const maxHp = gangInfo ? gangInfo.hp : 60;
       this.pedestrians.push({
         ...cfg,
         rig,
+        turfGang,
+        turfName: gangInfo ? gangInfo.name : null,
+        attackerName: gangInfo ? gangInfo.name : 'Street Brawler',
+        angry: false,
+        aggroUntil: 0,
         startPos: cfg.pos,
         startDir: cfg.dir,
         x,
@@ -293,8 +360,8 @@ export class TrafficSystem {
         z,
         yaw,
         state: 'walking',
-        hp: 60,
-        maxHp: 60,
+        hp: maxHp,
+        maxHp,
         vx: 0,
         vy: 0,
         vz: 0,
@@ -312,6 +379,31 @@ export class TrafficSystem {
         anim: 'walk',
       });
     }
+  }
+
+  _createPedestrianRig(cfg, gangKey) {
+    const rig = new CharacterRig({
+      nickname: cfg.id,
+      outfitId: gangKey ? 'vice-white' : cfg.outfit,
+      isLocal: false,
+      role: 'citizen',
+    });
+    if (gangKey && TURF_GANGS[gangKey]) {
+      const gang = TURF_GANGS[gangKey];
+      const jacketHex = gang.jacketColors[Math.floor(Math.random() * gang.jacketColors.length)];
+      if (rig._flashMaterials?.[0]) rig._flashMaterials[0].color.set(jacketHex);
+      if (rig._flashMaterials?.[1]) rig._flashMaterials[1].color.set(gang.pantsColor);
+      if (rig.headGroup && this._turfBandGeo && this._turfBandMats?.[gangKey]) {
+        const band = new THREE.Mesh(this._turfBandGeo, this._turfBandMats[gangKey]);
+        band.rotation.x = Math.PI / 2 + 0.14;
+        band.position.set(0, 0.052, -0.004);
+        const knot = new THREE.Mesh(this._turfKnotGeo, this._turfBandMats[gangKey]);
+        knot.rotation.x = -Math.PI * 0.65;
+        knot.position.set(0, 0.038, -0.105);
+        rig.headGroup.add(band, knot);
+      }
+    }
+    return rig;
   }
 
   _spawnCashDrop(x, z, customValue = null) {
@@ -358,11 +450,36 @@ export class TrafficSystem {
   _respawnPedestrian(p) {
     p.pos = p.startPos;
     p.dir = p.startDir;
-    p.x = p.axis === 'z' ? p.laneX : p.pos;
-    p.z = p.axis === 'z' ? p.pos : p.laneZ;
+    const rawX = p.axis === 'z' ? p.laneX : p.pos;
+    const rawZ = p.axis === 'z' ? p.pos : p.laneZ;
+    const safeLand = clampToNearestLand(rawX, rawZ, 0.8);
+    const safePos = pushOutOfBuildings(safeLand.x, safeLand.z, 0.55);
+    p.x = safePos.x;
+    p.z = safePos.z;
     p.y = 0;
     p.yaw = getRouteYaw(p.axis, p.dir);
+
+    const zoneGang = getNeighborhoodTurfGang(p.x, p.z);
+    const nextGang = zoneGang && Math.random() < TURF_SPAWN_CHANCE ? zoneGang : null;
+    if (nextGang !== p.turfGang) {
+      this.scene.remove(p.rig.group);
+      p.rig.dispose();
+      p.rig = this._createPedestrianRig(p, nextGang);
+      this.scene.add(p.rig.group);
+    } else if (nextGang && TURF_GANGS[nextGang] && p.rig._flashMaterials?.[0]) {
+      const gang = TURF_GANGS[nextGang];
+      const jacketHex = gang.jacketColors[Math.floor(Math.random() * gang.jacketColors.length)];
+      p.rig._flashMaterials[0].color.set(jacketHex);
+    }
+
+    const gangInfo = nextGang ? TURF_GANGS[nextGang] : null;
+    p.turfGang = nextGang;
+    p.turfName = gangInfo ? gangInfo.name : null;
+    p.attackerName = gangInfo ? gangInfo.name : 'Street Brawler';
+    p.angry = false;
+    p.aggroUntil = 0;
     p.state = 'walking';
+    p.maxHp = gangInfo ? gangInfo.hp : 60;
     p.hp = p.maxHp;
     p.vx = 0;
     p.vy = 0;
@@ -545,7 +662,8 @@ export class TrafficSystem {
     const landPos = clampToNearestLand(car.x + sideX, car.z + sideZ, 1.0);
     const spawnPos = pushOutOfBuildings(landPos.x, landPos.z, 0.65);
 
-    const hostile = Math.random() < 0.55;
+    const angry = Math.random() < ANGRY_DRIVER_CHANCE;
+    const aggroDuration = 28.0;
     const outfitId = DRIVER_OUTFITS[Math.floor(Math.random() * DRIVER_OUTFITS.length)];
     const rig = new CharacterRig({
       nickname: 'Driver',
@@ -559,7 +677,7 @@ export class TrafficSystem {
     const awayLen = Math.hypot(awayDx, awayDz) || 1;
     const fleeDirX = awayDx / awayLen;
     const fleeDirZ = awayDz / awayLen;
-    const yaw = hostile
+    const yaw = angry
       ? Math.atan2(car.x - spawnPos.x, car.z - spawnPos.z)
       : Math.atan2(fleeDirX, fleeDirZ);
 
@@ -570,22 +688,25 @@ export class TrafficSystem {
     const driver = {
       id: `driver-${++this._driverSeq}`,
       rig,
-      hostile,
-      state: hostile ? 'chasing' : 'fleeing',
+      angry,
+      hostile: angry,
+      aggroUntil: angry ? this._elapsed + aggroDuration : 0,
+      attackerName: 'Angry Driver',
+      state: angry ? 'chasing' : 'fleeing',
       anim: 'sprint',
       x: spawnPos.x,
       y: 0,
       z: spawnPos.z,
       yaw,
-      hp: hostile ? 75 : 55,
-      maxHp: hostile ? 75 : 55,
+      hp: angry ? 75 : 55,
+      maxHp: angry ? 75 : 55,
       vx: 0,
       vy: 0,
       vz: 0,
       spinX: 0,
       spinZ: 0,
       bounced: false,
-      timer: hostile ? 28.0 : 12.0,
+      timer: angry ? aggroDuration : 12.0,
       attackCooldown: 0.35,
       fleeDirX,
       fleeDirZ,
@@ -596,7 +717,17 @@ export class TrafficSystem {
     return driver;
   }
 
-  _launchCombatRagdoll(target, dirX, dirZ, baseBackSpeed = 5.4, baseUpSpeed = 3.4) {
+  _computeKnockoutCash(target) {
+    if (target?.turfGang) {
+      return 35 + Math.floor(Math.random() * 31); // $35-$65 street turf cash
+    }
+    if (target?.angry || target?.hostile || String(target?.id || '').startsWith('driver-')) {
+      return 30 + Math.floor(Math.random() * 36); // $30-$65 carjacked driver pocket cash
+    }
+    return 15 + Math.floor(Math.random() * 26); // $15-$40 civilian cash
+  }
+
+  _launchCombatRagdoll(target, dirX, dirZ, baseBackSpeed = 5.4, baseUpSpeed = 3.4, spawnGroundCash = false) {
     const backSpeed = baseBackSpeed + Math.random() * 2.6;
     target.vx = dirX * backSpeed + (Math.random() - 0.5) * 1.4;
     target.vz = dirZ * backSpeed + (Math.random() - 0.5) * 1.4;
@@ -607,7 +738,11 @@ export class TrafficSystem {
     target.state = 'ragdoll';
     target.hp = 0;
     target.timer = 3.5;
-    this._spawnCashDrop(target.x, target.z);
+    const cashDrop = this._computeKnockoutCash(target);
+    if (spawnGroundCash) {
+      this._spawnCashDrop(target.x, target.z, cashDrop);
+    }
+    return cashDrop;
   }
 
   _launchPersonRagdoll(target, fwdX, fwdZ, outX, outZ, absSpeed) {
@@ -749,14 +884,17 @@ export class TrafficSystem {
     this.notifyPanic(bestTarget.x, bestTarget.z, 26);
 
     const knockedOut = bestTarget.hp <= 0;
+    let cashDrop = 0;
     if (knockedOut) {
       const horizLen = Math.hypot(dx, dz) || 1;
-      this._launchCombatRagdoll(bestTarget, dx / horizLen, dz / horizLen, 5.4, 3.4);
+      cashDrop = this._launchCombatRagdoll(bestTarget, dx / horizLen, dz / horizLen, 5.4, 3.4, false);
     }
 
     return {
       hit: true,
       knockedOut,
+      cashDrop,
+      turfGang: bestTarget.turfGang || null,
       point: bestPoint,
     };
   }
@@ -831,14 +969,19 @@ export class TrafficSystem {
 
     const knockedOut = bestTarget.hp <= 0;
     let foughtBack = false;
+    let cashDrop = 0;
 
     if (knockedOut) {
-      this._launchCombatRagdoll(bestTarget, pushX, pushZ, 5.8, 3.8);
+      cashDrop = this._launchCombatRagdoll(bestTarget, pushX, pushZ, 5.8, 3.8, false);
     } else if (bestList === this.pedestrians) {
+      const fightChance = bestTarget.turfGang ? 0.85 : 0.35;
       if (bestTarget.state === 'fighting') {
         bestTarget.timer = Math.max(bestTarget.timer || 0, 22.0);
+        bestTarget.aggroUntil = Math.max(bestTarget.aggroUntil || 0, this._elapsed + 22.0);
         foughtBack = true;
-      } else if (Math.random() < 0.35) {
+      } else if (Math.random() < fightChance) {
+        bestTarget.angry = true;
+        bestTarget.aggroUntil = this._elapsed + 22.0;
         bestTarget.state = 'fighting';
         bestTarget.timer = 22.0;
         bestTarget.attackCooldown = 0.45;
@@ -852,9 +995,12 @@ export class TrafficSystem {
     } else {
       if (bestTarget.state === 'chasing') {
         bestTarget.timer = Math.max(bestTarget.timer || 0, 28.0);
+        bestTarget.aggroUntil = Math.max(bestTarget.aggroUntil || 0, this._elapsed + 28.0);
         foughtBack = true;
-      } else if (Math.random() < 0.35) {
+      } else if (Math.random() < ANGRY_DRIVER_CHANCE) {
+        bestTarget.angry = true;
         bestTarget.hostile = true;
+        bestTarget.aggroUntil = this._elapsed + 22.0;
         bestTarget.state = 'chasing';
         bestTarget.timer = 22.0;
         bestTarget.attackCooldown = 0.45;
@@ -871,6 +1017,8 @@ export class TrafficSystem {
       hit: true,
       knockedOut,
       foughtBack,
+      cashDrop,
+      turfGang: bestTarget.turfGang || null,
       point: { x: bestTarget.x, y: 1.25, z: bestTarget.z },
     };
   }
@@ -881,7 +1029,12 @@ export class TrafficSystem {
     const dz = pz - fighter.z;
     const dist = Math.hypot(dx, dz);
 
-    if (fighter.timer <= 0 || !Number.isFinite(dist) || dist > 75) {
+    if (
+      fighter.timer <= 0 ||
+      (fighter.aggroUntil > 0 && this._elapsed > fighter.aggroUntil) ||
+      !Number.isFinite(dist) ||
+      dist > 75
+    ) {
       return { expired: true, hit: null };
     }
 
@@ -917,14 +1070,16 @@ export class TrafficSystem {
     }
 
     let hit = null;
-    if (dist <= 2.3) {
+    if (dist <= ANGRY_DRIVER_PUNCH_RANGE) {
       fighter.anim = 'attack';
       if (fighter.attackCooldown <= 0) {
         fighter.attackCooldown = 1.05;
         fighter.rig.triggerAttack();
-        const dmg = isRhino ? 0 : isInVehicle ? 3 : 7;
+        const dmg = isRhino ? 0 : isInVehicle ? 3 : ANGRY_DRIVER_DAMAGE;
         hit = {
+          hitPlayer: true,
           damage: dmg,
+          attackerName: fighter.attackerName || 'Angry Driver',
           driverPos: { x: fighter.x, z: fighter.z },
           shout: shoutText,
         };
@@ -941,17 +1096,24 @@ export class TrafficSystem {
     return { expired: false, hit };
   }
 
-  updateHostileDrivers(dt, px, pz, isInVehicle = false, isRhino = false) {
-    const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
-    if (safeDt <= 0) return null;
-
+  _stepAllHostileFighters(safeDt, px, pz, isInVehicle = false, isRhino = false, queueEvents = false) {
     let hitReport = null;
     const recordHit = (hit) => {
       if (!hit) return;
+      if (queueEvents && hit.damage > 0) {
+        if (this._aggroHits.length >= 16) this._aggroHits.shift();
+        this._aggroHits.push({
+          hitPlayer: true,
+          damage: hit.damage,
+          attackerName: hit.attackerName || 'Angry Driver',
+        });
+      }
       if (!hitReport) {
         hitReport = {
           hit: true,
+          hitPlayer: true,
           damage: hit.damage,
+          attackerName: hit.attackerName || 'Angry Driver',
           driverPos: hit.driverPos,
           shout: hit.shout,
         };
@@ -962,7 +1124,7 @@ export class TrafficSystem {
 
     for (let i = this.ejectedDrivers.length - 1; i >= 0; i--) {
       const d = this.ejectedDrivers[i];
-      if (!d.hostile || d.state !== 'chasing') continue;
+      if ((!d.angry && !d.hostile) || d.state !== 'chasing') continue;
 
       const res = this._stepHostileFighter(
         d,
@@ -971,7 +1133,7 @@ export class TrafficSystem {
         pz,
         isInVehicle,
         isRhino,
-        7.4,
+        ANGRY_DRIVER_SPEED,
         "HEY! THAT'S MY CAR!"
       );
       if (res.expired) {
@@ -992,11 +1154,13 @@ export class TrafficSystem {
         pz,
         isInVehicle,
         isRhino,
-        6.9,
-        'HEY! WATCH IT!'
+        6.0,
+        p.turfName ? 'WRONG NEIGHBORHOOD!' : 'HEY! WATCH IT!'
       );
       if (res.expired) {
         p.state = 'walking';
+        p.angry = false;
+        p.aggroUntil = 0;
         p.attackCooldown = 0;
         if (p.axis === 'z') {
           p.pos = THREE.MathUtils.clamp(p.z, p.min, p.max);
@@ -1009,6 +1173,18 @@ export class TrafficSystem {
     }
 
     return hitReport;
+  }
+
+  consumeAggroHits() {
+    if (this._aggroHits.length === 0) return [];
+    return this._aggroHits.splice(0, this._aggroHits.length);
+  }
+
+  updateHostileDrivers(dt, px, pz, isInVehicle = false, isRhino = false) {
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
+    if (safeDt <= 0) return null;
+    this._hostileSteppedThisFrame = true;
+    return this._stepAllHostileFighters(safeDt, px, pz, isInVehicle, isRhino, false);
   }
 
   collectDroppedCash(px, pz, radius = 2.6) {
@@ -1862,6 +2038,12 @@ export class TrafficSystem {
       }
     }
 
+    // 2c. If updateHostileDrivers wasn't already invoked this frame, step angry drivers & street fighters here
+    if (hasPlayerPos && !this._hostileSteppedThisFrame) {
+      this._stepAllHostileFighters(safeDt, playerX, playerZ, false, false, true);
+    }
+    this._hostileSteppedThisFrame = false;
+
     // 3. Spinning Glowing Green Cash Stacks
     for (let i = this.droppedCash.length - 1; i >= 0; i--) {
       const cash = this.droppedCash[i];
@@ -1876,6 +2058,8 @@ export class TrafficSystem {
       const pulse = 0.9 + Math.sin(elapsedSec * 5.2 + cash.phase) * 0.15;
       cash.halo.scale.setScalar(pulse);
     }
+
+    return this._aggroHits.slice();
   }
 
   getCarPositions() {
@@ -1923,5 +2107,11 @@ export class TrafficSystem {
     this._cashBillMat.dispose();
     this._cashBandMat.dispose();
     this._cashGlowMat.dispose();
+    this._turfBandGeo.dispose();
+    this._turfKnotGeo.dispose();
+    for (const mat of Object.values(this._turfBandMats)) {
+      mat.dispose?.();
+    }
+    this._aggroHits = [];
   }
 }

@@ -15,9 +15,11 @@ export default function PauseModal({
   onLeaveRoom,
   onKickPlayer,
   onUpdateSettings,
+  onResetHardcoreSave,
 }) {
   const fileRef = useRef(null);
   const [saveNotice, setSaveNotice] = useState('');
+  const [confirmHardcore, setConfirmHardcore] = useState(false);
   const isHost = roomMeta?.hostId === selfId;
   const [roomName, setRoomName] = useState(roomMeta?.name || '');
   const [isPrivate, setIsPrivate] = useState(Boolean(roomMeta?.isPrivate));
@@ -229,6 +231,28 @@ export default function PauseModal({
                   }}
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!confirmHardcore) {
+                    setConfirmHardcore(true);
+                    return;
+                  }
+                  setConfirmHardcore(false);
+                  onResetHardcoreSave?.();
+                  setSaveNotice('Fresh Hardcore Save ($0 & Fists) started!');
+                }}
+                onMouseLeave={() => setConfirmHardcore(false)}
+                className={`w-full py-2 px-3 rounded-lg border text-[11px] font-display font-bold uppercase tracking-wider transition ${
+                  confirmHardcore
+                    ? 'bg-rose-600/40 hover:bg-rose-600/50 border-rose-400 text-amber-200 animate-pulse'
+                    : 'bg-amber-500/20 hover:bg-amber-500/30 border-[#ffd84d]/60 text-[#ffd84d]'
+                }`}
+              >
+                {confirmHardcore
+                  ? 'Click again to reset to $0 & Fists'
+                  : 'New Hardcore Save ($0 & Fists)'}
+              </button>
               {saveNotice && <div className="text-[11px] text-[#00f0ff]">{saveNotice}</div>}
             </div>
 
