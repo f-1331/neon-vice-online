@@ -201,6 +201,10 @@ export class GameEngine {
     this.lastShotTime = 0;
     this.sideJob = null;
     this.sideJobMarker = null;
+    this.nearPayphone = null;
+    this._lastPayphoneRingAt = 0;
+    this._hitContractCount = 0;
+    this.stuntSlowMo = false;
 
     // Vehicle + Nitro + Stunt state
     this.carState = {
@@ -1055,9 +1059,12 @@ export class GameEngine {
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffd84d,
       emissive: 0xffae00,
-      emissiveIntensity: 1.45,
+      emissiveIntensity: 1.35,
       metalness: 0.35,
       roughness: 0.22,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
     });
     const chevron = new THREE.Mesh(geo, mat);
 
@@ -1066,7 +1073,7 @@ export class GameEngine {
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0xffd84d,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.28,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -1075,6 +1082,7 @@ export class GameEngine {
     halo.position.y = -0.06;
 
     group.add(chevron, halo);
+    group.scale.setScalar(0.56);
     this.scene.add(group);
     this.gpsArrow = group;
     this._gpsArrowMat = mat;
@@ -1102,7 +1110,16 @@ export class GameEngine {
       if (nearest) return nearest;
     }
     if (this.sideJob) {
-      return { x: this.sideJob.targetX, z: this.sideJob.targetZ, color: this.sideJob.kind === 'taxi' ? 0xfacc15 : 0xff2a4d };
+      return {
+        x: this.sideJob.targetX,
+        z: this.sideJob.targetZ,
+        color:
+          this.sideJob.kind === 'taxi'
+            ? 0xfacc15
+            : this.sideJob.kind === 'hit'
+              ? 0x00f0ff
+              : 0xff2a4d,
+      };
     }
     if (this.customWaypoint) {
       return { x: this.customWaypoint.x, z: this.customWaypoint.z, color: 0x00f0ff };
@@ -1171,8 +1188,8 @@ export class GameEngine {
     }
 
     this.gpsArrow.visible = true;
-    const baseHeight = this.localState.vehicleId ? 3.8 : 3.0;
-    const bob = Math.sin(this.elapsedSec * 4.5) * 0.14;
+    const baseHeight = this.localState.vehicleId ? 3.45 : 2.72;
+    const bob = Math.sin(this.elapsedSec * 4.2) * 0.09;
     this.gpsArrow.position.set(
       this.localState.x,
       (this.localState.y || 0) + baseHeight + bob,
@@ -1344,7 +1361,9 @@ export class GameEngine {
       this.onToast?.(
         prevKind === 'taxi'
           ? '🚕 Taxi Driver Mission cancelled.'
-          : '🚔 Vigilante Mission cancelled.'
+          : prevKind === 'hit'
+            ? '☎ Mr. Black Contract cancelled.'
+            : '🚔 Vigilante Mission cancelled.'
       );
     }
     this.lastHudEmit = 0;
@@ -1465,8 +1484,98 @@ export class GameEngine {
     this.lastHudEmit = 0;
   }
 
+  _startPayphoneContract(booth) {
+    this._cleanupVigilanteTarget();
+    this._hitContractCount += 1;
+    const contracts = [
+      { codename: 'Road Kill', name: 'Carl Pearson', x: 245, z: -245 },
+      { codename: 'Waste the Wife', name: 'Mrs. Dawson', x: 6, z: 76 },
+      { codename: 'Autocide', name: 'Mike Griffin', x: -318, z: -205 },
+      { codename: 'Check Out at the Check In', name: 'Syndicate Courier', x: -338, z: 298 },
+      { codename: 'Loose Ends', name: 'Nick Kong', x: 268, z: -348 },
+    ];
+    const farContracts = contracts.filter(
+      (c) => Math.hypot(c.x - this.localState.x, c.z - this.localState.z) >= 120
+    );
+    const pool = farContracts.length > 0 ? farContracts : contracts;
+    const picked = pool[(this._hitContractCount - 1) % pool.length];
+    const safe = this.collision.resolvePlayerCircle(picked.x, picked.z, 0.75);
+
+    const rig = new CharacterRig({
+      nickname: `VIP: ${picked.name}`,
+      outfitId: 'crimson-suit',
+      isLocal: false,
+      role: 'syndicate',
+    });
+    rig.setWeapon('smg');
+    rig.group.position.set(safe.x, 0, safe.z);
+
+    const haloGeo = new THREE.TorusGeometry(0.68, 0.085, 8, 20);
+    haloGeo.rotateX(Math.PI / 2);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x00f0ff,
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+    });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.y = 2.6;
+    rig.group.add(halo);
+    this.scene.add(rig.group);
+
+    this.sideJob = {
+      kind: 'hit',
+      level: this._hitContractCount,
+      codename: picked.codename,
+      label: `${picked.codename} — ${picked.name}`,
+      targetX: safe.x,
+      targetZ: safe.z,
+      timeLeft: 105,
+      target: {
+        rig,
+        halo,
+        haloGeo,
+        haloMat,
+        baseX: safe.x,
+        baseZ: safe.z,
+        x: safe.x,
+        z: safe.z,
+        hp: 140,
+        alive: true,
+        angle: Math.random() * Math.PI * 2,
+      },
+    };
+    this._setSideJobMarkerStyle(0x00f0ff, safe.x, safe.z);
+    this.sfx.playMissionChime();
+    this.onToast?.(`☎ MR. BLACK ("${picked.codename}"): Eliminate ${picked.name} for +$2,000! (${booth?.name || 'Payphone'})`);
+    this.lastHudEmit = 0;
+  }
+
+  _updatePayphoneProximity(now) {
+    if (!this.world?.getPayphoneBooths || !this.localState.alive || this.localState.vehicleId) {
+      this.nearPayphone = null;
+      return;
+    }
+    const booths = this.world.getPayphoneBooths();
+    let closest = null;
+    let bestD = Infinity;
+    for (let i = 0; i < booths.length; i++) {
+      const b = booths[i];
+      const d = Math.hypot(b.x - this.localState.x, b.z - this.localState.z);
+      if (d < bestD) {
+        bestD = d;
+        closest = b;
+      }
+    }
+    if (closest && bestD <= 15 && this.sideJob?.kind !== 'hit' && now - this._lastPayphoneRingAt > 4800) {
+      this._lastPayphoneRingAt = now;
+      this.sfx.playPayphoneRing?.();
+    }
+    this.nearPayphone = closest && bestD <= 4.4 ? closest : null;
+  }
+
   _damageVigilanteTarget(damage, hitX, hitY, hitZ) {
-    if (!this.sideJob || this.sideJob.kind !== 'vigilante') return false;
+    if (!this.sideJob || (this.sideJob.kind !== 'vigilante' && this.sideJob.kind !== 'hit')) return false;
     const t = this.sideJob.target;
     if (!t || !t.alive) return false;
 
@@ -1478,29 +1587,45 @@ export class GameEngine {
       hitX ?? t.x,
       (hitY ?? 1.4) + 0.6,
       hitZ ?? t.z,
-      killed ? 'SUSPECT ELIMINATED!' : `-${Math.round(damage)}`,
-      killed ? '#ff2a4d' : '#ffd166'
+      killed ? (this.sideJob.kind === 'hit' ? 'CONTRACT COMPLETE!' : 'SUSPECT ELIMINATED!') : `-${Math.round(damage)}`,
+      killed ? (this.sideJob.kind === 'hit' ? '#00f0ff' : '#ff2a4d') : '#ffd166'
     );
 
     if (killed) {
       t.alive = false;
+      const isHit = this.sideJob.kind === 'hit';
       const level = this.sideJob.level;
+      const codename = this.sideJob.codename || 'Contract';
       const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-      const reward = Math.round(450 * level * malibuMult);
-      this.sfx.playMissionChime();
+      const reward = isHit ? Math.round(2000 * malibuMult) : Math.round(450 * level * malibuMult);
+      this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
-        chapterId: `sidejob-vigilante-${Date.now().toString(36)}-${level}`,
+        chapterId: isHit
+          ? `payphone-hit-${Date.now().toString(36)}-${level}`
+          : `sidejob-vigilante-${Date.now().toString(36)}-${level}`,
         rewardCash: reward,
       });
+      this._registerCombo?.(isHit ? 'Mr. Black Hit' : 'Vigilante Takedown');
       this.effects?.spawnFloatingText?.(
         t.x,
         2.5,
         t.z,
-        `+$${reward} VIGILANTE!`,
+        isHit ? `+$${reward} MR. BLACK!` : `+$${reward} VIGILANTE!`,
         '#22c55e'
       );
-      this.onToast?.(`🚔 VIGILANTE LEVEL ${level} COMPLETE! +$${reward} — Next suspect spotted!`);
-      this._startVigilanteJob(level + 1);
+      if (isHit) {
+        this.onCinematicBanner?.({
+          type: 'mission_passed',
+          title: 'CONTRACT COMPLETE!',
+          subtitle: `MR. BLACK — ${codename.toUpperCase()}`,
+          reward: `+$${reward.toLocaleString()}`,
+        });
+        this.onToast?.(`☎ MR. BLACK CONTRACT "${codename}" PASSED! +$${reward.toLocaleString()}`);
+        this._cancelSideJob(false);
+      } else {
+        this.onToast?.(`🚔 VIGILANTE LEVEL ${level} COMPLETE! +$${reward} — Next suspect spotted!`);
+        this._startVigilanteJob(level + 1);
+      }
     }
     return true;
   }
@@ -1517,7 +1642,9 @@ export class GameEngine {
       const msg =
         this.sideJob.kind === 'taxi'
           ? '🚕 Taxi Fare time expired! Mission ended.'
-          : '🚔 Suspect escaped! Vigilante Mission ended.';
+          : this.sideJob.kind === 'hit'
+            ? '☎ Target slipped away! Mr. Black contract expired.'
+            : '🚔 Suspect escaped! Vigilante Mission ended.';
       this._cancelSideJob(false);
       this.onToast?.(msg);
       return;
@@ -1558,7 +1685,7 @@ export class GameEngine {
       return;
     }
 
-    if (this.sideJob.kind === 'vigilante' && this.sideJob.target?.alive) {
+    if ((this.sideJob.kind === 'vigilante' || this.sideJob.kind === 'hit') && this.sideJob.target?.alive) {
       const t = this.sideJob.target;
       t.angle += dt * 0.85;
       const safe = this.collision.resolvePlayerCircle(
@@ -3364,6 +3491,12 @@ export class GameEngine {
   _toggleVehicle() {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
 
+    // Answer ringing Mr. Black Payphone when standing beside a booth on foot!
+    if (!this.localState.vehicleId && this.nearPayphone) {
+      this._startPayphoneContract(this.nearPayphone);
+      return;
+    }
+
     if (this.localState.vehicleId) {
       const prevVehicle = this.vehicles.get(this.localState.vehicleId);
       const isBoatExit = prevVehicle?.meta?.model === 'squalo';
@@ -3698,8 +3831,8 @@ export class GameEngine {
         }
       }
 
-      // Splash damage active Vigilante suspect within 12m (never self-damages tank!)
-      if (this.sideJob?.kind === 'vigilante' && this.sideJob.target?.alive) {
+      // Splash damage active Vigilante or Mr. Black Contract target within 12m (never self-damages tank!)
+      if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
         const vt = this.sideJob.target;
         if (Math.hypot(vt.x - hitPoint.x, vt.z - hitPoint.z) <= 12) {
           this._damageVigilanteTarget(200, vt.x, 1.2, vt.z);
@@ -3800,7 +3933,7 @@ export class GameEngine {
     }
 
     let vigilanteHit = false;
-    if (this.sideJob?.kind === 'vigilante' && this.sideJob.target?.alive) {
+    if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
       const vt = this.sideJob.target;
       const t = checkRayHit(vt.x, 1.05, vt.z, 1.0, 1.25);
       if (t !== null) {
@@ -4046,8 +4179,8 @@ export class GameEngine {
       }
     }
 
-    // 3b. Check Active Vigilante Side Job Target
-    if (this.sideJob?.kind === 'vigilante' && this.sideJob.target?.alive) {
+    // 3b. Check Active Vigilante or Mr. Black Contract Target
+    if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
       const vt = this.sideJob.target;
       const t = checkRayHit(vt.x, 1.05, vt.z, 0.95 + hitRadiusBoost, 1.2 + hitRadiusBoost * 0.4);
       if (t !== null) {
@@ -4301,8 +4434,8 @@ export class GameEngine {
         }
       }
 
-      // Splash damage (95) to active Vigilante target within 13m
-      if (this.sideJob?.kind === 'vigilante' && this.sideJob.target?.alive) {
+      // Splash damage (95) to active Vigilante or Mr. Black target within 13m
+      if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
         const vt = this.sideJob.target;
         if (Math.hypot(vt.x - hx, vt.z - hz) <= 13) {
           this._damageVigilanteTarget(95, vt.x, 1.2, vt.z);
@@ -4780,9 +4913,13 @@ export class GameEngine {
       }
     }
 
+    const wasSwimming = Boolean(this.localState.swimming);
     const onLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
     if (!onLand) {
       // Real 3D swimming in Vice Bay & Atlantic Ocean!
+      if (!wasSwimming) {
+        this.sfx.playSplash?.();
+      }
       this.localState.swimming = true;
       this.localState.onGround = true;
       this.localState.vy = 0;
@@ -5052,6 +5189,9 @@ export class GameEngine {
     const drifting = handbrake && Math.abs(this.carState.speed) > 7.5;
     if (drifting) {
       this.carState.speed *= Math.max(0, 1 - 1.15 * dt);
+      if (!isBoat && this.carState.y < 0.35) {
+        this.sfx.playTireScreech?.();
+      }
     }
 
     const maxSpd = wantNitro ? nitroMaxSpd : baseMaxSpd;
@@ -6232,6 +6372,9 @@ export class GameEngine {
       wantedStars: this.localWantedStars,
       helicopter: this.lastHelicopter,
       securicar: this.traffic?.getSecuricarState?.() || null,
+      payphones: this.world?.getPayphoneBooths?.() || [],
+      nearPayphone: this.nearPayphone,
+      stuntSlowMo: Boolean(this.stuntSlowMo),
       lightningFlash: this.lightningFlash,
       combo: this.comboCount >= 2 ? { count: this.comboCount, timeLeft: this.comboTimer } : null,
       packages: {
@@ -6388,13 +6531,23 @@ export class GameEngine {
 
     this._pollGamepad(dt);
 
+    // Classic 1986 GTA Vice City Unique Stunt Slow-Motion (0.55x) when launching airborne off stunt ramps!
+    const stuntSlowMo = Boolean(
+      this.localState.vehicleId &&
+      this.carState.stuntActive &&
+      this.carState.y > 1.35 &&
+      !this.introActive
+    );
+    this.stuntSlowMo = stuntSlowMo;
+    const simDt = stuntSlowMo ? dt * 0.55 : dt;
+
     if (this.localState.vehicleId) {
-      this._updateLocalDriving(dt);
+      this._updateLocalDriving(simDt);
     } else {
       this._updateLocalOnFoot(dt);
     }
 
-    this._updateRemoteEntities(dt, now);
+    this._updateRemoteEntities(simDt, now);
 
     // Update bailed-out coasting empty cars (keep rolling with momentum & hit peds/hydrants!)
     for (const v of this.vehicles.values()) {
@@ -6453,10 +6606,11 @@ export class GameEngine {
         trafficObstacles.push({ x: cop.current.x, z: cop.current.z, parked: false });
       }
     }
-    this.traffic.update(dt, this.localState.x, this.localState.z, trafficObstacles);
+    this.traffic.update(simDt, this.localState.x, this.localState.z, trafficObstacles);
     this._updateStory(dt);
     this._updateOpenWorldActivities(dt, now);
     this._updateSideJob(dt);
+    this._updatePayphoneProximity(now);
     this._checkPayNSpray(now);
     this._checkHiddenPackages();
     this._checkCustomWaypoint();

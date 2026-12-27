@@ -789,6 +789,33 @@ export default function MapModal({
         ctx.fillText('P', pns.x, pns.y + 0.5);
       }
 
+      // 9a. 2 Glowing Cyan Mr. Black Payphone Booths (Assassination Contracts)
+      const payphones = radarData?.payphones || [
+        { x: 284, z: 62 },
+        { x: -322, z: 96 },
+      ];
+      for (const pb of payphones) {
+        const pp = worldToCanvas(pb.x, pb.z);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 11.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.24)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 8.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#062030';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#00f0ff';
+        ctx.stroke();
+        ctx.fillStyle = '#80ecff';
+        ctx.font = '900 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('☎', pp.x, pp.y + 0.5);
+        ctx.restore();
+      }
+
       // 9b. 5 Iconic Glowing Pink Mission Start Givers (L, C, M, D, V)
       for (const mk of MISSION_START_MARKERS) {
         const mp = worldToCanvas(mk.x, mk.z);
@@ -1380,6 +1407,12 @@ export default function MapModal({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="font-mono font-bold text-[#ffd84d]">P</span> Pay &apos;n&apos; Spray
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-[9px] text-[#80ecff] inline-flex items-center justify-center">
+                  ☎
+                </span>{' '}
+                Mr. Black Phone
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#38bdf8]" /> Cars

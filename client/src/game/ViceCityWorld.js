@@ -1277,6 +1277,8 @@ export class ViceCityWorld {
     this.sharkRig = null;
     this.apt3cChainsaw = null;
     this.starPoolWater = null;
+    this.flyingAirliner = null;
+    this.payphoneBooths = [];
     this.beachBallMesh = null;
     this.beachBallShadow = null;
     this.beachBallPos = new THREE.Vector3(356, 0.55, 148);
@@ -1297,6 +1299,7 @@ export class ViceCityWorld {
     this._buildBuildings();
     this._buildInstancedCityBlocks();
     this._buildExpandedDistrictDetails();
+    this._buildStreetLifeAndAirliner();
     this._buildPayNSprayGarage();
     this._buildOceanBeachLighthouse();
     this._buildCortezYachtAndBayBoats();
@@ -3987,8 +3990,22 @@ export class ViceCityWorld {
     roofNeonInst.castShadow = false;
     roofNeonInst.receiveShadow = false;
 
+    // Draw Call #3: Stepped Art Deco Rooftop Penthouses & Skylight Crowns (adds real 1986 Miami silhouette!)
+    const penthouseGeo = this._track(new THREE.BoxGeometry(1, 1, 1));
+    const penthouseMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.62,
+        metalness: 0.14,
+      })
+    );
+    const penthouseInst = this._track(new THREE.InstancedMesh(penthouseGeo, penthouseMat, count));
+    penthouseInst.castShadow = false;
+    penthouseInst.receiveShadow = true;
+
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
+    const crownTints = ['#fdf2e9', '#fce7f3', '#e0f2fe', '#fef3c7', '#e2e8f0'];
 
     for (let i = 0; i < count; i++) {
       const b = CITY_FILLER_BUILDINGS[i];
@@ -4009,6 +4026,17 @@ export class ViceCityWorld {
       roofNeonInst.setMatrixAt(i, dummy.matrix);
       tmpColor.set(b.neon || '#00f0ff');
       roofNeonInst.setColorAt(i, tmpColor);
+
+      // Draw Call #3: Stepped Art Deco rooftop crown / mechanical penthouse
+      const phH = Math.min(4.8, Math.max(1.8, b.h * (0.14 + (i % 3) * 0.04)));
+      const phW = Math.max(3.2, b.w * (0.48 + (i % 2) * 0.14));
+      const phD = Math.max(3.2, b.d * (0.46 + ((i + 1) % 2) * 0.14));
+      dummy.position.set(b.x, b.h + 0.52 + phH * 0.5, b.z);
+      dummy.scale.set(phW, phH, phD);
+      dummy.updateMatrix();
+      penthouseInst.setMatrixAt(i, dummy.matrix);
+      tmpColor.set(crownTints[i % crownTints.length]);
+      penthouseInst.setColorAt(i, tmpColor);
     }
 
     bodyInst.instanceMatrix.needsUpdate = true;
@@ -4019,7 +4047,11 @@ export class ViceCityWorld {
     if (roofNeonInst.instanceColor) roofNeonInst.instanceColor.needsUpdate = true;
     roofNeonInst.computeBoundingSphere();
 
-    this.group.add(bodyInst, roofNeonInst);
+    penthouseInst.instanceMatrix.needsUpdate = true;
+    if (penthouseInst.instanceColor) penthouseInst.instanceColor.needsUpdate = true;
+    penthouseInst.computeBoundingSphere();
+
+    this.group.add(bodyInst, roofNeonInst, penthouseInst);
   }
 
   // =========================================================================
@@ -4143,6 +4175,76 @@ export class ViceCityWorld {
     this.baxterRadar = radarPivot;
 
     baxterGroup.add(tower);
+
+    // Military Perimeter Fence Rails + "FORT BAXTER AIR BASE" North Entrance Arch (x = -540, z = 341)
+    const fenceRailMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.55, metalness: 0.45 })
+    );
+    const fenceSegments = [
+      { x: -578, z: 341, w: 54, d: 0.28 },
+      { x: -502, z: 341, w: 54, d: 0.28 },
+      { x: -540, z: 549, w: 132, d: 0.28 },
+      { x: -606, z: 445, w: 0.28, d: 208 },
+      { x: -474, z: 392, w: 0.28, d: 102 },
+      { x: -474, z: 506, w: 0.28, d: 86 },
+    ];
+    for (const seg of fenceSegments) {
+      for (const ry of [1.1, 2.2, 3.1]) {
+        const rail = new THREE.Mesh(
+          this._track(new THREE.BoxGeometry(seg.w, 0.14, seg.d)),
+          fenceRailMat
+        );
+        rail.position.set(seg.x, ry, seg.z);
+        baxterGroup.add(rail);
+      }
+    }
+
+    // Entrance Gate Arch at (-540, 341) facing North
+    const gatePillarGeo = this._track(new THREE.BoxGeometry(1.1, 7.6, 1.1));
+    for (const gx of [-550.5, -529.5]) {
+      const gp = new THREE.Mesh(gatePillarGeo, oliveSteelMat);
+      gp.position.set(gx, 3.8, 341);
+      baxterGroup.add(gp);
+    }
+    const gateBeam = new THREE.Mesh(
+      this._track(new THREE.BoxGeometry(22.4, 1.85, 1.2)),
+      oliveSteelMat
+    );
+    gateBeam.position.set(-540, 7.4, 341);
+    baxterGroup.add(gateBeam);
+
+    if (typeof document !== 'undefined') {
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 96;
+      const sctx = signCanvas.getContext('2d');
+      if (sctx) {
+        sctx.fillStyle = '#263020';
+        sctx.fillRect(0, 0, 512, 96);
+        sctx.strokeStyle = '#facc15';
+        sctx.lineWidth = 6;
+        sctx.strokeRect(5, 5, 502, 86);
+        sctx.fillStyle = '#facc15';
+        sctx.font = '900 34px sans-serif';
+        sctx.textAlign = 'center';
+        sctx.textBaseline = 'middle';
+        sctx.fillText('FORT BAXTER AIR BASE', 256, 42);
+        sctx.fillStyle = '#e2e8f0';
+        sctx.font = '700 16px sans-serif';
+        sctx.fillText('RESTRICTED MILITARY COMPOUND • RHINO & MAVERICK', 256, 74);
+        const signTex = this._track(new THREE.CanvasTexture(signCanvas));
+        signTex.colorSpace = THREE.SRGBColorSpace;
+        const signMat = this._track(new THREE.MeshBasicMaterial({ map: signTex }));
+        const signGeo = this._track(new THREE.PlaneGeometry(20.6, 1.65));
+        const signFront = new THREE.Mesh(signGeo, signMat);
+        signFront.position.set(-540, 7.4, 340.32);
+        signFront.rotation.y = Math.PI;
+        const signBack = new THREE.Mesh(signGeo, signMat);
+        signBack.position.set(-540, 7.4, 341.68);
+        baxterGroup.add(signFront, signBack);
+      }
+    }
+
     this.group.add(baxterGroup);
 
     // --- B. KEY VICE ISLAND (0, 525): Tropical Palm Plaza & Glowing Cyan Dock Trim ---
@@ -4236,6 +4338,225 @@ export class ViceCityWorld {
     }
 
     this.group.add(kvGroup);
+  }
+
+  // =========================================================================
+  // 6d. OCEAN DRIVE SIDEWALK CAFES, MR. BLACK PAYPHONES & SOARING 1986 747 JET
+  // =========================================================================
+  _buildStreetLifeAndAirliner() {
+    // 1. Ocean Drive Art Deco Sidewalk Cafe Tables & Pastel Parasols (2 InstancedMesh draw calls)
+    const cafeCoords = [
+      [307.5, -172], [307.5, -162], [307.5, -148], [307.5, -138],
+      [307.5, -62], [307.5, -52], [307.5, -38], [307.5, -28],
+      [307.5, 34], [307.5, 44], [307.5, 76], [307.5, 86],
+      [307.5, 118], [307.5, 128], [307.5, 178], [307.5, 192],
+    ];
+    const tableGeo = this._track(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 10));
+    const tableMat = this._track(new THREE.MeshStandardMaterial({ color: '#fdf8f3', roughness: 0.5 }));
+    const umbrellaGeo = this._track(new THREE.ConeGeometry(1.45, 0.62, 8));
+    const umbrellaMat = this._track(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 }));
+    const poleGeo = this._track(new THREE.CylinderGeometry(0.045, 0.055, 2.3, 6));
+    const poleMat = this._track(new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.6, roughness: 0.35 }));
+
+    const tableInst = this._track(new THREE.InstancedMesh(tableGeo, tableMat, cafeCoords.length));
+    const umbrellaInst = this._track(new THREE.InstancedMesh(umbrellaGeo, umbrellaMat, cafeCoords.length));
+    const poleInst = this._track(new THREE.InstancedMesh(poleGeo, poleMat, cafeCoords.length));
+    const dummy = new THREE.Object3D();
+    const tmpCol = new THREE.Color();
+    const parasolColors = ['#ff5fa2', '#00e5ff', '#facc15', '#52e685', '#ff9f43', '#c084fc'];
+
+    for (let i = 0; i < cafeCoords.length; i++) {
+      const [cx, cz] = cafeCoords[i];
+      dummy.position.set(cx, 0.88, cz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      tableInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(cx, 1.15, cz);
+      dummy.updateMatrix();
+      poleInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(cx, 2.42, cz);
+      dummy.rotation.set(0, i * 0.5, 0);
+      dummy.updateMatrix();
+      umbrellaInst.setMatrixAt(i, dummy.matrix);
+      tmpCol.set(parasolColors[i % parasolColors.length]);
+      umbrellaInst.setColorAt(i, tmpCol);
+    }
+    tableInst.instanceMatrix.needsUpdate = true;
+    poleInst.instanceMatrix.needsUpdate = true;
+    umbrellaInst.instanceMatrix.needsUpdate = true;
+    if (umbrellaInst.instanceColor) umbrellaInst.instanceColor.needsUpdate = true;
+    this.group.add(tableInst, poleInst, umbrellaInst);
+
+    // 2. Iconic Ringing 1986 "MR. BLACK" Payphone Booths (Assassination Contracts)
+    const payphoneDefs = [
+      { id: 'wash-payphone', name: 'Washington Beach Payphone', x: 284, z: 62 },
+      { id: 'havana-payphone', name: 'Little Havana Payphone', x: -322, z: 96 },
+    ];
+    const boothFrameMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.65, roughness: 0.3 })
+    );
+    const boothGlassMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#67e8f9',
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.15,
+        metalness: 0.4,
+      })
+    );
+    const cyanGlowMat = this._track(
+      new THREE.MeshBasicMaterial({ color: '#00f0ff', toneMapped: false })
+    );
+    const ringGeo = this._track(new THREE.RingGeometry(1.25, 1.65, 24));
+    ringGeo.rotateX(-Math.PI / 2);
+
+    this.payphoneBooths = [];
+    for (const def of payphoneDefs) {
+      const booth = new THREE.Group();
+      booth.position.set(def.x, 0, def.z);
+
+      const base = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.35, 0.16, 1.35)), boothFrameMat);
+      base.position.y = 0.08;
+      const roof = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.45, 0.32, 1.45)), boothFrameMat);
+      roof.position.y = 2.66;
+      const neonBand = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.5, 0.18, 1.5)), cyanGlowMat);
+      neonBand.position.y = 2.68;
+
+      const pillarGeo = this._track(new THREE.BoxGeometry(0.1, 2.5, 0.1));
+      for (const [px, pz] of [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]]) {
+        const p = new THREE.Mesh(pillarGeo, boothFrameMat);
+        p.position.set(px, 1.32, pz);
+        booth.add(p);
+      }
+      const glassBack = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.12, 2.25, 0.06)), boothGlassMat);
+      glassBack.position.set(0, 1.32, -0.56);
+      const glassLeft = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.06, 2.25, 1.12)), boothGlassMat);
+      glassLeft.position.set(-0.56, 1.32, 0);
+      const glassRight = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.06, 2.25, 1.12)), boothGlassMat);
+      glassRight.position.set(0.56, 1.32, 0);
+
+      // Inside silver payphone console + ringing receiver
+      const phoneBox = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.42, 0.65, 0.24)), boothFrameMat);
+      phoneBox.position.set(0, 1.42, -0.4);
+      const handset = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.12, 0.34, 0.12)), cyanGlowMat);
+      handset.position.set(-0.22, 1.45, -0.34);
+
+      const beaconRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#00f0ff',
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      const beaconRing = new THREE.Mesh(ringGeo, beaconRingMat);
+      beaconRing.position.y = 0.06;
+
+      booth.add(base, roof, neonBand, glassBack, glassLeft, glassRight, phoneBox, handset, beaconRing);
+      this.group.add(booth);
+      this.payphoneBooths.push({
+        ...def,
+        group: booth,
+        handset,
+        beaconRing,
+        beaconRingMat,
+      });
+    }
+
+    // 3. Soaring 1986 Commercial 747 Jet Airliner circling high above Vice City (y = 94m, 0 PointLights)
+    const plane = new THREE.Group();
+    const whiteJetMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35, metalness: 0.25 }));
+    const coralStripeMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff5fa2', toneMapped: false }));
+    const cyanTailMat = this._track(new THREE.MeshBasicMaterial({ color: '#00f0ff', toneMapped: false }));
+    const darkEngMat = this._track(new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.6 }));
+
+    const fuselage = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.55, 1.4, 24, 12)), whiteJetMat);
+    fuselage.rotation.x = Math.PI / 2;
+    const nose = new THREE.Mesh(this._track(new THREE.SphereGeometry(1.55, 10, 8)), whiteJetMat);
+    nose.position.z = 12;
+    nose.scale.set(1, 0.92, 1.85);
+    const hump = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.1, 1.2, 7.2)), whiteJetMat);
+    hump.position.set(0, 1.15, 6.5);
+    const stripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.18, 0.35, 22)), coralStripeMat);
+    stripe.position.set(0, 0.15, 0);
+
+    // Swept main wings
+    const wingGeo = this._track(new THREE.BoxGeometry(12.5, 0.32, 4.4));
+    const wingL = new THREE.Mesh(wingGeo, whiteJetMat);
+    wingL.position.set(-6.2, -0.3, -0.8);
+    wingL.rotation.y = 0.38;
+    const wingR = new THREE.Mesh(wingGeo, whiteJetMat);
+    wingR.position.set(6.2, -0.3, -0.8);
+    wingR.rotation.y = -0.38;
+
+    // Tail fin + horizontal stabilizers
+    const tailFin = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 5.4, 4.6)), cyanTailMat);
+    tailFin.position.set(0, 2.9, -10.5);
+    tailFin.rotation.x = -0.25;
+    const tailWing = new THREE.Mesh(this._track(new THREE.BoxGeometry(9.6, 0.24, 2.4)), whiteJetMat);
+    tailWing.position.set(0, 0.4, -10.6);
+
+    // Twin underwing turbofans
+    const engGeo = this._track(new THREE.CylinderGeometry(0.68, 0.62, 2.8, 8));
+    engGeo.rotateX(Math.PI / 2);
+    for (const ex of [-4.6, 4.6]) {
+      const eng = new THREE.Mesh(engGeo, darkEngMat);
+      eng.position.set(ex, -1.05, 0.4);
+      plane.add(eng);
+    }
+
+    // Soft glowing twin jet contrails trailing behind
+    const contrailMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#ffe4e6',
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    const contrailGeo = this._track(new THREE.PlaneGeometry(1.1, 46));
+    contrailGeo.rotateX(-Math.PI / 2);
+    for (const ex of [-4.6, 4.6]) {
+      const trail = new THREE.Mesh(contrailGeo, contrailMat);
+      trail.position.set(ex, -0.9, -24);
+      plane.add(trail);
+    }
+
+    // Blinking red/green navigation strobes
+    const redStrobeMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff2a4d', toneMapped: false }));
+    const greenStrobeMat = this._track(new THREE.MeshBasicMaterial({ color: '#4ade80', toneMapped: false }));
+    const strobeGeo = this._track(new THREE.SphereGeometry(0.45, 6, 6));
+    const strobeL = new THREE.Mesh(strobeGeo, redStrobeMat);
+    strobeL.position.set(-11.8, -0.2, -3.2);
+    const strobeR = new THREE.Mesh(strobeGeo, greenStrobeMat);
+    strobeR.position.set(11.8, -0.2, -3.2);
+
+    plane.add(fuselage, nose, hump, stripe, wingL, wingR, tailFin, tailWing, strobeL, strobeR);
+    plane.position.set(0, 94, -520);
+    this.group.add(plane);
+    this.flyingAirliner = {
+      group: plane,
+      strobeL,
+      strobeR,
+      radiusX: 540,
+      radiusZ: 460,
+      altitude: 94,
+    };
+  }
+
+  getPayphoneBooths() {
+    return this.payphoneBooths.map((p) => ({
+      id: p.id,
+      name: p.name,
+      x: p.x,
+      z: p.z,
+    }));
   }
 
   // =========================================================================
@@ -6959,6 +7280,37 @@ export class ViceCityWorld {
       this.saveCassette.pivot.position.y = 1.32 + Math.sin(elapsedSec * 3.1) * 0.14;
       const rs = 1 + Math.sin(elapsedSec * 3.8) * 0.09;
       this.saveCassette.groundRing.scale.set(rs, rs, 1);
+    }
+
+    // Ringing Mr. Black Payphone Booths (distance-culled pulse & vibrating receiver)
+    if (this.payphoneBooths && this.payphoneBooths.length > 0) {
+      const pulse = 0.88 + Math.sin(elapsedSec * 6.5) * 0.16;
+      const ringBurst = Math.sin(elapsedSec * 3.2) > 0.35;
+      for (let i = 0; i < this.payphoneBooths.length; i++) {
+        const pb = this.payphoneBooths[i];
+        const dx = pb.x - playerX;
+        const dz = pb.z - playerZ;
+        if (dx * dx + dz * dz > 190 * 190) continue;
+        pb.beaconRing.scale.set(pulse, pulse, 1);
+        pb.beaconRingMat.opacity = 0.45 + Math.sin(elapsedSec * 5.2 + i) * 0.25;
+        pb.handset.rotation.z = ringBurst ? Math.sin(elapsedSec * 44) * 0.18 : 0;
+      }
+    }
+
+    // Soaring 1986 Commercial 747 Jet Airliner orbiting Vice City skyline
+    if (this.flyingAirliner) {
+      const fa = this.flyingAirliner;
+      const ang = elapsedSec * 0.055;
+      const px = Math.cos(ang) * fa.radiusX;
+      const pz = Math.sin(ang) * fa.radiusZ;
+      const vx = -Math.sin(ang) * fa.radiusX;
+      const vz = Math.cos(ang) * fa.radiusZ;
+      fa.group.position.set(px, fa.altitude + Math.sin(elapsedSec * 0.35) * 3.5, pz);
+      fa.group.rotation.y = Math.atan2(vx, vz);
+      fa.group.rotation.z = -0.14;
+      const strobeOn = Math.floor(elapsedSec * 3.5) % 2 === 0;
+      fa.strobeL.visible = strobeOn;
+      fa.strobeR.visible = strobeOn;
     }
 
     if (this.lighthouse) {

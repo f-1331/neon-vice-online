@@ -489,27 +489,39 @@ export default function HUD({
           </div>
         )}
 
-        {/* Active Side Job Card (Taxi Fare / Vigilante) */}
+        {/* Active Side Job Card (Taxi Fare / Vigilante / Mr. Black Payphone Contract) */}
         {sideJob && (
           <div
             className={`rounded-xl border backdrop-blur-md p-2.5 shadow-lg ${
               sideJob.kind === 'taxi'
                 ? 'border-yellow-400/80'
-                : 'border-rose-500/80'
+                : sideJob.kind === 'hit'
+                  ? 'border-[#00f0ff]/80'
+                  : 'border-rose-500/80'
             }`}
             style={{
               backgroundColor:
-                sideJob.kind === 'taxi' ? 'rgba(30, 22, 6, 0.88)' : 'rgba(26, 8, 24, 0.88)',
+                sideJob.kind === 'taxi'
+                  ? 'rgba(30, 22, 6, 0.88)'
+                  : sideJob.kind === 'hit'
+                    ? 'rgba(6, 28, 42, 0.90)'
+                    : 'rgba(26, 8, 24, 0.88)',
               boxShadow:
-                sideJob.kind === 'vigilante'
-                  ? '0 0 14px rgba(59, 130, 246, 0.35), inset 0 0 0 1px rgba(59, 130, 246, 0.35)'
-                  : undefined,
+                sideJob.kind === 'hit'
+                  ? '0 0 16px rgba(0, 240, 255, 0.35), inset 0 0 0 1px rgba(0, 240, 255, 0.30)'
+                  : sideJob.kind === 'vigilante'
+                    ? '0 0 14px rgba(59, 130, 246, 0.35), inset 0 0 0 1px rgba(59, 130, 246, 0.35)'
+                    : undefined,
             }}
           >
             <div className="flex items-center justify-between gap-2 text-[10px] font-display font-black uppercase tracking-wider">
               {sideJob.kind === 'taxi' ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-yellow-400/20 border border-yellow-400/60 text-yellow-300">
                   🚕 TAXI FARE #{sideJobNumber}
+                </span>
+              ) : sideJob.kind === 'hit' ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-400/20 border border-[#00f0ff]/70 text-[#80ecff]">
+                  ☎ MR. BLACK HIT #{sideJobNumber}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-sky-400/70 text-rose-200">
@@ -521,7 +533,9 @@ export default function HUD({
                   className={`font-mono px-1.5 py-0.5 rounded font-bold ${
                     sideJob.kind === 'taxi'
                       ? 'bg-yellow-400/20 text-yellow-200'
-                      : 'bg-sky-500/30 text-sky-200'
+                      : sideJob.kind === 'hit'
+                        ? 'bg-cyan-500/30 text-cyan-200'
+                        : 'bg-sky-500/30 text-sky-200'
                   }`}
                 >
                   {sideJobTimeLeft}s
@@ -532,7 +546,11 @@ export default function HUD({
               <span className="truncate pr-2 font-medium">{sideJobLabel}</span>
               <span
                 className={`font-mono text-[11px] font-bold shrink-0 ${
-                  sideJob.kind === 'taxi' ? 'text-yellow-300' : 'text-sky-300'
+                  sideJob.kind === 'taxi'
+                    ? 'text-yellow-300'
+                    : sideJob.kind === 'hit'
+                      ? 'text-[#00f0ff]'
+                      : 'text-sky-300'
                 }`}
               >
                 {sideJobDist}m
@@ -859,6 +877,40 @@ export default function HUD({
             }}
           >
             🌊 SWIMMING &bull; WASD Swim &bull; Shift Fast
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: Ringing Mr. Black Payphone Interaction Prompt */}
+      {radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-[#80ecff] backdrop-blur-md whitespace-nowrap animate-pulse"
+            style={{
+              backgroundColor: 'rgba(6, 28, 42, 0.92)',
+              boxShadow: '0 0 22px rgba(0, 240, 255, 0.55)',
+            }}
+          >
+            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer Mr. Black&apos;s Payphone (+$2,000 Contract)
+          </div>
+        </div>
+      )}
+
+      {/* UNIQUE STUNT JUMP SLOW-MOTION INDICATOR */}
+      {radarData?.stuntSlowMo && !anyModalOpen && !introActive && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none z-20">
+          <div
+            className="px-5 py-1.5 rounded-full border-2 border-[#ffd84d]/90 font-display text-xs font-black uppercase tracking-[0.25em] text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(24, 6, 32, 0.85)',
+              boxShadow: '0 0 24px rgba(255, 42, 133, 0.6), 0 0 14px rgba(255, 216, 77, 0.45)',
+            }}
+          >
+            ⚡ UNIQUE STUNT JUMP &bull; SLOW-MO
           </div>
         </div>
       )}

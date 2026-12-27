@@ -1526,6 +1526,82 @@ export class SoundFX {
     });
   }
 
+  playTireScreech() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (this._lastScreechAt && now - this._lastScreechAt < 0.28) return;
+    this._lastScreechAt = now;
+    const dur = 0.24;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1650 + Math.random() * 260, now);
+    bp.Q.value = 6.5;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp).connect(gain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
+  playPayphoneRing() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.24].forEach((offset) => {
+      [440, 480].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.linearRampToValueAtTime(0.055, now + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.2);
+      });
+    });
+  }
+
+  playSplash() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.34;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.3);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(980, now);
+    lp.frequency.exponentialRampToValueAtTime(220, now + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(lp).connect(gain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
   dispose() {
     this._stopRadioLoop();
     this._stopRainAudio();

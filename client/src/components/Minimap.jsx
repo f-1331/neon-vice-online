@@ -772,6 +772,33 @@ export default function Minimap({ radarData }) {
         }
       }
 
+      // 2 Ringing Mr. Black Payphone Booths (glowing cyan phone badges on radar)
+      const payphones = radarData?.payphones || [
+        { x: 284, z: 62 },
+        { x: -322, z: 96 },
+      ];
+      for (let i = 0; i < payphones.length; i++) {
+        const pb = payphones[i];
+        const pp = project(pb.x, pb.z);
+        if (Math.hypot(pp.rx, pp.ry) <= RADIUS + 8) {
+          ctx.save();
+          ctx.translate(pp.x, pp.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#062030';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#00f0ff';
+          ctx.stroke();
+          ctx.fillStyle = '#80ecff';
+          ctx.font = '900 8.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('☎', 0, 0.5);
+          ctx.restore();
+        }
+      }
+
       // Golden Story Mission Waypoint (pulsing ring + rim clamping when off-radar)
       if (mission?.waypoint) {
         const wp = project(mission.waypoint.x, mission.waypoint.z);

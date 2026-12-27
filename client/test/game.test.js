@@ -859,3 +859,19 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
     p2p.destroy();
   }
 });
+
+test('Mr. Black Payphone booths sit cleanly on land & new SoundFX hooks are headless-safe', async () => {
+  const { SoundFX } = await import('../src/game/SoundFX.js');
+  const sfx = new SoundFX();
+  assert.doesNotThrow(() => sfx.playTireScreech());
+  assert.doesNotThrow(() => sfx.playPayphoneRing());
+  assert.doesNotThrow(() => sfx.playSplash());
+
+  for (const booth of [
+    { name: 'Washington Beach Payphone', x: 284, z: 62 },
+    { name: 'Little Havana Payphone', x: -322, z: 96 },
+  ]) {
+    assert.equal(isPointOnLand(booth.x, booth.z), true, `${booth.name} must sit on LAND_ZONES`);
+    assert.equal(overlapsBuilding(booth.x, booth.z, 0.7), null, `${booth.name} must not overlap any building`);
+  }
+});
