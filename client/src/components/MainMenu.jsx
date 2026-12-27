@@ -484,7 +484,7 @@ export default function MainMenu({
 
           {/* RIGHT: Real-Time Server Browser (4 cols) */}
           <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#ffb347]/35 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
-            <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h2 className="font-display text-xs xl:text-sm tracking-wider uppercase text-[#ffb347] whitespace-nowrap">
                   3. Server Browser
@@ -494,7 +494,7 @@ export default function MainMenu({
                   LIVE
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                 <button
                   type="button"
                   onClick={handleRefresh}
