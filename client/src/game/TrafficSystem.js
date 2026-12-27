@@ -125,6 +125,7 @@ export class TrafficSystem {
     this.droppedCash = [];
     this._elapsed = 0;
     this._driverSeq = 0;
+    this.nightMode = false;
 
     // Shared 60 FPS geometries & materials for collectible glowing 3D green cash stacks
     this._cashBillGeo = new THREE.BoxGeometry(0.42, 0.14, 0.24);
@@ -172,6 +173,7 @@ export class TrafficSystem {
       const yaw = getRouteYaw(cfg.axis, cfg.dir);
       rig.group.position.set(x, 0, z);
       rig.group.rotation.y = yaw;
+      rig.setHeadlights?.(this.nightMode);
       this.scene.add(rig.group);
 
       this.cars.push({
@@ -194,6 +196,7 @@ export class TrafficSystem {
         burning: false,
         wreckedTimer: 0,
         hijackedTimer: 0,
+        hornFlashTimer: 0,
       });
     }
 
@@ -237,6 +240,9 @@ export class TrafficSystem {
         fleeDirX: 0,
         fleeDirZ: 0,
         hitFlash: 0,
+        dodgeTimer: 0,
+        dodgeDirX: 0,
+        dodgeDirZ: 0,
       });
     }
   }
@@ -299,6 +305,9 @@ export class TrafficSystem {
     p.bounced = false;
     p.timer = 0;
     p.hitFlash = 0;
+    p.dodgeTimer = 0;
+    p.dodgeDirX = 0;
+    p.dodgeDirZ = 0;
     p.rig.setHitFlash(0);
     p.rig.group.position.set(p.x, 0, p.z);
     p.rig.group.rotation.set(0, p.yaw, 0);
@@ -337,12 +346,78 @@ export class TrafficSystem {
     c.burning = false;
     c.wreckedTimer = 0;
     c.hijackedTimer = 0;
+    c.hornFlashTimer = 0;
     c.rig.setColors(c.baseColor, c.baseNeon);
     c.rig.setDamageState(0);
     c.rig.setDriverVisual(true);
+    c.rig.setHeadlights?.(this.nightMode);
     c.rig.group.visible = true;
     c.rig.group.position.set(c.x, 0, c.z);
     c.rig.group.rotation.set(0, c.yaw, 0);
+  }
+
+  setNightMode(isNight) {
+    const nextNight = Boolean(isNight);
+    if (this.nightMode === nextNight) return;
+    this.nightMode = nextNight;
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (c.wreckedTimer > 0) continue;
+      if (c.hornFlashTimer > 0) continue;
+      c.rig.setHeadlights?.(nextNight);
+    }
+  }
+
+  reactToHorn(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+
+    // 1. Nearby strolling pedestrians within 14m briefly jump/dodge aside!
+    const pedRadiusSq = 14 * 14;
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      const p = this.pedestrians[i];
+      if (p.state !== 'walking') continue;
+      const dx = p.x - x;
+      const dz = p.z - z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > pedRadiusSq) continue;
+
+      const dist = Math.sqrt(dSq);
+      let awayX = 1;
+      let awayZ = 0;
+      if (dist > 0.05) {
+        awayX = dx / dist;
+        awayZ = dz / dist;
+      } else {
+        const ang = Math.random() * Math.PI * 2;
+        awayX = Math.cos(ang);
+        awayZ = Math.sin(ang);
+      }
+      // Slight perpendicular side-step flair
+      const sideSign = i % 2 === 0 ? 1 : -1;
+      const mixX = awayX * 0.85 - awayZ * 0.35 * sideSign;
+      const mixZ = awayZ * 0.85 + awayX * 0.35 * sideSign;
+      const mLen = Math.hypot(mixX, mixZ) || 1;
+      p.dodgeDirX = mixX / mLen;
+      p.dodgeDirZ = mixZ / mLen;
+      p.dodgeTimer = 0.65;
+      if (p.y <= 0.05) {
+        p.vy = 4.2;
+        p.y = 0.02;
+      }
+    }
+
+    // 2. Nearby active traffic cars within 22m flash their headlights in response!
+    const carRadiusSq = 22 * 22;
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (c.wreckedTimer > 0 || c.hijackedTimer > 0) continue;
+      const dx = c.x - x;
+      const dz = c.z - z;
+      if (dx * dx + dz * dz <= carRadiusSq) {
+        c.hornFlashTimer = 0.72;
+        c.rig.setHeadlights?.(!this.nightMode);
+      }
+    }
   }
 
   // =========================================================================
@@ -1002,6 +1077,17 @@ export class TrafficSystem {
         continue;
       }
 
+      // Headlight flash reaction to player's horn
+      if (c.hornFlashTimer > 0 && c.wreckedTimer <= 0) {
+        c.hornFlashTimer = Math.max(0, c.hornFlashTimer - safeDt);
+        if (c.hornFlashTimer <= 0) {
+          c.rig.setHeadlights?.(this.nightMode);
+        } else {
+          const blinkPhase = Math.floor(c.hornFlashTimer * 10) % 2 === 0;
+          c.rig.setHeadlights?.(blinkPhase ? !this.nightMode : this.nightMode);
+        }
+      }
+
       // Wrecked car settles skid/spin on road then respawns cleanly
       if (c.wreckedTimer > 0) {
         c.wreckedTimer -= safeDt;
@@ -1252,6 +1338,34 @@ export class TrafficSystem {
           } else {
             p.pos = THREE.MathUtils.clamp(p.x, p.min, p.max);
           }
+        }
+        continue;
+      }
+
+      // Startled hop & side-dodge reaction when a nearby car honks
+      if (p.dodgeTimer > 0) {
+        p.dodgeTimer = Math.max(0, p.dodgeTimer - safeDt);
+        const dodgeStep = 4.4 * safeDt;
+        const rawX = p.x + p.dodgeDirX * dodgeStep;
+        const rawZ = p.z + p.dodgeDirZ * dodgeStep;
+        const land = clampToNearestLand(rawX, rawZ, 0.8);
+        const clear = pushOutOfBuildings(land.x, land.z, 0.55);
+        p.x = clear.x;
+        p.z = clear.z;
+        p.vy -= 18.0 * safeDt;
+        p.y = Math.max(0, p.y + p.vy * safeDt);
+        if (p.y === 0) p.vy = 0;
+
+        const dodgeYaw = Math.atan2(p.dodgeDirX, p.dodgeDirZ);
+        p.yaw = lerpAngle(p.yaw, dodgeYaw, Math.min(1, safeDt * 14));
+        p.rig.group.position.set(p.x, p.y, p.z);
+        p.rig.group.rotation.set(0, p.yaw, 0);
+        p.rig.updateAnimation(p.y > 0.08 ? 'jump' : 'sprint', safeDt);
+        if (p.dodgeTimer === 0) {
+          p.y = 0;
+          p.vy = 0;
+          if (p.axis === 'z') p.pos = THREE.MathUtils.clamp(p.z, p.min, p.max);
+          else p.pos = THREE.MathUtils.clamp(p.x, p.min, p.max);
         }
         continue;
       }

@@ -961,8 +961,18 @@ export class ViceCityWorld {
     this.palmUniforms = { uPalmTime: { value: 0 } };
     this.hemiLight = null;
     this.sunLight = null;
+    this.cityFillLight = null;
+    this.lampGlobeMat = null;
     this.neonPointLights = [];
+    this.neonAccentMats = [];
+    this.warmWindowMats = [];
+    this._facadeTexCache = new Map();
+    this.timeOfDay = 18.25;
+    this.nightFactor = 0.15;
     this.atmosphereIndex = 0;
+    this._tmpSunDir = new THREE.Vector3();
+    this._tmpColorA = new THREE.Color();
+    this._tmpColorB = new THREE.Color();
 
     this.yachts = [];
     this.citizens = [];
@@ -1024,11 +1034,22 @@ export class ViceCityWorld {
     this._buildEasterEggs();
     this._buildFireHydrants();
     this._buildOceanViewSaveCassette();
+    this.setTimeOfDay(this.timeOfDay);
   }
 
   _track(obj) {
     if (obj) this.disposables.push(obj);
     return obj;
+  }
+
+  _getFacadeTexture(b, style) {
+    const key = `${b.color}|${b.deco}|${b.trim}`;
+    let tex = this._facadeTexCache.get(key);
+    if (!tex) {
+      tex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, style));
+      this._facadeTexCache.set(key, tex);
+    }
+    return tex;
   }
 
   // =========================================================================
@@ -1156,8 +1177,8 @@ export class ViceCityWorld {
     this.sunLight = dir;
     dir.position.set(360, 230, -150);
     dir.castShadow = true;
-    dir.shadow.mapSize.width = 2048;
-    dir.shadow.mapSize.height = 2048;
+    dir.shadow.mapSize.width = 1024;
+    dir.shadow.mapSize.height = 1024;
     dir.shadow.camera.near = 40;
     dir.shadow.camera.far = 1150;
     const d = 460;
@@ -1170,6 +1191,7 @@ export class ViceCityWorld {
 
     const cityFill = new THREE.DirectionalLight('#8ce0ff', 0.45);
     cityFill.position.set(-320, 120, 220);
+    this.cityFillLight = cityFill;
     this.group.add(cityFill);
   }
 
@@ -2638,6 +2660,7 @@ export class ViceCityWorld {
         roughness: 0.2,
       })
     );
+    this.warmWindowMats.push({ mat: warmGlassMat, base: 0.72 });
 
     const addNeonSign = (parent, text, neonColor, width, height, x, y, z, rotY = 0, bgHex = '#120826') => {
       const tex = this._track(createNeonSignTexture(text, neonColor, bgHex));
@@ -2650,6 +2673,7 @@ export class ViceCityWorld {
           side: THREE.DoubleSide,
         })
       );
+      this.neonAccentMats.push({ mat, base: 1.5 });
       const mesh = new THREE.Mesh(this._track(new THREE.PlaneGeometry(width, height)), mat);
       mesh.position.set(x, y, z);
       mesh.rotation.y = rotY;
@@ -2669,6 +2693,7 @@ export class ViceCityWorld {
           roughness: 0.25,
         })
       );
+      this.neonAccentMats.push({ mat: neonMat, base: 1.85 });
       const trimMat = this._track(
         new THREE.MeshStandardMaterial({ color: b.trim, roughness: 0.48 })
       );
@@ -2817,7 +2842,7 @@ export class ViceCityWorld {
       // LANDMARK B: OCEAN VIEW HOTEL (ei-oceanview, 102, 46)
       // ---------------------------------------------------------------------
       else if (b.id === 'ei-oceanview' || b.deco === 'oceanview') {
-        const facadeTex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, 'hotel'));
+        const facadeTex = this._getFacadeTexture(b, 'hotel');
         const facadeMat = this._track(new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.62 }));
 
         const core = new THREE.Mesh(this._track(new THREE.BoxGeometry(b.w - 1.2, b.h, b.d - 1.2)), facadeMat);
@@ -2860,6 +2885,7 @@ export class ViceCityWorld {
             emissiveIntensity: 0.95,
           })
         );
+        this.warmWindowMats.push({ mat: lobbyMat, base: 0.95 });
         const lobby = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 4.8)), lobbyMat);
         lobby.rotation.y = Math.PI / 2;
         lobby.position.set(b.w / 2 - 0.52, 2.8, 0);
@@ -2887,6 +2913,7 @@ export class ViceCityWorld {
             side: THREE.DoubleSide,
           })
         );
+        this.neonAccentMats.push({ mat: bladeFaceMat, base: 1.75 });
         const bladeBody = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.9, 17.5, 0.45)), steelMat);
         bladeBody.position.set(b.w / 2 + 1.3, 16.0, 0);
         const bladeL = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.75, 17.0)), bladeFaceMat);
@@ -2901,7 +2928,7 @@ export class ViceCityWorld {
       // LANDMARK C: MALIBU CLUB (ei-malibu, 102, -55)
       // ---------------------------------------------------------------------
       else if (b.id === 'ei-malibu' || b.deco === 'malibu') {
-        const facadeTex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, 'club'));
+        const facadeTex = this._getFacadeTexture(b, 'club');
         const core = new THREE.Mesh(
           this._track(new THREE.BoxGeometry(b.w, b.h, b.d)),
           this._track(new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.58 }))
@@ -2920,6 +2947,7 @@ export class ViceCityWorld {
         const cyanNeonMat = this._track(
           new THREE.MeshStandardMaterial({ color: '#00f0ff', emissive: '#00f0ff', emissiveIntensity: 2.0 })
         );
+        this.neonAccentMats.push({ mat: cyanNeonMat, base: 2.0 });
         const archOuter = new THREE.Mesh(this._track(new THREE.TorusGeometry(4.4, 0.24, 10, 24, Math.PI)), neonMat);
         archOuter.rotation.y = Math.PI / 2;
         archOuter.position.set(b.w / 2 + 0.3, 3.6, 0);
@@ -3121,7 +3149,7 @@ export class ViceCityWorld {
       // LANDMARK G: DOWNTOWN 1980s ZIGGURAT SKYSCRAPERS (wi-banco, wi-vcn)
       // ---------------------------------------------------------------------
       else if (b.deco === 'skyscraper') {
-        const facadeTex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, 'skyscraper'));
+        const facadeTex = this._getFacadeTexture(b, 'skyscraper');
         const facadeMat = this._track(
           new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.34, metalness: 0.48 })
         );
@@ -3281,7 +3309,7 @@ export class ViceCityWorld {
       // LANDMARK J: NORTH POINT MALL (ei-northpoint, 102, -124)
       // ---------------------------------------------------------------------
       else if (b.deco === 'mall') {
-        const facadeTex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, 'hotel'));
+        const facadeTex = this._getFacadeTexture(b, 'hotel');
         const core = new THREE.Mesh(
           this._track(new THREE.BoxGeometry(b.w, b.h, b.d)),
           this._track(new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.62 }))
@@ -3350,7 +3378,7 @@ export class ViceCityWorld {
       // LANDMARK L: COMMERCIAL, CLUB, STEPPED, TOWER (Pole Position, Cherry Popper, Kaufman, Ammu-Nation, etc.)
       // ---------------------------------------------------------------------
       else {
-        const facadeTex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, b.deco === 'club' ? 'club' : 'hotel'));
+        const facadeTex = this._getFacadeTexture(b, b.deco === 'club' ? 'club' : 'hotel');
         const core = new THREE.Mesh(
           this._track(new THREE.BoxGeometry(b.w, b.h, b.d)),
           this._track(new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.62 }))
@@ -3600,7 +3628,7 @@ export class ViceCityWorld {
     beaconPivot.add(beam1, beam2);
     g.add(beaconPivot);
 
-    this.lighthouse = { beaconPivot, lampCore };
+    this.lighthouse = { beaconPivot, lampCore, beamMat };
     this.group.add(g);
   }
 
@@ -3896,29 +3924,89 @@ export class ViceCityWorld {
   // 11. PICKUPS, AMBIENT CITIZENS, MISSION & GPS BEACONS
   // =========================================================================
   _buildPickups() {
+    const ringGeo = this._track(new THREE.RingGeometry(0.55, 0.78, 22));
+    ringGeo.rotateX(-Math.PI / 2);
+
+    // Sculpted 3D Heart silhouette for Vice City Health Medkit
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.32);
+    heartShape.bezierCurveTo(0.42, -0.05, 0.48, 0.36, 0.22, 0.42);
+    heartShape.bezierCurveTo(0.08, 0.45, 0, 0.32, 0, 0.24);
+    heartShape.bezierCurveTo(0, 0.32, -0.08, 0.45, -0.22, 0.42);
+    heartShape.bezierCurveTo(-0.48, 0.36, -0.42, -0.05, 0, -0.32);
+    const heartGeo = this._track(
+      new THREE.ExtrudeGeometry(heartShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 })
+    );
+    heartGeo.center();
+
+    // Sculpted 3D Shield Vest silhouette for Vice City Body Armor
+    const shieldShape = new THREE.Shape();
+    shieldShape.moveTo(0, -0.42);
+    shieldShape.lineTo(0.36, -0.14);
+    shieldShape.lineTo(0.38, 0.36);
+    shieldShape.lineTo(0, 0.44);
+    shieldShape.lineTo(-0.38, 0.36);
+    shieldShape.lineTo(-0.36, -0.14);
+    shieldShape.closePath();
+    const shieldGeo = this._track(
+      new THREE.ExtrudeGeometry(shieldShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 })
+    );
+    shieldGeo.center();
+
+    const healthMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ff3b8e', emissive: '#ff2a85', emissiveIntensity: 1.55, roughness: 0.22, metalness: 0.2 })
+    );
+    const crossMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.2, roughness: 0.2 })
+    );
+    const armorMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#00f0ff', emissive: '#00d4ff', emissiveIntensity: 1.55, roughness: 0.2, metalness: 0.45 })
+    );
+    const cashMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#16a34a', emissiveIntensity: 1.55, roughness: 0.28, metalness: 0.25 })
+    );
+    const goldBandMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffd84d', emissive: '#eab308', emissiveIntensity: 1.35, roughness: 0.22, metalness: 0.6 })
+    );
+
+    const makeRingMat = (hex) =>
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+    const pinkRingMat = makeRingMat('#ff2a85');
+    const cyanRingMat = makeRingMat('#00f0ff');
+    const greenRingMat = makeRingMat('#22c55e');
+
     for (const pk of INITIAL_PICKUPS) {
       const g = new THREE.Group();
       g.position.set(pk.x, 1.0, pk.z);
 
       if (pk.type === 'health') {
-        const mat = this._track(
-          new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 1.5 })
-        );
-        const hBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.75, 0.24, 0.24)), mat);
-        const vBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.75, 0.24)), mat);
-        g.add(hBar, vBar);
+        const heart = new THREE.Mesh(heartGeo, healthMat);
+        const hBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 0.1, 0.26)), crossMat);
+        const vBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.1, 0.32, 0.26)), crossMat);
+        const halo = new THREE.Mesh(ringGeo, pinkRingMat);
+        halo.position.y = -0.88;
+        g.add(heart, hBar, vBar, halo);
       } else if (pk.type === 'armor') {
-        const mat = this._track(
-          new THREE.MeshStandardMaterial({ color: '#00f0ff', emissive: '#00f0ff', emissiveIntensity: 1.5 })
-        );
-        const shield = new THREE.Mesh(this._track(new THREE.OctahedronGeometry(0.48, 0)), mat);
-        g.add(shield);
+        const shield = new THREE.Mesh(shieldGeo, armorMat);
+        const trim = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.24, 0.25)), crossMat);
+        const halo = new THREE.Mesh(ringGeo, cyanRingMat);
+        halo.position.y = -0.88;
+        g.add(shield, trim, halo);
       } else {
-        const mat = this._track(
-          new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#16a34a', emissiveIntensity: 1.4 })
-        );
-        const stack = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.68, 0.28, 0.4)), mat);
-        g.add(stack);
+        const stack = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.76, 0.3, 0.44)), cashMat);
+        const band = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.2, 0.33, 0.47)), goldBandMat);
+        const halo = new THREE.Mesh(ringGeo, greenRingMat);
+        halo.position.y = -0.88;
+        g.add(stack, band, halo);
       }
 
       this.group.add(g);
@@ -5573,71 +5661,172 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 13. ATMOSPHERE CYCLING & 60 FPS PER-FRAME UPDATE
+  // 13. LIVE 24-HOUR DAY/SUNSET/NEON-NIGHT/DAWN CYCLE & 60 FPS UPDATE
   // =========================================================================
-  cycleAtmosphere() {
-    this.atmosphereIndex = (this.atmosphereIndex + 1) % 3;
-    const presets = [
+  setTimeOfDay(hours24) {
+    const h = ((Number(hours24) || 0) % 24 + 24) % 24;
+    this.timeOfDay = h;
+
+    // 4 iconic 1986 Miami Vice City atmosphere keyframes (sorted by hour)
+    const keys = [
       {
-        name: 'Vice Golden Hour',
+        h: 6.2, // Tropical Pastel Dawn
+        top: '#325a9c',
+        mid: '#ff96a8',
+        horizon: '#ffdfb0',
+        glow: '#ffe6b8',
+        cloudLight: '#ffe8d8',
+        cloudShade: '#9e628e',
+        fog: '#ebb2b0',
+        stars: 0.15,
+        sunInt: 1.55,
+        sunColor: '#ffdcb0',
+        hemiInt: 1.05,
+        neonMult: 0.65,
+        night: 0.25,
+        oceanDeep: '#095a87',
+        oceanBay: '#139db3',
+      },
+      {
+        h: 12.5, // Bright Caribbean Sunlit Noon
+        top: '#0f78cc',
+        mid: '#5ec8f2',
+        horizon: '#c2f0ff',
+        glow: '#fffbe6',
+        cloudLight: '#ffffff',
+        cloudShade: '#9ac6df',
+        fog: '#b2e4f5',
+        stars: 0.0,
+        sunInt: 2.45,
+        sunColor: '#fff8e2',
+        hemiInt: 1.32,
+        neonMult: 0.2,
+        night: 0.0,
+        oceanDeep: '#0369a1',
+        oceanBay: '#06b6d4',
+      },
+      {
+        h: 18.3, // Iconic 1986 Vice City Golden Hour Sunset
         top: '#1878be',
         mid: '#ff8f8a',
         horizon: '#ffd380',
         glow: '#fff2ba',
-        cloudLight: '#ffe8c6',
-        cloudShade: '#f08ca4',
+        cloudLight: '#fff7e2',
+        cloudShade: '#d26d95',
         fog: '#f4b496',
-        stars: 0.0,
+        stars: 0.08,
         sunInt: 2.25,
+        sunColor: '#ffebb8',
         hemiInt: 1.18,
-        neonMult: 0.32,
+        neonMult: 0.45,
+        night: 0.18,
+        oceanDeep: '#075985',
+        oceanBay: '#0ea5b7',
       },
       {
-        name: '80s Miami Twilight',
-        top: '#120a33',
-        mid: '#7a257d',
-        horizon: '#ff668c',
-        glow: '#ffb65c',
-        cloudLight: '#ff8fab',
-        cloudShade: '#3d1659',
-        fog: '#4a1f57',
-        stars: 0.7,
-        sunInt: 1.55,
-        hemiInt: 0.88,
-        neonMult: 1.05,
-      },
-      {
-        name: 'Midnight Neon Vice',
-        top: '#04020f',
-        mid: '#150830',
-        horizon: '#4a1259',
-        glow: '#ff2a85',
-        cloudLight: '#4e1f6e',
-        cloudShade: '#110724',
-        fog: '#120724',
-        stars: 0.95,
-        sunInt: 0.6,
-        hemiInt: 0.62,
-        neonMult: 1.55,
+        h: 22.5, // Electric Midnight Neon Vice City
+        top: '#050312',
+        mid: '#180938',
+        horizon: '#4e1561',
+        glow: '#ff3b9a',
+        cloudLight: '#5a247a',
+        cloudShade: '#110726',
+        fog: '#140929',
+        stars: 0.96,
+        sunInt: 0.58,
+        sunColor: '#b7d4ff',
+        hemiInt: 0.68,
+        neonMult: 1.7,
+        night: 1.0,
+        oceanDeep: '#041c38',
+        oceanBay: '#0b3e61',
       },
     ];
-    const p = presets[this.atmosphereIndex];
+
+    let kA = keys[keys.length - 1];
+    let kB = keys[0];
+    let span = 24 - kA.h + kB.h;
+    let t = (h >= kA.h ? h - kA.h : 24 - kA.h + h) / span;
+
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (h >= keys[i].h && h < keys[i + 1].h) {
+        kA = keys[i];
+        kB = keys[i + 1];
+        span = kB.h - kA.h;
+        t = (h - kA.h) / span;
+        break;
+      }
+    }
+    const s = t * t * (3 - 2 * t);
+    const lerpHex = (target, hexA, hexB) => {
+      this._tmpColorA.set(hexA);
+      this._tmpColorB.set(hexB);
+      target.copy(this._tmpColorA).lerp(this._tmpColorB, s);
+    };
+
+    const nightFactor = THREE.MathUtils.lerp(kA.night, kB.night, s);
+    this.nightFactor = nightFactor;
+
     if (this.skyUniforms) {
-      this.skyUniforms.topColor.value.set(p.top);
-      this.skyUniforms.midColor.value.set(p.mid);
-      this.skyUniforms.horizonColor.value.set(p.horizon);
-      this.skyUniforms.glowColor.value.set(p.glow);
-      this.skyUniforms.cloudLight.value.set(p.cloudLight);
-      this.skyUniforms.cloudShade.value.set(p.cloudShade);
-      this.skyUniforms.starStrength.value = p.stars;
+      lerpHex(this.skyUniforms.topColor.value, kA.top, kB.top);
+      lerpHex(this.skyUniforms.midColor.value, kA.mid, kB.mid);
+      lerpHex(this.skyUniforms.horizonColor.value, kA.horizon, kB.horizon);
+      lerpHex(this.skyUniforms.glowColor.value, kA.glow, kB.glow);
+      lerpHex(this.skyUniforms.cloudLight.value, kA.cloudLight, kB.cloudLight);
+      lerpHex(this.skyUniforms.cloudShade.value, kA.cloudShade, kB.cloudShade);
+      this.skyUniforms.starStrength.value = THREE.MathUtils.lerp(kA.stars, kB.stars, s);
+
+      // Move sun/moon arc cleanly across the tropical Miami sky
+      const isNightOrb = h >= 19.6 || h < 5.6;
+      const orbAngle = isNightOrb
+        ? ((h >= 19.6 ? h - 19.6 : h + 4.4) / 10.0) * Math.PI
+        : ((h - 5.6) / 14.0) * Math.PI;
+      const elev = Math.max(0.16, Math.sin(orbAngle) * 0.72 + 0.14);
+      const azim = Math.cos(orbAngle) * 0.92;
+      this._tmpSunDir.set(Math.max(0.35, Math.abs(azim) * 0.85 + 0.25), elev, -azim * 0.62 - 0.15).normalize();
+      this.skyUniforms.sunDir.value.copy(this._tmpSunDir);
+
+      if (this.sunSprite) {
+        this.sunSprite.position.copy(this._tmpSunDir).multiplyScalar(920);
+        this.sunSprite.material.color.set(isNightOrb ? '#dbeeff' : '#fff8e8');
+      }
     }
-    if (this.scene.fog) this.scene.fog.color.set(p.fog);
-    if (this.sunLight) this.sunLight.intensity = p.sunInt;
-    if (this.hemiLight) this.hemiLight.intensity = p.hemiInt;
+
+    if (this.oceanUniforms) {
+      lerpHex(this.oceanUniforms.uDeepColor.value, kA.oceanDeep, kB.oceanDeep);
+      lerpHex(this.oceanUniforms.uBayColor.value, kA.oceanBay, kB.oceanBay);
+    }
+
+    if (this.scene.fog) lerpHex(this.scene.fog.color, kA.fog, kB.fog);
+    if (this.sunLight) {
+      this.sunLight.intensity = THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, s);
+      lerpHex(this.sunLight.color, kA.sunColor, kB.sunColor);
+    }
+    if (this.hemiLight) {
+      this.hemiLight.intensity = THREE.MathUtils.lerp(kA.hemiInt, kB.hemiInt, s);
+    }
+
+    const neonMult = THREE.MathUtils.lerp(kA.neonMult, kB.neonMult, s);
     for (const np of this.neonPointLights) {
-      np.light.intensity = np.baseIntensity * p.neonMult;
+      np.light.intensity = np.baseIntensity * neonMult;
     }
-    return p.name;
+    if (this.lampGlobeMat) {
+      this.lampGlobeMat.emissiveIntensity = 0.75 + nightFactor * 2.15;
+    }
+    return nightFactor;
+  }
+
+  cycleAtmosphere() {
+    const presets = [
+      { name: 'Golden Hour Sunset', hours: 18.3 },
+      { name: 'Electric Neon Night', hours: 22.5 },
+      { name: 'Miami Sunlit Noon', hours: 12.5 },
+      { name: 'Tropical Pastel Dawn', hours: 6.2 },
+    ];
+    this.atmosphereIndex = (this.atmosphereIndex + 1) % presets.length;
+    const preset = presets[this.atmosphereIndex];
+    this.setTimeOfDay(preset.hours);
+    return preset.name;
   }
 
   update(elapsedSec, dt = 0.016) {

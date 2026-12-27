@@ -75,6 +75,8 @@ export class CityLandmarks {
     this.stadiumSearchlights = [];
     this.mooredBoats = [];
     this.seagulls = [];
+    this._beamMats = [];
+    this.nightFactor = 0.15;
 
     this._buildHelicopter();
     this._buildMalibuDancefloorPatio();
@@ -93,8 +95,20 @@ export class CityLandmarks {
     return this._heliResult.helicopter;
   }
 
+  setNightFactor(factor = 0) {
+    const nf = THREE.MathUtils.clamp(Number(factor) || 0, 0, 1);
+    this.nightFactor = nf;
+    const mult = 1.0 + nf * 1.45;
+    for (let i = 0; i < this._beamMats.length; i++) {
+      const entry = this._beamMats[i];
+      if (entry.mat?.uniforms?.uOpacity) {
+        entry.mat.uniforms.uOpacity.value = Math.min(0.72, entry.baseOpacity * mult);
+      }
+    }
+  }
+
   _createVolumetricBeamMaterial(hexColor, opacity = 0.24, softPower = 1.6) {
-    return this._track(
+    const mat = this._track(
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -134,6 +148,8 @@ export class CityLandmarks {
         `,
       })
     );
+    this._beamMats.push({ mat, baseOpacity: opacity });
+    return mat;
   }
 
   _createRadialGlowTexture(innerHex, outerHex = '#000000') {

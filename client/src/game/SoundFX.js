@@ -1,56 +1,156 @@
-// Zero-dependency Web Audio 80s Synth SFX + 5-Station Vice City Radio Sequencer + Rain Ambience
+// Zero-dependency Web Audio 80s Synth SFX + 7-Station 1986 Vice City Radio Sequencer + Rain Ambience
 
 export const RADIO_STATIONS = [
-  { id: 'off', name: 'Radio Off', genre: 'Ambient City', color: '#94a3b8' },
+  { id: 'off', name: 'Radio Off', genre: 'City Ambience', color: '#94a3b8' },
   {
-    id: 'vice-fm',
-    name: 'VICE FM 98.6',
-    genre: '1986 Neon Outrun',
-    color: '#ff2a85',
-    stepMs: 129,
-    bass: [55.0, 55.0, 65.41, 65.41, 73.42, 73.42, 65.41, 61.74],
-    arp: [220, 261.63, 329.63, 440, 261.63, 329.63, 392, 523.25, 293.66, 349.23, 440, 587.33, 246.94, 329.63, 392, 493.88],
+    id: 'flash-fm',
+    name: 'Flash FM',
+    genre: '80s Pop & Synthwave',
+    color: '#ff5fa2',
+    bpm: 118,
+    stepMs: Math.round(60000 / 118 / 4),
+    // Upbeat 80s synthwave I - VI - III - VII in A minor / C major
+    bass: [55.0, 55.0, 65.41, 65.41, 87.31, 87.31, 73.42, 82.41],
+    arp: [
+      220.0, 261.63, 329.63, 440.0, 261.63, 329.63, 392.0, 523.25,
+      349.23, 440.0, 523.25, 659.25, 293.66, 392.0, 493.88, 587.33,
+    ],
+    chords: [
+      [220.0, 261.63, 329.63],
+      [261.63, 329.63, 392.0],
+      [174.61, 220.0, 261.63],
+      [196.0, 246.94, 293.66],
+    ],
+    kickSteps: [0, 4, 8, 12],
+    snareSteps: [4, 12],
+    hatSteps: [2, 6, 10, 14],
     wave: 'triangle',
+    bassWave: 'sawtooth',
   },
   {
-    id: 'flashwave',
-    name: 'FLASHWAVE 86',
-    genre: 'Upbeat Synth-Pop',
-    color: '#00f0ff',
-    stepMs: 120,
-    bass: [65.41, 65.41, 73.42, 73.42, 82.41, 82.41, 98.0, 73.42],
-    arp: [261.63, 329.63, 392, 523.25, 293.66, 369.99, 440, 587.33, 329.63, 392, 493.88, 659.25, 392, 493.88, 587.33, 440],
-    wave: 'square',
-  },
-  {
-    id: 'ocean-funk',
-    name: 'OCEAN FUNK 105',
-    genre: 'Miami Beach Groove',
-    color: '#ffb347',
-    stepMs: 138,
-    bass: [49.0, 55.0, 61.74, 65.41, 73.42, 65.41, 55.0, 49.0],
-    arp: [196, 246.94, 293.66, 392, 220, 261.63, 329.63, 440, 246.94, 293.66, 369.99, 493.88, 220, 293.66, 329.63, 392],
+    id: 'fever-105',
+    name: 'Fever 105',
+    genre: 'Miami Disco Funk',
+    color: '#ffd84d',
+    bpm: 114,
+    stepMs: Math.round(60000 / 114 / 4),
+    // Bouncy disco-funk octave bassline & jazzy 7th stabs in G minor
+    bass: [49.0, 98.0, 58.27, 116.54, 65.41, 130.81, 73.42, 65.41],
+    arp: [
+      392.0, 0, 466.16, 587.33, 0, 523.25, 466.16, 0,
+      349.23, 0, 440.0, 523.25, 0, 466.16, 392.0, 349.23,
+    ],
+    chords: [
+      [196.0, 233.08, 293.66, 349.23],
+      [261.63, 311.13, 392.0, 466.16],
+      [174.61, 220.0, 261.63, 329.63],
+      [196.0, 233.08, 293.66, 349.23],
+    ],
+    kickSteps: [0, 4, 8, 12],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
     wave: 'sawtooth',
+    bassWave: 'triangle',
   },
   {
     id: 'wave-103',
-    name: 'WAVE 103',
-    genre: 'Midnight Dark Synth',
-    color: '#c84bff',
-    stepMs: 124,
-    bass: [46.25, 46.25, 55.0, 55.0, 61.74, 61.74, 51.91, 49.0],
-    arp: [185.0, 220.0, 277.18, 369.99, 220.0, 277.18, 329.63, 440.0, 246.94, 293.66, 369.99, 493.88, 207.65, 246.94, 311.13, 415.3],
-    wave: 'sawtooth',
+    name: 'Wave 103',
+    genre: 'New Wave & Synthpop',
+    color: '#00f0ff',
+    bpm: 124,
+    stepMs: Math.round(60000 / 124 / 4),
+    // Crisp driving 16th-note new-wave bass + sparkling square synthpop arps
+    bass: [61.74, 61.74, 49.0, 49.0, 73.42, 73.42, 55.0, 55.0],
+    arp: [
+      246.94, 293.66, 369.99, 493.88, 369.99, 293.66, 246.94, 369.99,
+      293.66, 369.99, 440.0, 587.33, 440.0, 369.99, 329.63, 440.0,
+    ],
+    chords: [
+      [246.94, 293.66, 369.99],
+      [196.0, 246.94, 293.66],
+      [293.66, 369.99, 440.0],
+      [220.0, 277.18, 329.63],
+    ],
+    kickSteps: [0, 4, 8, 12],
+    snareSteps: [4, 12],
+    hatSteps: [1, 2, 5, 6, 9, 10, 13, 14],
+    wave: 'square',
+    bassWave: 'sawtooth',
   },
   {
-    id: 'emotion-98',
-    name: 'EMOTION 98.3',
-    genre: 'Sunset Power Ballad',
-    color: '#ff70b8',
-    stepMs: 162,
-    bass: [65.41, 55.0, 43.65, 49.0, 65.41, 55.0, 43.65, 55.0],
-    arp: [261.63, 329.63, 392.0, 523.25, 220.0, 261.63, 329.63, 440.0, 174.61, 220.0, 261.63, 349.23, 196.0, 246.94, 293.66, 392.0],
+    id: 'v-rock',
+    name: 'V-Rock',
+    genre: '1986 Heavy Rock',
+    color: '#ef4444',
+    bpm: 132,
+    stepMs: Math.round(60000 / 132 / 4),
+    // Aggressive E-minor hair-metal power-chord riff + double-kick gallop
+    bass: [41.2, 41.2, 49.0, 55.0, 41.2, 41.2, 65.41, 58.27],
+    arp: [
+      164.81, 164.81, 246.94, 164.81, 196.0, 164.81, 220.0, 196.0,
+      164.81, 164.81, 246.94, 293.66, 261.63, 246.94, 220.0, 196.0,
+    ],
+    chords: [
+      [164.81, 246.94],
+      [196.0, 293.66],
+      [220.0, 329.63],
+      [146.83, 220.0],
+    ],
+    kickSteps: [0, 2, 6, 8, 10, 14],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    wave: 'sawtooth',
+    bassWave: 'sawtooth',
+  },
+  {
+    id: 'emotion-983',
+    name: 'Emotion 98.3',
+    genre: 'Sunset Power Ballads',
+    color: '#c084fc',
+    bpm: 92,
+    stepMs: Math.round(60000 / 92 / 4),
+    // Lush slow-jam 80s sunset ballad I - vi - IV - V in C major
+    bass: [65.41, 65.41, 55.0, 55.0, 43.65, 43.65, 49.0, 49.0],
+    arp: [
+      261.63, 329.63, 392.0, 523.25, 220.0, 261.63, 329.63, 440.0,
+      174.61, 220.0, 261.63, 349.23, 196.0, 246.94, 293.66, 392.0,
+    ],
+    chords: [
+      [261.63, 329.63, 392.0],
+      [220.0, 261.63, 329.63],
+      [174.61, 220.0, 261.63],
+      [196.0, 246.94, 293.66],
+    ],
+    kickSteps: [0, 6, 10],
+    snareSteps: [8],
+    hatSteps: [0, 4, 8, 12],
     wave: 'sine',
+    bassWave: 'triangle',
+  },
+  {
+    id: 'wildstyle',
+    name: 'Wildstyle',
+    genre: '80s Electro Breakbeat',
+    color: '#52e685',
+    bpm: 120,
+    stepMs: Math.round(60000 / 120 / 4),
+    // Classic 1986 TR-808 electro breakbeat & vocoder-style stabs
+    bass: [55.0, 0, 55.0, 65.41, 0, 73.42, 65.41, 49.0],
+    arp: [
+      440.0, 0, 0, 523.25, 0, 440.0, 392.0, 0,
+      587.33, 0, 523.25, 0, 440.0, 392.0, 329.63, 0,
+    ],
+    chords: [
+      [220.0, 329.63],
+      [261.63, 392.0],
+      [293.66, 440.0],
+      [196.0, 293.66],
+    ],
+    kickSteps: [0, 3, 6, 10],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14, 15],
+    wave: 'square',
+    bassWave: 'sawtooth',
   },
 ];
 
@@ -66,6 +166,21 @@ export class SoundFX {
     this.rainEnabled = false;
     this.rainNode = null;
     this.rainGain = null;
+    this._radioNoiseBuf = null;
+  }
+
+  _getRadioNoiseBuffer(ctx) {
+    if (this._radioNoiseBuf && this._radioNoiseBuf.sampleRate === ctx.sampleRate) {
+      return this._radioNoiseBuf;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.12);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this._radioNoiseBuf = buf;
+    return buf;
   }
 
   _ensureContext() {
@@ -156,6 +271,7 @@ export class SoundFX {
     if (this.radioTimer) return;
     const station = RADIO_STATIONS[this.stationIndex];
     if (!station || station.id === 'off') return;
+    const stepMs = station.stepMs || (station.bpm ? Math.round(60000 / station.bpm / 4) : 128);
 
     this.radioTimer = setInterval(() => {
       if (this.muted || this.stationIndex === 0) return;
@@ -164,49 +280,192 @@ export class SoundFX {
 
       const now = ctx.currentTime;
       const step = this.radioStep++;
+      const stepInBar = step % 16;
+      const chordIdx = Math.floor(step / 16) % (station.chords?.length || 1);
+      const id = station.id;
 
-      if (step % 2 === 0) {
-        const barIdx = Math.floor(step / 8) % station.bass.length;
-        const bassFreq = station.bass[barIdx];
-        const osc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(bassFreq, now);
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(360, now);
-        filter.frequency.exponentialRampToValueAtTime(140, now + 0.22);
-        gain.gain.setValueAtTime(0.048, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-        osc.connect(filter).connect(gain).connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.24);
+      // 1. Station-specific Bassline
+      const playBass =
+        id === 'wave-103' || id === 'v-rock'
+          ? step % 2 === 0
+          : id === 'fever-105'
+            ? step % 2 === 0 || stepInBar === 11
+            : id === 'emotion-983'
+              ? stepInBar === 0 || stepInBar === 8
+              : id === 'wildstyle'
+                ? stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14
+                : step % 2 === 0;
+
+      if (playBass && station.bass?.length) {
+        const bassIdx =
+          id === 'fever-105' || id === 'wildstyle'
+            ? Math.floor(step / 2) % station.bass.length
+            : Math.floor(step / 8) % station.bass.length;
+        const bassFreq = station.bass[bassIdx];
+        if (bassFreq > 0) {
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = station.bassWave || 'sawtooth';
+          const octaveBoost = id === 'flash-fm' && step % 4 === 2 ? 2 : 1;
+          osc.frequency.setValueAtTime(bassFreq * octaveBoost, now);
+          if (id === 'wildstyle' && stepInBar === 10) {
+            osc.frequency.exponentialRampToValueAtTime(bassFreq * 1.45, now + 0.12);
+          }
+
+          filter.type = 'lowpass';
+          const cutoffStart = id === 'v-rock' ? 920 : id === 'fever-105' ? 680 : id === 'emotion-983' ? 280 : 420;
+          const cutoffEnd = id === 'v-rock' ? 260 : 140;
+          const bassDur = id === 'emotion-983' ? 0.52 : id === 'v-rock' ? 0.17 : 0.22;
+          filter.frequency.setValueAtTime(cutoffStart, now);
+          filter.frequency.exponentialRampToValueAtTime(cutoffEnd, now + bassDur);
+          if (id === 'fever-105' || id === 'wildstyle') filter.Q.value = 3.2;
+
+          gain.gain.setValueAtTime(id === 'v-rock' ? 0.056 : 0.046, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + bassDur + 0.01);
+          osc.connect(filter).connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + bassDur + 0.02);
+        }
       }
 
-      const arpFreq = station.arp[step % station.arp.length];
-      const arp = ctx.createOscillator();
-      const aGain = ctx.createGain();
-      arp.type = station.wave;
-      arp.frequency.setValueAtTime(arpFreq, now);
-      aGain.gain.setValueAtTime(station.wave === 'triangle' ? 0.024 : 0.014, now);
-      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-      arp.connect(aGain).connect(ctx.destination);
-      arp.start(now);
-      arp.stop(now + 0.14);
+      // 2. Station-specific Chords / Power Chords / Sunset Pad
+      if (station.chords?.length) {
+        const chord = station.chords[chordIdx];
+        const triggerChord =
+          id === 'emotion-983'
+            ? stepInBar === 0
+            : id === 'fever-105'
+              ? stepInBar === 2 || stepInBar === 6 || stepInBar === 11 || stepInBar === 14
+              : id === 'v-rock'
+                ? stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 12
+                : id === 'flash-fm'
+                  ? stepInBar === 0 || stepInBar === 8
+                  : id === 'wildstyle'
+                    ? stepInBar === 4 || stepInBar === 14
+                    : stepInBar === 0;
 
-      if (step % 4 === 0) {
+        if (triggerChord && chord) {
+          const chordDur =
+            id === 'emotion-983'
+              ? (stepMs * 14) / 1000
+              : id === 'flash-fm'
+                ? (stepMs * 6) / 1000
+                : id === 'v-rock'
+                  ? 0.24
+                  : 0.14;
+          const chordPeak = id === 'emotion-983' ? 0.017 : id === 'v-rock' ? 0.022 : 0.014;
+          for (let cIdx = 0; cIdx < chord.length; cIdx++) {
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const cGain = ctx.createGain();
+            osc.type = id === 'emotion-983' ? 'triangle' : id === 'v-rock' ? 'sawtooth' : 'sawtooth';
+            osc.frequency.setValueAtTime(chord[cIdx] * (cIdx === 1 && id === 'v-rock' ? 1.004 : 1), now);
+            flt.type = id === 'fever-105' ? 'bandpass' : 'lowpass';
+            flt.frequency.setValueAtTime(id === 'v-rock' ? 1700 : id === 'fever-105' ? 1450 : 980, now);
+            flt.frequency.exponentialRampToValueAtTime(id === 'v-rock' ? 680 : 420, now + chordDur);
+            if (id === 'emotion-983') {
+              cGain.gain.setValueAtTime(0.001, now);
+              cGain.gain.linearRampToValueAtTime(chordPeak, now + 0.18);
+              cGain.gain.exponentialRampToValueAtTime(0.001, now + chordDur);
+            } else {
+              cGain.gain.setValueAtTime(chordPeak, now);
+              cGain.gain.exponentialRampToValueAtTime(0.001, now + chordDur);
+            }
+            osc.connect(flt).connect(cGain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + chordDur + 0.02);
+          }
+        }
+      }
+
+      // 3. Station-specific Lead / Arpeggio Melody
+      const arpFreq = station.arp?.[step % station.arp.length] || 0;
+      if (arpFreq > 0 && (id !== 'emotion-983' || step % 2 === 0)) {
+        const arp = ctx.createOscillator();
+        const aFilter = ctx.createBiquadFilter();
+        const aGain = ctx.createGain();
+        arp.type = station.wave || 'triangle';
+        arp.frequency.setValueAtTime(arpFreq, now);
+        aFilter.type = 'lowpass';
+        aFilter.frequency.setValueAtTime(
+          id === 'wave-103' ? 2400 : id === 'v-rock' ? 1900 : id === 'emotion-983' ? 1300 : 1850,
+          now
+        );
+        const arpDur = id === 'emotion-983' ? 0.28 : id === 'wildstyle' ? 0.1 : 0.13;
+        const arpVol =
+          station.wave === 'triangle' || station.wave === 'sine'
+            ? 0.022
+            : id === 'v-rock'
+              ? 0.017
+              : 0.014;
+        aGain.gain.setValueAtTime(arpVol, now);
+        aGain.gain.exponentialRampToValueAtTime(0.001, now + arpDur);
+        arp.connect(aFilter).connect(aGain).connect(ctx.destination);
+        arp.start(now);
+        arp.stop(now + arpDur + 0.015);
+      }
+
+      // 4. Station-specific Rhythm Section (Kick, Snare/Clap, Hi-Hat / Electro Cowbell)
+      if (station.kickSteps?.includes(stepInBar)) {
         const kick = ctx.createOscillator();
         const kGain = ctx.createGain();
         kick.type = 'sine';
-        kick.frequency.setValueAtTime(115, now);
-        kick.frequency.exponentialRampToValueAtTime(36, now + 0.11);
-        kGain.gain.setValueAtTime(0.08, now);
-        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        const is808 = id === 'wildstyle';
+        kick.frequency.setValueAtTime(is808 ? 135 : id === 'v-rock' ? 128 : 115, now);
+        kick.frequency.exponentialRampToValueAtTime(is808 ? 34 : 38, now + (is808 ? 0.18 : 0.11));
+        kGain.gain.setValueAtTime(is808 ? 0.095 : 0.075, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + (is808 ? 0.2 : 0.12));
         kick.connect(kGain).connect(ctx.destination);
         kick.start(now);
-        kick.stop(now + 0.13);
+        kick.stop(now + (is808 ? 0.21 : 0.13));
       }
-    }, station.stepMs);
+
+      if (station.snareSteps?.includes(stepInBar)) {
+        const sn = ctx.createBufferSource();
+        sn.buffer = this._getRadioNoiseBuffer(ctx);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(id === 'wave-103' ? 1950 : id === 'v-rock' ? 1450 : 1650, now);
+        bp.Q.value = 0.9;
+        const sGain = ctx.createGain();
+        const sDur = id === 'emotion-983' ? 0.11 : 0.085;
+        sGain.gain.setValueAtTime(id === 'emotion-983' ? 0.032 : 0.046, now);
+        sGain.gain.exponentialRampToValueAtTime(0.001, now + sDur);
+        sn.connect(bp).connect(sGain).connect(ctx.destination);
+        sn.start(now);
+        sn.stop(now + sDur + 0.01);
+      }
+
+      if (station.hatSteps?.includes(stepInBar)) {
+        const hat = ctx.createBufferSource();
+        hat.buffer = this._getRadioNoiseBuffer(ctx);
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(6800, now);
+        const hGain = ctx.createGain();
+        const openHat = id === 'fever-105' && stepInBar % 4 === 2;
+        const hDur = openHat ? 0.065 : 0.026;
+        hGain.gain.setValueAtTime(openHat ? 0.022 : 0.014, now);
+        hGain.gain.exponentialRampToValueAtTime(0.001, now + hDur);
+        hat.connect(hp).connect(hGain).connect(ctx.destination);
+        hat.start(now);
+        hat.stop(now + hDur + 0.01);
+      }
+
+      // Classic Wildstyle 808 electro cowbell accent
+      if (id === 'wildstyle' && (stepInBar === 2 || stepInBar === 7 || stepInBar === 11)) {
+        const cb = ctx.createOscillator();
+        const cbGain = ctx.createGain();
+        cb.type = 'square';
+        cb.frequency.setValueAtTime(stepInBar === 7 ? 800 : 540, now);
+        cbGain.gain.setValueAtTime(0.015, now);
+        cbGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        cb.connect(cbGain).connect(ctx.destination);
+        cb.start(now);
+        cb.stop(now + 0.075);
+      }
+    }, stepMs);
   }
 
   _stopRadioLoop() {
@@ -882,6 +1141,75 @@ export class SoundFX {
       osc.connect(g).connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.028);
+    });
+  }
+
+  playBailoutRoll() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: High-speed dive-out air whoosh
+    const whooshDur = 0.28;
+    const wBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * whooshDur), ctx.sampleRate);
+    const wData = wBuf.getChannelData(0);
+    for (let i = 0; i < wData.length; i++) {
+      const tNorm = i / wData.length;
+      wData[i] = (Math.random() * 2 - 1) * Math.sin(tNorm * Math.PI);
+    }
+    const whoosh = ctx.createBufferSource();
+    whoosh.buffer = wBuf;
+    const wBp = ctx.createBiquadFilter();
+    wBp.type = 'bandpass';
+    wBp.frequency.setValueAtTime(1480, now);
+    wBp.frequency.exponentialRampToValueAtTime(340, now + whooshDur);
+    wBp.Q.value = 1.4;
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.24, now);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + whooshDur);
+    whoosh.connect(wBp).connect(wGain).connect(ctx.destination);
+    whoosh.start(now);
+
+    // Layer 2: Crisp tumbling asphalt slide & gravel scrape
+    const slideDur = 0.62;
+    const sBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * slideDur), ctx.sampleRate);
+    const sData = sBuf.getChannelData(0);
+    for (let i = 0; i < sData.length; i++) {
+      const tNorm = i / sData.length;
+      const rollPulse = 0.55 + 0.45 * Math.abs(Math.sin(tNorm * Math.PI * 3.2));
+      const env = Math.min(1, tNorm * 10) * Math.exp(-tNorm * 2.1) * rollPulse;
+      sData[i] = (Math.random() * 2 - 1) * env;
+    }
+    const slide = ctx.createBufferSource();
+    slide.buffer = sBuf;
+    const sBp = ctx.createBiquadFilter();
+    sBp.type = 'bandpass';
+    sBp.frequency.setValueAtTime(1950, now + 0.05);
+    sBp.frequency.exponentialRampToValueAtTime(620, now + 0.05 + slideDur);
+    sBp.Q.value = 0.9;
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(0.22, now + 0.05);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05 + slideDur);
+    slide.connect(sBp).connect(sGain).connect(ctx.destination);
+    slide.start(now + 0.05);
+
+    // Layer 3: Three staggered shoulder/asphalt tumble thuds
+    [
+      { offset: 0.06, startFreq: 175, endFreq: 48, gain: 0.24 },
+      { offset: 0.23, startFreq: 145, endFreq: 44, gain: 0.17 },
+      { offset: 0.41, startFreq: 118, endFreq: 40, gain: 0.11 },
+    ].forEach((hit) => {
+      const t = now + hit.offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(hit.startFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(hit.endFreq, t + 0.11);
+      g.gain.setValueAtTime(hit.gain, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.14);
     });
   }
 

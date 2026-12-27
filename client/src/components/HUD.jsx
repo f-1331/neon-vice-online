@@ -15,12 +15,15 @@ import {
   MapPin,
   Maximize2,
   MessageSquare,
+  Moon,
   Radio,
   Send,
   Shield,
   ShoppingBag,
   Skull,
   Star,
+  Sun,
+  Sunset,
   Users,
   Volume2,
   VolumeX,
@@ -175,12 +178,13 @@ export default function HUD({
   muted,
   onToggleMute,
   radioStation,
+  radioBanner,
   onCycleRadio,
+  onAtmosphereHint,
   onToggleFullscreen,
 }) {
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
-  const [gameMinutes, setGameMinutes] = useState(18 * 60 + 25); // Classic 18:25 Miami golden hour
   const [missionBannerTitle, setMissionBannerTitle] = useState('');
   const inputRef = useRef(null);
   const feedRef = useRef(null);
@@ -195,16 +199,16 @@ export default function HUD({
     return undefined;
   }, [storyDialogue]);
 
-  useEffect(() => {
-    const t = setInterval(() => {
-      setGameMinutes((m) => (m + 1) % (24 * 60));
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const clockStr = `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(
-    gameMinutes % 60
+  const rawTimeOfDay = Number.isFinite(radarData?.timeOfDay) ? radarData.timeOfDay : 18.25;
+  const normalizedHours = ((rawTimeOfDay % 24) + 24) % 24;
+  const totalMinutes = Math.floor(normalizedHours * 60) % (24 * 60);
+  const clockStr = `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(
+    totalMinutes % 60
   ).padStart(2, '0')}`;
+  const isNightTime = normalizedHours >= 20 || normalizedHours < 5.5;
+  const isSunsetOrDawn =
+    (normalizedHours >= 5.5 && normalizedHours < 7.5) ||
+    (normalizedHours >= 17 && normalizedHours < 20);
 
   useEffect(() => {
     if (chatOpen) setTimeout(() => inputRef.current?.focus(), 0);
@@ -264,6 +268,21 @@ export default function HUD({
       <div
         className={`fixed inset-0 transition-opacity duration-200 ${damageFlash ? 'opacity-100' : 'opacity-0'}`}
         style={{ boxShadow: 'inset 0 0 110px 35px rgba(255, 25, 85, 0.75)' }}
+      />
+
+      {/* NITRO HIGH-SPEED RADIAL CYAN/PINK EDGE VIGNETTE */}
+      <div
+        className={`fixed inset-0 pointer-events-none transition-opacity duration-300 ${
+          driving?.nitroActive && driving.kmh > 105 && !introActive && !anyModalOpen
+            ? 'opacity-100'
+            : 'opacity-0'
+        }`}
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(0, 240, 255, 0) 52%, rgba(0, 240, 255, 0.22) 82%, rgba(255, 42, 133, 0.36) 100%)',
+          boxShadow:
+            'inset 0 0 95px 18px rgba(0, 240, 255, 0.35), inset 0 0 150px 32px rgba(255, 42, 133, 0.28)',
+        }}
       />
 
       {/* TOP-LEFT: In-Game Chat + Kill Feed */}
@@ -507,12 +526,80 @@ export default function HUD({
 
       {/* TOP-CENTER: Toast Notification Only (zero overlap with top-right server bar at any width!) */}
       {toastText && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 flex flex-col items-center">
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
+            radioBanner && !introActive && !anyModalOpen ? 'top-3' : 'top-14'
+          }`}
+        >
           <div
             className="px-4 py-1.5 rounded-full border border-[#ff5fa2]/80 text-xs font-display font-bold tracking-wide text-[#ffd84d] shadow-xl backdrop-blur-md"
             style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
           >
             {toastText}
+          </div>
+        </div>
+      )}
+
+      {/* ICONIC 1986 GTA VICE CITY TOP-CENTER NEON RADIO STATION BANNER */}
+      {radioBanner && !introActive && !anyModalOpen && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center px-4">
+          <style>{`
+            @keyframes vcRadioEq {
+              0%, 100% { transform: scaleY(0.28); }
+              50% { transform: scaleY(1); }
+            }
+          `}</style>
+          <div
+            className="px-6 py-2.5 rounded-2xl border backdrop-blur-md flex flex-col items-center text-center shadow-2xl"
+            style={{
+              backgroundColor: 'rgba(9, 6, 22, 0.86)',
+              borderColor: radioBanner.color || '#ff5fa2',
+              boxShadow: `0 0 24px ${radioBanner.color || '#ff5fa2'}55, inset 0 0 14px ${
+                radioBanner.color || '#ff5fa2'
+              }26`,
+            }}
+          >
+            <div className="flex items-center gap-3">
+              {radioBanner.id !== 'off' ? (
+                <div className="flex items-end gap-1 h-5" aria-hidden="true">
+                  {[
+                    { dur: '0.52s', delay: '0s' },
+                    { dur: '0.68s', delay: '0.12s' },
+                    { dur: '0.46s', delay: '0.06s' },
+                    { dur: '0.62s', delay: '0.18s' },
+                    { dur: '0.55s', delay: '0.09s' },
+                  ].map((bar, idx) => (
+                    <span
+                      key={idx}
+                      className="w-1 h-5 rounded-full origin-bottom"
+                      style={{
+                        backgroundColor: radioBanner.color || '#ff5fa2',
+                        boxShadow: `0 0 8px ${radioBanner.color || '#ff5fa2'}`,
+                        animation: `vcRadioEq ${bar.dur} ease-in-out ${bar.delay} infinite`,
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Radio className="w-4 h-4 text-slate-400" />
+              )}
+              <div
+                className="font-script text-3xl sm:text-4xl vc-outline leading-none tracking-wide"
+                style={{
+                  color: radioBanner.color || '#ff5fa2',
+                  textShadow: `0 0 14px ${radioBanner.color || '#ff5fa2'}99, -2px -2px 0 #090612, 2px -2px 0 #090612, -2px 2px 0 #090612, 2px 2px 0 #090612`,
+                }}
+              >
+                {radioBanner.name}
+              </div>
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-white/80">
+              <span>{radioBanner.genre || 'Vice City FM'}</span>
+              <span className="text-white/30">&bull;</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[#80ecff]">
+                [J] Tune
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -533,7 +620,11 @@ export default function HUD({
 
       {/* CLASSIC GTA VICE CITY UPPER-CENTER MISSION TITLE BANNER */}
       {missionBannerTitle && !anyModalOpen && !introActive && (
-        <div className="fixed inset-x-0 top-24 flex flex-col items-center pointer-events-none px-4 text-center">
+        <div
+          className={`fixed inset-x-0 flex flex-col items-center pointer-events-none px-4 text-center ${
+            radioBanner ? 'top-36' : 'top-24'
+          }`}
+        >
           <div className="text-[11px] font-display font-extrabold uppercase tracking-[0.35em] text-[#80ecff] vc-outline-sm">
             {storyDialogue?.chapter?.number ? `Chapter ${storyDialogue.chapter.number}` : 'Mission Started'}
           </div>
@@ -703,10 +794,24 @@ export default function HUD({
         <div className="flex items-start gap-3 pr-1">
           {/* Left Column: Clock, Armor + Health, Emerald Cash */}
           <div className="flex flex-col items-end leading-none">
-            {/* Live 24h Vice City Clock */}
-            <div className="font-display text-2xl font-black tracking-wider text-[#80ecff] vc-outline">
-              {clockStr}
-            </div>
+            {/* Live 24h Vice City Clock (1:1 synced with 3D Sun / Sunset / Moon cycle) */}
+            <button
+              type="button"
+              onClick={() => onAtmosphereHint?.()}
+              className="pointer-events-auto group inline-flex items-center gap-1.5 focus:outline-none"
+              title="Atmosphere [L] — Press L to cycle Day / Sunset / Neon Night"
+            >
+              {isNightTime ? (
+                <Moon className="w-4 h-4 text-[#a5b4fc] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
+              ) : isSunsetOrDawn ? (
+                <Sunset className="w-4 h-4 text-[#ffb347] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
+              ) : (
+                <Sun className="w-4 h-4 text-[#ffd84d] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
+              )}
+              <span className="font-display text-2xl font-black tracking-wider text-[#80ecff] vc-outline tabular-nums">
+                {clockStr}
+              </span>
+            </button>
 
             {/* Armor (Blue Shield) + Health (Pink Heart) */}
             <div className="mt-1.5 flex items-center gap-3">

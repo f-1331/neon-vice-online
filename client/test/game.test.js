@@ -30,6 +30,7 @@ import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../src/config/economy.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
+import { RADIO_STATIONS } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { importSaveJson, loadSaveData, resetSaveData, writeSaveData } from '../src/net/SaveManager.js';
@@ -490,5 +491,28 @@ test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reje
     assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Squalo must spawn strictly in open water');
   } finally {
     solo.destroy();
+  }
+});
+
+test('RADIO_STATIONS exports all 7 Vice City radio slots (Off + Flash FM, Fever 105, Wave 103, V-Rock, Emotion 98.3, Wildstyle)', () => {
+  assert.equal(RADIO_STATIONS.length, 7, `Expected 7 RADIO_STATIONS, got ${RADIO_STATIONS.length}`);
+  assert.equal(RADIO_STATIONS[0].id, 'off', 'Station index 0 must be Radio Off');
+
+  const ids = new Set();
+  for (const st of RADIO_STATIONS) {
+    assert.ok(typeof st.id === 'string' && st.id.length > 0, 'Station must have id');
+    assert.ok(!ids.has(st.id), `Duplicate radio station id: ${st.id}`);
+    ids.add(st.id);
+    assert.ok(typeof st.name === 'string' && st.name.length > 0, `Station ${st.id} missing name`);
+    assert.ok(typeof st.genre === 'string' && st.genre.length > 0, `Station ${st.id} missing genre`);
+    assert.ok(typeof st.color === 'string' && st.color.startsWith('#'), `Station ${st.id} missing hex color`);
+  }
+
+  const normalizedNames = RADIO_STATIONS.map((s) => s.name.toLowerCase());
+  for (const expected of ['Flash FM', 'Fever 105', 'Wave 103', 'V-Rock', 'Emotion 98.3', 'Wildstyle']) {
+    assert.ok(
+      normalizedNames.some((n) => n.includes(expected.toLowerCase())),
+      `Missing iconic Vice City radio station: ${expected} (found: ${RADIO_STATIONS.map((s) => s.name).join(', ')})`
+    );
   }
 });

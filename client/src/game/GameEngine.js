@@ -273,7 +273,7 @@ export class GameEngine {
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(
-      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1
+      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
     );
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
@@ -350,8 +350,12 @@ export class GameEngine {
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
+    this.timeOfDay = 18.25;
+    this._timeSyncAccum = 0;
+    this._lastTrafficNight = null;
     this.lastSendTime = 0;
     this.lastHudEmit = 0;
+    this.world.setTimeOfDay?.(this.timeOfDay);
     // Render first frame immediately so there is zero black startup flash
     this._updateCamera(0.016);
     this._emitHudSnapshot(performance.now() + 100);
@@ -405,7 +409,10 @@ export class GameEngine {
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
-      else if (e.code === 'KeyH' && this.localState.vehicleId) this.sfx.playHorn();
+      else if (e.code === 'KeyH' && this.localState.vehicleId) {
+        this.sfx.playHorn();
+        this.traffic?.reactToHorn?.(this.carState.x, this.carState.z);
+      }
       else if (e.code === 'KeyX' && this.localState.vehicleId) {
         this.headlightsOn = !this.headlightsOn;
         const entry = this.vehicles.get(this.localState.vehicleId);
@@ -424,6 +431,15 @@ export class GameEngine {
         this.onToast?.(rainOn ? 'Weather: Tropical Neon Rain' : 'Weather: Clear Sunset');
       } else if (e.code === 'KeyL') {
         const modeName = this.world.cycleAtmosphere();
+        if (Number.isFinite(this.world.timeOfDay)) {
+          this.timeOfDay = this.world.timeOfDay;
+        }
+        const nf = this.world.nightFactor ?? 0;
+        const isNightNow = this.timeOfDay >= 19.5 || this.timeOfDay < 5.75;
+        this.landmarks?.setNightFactor?.(nf);
+        this.traffic?.setNightMode?.(isNightNow);
+        this._lastTrafficNight = isNightNow;
+        this.lastHudEmit = 0;
         this.onToast?.(`Atmosphere: ${modeName}`);
       }
     };
@@ -739,7 +755,7 @@ export class GameEngine {
   setGraphicsQuality(quality) {
     this.graphicsQuality = quality === 'balanced' ? 'balanced' : 'high';
     this.renderer.setPixelRatio(
-      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1
+      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
     );
     this.renderer.shadowMap.enabled = this.graphicsQuality === 'high';
     writeSaveData({ graphics: this.graphicsQuality });
@@ -2056,6 +2072,12 @@ export class GameEngine {
     if (this.localState.vehicleId) {
       const prevVehicle = this.vehicles.get(this.localState.vehicleId);
       const isBoatExit = prevVehicle?.meta?.model === 'squalo';
+      const exitSpeed = this.carState.speed;
+      const isBailout =
+        !isBoatExit &&
+        prevVehicle?.meta?.model !== 'maverick' &&
+        Math.abs(exitSpeed) > 16;
+      const bailYaw = this.carState.yaw;
       const savedBoatX = this.carState.x;
       const savedBoatZ = this.carState.z;
       const savedBoatYaw = this.carState.yaw;
@@ -2083,7 +2105,7 @@ export class GameEngine {
           : { ...this.collision.resolvePlayerCircle(exitRawX, exitRawZ, 0.6), y: 0, swimming: false };
         if (prevVehicle) {
           prevVehicle.meta.driverId = null;
-          prevVehicle.current.speed = 0;
+          prevVehicle.current.speed = isBailout ? exitSpeed : 0;
           prevVehicle.target.x = prevVehicle.current.x;
           prevVehicle.target.z = prevVehicle.current.z;
           prevVehicle.target.yaw = prevVehicle.current.yaw;
@@ -2093,13 +2115,18 @@ export class GameEngine {
           prevVehicle.rig.group.position.y = 0;
           prevVehicle.rig.group.rotation.x = 0;
           prevVehicle.rig.group.rotation.z = 0;
+          if (isBailout) {
+            prevVehicle.coastVelX = Math.sin(bailYaw) * exitSpeed;
+            prevVehicle.coastVelZ = Math.cos(bailYaw) * exitSpeed;
+            prevVehicle.coastTimer = 1.8;
+          }
         }
         this.localState.vehicleId = null;
         this.localState.x = safeExit.x;
         this.localState.y = safeExit.y;
         this.localState.z = safeExit.z;
-        this.localState.vy = 0;
-        this.localState.onGround = true;
+        this.localState.vy = isBailout ? 3.2 : 0;
+        this.localState.onGround = !isBailout;
         this.localState.swimming = Boolean(safeExit.swimming);
         this.localState.anim = safeExit.swimming ? 'swim' : 'idle';
         this.localRig.group.visible = true;
@@ -2115,7 +2142,13 @@ export class GameEngine {
         this.carState.nitroActive = false;
         this.wasNitroActive = false;
         this.wheeliePitch = 0;
-        this.sfx.playCarDoor();
+        if (isBailout) {
+          this.sfx.playBailoutRoll?.();
+          this.cameraDirector?.addTrauma?.(0.32);
+          this.onToast?.('🤸 Bailed out at high speed!');
+        } else {
+          this.sfx.playCarDoor();
+        }
         this.sfx.stopEngine();
         this.lastHudEmit = 0;
         return;
@@ -2129,6 +2162,11 @@ export class GameEngine {
             prevVehicle.rig.group.position.y = 0;
             prevVehicle.rig.group.rotation.x = 0;
             prevVehicle.rig.group.rotation.z = 0;
+            if (isBailout) {
+              prevVehicle.coastVelX = Math.sin(bailYaw) * exitSpeed;
+              prevVehicle.coastVelZ = Math.cos(bailYaw) * exitSpeed;
+              prevVehicle.coastTimer = 1.8;
+            }
           }
           const boatExit = isBoatExit
             ? this._computeBoatExitPosition(savedBoatX, savedBoatZ, savedBoatYaw)
@@ -2137,8 +2175,8 @@ export class GameEngine {
           this.localState.x = boatExit ? boatExit.x : res.player.x;
           this.localState.y = boatExit ? boatExit.y : 0;
           this.localState.z = boatExit ? boatExit.z : res.player.z;
-          this.localState.vy = 0;
-          this.localState.onGround = true;
+          this.localState.vy = isBailout ? 3.2 : 0;
+          this.localState.onGround = !isBailout;
           this.localState.swimming = Boolean(boatExit?.swimming);
           this.localState.anim = boatExit?.swimming ? 'swim' : 'idle';
           this.localRig.group.visible = true;
@@ -2164,7 +2202,13 @@ export class GameEngine {
           this.carState.nitroActive = false;
           this.wasNitroActive = false;
           this.wheeliePitch = 0;
-          this.sfx.playCarDoor();
+          if (isBailout) {
+            this.sfx.playBailoutRoll?.();
+            this.cameraDirector?.addTrauma?.(0.32);
+            this.onToast?.('🤸 Bailed out at high speed!');
+          } else {
+            this.sfx.playCarDoor();
+          }
           this.sfx.stopEngine();
         }
       });
@@ -4574,6 +4618,8 @@ export class GameEngine {
         swimming: Boolean(this.localState.swimming),
       },
       ownedProperties: [...this.ownedProperties],
+      timeOfDay: this.timeOfDay,
+      isNight: this.timeOfDay >= 19.5 || this.timeOfDay < 5.75,
       fps: this.currentFps,
       wantedStars: this.localWantedStars,
       helicopter: this.lastHelicopter,
@@ -4716,6 +4762,54 @@ export class GameEngine {
     }
 
     this._updateRemoteEntities(dt, now);
+
+    // Update bailed-out coasting empty cars (keep rolling with momentum & hit peds/hydrants!)
+    for (const v of this.vehicles.values()) {
+      if (!v.coastTimer || v.coastTimer <= 0 || v.meta.driverId) continue;
+      v.coastTimer = Math.max(0, v.coastTimer - dt);
+      const decay = Math.exp(-1.55 * dt);
+      v.coastVelX *= decay;
+      v.coastVelZ *= decay;
+      const cSpd = Math.hypot(v.coastVelX, v.coastVelZ);
+      if (cSpd < 0.4 || v.coastTimer <= 0) {
+        v.coastTimer = 0;
+        v.current.speed = 0;
+        continue;
+      }
+      const res = this.collision.resolvePlayerCircle(
+        v.current.x + v.coastVelX * dt,
+        v.current.z + v.coastVelZ * dt,
+        1.9
+      );
+      v.current.x = res.x;
+      v.current.z = res.z;
+      v.target.x = res.x;
+      v.target.z = res.z;
+      v.current.speed = cSpd;
+      v.rig.group.position.set(res.x, 0, res.z);
+      v.rig.updateVisuals({ dt, speed: cSpd, steer: 0, drifting: false, nitro: false, occupied: false, headlightsOn: this.headlightsOn });
+      const pedHit = this.traffic?.hitPedestriansByVehicle?.(res.x, res.z, v.current.yaw, cSpd, 1.9);
+      if (pedHit?.hits > 0) this.sfx.playPedHit?.();
+      const broken = this.world?.hitBreakableProps?.(res.x, res.z, 2.0);
+      if (broken?.length) {
+        for (const h of broken) this.effects?.spawnWaterGeyser?.(h.x, h.z);
+        this.sfx.playHydrantSplash?.();
+      }
+    }
+
+    // Live 24-hour Miami Day / Sunset / Electric Neon Night / Dawn cycle (1 game-minute per real second)
+    this.timeOfDay = (this.timeOfDay + dt / 60) % 24;
+    this._timeSyncAccum += dt;
+    if (this._timeSyncAccum >= 0.1) {
+      this._timeSyncAccum = 0;
+      const nf = this.world.setTimeOfDay?.(this.timeOfDay) ?? 0;
+      this.landmarks?.setNightFactor?.(nf);
+      const isNightNow = this.timeOfDay >= 19.5 || this.timeOfDay < 5.75;
+      if (isNightNow !== this._lastTrafficNight) {
+        this._lastTrafficNight = isNightNow;
+        this.traffic?.setNightMode?.(isNightNow);
+      }
+    }
     const trafficObstacles = [];
     for (const v of this.vehicles.values()) {
       trafficObstacles.push({ x: v.current.x, z: v.current.z, parked: !v.meta.driverId });

@@ -35,6 +35,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [wastedState, setWastedState] = useState({ seconds: 0, busted: false });
   const [muted, setMuted] = useState(false);
   const [radioIdx, setRadioIdx] = useState(0);
+  const [radioBanner, setRadioBanner] = useState(null);
   const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'high');
   const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
@@ -45,6 +46,35 @@ export default function GameView({ session, onExitToMenu }) {
   const mapOpenRef = useRef(false);
   const storyOpenRef = useRef(false);
   const modalClosedAtRef = useRef(0);
+  const radioBannerTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+  const radioInitializedRef = useRef(false);
+  const radioIdxRef = useRef(0);
+  const mutedRef = useRef(false);
+  const wasDrivingRef = useRef(false);
+  const autoTunedOnceRef = useRef(false);
+
+  const showToast = (text) => {
+    setToastText(text);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastText(''), 3200);
+  };
+
+  const showRadioBanner = (station) => {
+    if (!station) return;
+    setRadioBanner(station);
+    clearTimeout(radioBannerTimerRef.current);
+    radioBannerTimerRef.current = setTimeout(() => {
+      setRadioBanner(null);
+    }, 3200);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(radioBannerTimerRef.current);
+      clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -58,13 +88,19 @@ export default function GameView({ session, onExitToMenu }) {
   }, [chatOpen, paused, shopOpen, mapOpen, storyOpen]);
 
   useEffect(() => {
+    mutedRef.current = muted;
     engineRef.current?.setMuted(muted);
   }, [muted]);
 
   useEffect(() => {
-    const station = engineRef.current?.setRadioStation(radioIdx);
-    if (station && radioIdx > 0) {
-      setToastText(`📻 ${station.name} — ${station.genre}`);
+    radioIdxRef.current = radioIdx;
+    const station = engineRef.current?.setRadioStation(radioIdx) || RADIO_STATIONS[radioIdx];
+    if (!radioInitializedRef.current) {
+      radioInitializedRef.current = true;
+      return;
+    }
+    if (station) {
+      showRadioBanner(station);
     }
   }, [radioIdx]);
 
@@ -84,7 +120,6 @@ export default function GameView({ session, onExitToMenu }) {
 
     let hitTimer = null;
     let dialogueTimer = null;
-    let toastTimer = null;
 
     const engine = new GameEngine({
       container,
@@ -117,6 +152,17 @@ export default function GameView({ session, onExitToMenu }) {
       },
       onHudFrame: (frame) => {
         setRadarData(frame);
+        const nowDriving = Boolean(frame?.driving);
+        if (!wasDrivingRef.current && nowDriving) {
+          if (!autoTunedOnceRef.current && radioIdxRef.current === 0 && !mutedRef.current && RADIO_STATIONS.length > 1) {
+            autoTunedOnceRef.current = true;
+            setRadioIdx(1);
+          } else {
+            autoTunedOnceRef.current = true;
+            showRadioBanner(RADIO_STATIONS[radioIdxRef.current] || RADIO_STATIONS[0]);
+          }
+        }
+        wasDrivingRef.current = nowDriving;
         if (Array.isArray(frame?.ownedProperties)) {
           setOwnedProperties((prev) => {
             if (
@@ -148,9 +194,7 @@ export default function GameView({ session, onExitToMenu }) {
         dialogueTimer = setTimeout(() => setStoryDialogue(null), 8500);
       },
       onToast: (text) => {
-        setToastText(text);
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => setToastText(''), 3200);
+        showToast(text);
       },
     });
     engineRef.current = engine;
@@ -158,7 +202,6 @@ export default function GameView({ session, onExitToMenu }) {
     return () => {
       clearTimeout(hitTimer);
       clearTimeout(dialogueTimer);
-      clearTimeout(toastTimer);
       engine.destroy();
       engineRef.current = null;
     };
@@ -619,7 +662,9 @@ export default function GameView({ session, onExitToMenu }) {
         muted={muted}
         onToggleMute={() => setMuted((prev) => !prev)}
         radioStation={RADIO_STATIONS[radioIdx]}
+        radioBanner={radioBanner}
         onCycleRadio={() => setRadioIdx((prev) => (prev + 1) % RADIO_STATIONS.length)}
+        onAtmosphereHint={() => showToast('Atmosphere [L] — Press L to cycle Day / Sunset / Night')}
         onToggleFullscreen={handleToggleFullscreen}
       />
 
