@@ -35,6 +35,8 @@ const WEAPON_SLOTS = [
   { id: 'fists', key: '1', label: 'Fists' },
   { id: 'pistol', key: '2', label: '9mm' },
   { id: 'smg', key: '3', label: 'SMG' },
+  { id: 'shotgun', key: '4', label: 'Shotgun' },
+  { id: 'rpg', key: '5', label: 'RPG' },
 ];
 
 function ViceWeaponIcon({ weaponId, driving }) {
@@ -73,6 +75,63 @@ function ViceWeaponIcon({ weaponId, driving }) {
           strokeLinejoin="round"
         />
         <rect x="14" y="25" width="26" height="3.5" fill="#00f0ff" />
+      </svg>
+    );
+  }
+  if (weaponId === 'shotgun') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        {/* Long Chrome Barrel + Under-barrel Magazine Tube */}
+        <path
+          d="M22 23 H59 V28 H57 V31 H27 L22 35 L10 43 L6 37 L18 27 H22 Z"
+          fill="#e2e8f0"
+          stroke="#090612"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        {/* Chrome Top Shine */}
+        <rect x="24" y="24.5" width="33" height="2" fill="#ffffff" />
+        {/* Pump-Action Forend Grip */}
+        <rect
+          x="33"
+          y="29"
+          width="15"
+          height="5.5"
+          rx="1.5"
+          fill="#334155"
+          stroke="#090612"
+          strokeWidth="1.8"
+        />
+        <line x1="36.5" y1="30" x2="36.5" y2="33.5" stroke="#94a3b8" strokeWidth="1.2" />
+        <line x1="40.5" y1="30" x2="40.5" y2="33.5" stroke="#94a3b8" strokeWidth="1.2" />
+        <line x1="44.5" y1="30" x2="44.5" y2="33.5" stroke="#94a3b8" strokeWidth="1.2" />
+        {/* Receiver Accent & Classic Stock */}
+        <path d="M18 28 L8 37 L11 41 L22 33 Z" fill="#b45309" stroke="#090612" strokeWidth="1.6" />
+        <rect x="23" y="27.5" width="8" height="3" fill="#ffd84d" />
+      </svg>
+    );
+  }
+  if (weaponId === 'rpg') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        {/* Rear Exhaust Bell & Launcher Tube */}
+        <polygon points="5,25 12,28 12,35 5,38" fill="#475569" stroke="#090612" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="11" y="28" width="32" height="7" rx="1.2" fill="#4d7c0f" stroke="#090612" strokeWidth="2.2" />
+        {/* Mid-Tube Heat Shield & Iron Sight */}
+        <rect x="20" y="27" width="12" height="9" rx="1.5" fill="#78350f" stroke="#090612" strokeWidth="1.8" />
+        <rect x="37" y="23.5" width="2.5" height="4.5" fill="#e2e8f0" stroke="#090612" strokeWidth="1.2" />
+        {/* Twin Pistol Grips */}
+        <path d="M22 35 L19 46 H24 L26 35 Z" fill="#1e293b" stroke="#090612" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M33 35 L31 44 H35 L37 35 Z" fill="#1e293b" stroke="#090612" strokeWidth="1.8" strokeLinejoin="round" />
+        {/* Iconic Conical Rocket Warhead */}
+        <path
+          d="M43 28.5 L50 24.5 L60 31.5 L50 38.5 L43 34.5 Z"
+          fill="#ff5fa2"
+          stroke="#090612"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <polygon points="54,27.3 60,31.5 54,35.7" fill="#ffd84d" />
       </svg>
     );
   }
@@ -161,10 +220,32 @@ export default function HUD({
   const driving = radarData?.driving;
   const nearbyVehicle = radarData?.nearbyVehicle;
   const mission = radarData?.mission;
+  const sideJob = radarData?.sideJob;
   const introActive = Boolean(radarData?.introActive);
   const activeGps = customWaypoint || radarData?.customWaypoint || null;
   const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
   const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
+  const altitudeMeters = driving
+    ? Math.max(0, Math.round(driving.altitude ?? driving.alt ?? radarData?.self?.y ?? 0))
+    : 0;
+  const sideJobDist = sideJob
+    ? Number.isFinite(sideJob.distMeters)
+      ? Math.round(sideJob.distMeters)
+      : radarData?.self && Number.isFinite(sideJob.targetX) && Number.isFinite(sideJob.targetZ)
+      ? Math.round(Math.hypot(sideJob.targetX - radarData.self.x, sideJob.targetZ - radarData.self.z))
+      : 0
+    : 0;
+  const sideJobLabel = sideJob
+    ? sideJob.label ||
+      sideJob.destination ||
+      sideJob.targetName ||
+      (Number.isFinite(sideJob.targetX) && Number.isFinite(sideJob.targetZ)
+        ? getDistrictAt(sideJob.targetX, sideJob.targetZ)
+        : 'Vice City')
+    : '';
+  const sideJobNumber = sideJob ? sideJob.level ?? sideJob.fare ?? sideJob.count ?? 1 : 1;
+  const sideJobTimeLeft =
+    sideJob && sideJob.timeLeft != null ? Math.max(0, Math.ceil(sideJob.timeLeft)) : null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">
@@ -287,6 +368,58 @@ export default function HUD({
               <span className="truncate pr-2">{mission.objective}</span>
               <span className="font-mono text-[11px] text-[#00f0ff] shrink-0">
                 {mission.distMeters}m
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Active Side Job Card (Taxi Fare / Vigilante) */}
+        {sideJob && (
+          <div
+            className={`rounded-xl border backdrop-blur-md p-2.5 shadow-lg ${
+              sideJob.kind === 'taxi'
+                ? 'border-yellow-400/80'
+                : 'border-rose-500/80'
+            }`}
+            style={{
+              backgroundColor:
+                sideJob.kind === 'taxi' ? 'rgba(30, 22, 6, 0.88)' : 'rgba(26, 8, 24, 0.88)',
+              boxShadow:
+                sideJob.kind === 'vigilante'
+                  ? '0 0 14px rgba(59, 130, 246, 0.35), inset 0 0 0 1px rgba(59, 130, 246, 0.35)'
+                  : undefined,
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 text-[10px] font-display font-black uppercase tracking-wider">
+              {sideJob.kind === 'taxi' ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-yellow-400/20 border border-yellow-400/60 text-yellow-300">
+                  🚕 TAXI FARE #{sideJobNumber}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-sky-400/70 text-rose-200">
+                  🚨 VIGILANTE LV.{sideJobNumber}
+                </span>
+              )}
+              {sideJobTimeLeft !== null && (
+                <span
+                  className={`font-mono px-1.5 py-0.5 rounded font-bold ${
+                    sideJob.kind === 'taxi'
+                      ? 'bg-yellow-400/20 text-yellow-200'
+                      : 'bg-sky-500/30 text-sky-200'
+                  }`}
+                >
+                  {sideJobTimeLeft}s
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-xs text-white/90">
+              <span className="truncate pr-2 font-medium">{sideJobLabel}</span>
+              <span
+                className={`font-mono text-[11px] font-bold shrink-0 ${
+                  sideJob.kind === 'taxi' ? 'text-yellow-300' : 'text-sky-300'
+                }`}
+              >
+                {sideJobDist}m
               </span>
             </div>
           </div>
@@ -608,13 +741,14 @@ export default function HUD({
                 />
               </div>
             )}
-            <div className="mt-3.5 flex items-center gap-1">
+            <div className="mt-3.5 flex items-center gap-0.5">
               {WEAPON_SLOTS.map((slot) => {
                 const active = !driving && weapon.id === slot.id;
                 return (
                   <span
                     key={slot.id}
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+                    title={`${slot.key}: ${slot.label}`}
+                    className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none ${
                       active
                         ? 'bg-[#ff5fa2] border-white text-white shadow'
                         : 'bg-black/60 border-white/20 text-white/60'
@@ -711,20 +845,28 @@ export default function HUD({
               style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff]">
-                  <Car className="w-3.5 h-3.5" />
-                  {driving.name}
+                <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff] truncate pr-1">
+                  <Car className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{driving.name}</span>
                 </span>
-                {driving.nitroActive ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse">
+                {driving.model === 'maverick' ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/70 text-[10px] font-mono font-black uppercase text-[#80ecff] shrink-0">
+                    ALT {altitudeMeters}m
+                  </span>
+                ) : driving.model === 'squalo' ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85]/20 border border-[#ff5fa2]/70 text-[10px] font-display font-black uppercase text-pink-200 shrink-0">
+                    WATERCRAFT
+                  </span>
+                ) : driving.nitroActive ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse shrink-0">
                     <Zap className="w-3 h-3" /> NITRO
                   </span>
                 ) : driving.drifting ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse shrink-0">
                     <Flame className="w-3 h-3" /> DRIFT
                   </span>
                 ) : (
-                  <span className="text-[10px] font-mono text-white/60">
+                  <span className="text-[10px] font-mono text-white/60 shrink-0">
                     {driving.reverse ? 'REV' : 'DRIVE'}
                   </span>
                 )}
@@ -777,19 +919,33 @@ export default function HUD({
                 </div>
               )}
 
-              <div className="flex justify-between text-[10px] font-mono text-white/60">
-                <span>[Shift] Nitro</span>
-                <span>[V] Cam</span>
-                <span>[C] Rear</span>
-                <span>[H] Horn</span>
-              </div>
-              <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-center text-[10px] font-mono font-bold">
-                {driving.model === 'rhino' ? (
-                  <span className="text-[#ffd84d]">[Click] Tank Cannon</span>
-                ) : (
-                  <span className="text-[#80ecff]">[Click] Drive-By</span>
-                )}
-              </div>
+              {driving.model === 'maverick' ? (
+                <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff]">
+                  [Space] Climb &bull; [Shift] Descend &bull; [W/S] Fly
+                </div>
+              ) : driving.model === 'squalo' ? (
+                <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-pink-200">
+                  [W/S] Throttle &bull; Vice Bay &amp; Ocean
+                </div>
+              ) : (
+                <>
+                  <div className="flex justify-between text-[10px] font-mono text-white/60">
+                    <span>[Shift] Nitro</span>
+                    <span>[V] Cam</span>
+                    <span>[C] Rear</span>
+                    <span>[H] Horn</span>
+                  </div>
+                  <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-center text-[10px] font-mono font-bold">
+                    {driving.model === 'rhino' ? (
+                      <span className="text-[#ffd84d]">[Click] Tank Cannon &bull; [G] Vigilante</span>
+                    ) : driving.model === 'taxi' ? (
+                      <span className="text-yellow-300">[G] Taxi Fare Job</span>
+                    ) : (
+                      <span className="text-[#80ecff]">[Click] Drive-By</span>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </>
         ) : (

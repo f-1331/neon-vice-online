@@ -11,6 +11,7 @@ import {
   PAY_N_SPRAY,
   POLICE_PATROL_SPAWNS,
   SAFE_SPAWNS,
+  WEAPON_STATS,
   WORLD_BOUNDS,
   isPointOnLand,
 } from '../src/worldData.js';
@@ -55,13 +56,36 @@ test('World collision pushes player out of Ocean View Hotel (102, 46), Vercetti 
   assert.ok(waterRes.x >= 52 || waterRes.x <= 38, `Expected seawall X clamp, got ${waterRes.x}`);
 });
 
-test('All 14 initial vehicles, Pay n Spray (60, 58), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are on LAND_ZONES & outside building AABBs', () => {
+test('All 17 initial vehicles (14 cars/bikes + 2 Mavericks + 1 Squalo), 5 weapons, Pay n Spray (60, 58), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are on LAND_ZONES & outside building AABBs', () => {
   assert.ok(LAND_ZONES.length >= 10);
-  assert.equal(INITIAL_VEHICLES.length, 14);
+  assert.equal(INITIAL_VEHICLES.length, 17);
   assert.equal(PAY_N_SPRAY.x, 60);
   assert.equal(PAY_N_SPRAY.z, 58);
   assert.equal(SAFE_SPAWNS[0].x, 122);
   assert.equal(SAFE_SPAWNS[0].z, 46);
+
+  // Verify all 5 iconic Vice City weapons exist in server WEAPON_STATS
+  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg']) {
+    assert.ok(WEAPON_STATS[weaponId], `Server WEAPON_STATS missing ${weaponId}`);
+    assert.equal(WEAPON_STATS[weaponId].id, weaponId);
+  }
+
+  // Verify both Mavericks & Squalo are present and outside BUILDING_AABBS on LAND_ZONES
+  const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
+  const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
+  assert.equal(mavericks.length, 2, 'Expected 2 Maverick helicopters in server INITIAL_VEHICLES');
+  assert.equal(squalos.length, 1, 'Expected 1 Squalo speedboat in server INITIAL_VEHICLES');
+  for (const special of [...mavericks, ...squalos]) {
+    assert.equal(isPointOnLand(special.x, special.z), true, `${special.id} must be on LAND_ZONES`);
+    for (const b of BUILDING_AABBS) {
+      const inside =
+        special.x >= b.minX - 1.0 &&
+        special.x <= b.maxX + 1.0 &&
+        special.z >= b.minZ - 1.0 &&
+        special.z <= b.maxZ + 1.0;
+      assert.equal(inside, false, `${special.id} overlaps building ${b.id}`);
+    }
+  }
 
   assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
   const sprayResolved = resolveCircleWorldCollision(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 1.0);

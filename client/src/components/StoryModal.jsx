@@ -166,6 +166,7 @@ export default function StoryModal({
   onSelectChapter,
   onOpenMap,
   onReplayIntro,
+  onActivateCheat,
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('story');
@@ -421,7 +422,7 @@ export default function StoryModal({
                   8 Classic GTA Vice City Cheat Codes
                 </h3>
                 <span className="text-[11px] font-semibold text-[#ffd84d]">
-                  Type these directly on your keyboard anytime while playing!
+                  Type on your keyboard anytime OR click ACTIVATE!
                 </span>
               </div>
 
@@ -429,21 +430,36 @@ export default function StoryModal({
                 {CHEAT_CODES.map((cheat) => (
                   <div
                     key={cheat.code}
-                    className="rounded-xl p-3 border border-[#00f0ff]/30 space-y-1"
+                    className="rounded-xl p-3 border border-[#00f0ff]/30 flex flex-col justify-between gap-2"
                     style={{ backgroundColor: 'rgba(18, 12, 38, 0.95)' }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="font-mono text-xs font-black tracking-wider px-2 py-0.5 rounded border border-[#ff5fa2]/70 text-[#ffd84d]"
-                        style={{ backgroundColor: 'rgba(255, 42, 133, 0.22)' }}
-                      >
-                        {cheat.code}
-                      </span>
-                      <span className="text-[11px] font-display font-bold text-[#80ecff] truncate">
-                        {cheat.label}
-                      </span>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="font-mono text-xs font-black tracking-wider px-2 py-0.5 rounded border border-[#ff5fa2]/70 text-[#ffd84d]"
+                          style={{ backgroundColor: 'rgba(255, 42, 133, 0.22)' }}
+                        >
+                          {cheat.code}
+                        </span>
+                        <span className="text-[11px] font-display font-bold text-[#80ecff] truncate">
+                          {cheat.label}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/80 leading-snug">{cheat.desc}</p>
                     </div>
-                    <p className="text-xs text-white/80 leading-snug">{cheat.desc}</p>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onActivateCheat?.(cheat.code);
+                          onClose?.();
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00f0ff]/20 hover:bg-[#ff2a85] border border-[#00f0ff]/70 hover:border-white text-[#80ecff] hover:text-white font-display font-black text-[10px] uppercase tracking-wider transition"
+                      >
+                        <Play className="w-2.5 h-2.5 fill-current" />
+                        ACTIVATE
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -237,6 +237,14 @@ export class SoundFX {
   }
 
   playShot(weaponId) {
+    if (weaponId === 'shotgun') {
+      this.playShotgun();
+      return;
+    }
+    if (weaponId === 'rpg') {
+      this.playRpgLaunch();
+      return;
+    }
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -285,6 +293,154 @@ export class SoundFX {
     punch.connect(pGain).connect(ctx.destination);
     punch.start(now);
     punch.stop(now + 0.08);
+  }
+
+  playShotgun() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Wide thunderous 12-gauge blast noise
+    const dur = 0.28;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, now);
+    lp.frequency.exponentialRampToValueAtTime(340, now + dur);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.42, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(lp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Layer 2: Crisp muzzle crack transient
+    const crackDur = 0.07;
+    const crackBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * crackDur), ctx.sampleRate);
+    const cData = crackBuf.getChannelData(0);
+    for (let i = 0; i < cData.length; i++) {
+      cData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (cData.length * 0.3));
+    }
+    const crack = ctx.createBufferSource();
+    crack.buffer = crackBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1600, now);
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.24, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
+    crack.connect(hp).connect(cGain).connect(ctx.destination);
+    crack.start(now);
+
+    // Layer 3: Deep chest-thumping low-end punch
+    const punch = ctx.createOscillator();
+    const pGain = ctx.createGain();
+    punch.type = 'triangle';
+    punch.frequency.setValueAtTime(155, now);
+    punch.frequency.exponentialRampToValueAtTime(32, now + 0.16);
+    pGain.gain.setValueAtTime(0.38, now);
+    pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    punch.connect(pGain).connect(ctx.destination);
+    punch.start(now);
+    punch.stop(now + 0.19);
+
+    // Layer 4: Classic mechanical pump-action rack ("chk-chk" at +220ms & +335ms)
+    [0.22, 0.335].forEach((offset, idx) => {
+      const t = now + offset;
+      const rDur = 0.055;
+      const rBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * rDur), ctx.sampleRate);
+      const rData = rBuf.getChannelData(0);
+      for (let i = 0; i < rData.length; i++) {
+        rData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (rData.length * 0.35));
+      }
+      const rackNoise = ctx.createBufferSource();
+      rackNoise.buffer = rBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1950 : 2550, t);
+      bp.Q.value = 3.2;
+      const rGain = ctx.createGain();
+      rGain.gain.setValueAtTime(0.16, t);
+      rGain.gain.exponentialRampToValueAtTime(0.001, t + rDur);
+      rackNoise.connect(bp).connect(rGain).connect(ctx.destination);
+      rackNoise.start(t);
+
+      const click = ctx.createOscillator();
+      const clGain = ctx.createGain();
+      click.type = 'square';
+      click.frequency.setValueAtTime(idx === 0 ? 640 : 880, t);
+      click.frequency.exponentialRampToValueAtTime(idx === 0 ? 280 : 410, t + 0.032);
+      clGain.gain.setValueAtTime(0.07, t);
+      clGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+      click.connect(clGain).connect(ctx.destination);
+      click.start(t);
+      click.stop(t + 0.04);
+    });
+  }
+
+  playRpgLaunch() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Low pressurized launcher tube ignition thump
+    const thump = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(145, now);
+    thump.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    tGain.gain.setValueAtTime(0.36, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    thump.connect(tGain).connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.28);
+
+    // Layer 2: Whooshing pressurized rocket exhaust hiss
+    const dur = 0.72;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.min(1, i / (bufSize * 0.08)) * Math.exp(-i / (bufSize * 0.45));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(620, now);
+    bp.frequency.exponentialRampToValueAtTime(2400, now + 0.16);
+    bp.frequency.exponentialRampToValueAtTime(480, now + dur);
+    bp.Q.value = 1.1;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.34, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(bp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Layer 3: Gritty rocket motor growl
+    const motor = ctx.createOscillator();
+    const mFilter = ctx.createBiquadFilter();
+    const mGain = ctx.createGain();
+    motor.type = 'sawtooth';
+    motor.frequency.setValueAtTime(92, now);
+    motor.frequency.exponentialRampToValueAtTime(52, now + 0.45);
+    mFilter.type = 'lowpass';
+    mFilter.frequency.setValueAtTime(420, now);
+    mFilter.frequency.exponentialRampToValueAtTime(140, now + 0.45);
+    mGain.gain.setValueAtTime(0.14, now);
+    mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    motor.connect(mFilter).connect(mGain).connect(ctx.destination);
+    motor.start(now);
+    motor.stop(now + 0.5);
   }
 
   playHitmarker() {

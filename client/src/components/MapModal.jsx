@@ -64,9 +64,12 @@ export default function MapModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let rafId = 0;
 
-    // 1. Deep Turquoise Atlantic Ocean & Vice Bay Backdrop
+    const drawMap = (now) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 1. Deep Turquoise Atlantic Ocean & Vice Bay Backdrop
     const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, 0);
     waterGrad.addColorStop(0.0, '#0a4870');
     waterGrad.addColorStop(0.32, '#0f6c96');
@@ -453,14 +456,68 @@ export default function MapModal({
     ctx.textBaseline = 'middle';
     ctx.fillText('P', pns.x, pns.y + 0.5);
 
-    // 9. Vehicles, Green/White VCPD Cruisers, VCPD Helicopter & Other Players
+    // 9. Vehicles, Flyable Mavericks (cyan diamond+rotor), Squalo Speedboat (pink triangle), VCPD & Players
     for (const v of radarData?.vehicles || []) {
       const pt = worldToCanvas(v.x, v.z);
-      ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
-      ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
-      ctx.strokeStyle = '#090616';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(pt.x - 3, pt.y - 3, 6, 6);
+      const isMaverick = v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
+      const isSqualo = v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
+
+      if (isMaverick) {
+        // Bright cyan diamond + rotor cross icon for flyable Maverick helicopters
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
+        ctx.fill();
+        // Rotor X blades
+        ctx.strokeStyle = '#80ecff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -7.5);
+        ctx.lineTo(7.5, 7.5);
+        ctx.moveTo(7.5, -7.5);
+        ctx.lineTo(-7.5, 7.5);
+        ctx.stroke();
+        // Cyan diamond fuselage
+        ctx.beginPath();
+        ctx.moveTo(0, -6.5);
+        ctx.lineTo(6.5, 0);
+        ctx.lineTo(0, 6.5);
+        ctx.lineTo(-6.5, 0);
+        ctx.closePath();
+        ctx.fillStyle = v.occupied ? '#ffd84d' : '#00f0ff';
+        ctx.fill();
+        ctx.strokeStyle = '#090616';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      } else if (isSqualo) {
+        // Hot pink speedboat triangle icon for Squalo
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 42, 133, 0.22)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(6.2, 5.5);
+        ctx.lineTo(-6.2, 5.5);
+        ctx.closePath();
+        ctx.fillStyle = v.occupied ? '#ffd84d' : '#ff2a85';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
+        ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+        ctx.strokeStyle = '#090616';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pt.x - 3, pt.y - 3, 6, 6);
+      }
     }
 
     for (const cop of radarData?.police || []) {
@@ -522,6 +579,71 @@ export default function MapModal({
       ctx.fillText('★', wp.x, wp.y + 0.5);
     }
 
+    // 10b. Active Side Job Marker (Pulsing Yellow "T" for Taxi or Crimson "V" Target for Vigilante)
+    if (
+      radarData?.sideJob &&
+      Number.isFinite(radarData.sideJob.targetX) &&
+      Number.isFinite(radarData.sideJob.targetZ)
+    ) {
+      const sj = radarData.sideJob;
+      const sp = worldToCanvas(sj.targetX, sj.targetZ);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+      ctx.save();
+      if (sj.kind === 'taxi') {
+        // Pulsing yellow halo
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 11 + pulse * 5.5, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${(0.85 - pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 8.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#facc15';
+        ctx.fill();
+        ctx.strokeStyle = '#090616';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#090616';
+        ctx.font = '900 10.5px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('T', sp.x, sp.y + 0.5);
+      } else {
+        // Pulsing crimson Vigilante target reticle
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 11.5 + pulse * 6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.88 - pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#e11d48';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Crosshair ticks
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sp.x - 13, sp.y);
+        ctx.lineTo(sp.x - 9.5, sp.y);
+        ctx.moveTo(sp.x + 9.5, sp.y);
+        ctx.lineTo(sp.x + 13, sp.y);
+        ctx.moveTo(sp.x, sp.y - 13);
+        ctx.lineTo(sp.x, sp.y - 9.5);
+        ctx.moveTo(sp.x, sp.y + 9.5);
+        ctx.lineTo(sp.x, sp.y + 13);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 10px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('V', sp.x, sp.y + 0.5);
+      }
+      ctx.restore();
+    }
+
     // 11. Custom Pink GPS Waypoint Pin
     if (customWaypoint) {
       const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
@@ -558,6 +680,25 @@ export default function MapModal({
       ctx.stroke();
       ctx.restore();
     }
+    };
+
+    const hasPulse = Boolean(
+      radarData?.sideJob &&
+        Number.isFinite(radarData.sideJob.targetX) &&
+        Number.isFinite(radarData.sideJob.targetZ)
+    );
+
+    if (hasPulse) {
+      const tick = (now) => {
+        drawMap(now);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    drawMap(performance.now());
+    return undefined;
   }, [radarData, customWaypoint, showCollectibles]);
 
   const handleCanvasClick = (e) => {
@@ -695,6 +836,34 @@ export default function MapModal({
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#38bdf8]" /> Cars
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45 border border-black" /> Maverick Heli
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block w-0 h-0"
+                  style={{
+                    borderLeft: '5px solid transparent',
+                    borderRight: '5px solid transparent',
+                    borderBottom: '9px solid #ff2a85',
+                  }}
+                />{' '}
+                Squalo Boat
+              </span>
+              {radarData?.sideJob && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full text-[9px] font-black inline-flex items-center justify-center ${
+                      radarData.sideJob.kind === 'taxi'
+                        ? 'bg-yellow-400 text-black'
+                        : 'bg-rose-600 text-white border border-white'
+                    }`}
+                  >
+                    {radarData.sideJob.kind === 'taxi' ? 'T' : 'V'}
+                  </span>
+                  {radarData.sideJob.kind === 'taxi' ? 'Taxi Fare' : 'Vigilante Target'}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a] border border-white" /> VCPD
               </span>

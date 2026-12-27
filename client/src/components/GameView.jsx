@@ -609,6 +609,7 @@ export default function GameView({ session, onExitToMenu }) {
           onSelectChapter={handleSelectChapter}
           onOpenMap={handleOpenMap}
           onReplayIntro={handleReplayIntro}
+          onActivateCheat={(code) => engineRef.current?.activateCheat?.(code)}
           onClose={handleCloseStory}
         />
       )}

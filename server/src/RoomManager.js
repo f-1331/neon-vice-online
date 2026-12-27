@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  BUILDING_AABBS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   PAY_N_SPRAY,
@@ -29,6 +30,42 @@ const PICKUP_RESPAWN_MS = 22000;
 const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
+
+function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
+  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+
+  for (let i = 0; i < BUILDING_AABBS.length; i++) {
+    const b = BUILDING_AABBS[i];
+    if (y >= b.maxY + 1.5) continue;
+    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+    const dx = nx - closestX;
+    const dz = nz - closestZ;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < radius * radius) {
+      if (distSq > 0.000001) {
+        const dist = Math.sqrt(distSq);
+        const overlap = radius - dist;
+        nx += (dx / dist) * overlap;
+        nz += (dz / dist) * overlap;
+      } else {
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
+      }
+    }
+  }
+
+  return { x: nx, z: nz };
+}
 
 // Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
 const VCPD_PATROL_ROUTES = {
@@ -92,6 +129,7 @@ export class RoomManager {
     for (const v of INITIAL_VEHICLES) {
       vehicles.set(v.id, {
         ...v,
+        y: v.y || 0,
         homeX: v.x,
         homeZ: v.z,
         homeYaw: v.yaw,
@@ -356,7 +394,7 @@ export class RoomManager {
     vehicle.lastUpdate = Date.now();
     player.vehicleId = vehicle.id;
     player.x = vehicle.x;
-    player.y = 0;
+    player.y = vehicle.y || 0;
     player.z = vehicle.z;
     player.yaw = vehicle.yaw;
     player.anim = 'drive';
@@ -379,6 +417,7 @@ export class RoomManager {
       player.y = 0;
       player.z = safe.z;
       player.anim = 'idle';
+      vehicle.y = 0;
       vehicle.driverId = null;
       vehicle.speed = 0;
       vehicle.steer = 0;
@@ -423,8 +462,19 @@ export class RoomManager {
       nextZ = vehicle.z + dz * ratio;
     }
 
-    const resolved = resolveCircleWorldCollision(nextX, nextZ, vehicle.model === 'pcj600' ? 1.15 : 1.85);
+    const isHeli = vehicle.model === 'maverick';
+    const isBoat = vehicle.model === 'squalo';
+    const rawY = Number(payload.y);
+    const nextY = isHeli && Number.isFinite(rawY)
+      ? Math.max(0, Math.min(72, rawY))
+      : 0;
+    const radius = vehicle.model === 'pcj600' ? 1.15 : isHeli ? 2.4 : 1.85;
+    const bypassLand = isBoat || (isHeli && nextY > 0.6);
+    const resolved = bypassLand
+      ? resolveOpenWorldCollision(nextX, nextZ, radius, nextY)
+      : resolveCircleWorldCollision(nextX, nextZ, radius);
     vehicle.x = resolved.x;
+    vehicle.y = nextY;
     vehicle.z = resolved.z;
     vehicle.yaw = yaw;
     vehicle.speed = Math.max(-16, Math.min(52, speed));
@@ -434,7 +484,7 @@ export class RoomManager {
     vehicle.lastUpdate = now;
 
     player.x = vehicle.x;
-    player.y = 0;
+    player.y = vehicle.y;
     player.z = vehicle.z;
     player.yaw = vehicle.yaw;
     player.anim = 'drive';
@@ -513,6 +563,7 @@ export class RoomManager {
         }
         vehicle.driverId = null;
       }
+      vehicle.y = 0;
       vehicle.speed = 0;
       vehicle.steer = 0;
       vehicle.drifting = false;
@@ -547,6 +598,7 @@ export class RoomManager {
   _respawnVehicle(room, vehicle) {
     this._clearRespawnTimer(room, `vehicle:${vehicle.id}`);
     vehicle.x = vehicle.homeX;
+    vehicle.y = 0;
     vehicle.z = vehicle.homeZ;
     vehicle.yaw = vehicle.homeYaw;
     vehicle.hp = vehicle.maxHp;
@@ -594,19 +646,21 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player) return { error: 'Player not found.' };
 
-    const id = String(chapterId || '').slice(0, 40);
+    const id = String(chapterId || '').slice(0, 48);
     const isStunt = id.startsWith('stunt-');
     const isPackage = id.startsWith('pkg-');
-    const maxCap = isPackage ? 250 : isStunt ? 400 : 5000;
+    const isEgg = id.startsWith('egg-');
+    const isSideJob = id.startsWith('sidejob-');
+    const maxCap = isPackage ? 250 : isStunt ? 400 : isSideJob ? 3500 : 5000;
     const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(rewardCash) || 0)));
 
     if (id && safeCash > 0 && !player.completedChapters.has(id)) {
       player.completedChapters.add(id);
       player.cash += safeCash;
-      if (!isPackage && !isStunt) {
+      if (!isPackage && !isStunt && !isEgg && !isSideJob) {
         let storyCount = 0;
         for (const cid of player.completedChapters) {
-          if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-')) storyCount += 1;
+          if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-') && !cid.startsWith('egg-') && !cid.startsWith('sidejob-')) storyCount += 1;
         }
         player.storyChapter = Math.max(player.storyChapter, storyCount);
       }
@@ -706,40 +760,55 @@ export class RoomManager {
     let policeHitInfo = null;
     let vehicleHitInfo = null;
 
-    // 1. Check hit on VCPD Police Unit
+    // 1. Check hit on VCPD Police Unit (+ RPG explosive splash)
+    const applyPoliceHit = (copId, allowSplash) => {
+      const cop = room.police.get(copId);
+      if (!cop || !cop.alive) return;
+      const dist = allowSplash
+        ? Math.hypot(cop.x - hitPoint.x, cop.z - hitPoint.z)
+        : Math.hypot(cop.x - shooter.x, cop.z - shooter.z);
+      const maxAllowed = allowSplash ? 15 : stats.range + 4;
+      if (dist <= maxAllowed) {
+        cop.hp = Math.max(0, cop.hp - stats.damage);
+        this._raiseWanted(shooter, Math.max(2, shooter.wantedStars));
+        policeHitInfo = { policeId: cop.id, hp: cop.hp, destroyed: cop.hp <= 0 };
+        if (cop.hp <= 0) {
+          cop.alive = false;
+          cop.sirenOn = false;
+          cop.chasingId = null;
+          cop.respawnAt = now + 14000;
+          shooter.cash += 250;
+          shooter.kills += 1;
+          shooter.killstreak += 1;
+          if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
+            shooter.bounty = KILLSTREAK_BOUNTY_AMOUNT;
+          }
+          this._raiseWanted(shooter, Math.min(5, shooter.wantedStars + 1));
+          killInfo = {
+            id: `kill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            killerId: shooter.id,
+            killerName: shooter.nickname,
+            victimId: cop.id,
+            victimName: cop.kind === 'swat' ? 'VCPD SWAT' : cop.kind === 'cruiser' ? 'VCPD Cruiser' : 'VCPD Officer',
+            weapon: stats.name,
+            bountyClaimed: 0,
+            ts: now,
+          };
+        }
+      }
+    };
+
+    const damagedPoliceIds = new Set();
     const policeTargetId = typeof payload?.policeTargetId === 'string' ? payload.policeTargetId : null;
     if (policeTargetId) {
-      const cop = room.police.get(policeTargetId);
-      if (cop && cop.alive) {
-        const dist = Math.hypot(cop.x - shooter.x, cop.z - shooter.z);
-        if (dist <= stats.range + 4) {
-          cop.hp = Math.max(0, cop.hp - stats.damage);
-          this._raiseWanted(shooter, Math.max(2, shooter.wantedStars));
-          policeHitInfo = { policeId: cop.id, hp: cop.hp, destroyed: cop.hp <= 0 };
-          if (cop.hp <= 0) {
-            cop.alive = false;
-            cop.sirenOn = false;
-            cop.chasingId = null;
-            cop.respawnAt = now + 14000;
-            shooter.cash += 250;
-            shooter.kills += 1;
-            shooter.killstreak += 1;
-            if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
-              shooter.bounty = KILLSTREAK_BOUNTY_AMOUNT;
-            }
-            this._raiseWanted(shooter, Math.min(5, shooter.wantedStars + 1));
-            killInfo = {
-              id: `kill-${now}-${Math.random().toString(36).slice(2, 6)}`,
-              killerId: shooter.id,
-              killerName: shooter.nickname,
-              victimId: cop.id,
-              victimName: cop.kind === 'swat' ? 'VCPD SWAT' : cop.kind === 'cruiser' ? 'VCPD Cruiser' : 'VCPD Officer',
-              weapon: stats.name,
-              bountyClaimed: 0,
-              ts: now,
-            };
-          }
-        }
+      damagedPoliceIds.add(policeTargetId);
+      applyPoliceHit(policeTargetId, false);
+    }
+    if (stats.explosive && Array.isArray(payload?.splashPoliceIds)) {
+      for (const spId of payload.splashPoliceIds) {
+        if (typeof spId !== 'string' || damagedPoliceIds.has(spId)) continue;
+        damagedPoliceIds.add(spId);
+        applyPoliceHit(spId, true);
       }
     }
 
@@ -747,7 +816,9 @@ export class RoomManager {
     const targetId = typeof payload?.targetId === 'string' ? payload.targetId : null;
     if (!policeHitInfo && targetId && targetId !== shooter.id) {
       const victim = room.players.get(targetId);
-      if (victim && victim.alive && now >= (victim.spawnShieldUntil || 0)) {
+      const victimVeh = victim?.vehicleId ? room.vehicles.get(victim.vehicleId) : null;
+      const victimInRhino = Boolean(victimVeh?.model === 'rhino' || String(victim?.vehicleId || '').startsWith('panzer-'));
+      if (victim && victim.alive && now >= (victim.spawnShieldUntil || 0) && (!victimInRhino || stats.explosive)) {
         const dist = Math.hypot(victim.x - shooter.x, victim.z - shooter.z);
         if (dist <= stats.range + 2.5) {
           this._applyDamageToPlayer(victim, stats.damage);
@@ -784,7 +855,8 @@ export class RoomManager {
     const vehicleTargetId = typeof payload?.vehicleTargetId === 'string' ? payload.vehicleTargetId : null;
     if (!policeHitInfo && !hitInfo && vehicleTargetId) {
       const vehicle = room.vehicles.get(vehicleTargetId);
-      if (vehicle && vehicle.hp > 0) {
+      const isRhinoTarget = Boolean(vehicle?.model === 'rhino' || String(vehicle?.id || '').startsWith('panzer-'));
+      if (vehicle && vehicle.hp > 0 && (!isRhinoTarget || stats.explosive)) {
         const dist = Math.hypot(vehicle.x - shooter.x, vehicle.z - shooter.z);
         if (dist <= stats.range + 4) {
           vehicleHitInfo = this.damageVehicle(room, vehicleTargetId, stats.damage, onVehicleRespawn);
@@ -894,7 +966,19 @@ export class RoomManager {
           const fireCooldown = cop.kind === 'swat' ? 900 : 1400;
           if (dist <= fireRange && (target.wantedStars >= 2 || dist < 13) && now - cop.lastAttackAt >= fireCooldown) {
             cop.lastAttackAt = now;
-            if (now >= (target.spawnShieldUntil || 0)) {
+            const targetVeh = target.vehicleId ? room.vehicles.get(target.vehicleId) : null;
+            const targetInRhino = Boolean(
+              targetVeh?.model === 'rhino' || String(target.vehicleId || '').startsWith('panzer-')
+            );
+            if (targetInRhino) {
+              onPoliceShot?.(room, {
+                shooterId: cop.id,
+                weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
+                origin: { x: cop.x, y: 1.45, z: cop.z },
+                hitPoint: { x: target.x, y: (target.y || 0) + 1.4, z: target.z },
+                ts: now,
+              });
+            } else if (now >= (target.spawnShieldUntil || 0)) {
               const dmg = cop.kind === 'swat' ? 12 : 8;
               this._applyDamageToPlayer(target, dmg);
 
@@ -902,7 +986,7 @@ export class RoomManager {
                 shooterId: cop.id,
                 weapon: cop.kind === 'swat' ? 'smg' : 'pistol',
                 origin: { x: cop.x, y: 1.45, z: cop.z },
-                hitPoint: { x: target.x, y: 1.2, z: target.z },
+                hitPoint: { x: target.x, y: (target.y || 0) + 1.2, z: target.z },
                 ts: now,
               });
               onPlayerHit?.(room, {
@@ -1144,6 +1228,7 @@ export class RoomManager {
       hp: v.hp,
       maxHp: v.maxHp,
       x: Number(v.x.toFixed(3)),
+      y: Number((v.y || 0).toFixed(3)),
       z: Number(v.z.toFixed(3)),
       yaw: Number(v.yaw.toFixed(3)),
       speed: Number(v.speed.toFixed(2)),

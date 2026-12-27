@@ -179,6 +179,7 @@ export default function Minimap({ radarData }) {
         vehicles = [],
         police = [],
         mission,
+        sideJob,
         customWaypoint,
         driving,
         helicopter,
@@ -340,16 +341,45 @@ export default function Minimap({ radarData }) {
         ctx.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
       }
 
-      // Vehicles
+      // Vehicles (with distinct Maverick cyan diamond & Squalo pink triangle icons)
       const vehHalf = 3.0;
       const vehSize = 6.0;
       ctx.strokeStyle = '#090616';
       ctx.lineWidth = 1.1 / scale;
       for (let i = 0; i < vehicles.length; i++) {
         const v = vehicles[i];
-        ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
-        ctx.fillRect(v.x - vehHalf, v.z - vehHalf, vehSize, vehSize);
-        ctx.strokeRect(v.x - vehHalf, v.z - vehHalf, vehSize, vehSize);
+        const isMaverick = v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
+        const isSqualo = v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
+        if (isMaverick) {
+          ctx.save();
+          ctx.translate(v.x, v.z);
+          ctx.beginPath();
+          ctx.moveTo(0, -4.6);
+          ctx.lineTo(4.6, 0);
+          ctx.lineTo(0, 4.6);
+          ctx.lineTo(-4.6, 0);
+          ctx.closePath();
+          ctx.fillStyle = v.occupied ? '#ffd84d' : '#00f0ff';
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (isSqualo) {
+          ctx.save();
+          ctx.translate(v.x, v.z);
+          ctx.beginPath();
+          ctx.moveTo(0, -4.8);
+          ctx.lineTo(4.4, 3.8);
+          ctx.lineTo(-4.4, 3.8);
+          ctx.closePath();
+          ctx.fillStyle = v.occupied ? '#ffd84d' : '#ff2a85';
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
+          ctx.fillRect(v.x - vehHalf, v.z - vehHalf, vehSize, vehSize);
+          ctx.strokeRect(v.x - vehHalf, v.z - vehHalf, vehSize, vehSize);
+        }
       }
 
       // Green & White VCPD Police Units (flashing Red/Blue when chasing)
@@ -444,6 +474,63 @@ export default function Minimap({ radarData }) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('★', mx, my + 0.4);
+      }
+
+      // Active Side Job Waypoint (pulsing yellow "T" for Taxi or crimson "V" target for Vigilante, rim-clamped!)
+      if (
+        sideJob &&
+        Number.isFinite(sideJob.targetX) &&
+        Number.isFinite(sideJob.targetZ)
+      ) {
+        const sp = project(sideJob.targetX, sideJob.targetZ);
+        const dist = Math.hypot(sp.rx, sp.ry);
+        const maxR = RADIUS - 12;
+        const clamped = dist > maxR;
+        const sx = clamped ? RADIUS + (sp.rx / dist) * maxR : sp.x;
+        const sy = clamped ? RADIUS + (sp.ry / dist) * maxR : sp.y;
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
+
+        if (sideJob.kind === 'taxi') {
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6.4 + pulse * 3.8, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(250, 204, 21, ${(0.75 - pulse * 0.45).toFixed(2)})`;
+          ctx.lineWidth = 1.7;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, clamped ? 5.8 : 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#facc15';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#090616';
+          ctx.stroke();
+
+          ctx.fillStyle = '#090616';
+          ctx.font = '900 8.2px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('T', sx, sy + 0.5);
+        } else {
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6.6 + pulse * 4.0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${(0.80 - pulse * 0.48).toFixed(2)})`;
+          ctx.lineWidth = 1.9;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, clamped ? 5.8 : 6.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#e11d48';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 8px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('V', sx, sy + 0.5);
+        }
       }
 
       // Custom GPS Waypoint (pulsing hot-pink #ff2e97 diamond/pin + rim-clamping arrow when outside radar)
@@ -646,6 +733,22 @@ export default function Minimap({ radarData }) {
         {radarData?.customWaypoint && (
           <span className="inline-flex items-center gap-1 text-pink-200">
             <span className="w-2 h-2 rotate-45 bg-[#ff2e97]" /> GPS
+          </span>
+        )}
+        {radarData?.sideJob && (
+          <span
+            className={`inline-flex items-center gap-1 ${
+              radarData.sideJob.kind === 'taxi' ? 'text-yellow-300' : 'text-rose-300'
+            }`}
+          >
+            <span
+              className={`font-bold leading-none ${
+                radarData.sideJob.kind === 'taxi' ? 'text-yellow-400' : 'text-rose-400'
+              }`}
+            >
+              {radarData.sideJob.kind === 'taxi' ? 'T' : 'V'}
+            </span>
+            {radarData.sideJob.kind === 'taxi' ? 'Taxi' : 'Vig'}
           </span>
         )}
         <span className="inline-flex items-center gap-1">

@@ -1276,6 +1276,190 @@ export class CharacterRig {
     this.smgMesh.visible = false;
     rightHand.add(this.smgMesh);
 
+    // Chrome Pump-Action Shotgun — Iconic 1986 Vice City Chrome Shotgun (Slot 4)
+    const shotgunChromeMat = track(
+      new THREE.MeshStandardMaterial({ color: '#eef4fc', metalness: 0.98, roughness: 0.10, envMapIntensity: 1.75 })
+    );
+    const shotgunWoodMat = track(
+      new THREE.MeshStandardMaterial({ color: '#4c2612', roughness: 0.62, metalness: 0.06 })
+    );
+    const boreDarkMat = track(
+      new THREE.MeshStandardMaterial({ color: '#09090d', roughness: 0.92, metalness: 0.1 })
+    );
+    this.shotgunMesh = new THREE.Group();
+    this.shotgunMesh.position.set(0, -0.04, 0.018);
+
+    // Polished chrome receiver + ejection port + trigger guard
+    const sgReceiver = new THREE.Mesh(track(new THREE.BoxGeometry(0.052, 0.24, 0.078)), shotgunChromeMat);
+    sgReceiver.position.set(0, -0.10, 0.042);
+    const sgPort = new THREE.Mesh(track(new THREE.BoxGeometry(0.010, 0.095, 0.028)), gunMetal);
+    sgPort.position.set(0.025, -0.11, 0.056);
+    const sgTriggerGuard = new THREE.Mesh(track(new THREE.BoxGeometry(0.022, 0.075, 0.042)), gunMetal);
+    sgTriggerGuard.position.set(0, -0.02, -0.008);
+
+    // Long polished metallic chrome barrel + dark muzzle bore + brass bead sight
+    const sgBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.017, 0.018, 0.56, 12)), shotgunChromeMat);
+    sgBarrel.position.set(0, -0.48, 0.064);
+    const sgMuzzleBore = new THREE.Mesh(track(new THREE.CylinderGeometry(0.012, 0.012, 0.018, 10)), boreDarkMat);
+    sgMuzzleBore.position.set(0, -0.758, 0.064);
+    const sgFrontSight = new THREE.Mesh(track(new THREE.SphereGeometry(0.009, 8, 6)), goldMat);
+    sgFrontSight.position.set(0, -0.74, 0.084);
+
+    // Chrome under-barrel tubular magazine + barrel clamp ring
+    const sgMagTube = new THREE.Mesh(track(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 10)), shotgunChromeMat);
+    sgMagTube.position.set(0, -0.42, 0.028);
+    const sgMagCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.016, 0.016, 0.032, 10)), gunMetal);
+    sgMagCap.position.set(0, -0.645, 0.028);
+    const sgClamp = new THREE.Mesh(track(new THREE.BoxGeometry(0.038, 0.026, 0.054)), gunMetal);
+    sgClamp.position.set(0, -0.61, 0.046);
+
+    // Dark hardwood ribbed pump-action forend
+    const sgPump = new THREE.Mesh(track(new THREE.CylinderGeometry(0.024, 0.024, 0.21, 12)), shotgunWoodMat);
+    sgPump.position.set(0, -0.38, 0.028);
+    const sgRibGeo = track(new THREE.TorusGeometry(0.0245, 0.0032, 6, 12));
+    sgRibGeo.rotateX(Math.PI / 2);
+    for (const ry of [-0.44, -0.40, -0.36, -0.32]) {
+      const rib = new THREE.Mesh(sgRibGeo, gunGripMat);
+      rib.position.set(0, ry, 0.028);
+      this.shotgunMesh.add(rib);
+    }
+
+    // Dark walnut angled wrist grip + classic shoulder stock + rubber recoil pad
+    const sgWrist = new THREE.Mesh(track(new THREE.BoxGeometry(0.042, 0.13, 0.054)), shotgunWoodMat);
+    sgWrist.position.set(0, 0.065, 0.004);
+    sgWrist.rotation.x = 0.28;
+    const sgStock = new THREE.Mesh(track(new THREE.BoxGeometry(0.046, 0.24, 0.095)), shotgunWoodMat);
+    sgStock.position.set(0, 0.21, -0.034);
+    sgStock.rotation.x = 0.14;
+    const sgButtPad = new THREE.Mesh(track(new THREE.BoxGeometry(0.048, 0.024, 0.102)), gunMetal);
+    sgButtPad.position.set(0, 0.33, -0.052);
+    sgButtPad.rotation.x = 0.14;
+
+    this.shotgunMesh.add(
+      sgReceiver,
+      sgPort,
+      sgTriggerGuard,
+      sgBarrel,
+      sgMuzzleBore,
+      sgFrontSight,
+      sgMagTube,
+      sgMagCap,
+      sgClamp,
+      sgPump,
+      sgWrist,
+      sgStock,
+      sgButtPad
+    );
+    this.shotgunMesh.visible = false;
+    rightHand.add(this.shotgunMesh);
+
+    // Shoulder-Mounted RPG-7 Rocket Launcher (Slot 5)
+    const rpgTubeMat = track(
+      new THREE.MeshStandardMaterial({ color: '#495637', roughness: 0.46, metalness: 0.48 })
+    );
+    const rpgWoodMat = track(
+      new THREE.MeshStandardMaterial({ color: '#6b3b1f', roughness: 0.58, metalness: 0.08 })
+    );
+    const rpgWarheadMat = track(
+      new THREE.MeshStandardMaterial({ color: '#2b3d24', roughness: 0.42, metalness: 0.34 })
+    );
+    this.rpgMesh = new THREE.Group();
+    this.rpgMesh.position.set(0.015, -0.02, 0.0);
+
+    // Olive-drab steel launch tube resting cleanly over the right shoulder
+    const tubeZ = 0.135;
+    const rpgTube = new THREE.Mesh(track(new THREE.CylinderGeometry(0.036, 0.036, 0.96, 14)), rpgTubeMat);
+    rpgTube.position.set(0, 0.04, tubeZ);
+    const rpgMuzzleRing = new THREE.Mesh(track(new THREE.CylinderGeometry(0.042, 0.042, 0.04, 14)), gunMetal);
+    rpgMuzzleRing.position.set(0, -0.43, tubeZ);
+
+    // Flared rear Venturi exhaust cone (LatheGeometry ordered strictly bottom-to-top -> outward normals!)
+    const exhaustPts = [
+      new THREE.Vector2(0.036, 0.50),
+      new THREE.Vector2(0.044, 0.54),
+      new THREE.Vector2(0.033, 0.58),
+      new THREE.Vector2(0.056, 0.65),
+      new THREE.Vector2(0.072, 0.72),
+      new THREE.Vector2(0.065, 0.728),
+    ];
+    const rpgExhaust = new THREE.Mesh(track(new THREE.LatheGeometry(exhaustPts, 16)), rpgTubeMat);
+    rpgExhaust.position.set(0, 0, tubeZ);
+    const rpgExhaustBore = new THREE.Mesh(track(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 12)), boreDarkMat);
+    rpgExhaustBore.position.set(0, 0.715, tubeZ);
+
+    // Wooden thermal heat-shield sleeve + twin steel clamp rings
+    const rpgHeatShield = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 14)), rpgWoodMat);
+    rpgHeatShield.position.set(0, 0.16, tubeZ);
+    const clampGeo = track(new THREE.CylinderGeometry(0.047, 0.047, 0.024, 14));
+    const clampF = new THREE.Mesh(clampGeo, gunMetal);
+    clampF.position.set(0, 0.01, tubeZ);
+    const clampR = new THREE.Mesh(clampGeo, gunMetal);
+    clampR.position.set(0, 0.31, tubeZ);
+
+    // Trigger pistol grip + rear stabilizing grip
+    const rpgFrontGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.036, 0.055, 0.135)), rpgWoodMat);
+    rpgFrontGrip.position.set(0, -0.04, 0.052);
+    rpgFrontGrip.rotation.x = 0.20;
+    const rpgTriggerBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.12, 0.042)), gunMetal);
+    rpgTriggerBox.position.set(0, -0.05, 0.098);
+    const rpgRearGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.034, 0.05, 0.12)), rpgWoodMat);
+    rpgRearGrip.position.set(0, 0.22, 0.055);
+    rpgRearGrip.rotation.x = -0.14;
+
+    // Flip-up iron sights (front ladder sight + rear sight post)
+    const rpgFrontSight = new THREE.Mesh(track(new THREE.BoxGeometry(0.032, 0.014, 0.072)), gunMetal);
+    rpgFrontSight.position.set(0, -0.37, tubeZ + 0.055);
+    const rpgRearSight = new THREE.Mesh(track(new THREE.BoxGeometry(0.028, 0.014, 0.062)), gunMetal);
+    rpgRearSight.position.set(0, 0.04, tubeZ + 0.052);
+
+    // Iconic dark-green pointed conical RPG-7 PG-7V warhead sticking out the front muzzle!
+    // Ordered strictly BOTTOM-TO-TOP (ascending Y: -0.82 tip -> -0.40 booster) -> guaranteed outward normals!
+    const warheadPts = [
+      new THREE.Vector2(0.002, -0.82),
+      new THREE.Vector2(0.017, -0.78),
+      new THREE.Vector2(0.023, -0.73),
+      new THREE.Vector2(0.064, -0.63),
+      new THREE.Vector2(0.066, -0.58),
+      new THREE.Vector2(0.042, -0.51),
+      new THREE.Vector2(0.026, -0.44),
+      new THREE.Vector2(0.026, -0.40),
+    ];
+    const rpgWarhead = new THREE.Mesh(track(new THREE.LatheGeometry(warheadPts, 16)), rpgWarheadMat);
+    rpgWarhead.position.set(0, 0, tubeZ);
+    const rpgFuzeTip = new THREE.Mesh(track(new THREE.ConeGeometry(0.017, 0.048, 12)), gunChrome);
+    rpgFuzeTip.rotation.x = Math.PI; // Cone tip points straight forward along -Y!
+    rpgFuzeTip.position.set(0, -0.805, tubeZ);
+    const rpgWarheadBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0665, 0.0665, 0.026, 16)), goldMat);
+    rpgWarheadBand.position.set(0, -0.605, tubeZ);
+
+    this.rpgMesh.add(
+      rpgTube,
+      rpgMuzzleRing,
+      rpgExhaust,
+      rpgExhaustBore,
+      rpgHeatShield,
+      clampF,
+      clampR,
+      rpgFrontGrip,
+      rpgTriggerBox,
+      rpgRearGrip,
+      rpgFrontSight,
+      rpgRearSight,
+      rpgWarhead,
+      rpgFuzeTip,
+      rpgWarheadBand
+    );
+    this.rpgMesh.visible = false;
+    rightHand.add(this.rpgMesh);
+
+    // Unified weapon mesh registry (preserves pistolMesh & smgMesh aliases)
+    this.weaponMeshes = {
+      pistol: this.pistolMesh,
+      smg: this.smgMesh,
+      shotgun: this.shotgunMesh,
+      rpg: this.rpgMesh,
+    };
+
     this.muzzleAnchor = new THREE.Object3D();
     this.muzzleAnchor.position.set(0, -0.44, 0.055);
     rightHand.add(this.muzzleAnchor);
@@ -1372,10 +1556,22 @@ export class CharacterRig {
   }
 
   setWeapon(weaponId) {
-    if (this.weaponId === weaponId) return;
-    this.weaponId = weaponId;
-    this.pistolMesh.visible = weaponId === 'pistol';
-    this.smgMesh.visible = weaponId === 'smg';
+    const nextId = weaponId || 'fists';
+    if (this.weaponId === nextId) return;
+    this.weaponId = nextId;
+    for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
+      mesh.visible = id === nextId;
+    }
+    // Align muzzle anchor precisely to the equipped weapon barrel / warhead tip
+    if (nextId === 'pistol') {
+      this.muzzleAnchor.position.set(0, -0.30, 0.045);
+    } else if (nextId === 'shotgun') {
+      this.muzzleAnchor.position.set(0, -0.78, 0.065);
+    } else if (nextId === 'rpg') {
+      this.muzzleAnchor.position.set(0.015, -0.84, 0.135);
+    } else {
+      this.muzzleAnchor.position.set(0, -0.44, 0.055);
+    }
   }
 
   setHitFlash(intensity = 0) {
@@ -1418,12 +1614,26 @@ export class CharacterRig {
       }
     }
 
-    const holdingGun = this.weaponId === 'pistol' || this.weaponId === 'smg';
+    const isShotgun = this.weaponId === 'shotgun';
+    const isRpg = this.weaponId === 'rpg';
+    const isTwoHanded = isShotgun || isRpg;
+    const holdingGun = this.weaponId === 'pistol' || this.weaponId === 'smg' || isTwoHanded;
     const leftElbow = this.leftArm.userData.elbow;
     const rightElbow = this.rightArm.userData.elbow;
     const leftKnee = this.leftLeg.userData.knee;
     const rightKnee = this.rightLeg.userData.knee;
     const kLerp = Math.min(1, dt * 12);
+
+    // Weapon-specific shoulder/two-handed aim targets
+    const aimRightX = isRpg ? -1.52 : isShotgun ? -1.32 : -1.39;
+    const aimRightY = isRpg ? 0.06 : isShotgun ? 0.16 : 0;
+    const aimRightZ = isRpg ? 0.06 : 0.1;
+    const aimRightElbowX = isRpg ? -0.22 : isShotgun ? -0.26 : -0.18;
+
+    const aimLeftX = isRpg ? -1.28 : -1.08;
+    const aimLeftY = isRpg ? -0.52 : -0.56;
+    const aimLeftZ = isRpg ? 0.14 : 0.12;
+    const aimLeftElbowX = isRpg ? -0.42 : -0.48;
 
     if (animState === 'walk' || animState === 'sprint') {
       const isSprint = animState === 'sprint';
@@ -1445,20 +1655,43 @@ export class CharacterRig {
         rightKnee.rotation.x = Math.max(0.05, swing * (isSprint ? 1.15 : 0.92));
       }
 
-      // Natural arm swing with dynamic elbow bend
-      this.leftArm.rotation.x = -swing * (isSprint ? 0.82 : 0.65);
-      if (leftElbow) {
-        const lBend = isSprint ? -0.95 - Math.max(0, swing) * 0.35 : -0.28 - Math.max(0, swing) * 0.25;
-        leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, lBend, kLerp);
+      // Left arm: supports pump forend / RPG launch tube for two-handed weapons, swings naturally otherwise
+      if (isTwoHanded) {
+        this.leftArm.rotation.x = THREE.MathUtils.lerp(
+          this.leftArm.rotation.x,
+          aimLeftX + Math.sin(this.animTime * 2) * 0.025,
+          kLerp
+        );
+        this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, aimLeftY, kLerp);
+        this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, aimLeftZ, kLerp);
+        if (leftElbow) {
+          leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, aimLeftElbowX, kLerp);
+        }
+      } else {
+        this.leftArm.rotation.x = -swing * (isSprint ? 0.82 : 0.65);
+        this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, 0, kLerp);
+        this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, -0.1, kLerp);
+        if (leftElbow) {
+          const lBend = isSprint ? -0.95 - Math.max(0, swing) * 0.35 : -0.28 - Math.max(0, swing) * 0.25;
+          leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, lBend, kLerp);
+        }
       }
 
       if (holdingGun) {
-        this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -1.38 + Math.sin(this.animTime * 2) * 0.03, kLerp);
+        this.rightArm.rotation.x = THREE.MathUtils.lerp(
+          this.rightArm.rotation.x,
+          aimRightX + Math.sin(this.animTime * 2) * 0.03,
+          kLerp
+        );
+        this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, aimRightY, kLerp);
+        this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, aimRightZ, kLerp);
         if (rightElbow) {
-          rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, -0.19, kLerp);
+          rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, aimRightElbowX, kLerp);
         }
       } else {
         this.rightArm.rotation.x = swing * (isSprint ? 0.82 : 0.65);
+        this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, 0, kLerp);
+        this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, 0.1, kLerp);
         if (rightElbow) {
           const rBend = isSprint ? -0.95 - Math.max(0, -swing) * 0.35 : -0.28 - Math.max(0, -swing) * 0.25;
           rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, rBend, kLerp);
@@ -1476,15 +1709,20 @@ export class CharacterRig {
       if (leftKnee) leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.55, kLerp);
       if (rightKnee) rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.78, kLerp);
 
-      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.68, kLerp);
-      if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, -0.55, kLerp);
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, isTwoHanded ? aimLeftX : -0.68, kLerp);
+      this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, isTwoHanded ? aimLeftY : 0, kLerp);
+      this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, isTwoHanded ? aimLeftZ : -0.1, kLerp);
+      if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, isTwoHanded ? aimLeftElbowX : -0.55, kLerp);
+
       this.rightArm.rotation.x = THREE.MathUtils.lerp(
         this.rightArm.rotation.x,
-        holdingGun ? -1.4 : -0.68,
+        holdingGun ? aimRightX : -0.68,
         kLerp
       );
+      this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, holdingGun ? aimRightY : 0, kLerp);
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, holdingGun ? aimRightZ : 0.1, kLerp);
       if (rightElbow) {
-        rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, holdingGun ? -0.17 : -0.55, kLerp);
+        rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, holdingGun ? aimRightElbowX : -0.55, kLerp);
       }
 
       this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.04, kLerp);
@@ -1500,18 +1738,32 @@ export class CharacterRig {
       if (leftKnee) leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.03, kLerp);
       if (rightKnee) rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.03, kLerp);
 
-      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, breath, kLerp);
-      if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, -0.18 + breath, kLerp);
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(
+        this.leftArm.rotation.x,
+        isTwoHanded ? aimLeftX + breath * 0.5 : breath,
+        kLerp
+      );
+      this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, isTwoHanded ? aimLeftY : 0, kLerp);
+      this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, isTwoHanded ? aimLeftZ : -0.1, kLerp);
+      if (leftElbow) {
+        leftElbow.rotation.x = THREE.MathUtils.lerp(
+          leftElbow.rotation.x,
+          isTwoHanded ? aimLeftElbowX : -0.18 + breath,
+          kLerp
+        );
+      }
 
       this.rightArm.rotation.x = THREE.MathUtils.lerp(
         this.rightArm.rotation.x,
-        holdingGun ? -1.39 : -breath,
+        holdingGun ? aimRightX + breath * 0.4 : -breath,
         kLerp
       );
+      this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, holdingGun ? aimRightY : 0, kLerp);
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, holdingGun ? aimRightZ : 0.1, kLerp);
       if (rightElbow) {
         rightElbow.rotation.x = THREE.MathUtils.lerp(
           rightElbow.rotation.x,
-          holdingGun ? -0.18 : -0.18 - breath,
+          holdingGun ? aimRightElbowX : -0.18 - breath,
           kLerp
         );
       }
@@ -1523,12 +1775,17 @@ export class CharacterRig {
       this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0, kLerp);
     }
 
-    // Snappy gun recoil or melee punch swing
+    // Snappy gun recoil (extra kickback for Shotgun & RPG-7!) or melee punch swing
     if (this.attackTimer > 0) {
       const k = Math.sin((this.attackTimer / 0.22) * Math.PI);
       if (holdingGun) {
-        this.rightArm.rotation.x = -1.39 - k * 0.24;
-        if (rightElbow) rightElbow.rotation.x = -0.18 - k * 0.18;
+        const kick = isRpg ? 0.34 : isShotgun ? 0.30 : 0.24;
+        this.rightArm.rotation.x = aimRightX - k * kick;
+        if (rightElbow) rightElbow.rotation.x = aimRightElbowX - k * (isTwoHanded ? 0.22 : 0.18);
+        if (isTwoHanded) {
+          this.leftArm.rotation.x = aimLeftX - k * (isRpg ? 0.24 : 0.18);
+          if (leftElbow) leftElbow.rotation.x = aimLeftElbowX - k * 0.16;
+        }
       } else {
         this.rightArm.rotation.x = -1.55 * k;
         if (rightElbow) rightElbow.rotation.x = -0.25 * (1 - k);

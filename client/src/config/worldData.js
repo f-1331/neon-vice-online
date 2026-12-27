@@ -86,7 +86,7 @@ export function getDistrictAt(x, z) {
     if (z >= 125 && x > 18) return 'Ocean Beach Marina';
     return 'Vice Bay Bridge';
   }
-  if (z < -70) return 'Downtown';
+  if (z < -70 || (x >= -124 && z < 12)) return 'Downtown';
   if (z < 12) return 'Little Haiti';
   if (z < 105) return 'Little Havana';
   if (x < -124) return "Escobar Int'l Airport";
@@ -126,6 +126,30 @@ export const WEAPON_STATS = {
     magSize: 30,
     reloadMs: 1350,
     auto: true,
+  },
+  shotgun: {
+    id: 'shotgun',
+    slot: 4,
+    name: 'Chrome Shotgun',
+    damage: 48,
+    range: 28,
+    cooldownMs: 760,
+    magSize: 8,
+    reloadMs: 1500,
+    auto: false,
+    pellets: 5,
+  },
+  rpg: {
+    id: 'rpg',
+    slot: 5,
+    name: 'RPG Launcher',
+    damage: 95,
+    range: 95,
+    cooldownMs: 1350,
+    magSize: 4,
+    reloadMs: 1900,
+    auto: false,
+    explosive: true,
   },
 };
 
@@ -224,6 +248,10 @@ export const INITIAL_VEHICLES = [
   { id: 'car-12', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15', x: -135.5, z: -48, yaw: 0 },
   { id: 'car-13', model: 'stinger', name: 'Stinger', color: '#00d9ff', neon: '#ff2a85', x: -135.5, z: 62, yaw: 0 },
   { id: 'car-14', model: 'cheetah', name: 'Cheetah', color: '#a855f7', neon: '#00f0ff', x: -135.5, z: 136, yaw: Math.PI },
+  // Iconic Flyable Vice City Maverick Helicopters & Squalo Speedboat!
+  { id: 'heli-1', model: 'maverick', name: 'Vercetti Maverick', color: '#f8fafc', neon: '#ff2a85', x: 28, z: -10, yaw: Math.PI },
+  { id: 'heli-2', model: 'maverick', name: 'Vice News Maverick', color: '#0ea5e9', neon: '#00f0ff', x: -146, z: 158, yaw: Math.PI / 2 },
+  { id: 'boat-1', model: 'squalo', name: 'Squalo Speedboat', color: '#ff2a85', neon: '#00f0ff', x: 26, z: 140, yaw: -Math.PI / 2 },
 ];
 
 export const INITIAL_PICKUPS = [

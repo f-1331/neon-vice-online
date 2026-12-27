@@ -16,7 +16,9 @@ import {
   INITIAL_VEHICLES,
   LAND_ZONES,
   PAY_N_SPRAY,
+  WEAPON_STATS,
   WORLD_BOUNDS,
+  getDistrictAt,
   isPointOnLand,
 } from '../src/config/worldData.js';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
@@ -37,13 +39,32 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('All 20 Hidden Packages, 8 Stunt Ramps, 14 Vehicles & Pay n Spray (60, 58) are on LAND_ZONES, inside WORLD_BOUNDS & outside buildings', () => {
+test('All 20 Hidden Packages, 8 Stunt Ramps, 17 Vehicles (14 cars/bikes + 2 Mavericks + 1 Squalo), 5 Weapons & Pay n Spray (60, 58) are valid on LAND_ZONES & outside buildings', () => {
   assert.ok(LAND_ZONES.length >= 10);
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);
-  assert.equal(INITIAL_VEHICLES.length, 14);
+  assert.equal(INITIAL_VEHICLES.length, 17);
   assert.equal(PAY_N_SPRAY.x, 60);
   assert.equal(PAY_N_SPRAY.z, 58);
+
+  // Verify all 5 iconic Vice City weapons exist in WEAPON_STATS
+  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg']) {
+    assert.ok(WEAPON_STATS[weaponId], `WEAPON_STATS missing ${weaponId}`);
+    assert.equal(WEAPON_STATS[weaponId].id, weaponId);
+  }
+
+  // Verify Downtown district lookup
+  assert.equal(getDistrictAt(-84, -16), 'Downtown');
+
+  // Verify both flyable Maverick helicopters and Squalo speedboat exist & are valid
+  const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
+  const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
+  assert.equal(mavericks.length, 2, 'Expected 2 Maverick helicopters in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 1, 'Expected 1 Squalo speedboat in INITIAL_VEHICLES');
+  for (const special of [...mavericks, ...squalos]) {
+    assert.equal(isPointOnLand(special.x, special.z), true, `${special.id} must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(special.x, special.z, 1.0), null, `${special.id} overlaps building`);
+  }
 
   assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
   assert.equal(overlapsBuilding(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 0.5), null, 'Pay n Spray overlaps building');
