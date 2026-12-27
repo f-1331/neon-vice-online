@@ -1560,10 +1560,10 @@ export default function MapModal({
                 Securicar ($2k)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps (8)
+                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps ({STUNT_RAMPS.length})
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Packages ({radarData?.packages?.collected || 0}/20)
+                <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Packages ({radarData?.packages?.collected || 0}/{HIDDEN_PACKAGES.length})
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded-full bg-purple-950 border border-purple-400 text-[9px] font-bold text-purple-200 inline-flex items-center justify-center">
