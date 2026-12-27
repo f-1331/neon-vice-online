@@ -5,6 +5,7 @@
 // - Also supports direct ?room= invite links seamlessly.
 
 import Peer from 'peerjs';
+import * as worldDataModule from '../config/worldData.js';
 import {
   BUILDING_AABBS,
   INITIAL_PICKUPS,
@@ -26,11 +27,32 @@ import {
 } from '../config/worldData.js';
 import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
 
-const AMMO_SHOP_ITEM = {
-  id: 'ammo',
-  cost: 200,
-  name: 'Full Ammo Pack',
-  desc: 'Refills all 5 weapon magazines',
+const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
+
+const TACTICAL_SHOP_ITEMS = {
+  medkit: { id: 'medkit', cost: 120, name: 'Hospital Medkit', desc: 'Restores 100 HP' },
+  armor: { id: 'armor', cost: 220, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
+  heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
+  ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
+  nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
+  bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint Speed for 45s', durationSec: 45 },
+  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
+};
+
+const OUTFIT_SHOP_ITEMS = {
+  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Suit' },
+  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Synthwave Pink' },
+  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Turbo Tracksuit' },
+  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Bomber' },
+  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Velvet' },
+};
+
+const PERK_SHOP_ITEMS = {
+  perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
+  perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
+  perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Vice Hustler' },
 };
 
 const WEAPON_SHOP_ITEMS = {
@@ -204,16 +226,16 @@ const BOAT_WATER_MARGIN = 3.8;
 const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
 const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
-function resolveCircleWorldCollision(x, z, radius = 0.55) {
-  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
-
-  const landed = clampToNearestLand(nx, nz, radius);
-  nx = landed.x;
-  nz = landed.z;
-
-  for (let i = 0; i < BUILDING_AABBS.length; i++) {
-    const b = BUILDING_AABBS[i];
+function pushOutOfAABBs(nx, nz, radius, y, aabbs, useHeight = true, isFence = false) {
+  for (let i = 0; i < aabbs.length; i++) {
+    const b = aabbs[i];
+    if (useHeight) {
+      if (isFence) {
+        if (Number.isFinite(b.maxY) && y >= b.maxY + 0.35) continue;
+      } else if (y >= b.maxY - 0.65) {
+        continue;
+      }
+    }
     const cx = Math.max(b.minX, Math.min(nx, b.maxX));
     const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
     const dx = nx - cx;
@@ -238,6 +260,15 @@ function resolveCircleWorldCollision(x, z, radius = 0.55) {
     }
   }
   return { x: nx, z: nz };
+}
+
+function resolveCircleWorldCollision(x, z, radius = 0.55) {
+  const nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  const nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+
+  const landed = clampToNearestLand(nx, nz, radius);
+  const afterBuildings = pushOutOfAABBs(landed.x, landed.z, radius, 0, BUILDING_AABBS, false, false);
+  return pushOutOfAABBs(afterBuildings.x, afterBuildings.z, radius, 0, FENCE_AABBS, false, true);
 }
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
@@ -245,73 +276,27 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
   const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
   const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
   const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
-  let nx = Math.max(minX, Math.min(maxX, x));
-  let nz = Math.max(minZ, Math.min(maxZ, z));
+  const nx = Math.max(minX, Math.min(maxX, x));
+  const nz = Math.max(minZ, Math.min(maxZ, z));
 
-  for (let i = 0; i < BUILDING_AABBS.length; i++) {
-    const b = BUILDING_AABBS[i];
-    if (y >= b.maxY - 0.65) continue;
-    const cx = Math.max(b.minX, Math.min(nx, b.maxX));
-    const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
-    const dx = nx - cx;
-    const dz = nz - cz;
-    const d2 = dx * dx + dz * dz;
-    if (d2 < radius * radius) {
-      if (d2 > 1e-6) {
-        const d = Math.sqrt(d2);
-        nx += (dx / d) * (radius - d);
-        nz += (dz / d) * (radius - d);
-      } else {
-        const dLeft = Math.abs(nx - b.minX);
-        const dRight = Math.abs(b.maxX - nx);
-        const dTop = Math.abs(nz - b.minZ);
-        const dBottom = Math.abs(b.maxZ - nz);
-        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-        if (minEdge === dLeft) nx = b.minX - radius;
-        else if (minEdge === dRight) nx = b.maxX + radius;
-        else if (minEdge === dTop) nz = b.minZ - radius;
-        else nz = b.maxZ + radius;
-      }
-    }
-  }
-  return { x: nx, z: nz };
+  const afterBuildings = pushOutOfAABBs(nx, nz, radius, y, BUILDING_AABBS, true, false);
+  return pushOutOfAABBs(afterBuildings.x, afterBuildings.z, radius, y, FENCE_AABBS, true, true);
+}
+
+function resolvePlayerCollision(x, z, radius = 0.55, y = 0) {
+  return resolveOpenWorldCollision(x, z, radius, y);
 }
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  return resolveOpenWorldCollision(x, z, radius, 0);
+  return resolvePlayerCollision(x, z, radius, 0);
 }
 
 function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
-  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+  const nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  const nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
 
-  for (let i = 0; i < BUILDING_AABBS.length; i++) {
-    const b = BUILDING_AABBS[i];
-    if (y >= b.maxY - 0.65) continue;
-    const cx = Math.max(b.minX, Math.min(nx, b.maxX));
-    const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
-    const dx = nx - cx;
-    const dz = nz - cz;
-    const d2 = dx * dx + dz * dz;
-    if (d2 < radius * radius) {
-      if (d2 > 1e-6) {
-        const d = Math.sqrt(d2);
-        nx += (dx / d) * (radius - d);
-        nz += (dz / d) * (radius - d);
-      } else {
-        const dLeft = Math.abs(nx - b.minX);
-        const dRight = Math.abs(b.maxX - nx);
-        const dTop = Math.abs(nz - b.minZ);
-        const dBottom = Math.abs(b.maxZ - nz);
-        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-        if (minEdge === dLeft) nx = b.minX - radius;
-        else if (minEdge === dRight) nx = b.maxX + radius;
-        else if (minEdge === dTop) nz = b.minZ - radius;
-        else nz = b.maxZ + radius;
-      }
-    }
-  }
-  return { x: nx, z: nz };
+  const afterBuildings = pushOutOfAABBs(nx, nz, radius, y, BUILDING_AABBS, true, false);
+  return pushOutOfAABBs(afterBuildings.x, afterBuildings.z, radius, y, FENCE_AABBS, true, true);
 }
 
 function nearestCausewayBridgeZ(z) {
@@ -936,6 +921,8 @@ export class P2PHostSocket {
       completedChapters: new Set(),
       ownedProperties: new Set(),
       ownedWeapons: new Set(['fists']),
+      ownedOutfits: new Set(['tommy-hawaiian']),
+      ownedPerks: new Set(),
       alive: true,
       kills: 0,
       deaths: 0,
@@ -1034,6 +1021,8 @@ export class P2PHostSocket {
       completedChapters: undefined,
       ownedProperties: [...(p.ownedProperties || [])],
       ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
+      ownedOutfits: Array.from(p.ownedOutfits || ['tommy-hawaiian']),
+      ownedPerks: Array.from(p.ownedPerks || []),
     };
   }
 
@@ -1239,8 +1228,9 @@ export class P2PHostSocket {
         player.outfit = payload.outfit;
         player.lastActivityAt = now;
         this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({ ok: true, outfit: player.outfit, player: this._serializePlayer(player) });
       }
-      return;
+      return ack?.({ ok: false, error: 'Invalid outfit.' });
     }
 
     if (event === 'vehicle:enter') {
@@ -1754,7 +1744,7 @@ export class P2PHostSocket {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          player.cash += cop.kind === 'boat' ? 350 : 250;
+          player.cash += cop.kind === 'boat' ? 60 : (cop.kind === 'cruiser' || cop.kind === 'swat') ? 45 : 25;
           player.kills += 1;
           this._applyCrimeHeat(player, { deltaHeat: 4, minStars: 2 });
           killed = true;
@@ -1811,7 +1801,7 @@ export class P2PHostSocket {
           this._broadcastAll('combat:hit', { victimId: victim.id, damage: stats.damage });
           if (victim.health <= 0) {
             player.kills += 1;
-            player.cash += 350;
+            player.cash += 90;
             killed = true;
             this._eliminatePlayer(victim, player.id, player.nickname, stats.name, false);
           }
@@ -1918,16 +1908,16 @@ export class P2PHostSocket {
       const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
       const isSide = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
       const maxCap = id.startsWith('pkg-')
-        ? 250
+        ? 45
         : id.startsWith('stunt-')
-          ? 400
+          ? 85
           : isBonus
-            ? 1500
+            ? 250
             : id.startsWith('empire-income-')
-              ? 4500
+              ? 1200
               : isSide
-                ? 5000
-                : 40000;
+                ? 600
+                : 25000;
       const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
       if (id && safeCash > 0 && !player.completedChapters.has(id)) {
         player.completedChapters.add(id);
@@ -1988,16 +1978,16 @@ export class P2PHostSocket {
       const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
       const isSide = chapterId.startsWith('sidejob-') || chapterId.startsWith('rampage-') || chapterId.startsWith('race-');
       const maxCap = chapterId.startsWith('pkg-')
-        ? 250
+        ? 45
         : chapterId.startsWith('stunt-')
-          ? 400
+          ? 85
           : isBonus
-            ? 1500
+            ? 250
             : chapterId.startsWith('empire-income-')
-              ? 4500
+              ? 1200
               : isSide
-                ? 5000
-                : 40000;
+                ? 600
+                : 25000;
       const requestedCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
 
       let awardedCash = 0;
@@ -2062,23 +2052,79 @@ export class P2PHostSocket {
           player: this._serializePlayer(player),
         });
       }
-      const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
+
+      const outfitItem = OUTFIT_SHOP_ITEMS[itemId];
+      if (outfitItem) {
+        if (!(player.ownedOutfits instanceof Set)) {
+          player.ownedOutfits = new Set(
+            Array.isArray(player.ownedOutfits) ? player.ownedOutfits : ['tommy-hawaiian']
+          );
+        }
+        if (player.ownedOutfits.has(outfitItem.outfitId)) {
+          return ack?.({ ok: false, error: 'Outfit already owned.' });
+        }
+        if (player.cash < outfitItem.cost) {
+          return ack?.({ ok: false, error: `Need $${outfitItem.cost}.` });
+        }
+        player.cash -= outfitItem.cost;
+        player.ownedOutfits.add(outfitItem.outfitId);
+        player.outfit = outfitItem.outfitId;
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          outfitUnlocked: outfitItem.outfitId,
+          item: outfitItem,
+          player: this._serializePlayer(player),
+        });
+      }
+
+      const perkItem = PERK_SHOP_ITEMS[itemId];
+      if (perkItem) {
+        if (!(player.ownedPerks instanceof Set)) {
+          player.ownedPerks = new Set(
+            Array.isArray(player.ownedPerks) ? player.ownedPerks : []
+          );
+        }
+        if (player.ownedPerks.has(perkItem.perkId)) {
+          return ack?.({ ok: false, error: 'Perk already owned.' });
+        }
+        if (player.cash < perkItem.cost) {
+          return ack?.({ ok: false, error: `Need $${perkItem.cost}.` });
+        }
+        player.cash -= perkItem.cost;
+        player.ownedPerks.add(perkItem.perkId);
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          perkUnlocked: perkItem.perkId,
+          item: perkItem,
+          player: this._serializePlayer(player),
+        });
+      }
+
+      const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
       if (item.id === 'armor' && player.armor >= 100) return ack?.({ ok: false, error: 'Armor already full.' });
+      if (item.id === 'heavy_armor' && player.armor >= 150) return ack?.({ ok: false, error: 'Heavy armor already full.' });
       if (item.id === 'medkit' && player.health >= 100) return ack?.({ ok: false, error: 'Health already full.' });
       if (item.id === 'bribe' && player.wantedStars <= 0) return ack?.({ ok: false, error: 'No Wanted Stars.' });
       player.cash -= item.cost;
-      if (item.id === 'armor') player.armor = 100;
+      if (item.id === 'armor') player.armor = Math.max(player.armor, 100);
+      else if (item.id === 'heavy_armor') player.armor = 150;
       else if (item.id === 'medkit') player.health = 100;
       else if (item.id === 'bribe') {
-        player.wantedStars = Math.max(0, player.wantedStars - 2);
-        if (player.wantedStars === 0) {
-          player.crimeHeat = 0;
-          player.lastCrimeAt = 0;
-        }
+        player.wantedStars = 0;
+        player.crimeHeat = 0;
+        player.lastCrimeAt = 0;
       }
       this._broadcastAll('room:state', this.getSnapshot());
+      if (item.id === 'energy_drink') {
+        return ack?.({ ok: true, buff: 'energy_drink', durationSec: 45, item, player: this._serializePlayer(player) });
+      }
+      if (item.id === 'bodyguard_pager') {
+        return ack?.({ ok: true, summonBodyguard: true, durationSec: 90, item, player: this._serializePlayer(player) });
+      }
       return ack?.({ ok: true, item, player: this._serializePlayer(player) });
     }
 

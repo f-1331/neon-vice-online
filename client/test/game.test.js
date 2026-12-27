@@ -16,6 +16,7 @@ import {
   BUILDINGS,
   BUILDING_AABBS,
   CITY_FILLER_BUILDINGS,
+  FENCE_AABBS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
@@ -43,9 +44,13 @@ import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import {
   CASINO_LOCATIONS,
   CUSTOMS_PAINT_SWATCHES,
+  DESIGNER_OUTFITS_SHOP,
   MISSION_START_MARKERS,
+  PLAYER_PERKS_SHOP,
   PROPERTIES,
+  TACTICAL_GEAR_ITEMS,
   VEHICLE_CUSTOMS_UPGRADES,
+  VICE_CHALLENGES,
   VIP_DELIVERIES,
   WEAPON_SHOP_ITEMS,
 } from '../src/config/economy.js';
@@ -283,9 +288,9 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
   }
 
   assert.equal(STORY_CHAPTERS[0].entryCost, 0, 'Chapter 1 buy-in must be free ($0)');
-  assert.equal(STORY_CHAPTERS[0].rewardCash, 250, 'Chapter 1 reward must be $250');
-  assert.equal(STORY_CHAPTERS[6].rewardCash, 5500, 'Chapter 7 reward must be $5,500');
-  assert.equal(STORY_CHAPTERS[7].rewardCash, 7500, 'Chapter 8 Casino Heist reward must be $7,500');
+  assert.equal(STORY_CHAPTERS[0].rewardCash, 120, 'Chapter 1 reward must be $120');
+  assert.equal(STORY_CHAPTERS[6].rewardCash, 2400, 'Chapter 7 reward must be $2,400');
+  assert.equal(STORY_CHAPTERS[7].rewardCash, 3200, 'Chapter 8 Casino Heist reward must be $3,200');
   assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Stinger (220 HP) convoy must exist');
   assert.equal(foundElBancoVault, true, 'Chapter 6 El Banco vault hold_zone stage must exist');
   assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Sonny Forelli (hp: 360) must exist');
@@ -450,7 +455,7 @@ test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spr
     // Package & stunt rewards grant cash without inflating storyChapter
     const cashBefore = solo.player.cash;
     solo.emit('story:reward', { chapterId: 'pkg-01', rewardCash: 9999 }, () => {});
-    assert.equal(solo.player.cash, cashBefore + 250, 'Package reward capped at $250');
+    assert.equal(solo.player.cash, cashBefore + 45, 'Package reward capped at $45');
     assert.equal(solo.player.storyChapter, 0, 'Side-activity does not bump storyChapter');
   } finally {
     solo.destroy();
@@ -551,7 +556,7 @@ test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager 
     assert.equal(isPointOnLand(prop.x, prop.z), true, `Property ${prop.id} must be on LAND_ZONES`);
   }
 
-  assert.equal(VIP_DELIVERIES.length, 6);
+  assert.equal(VIP_DELIVERIES.length, 10);
   const vipIds = new Set();
   for (const vip of VIP_DELIVERIES) {
     assert.ok(typeof vip.id === 'string' && vip.id.length > 0, 'VIP delivery must have id');
@@ -840,7 +845,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     assert.equal(solo.police.get('vcpd-boat-1').alive, false);
-    assert.equal(solo.player.cash, cashBefore + 350, 'Destroying VCPD Predator Boat must award +$350');
+    assert.equal(solo.player.cash, cashBefore + 60, 'Destroying VCPD Predator Boat must award +$60');
     assert.equal(killEvents[killEvents.length - 1]?.victimName, 'VCPD Predator Boat');
   } finally {
     solo.destroy();
@@ -1307,6 +1312,60 @@ test('Vice Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 H
     solo.emit('combat:selfDamage', { damage: 95, source: 'Explosion', explosive: true });
     assert.equal(solo.player.cash, cashBeforeDeath - 50, 'Wasted must deduct $50 hospital fee');
     assert.equal(killEvents[killEvents.length - 1]?.medicalFee, 50);
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicles cleanly + Mega-Shop (Heavy Armor, Vice Cola, AI Bodyguard, Designer Outfits & Permanent Perks)', () => {
+  // 1. Solid fences stop vehicles while keeping Fort Baxter North Gate open
+  assert.ok(FENCE_AABBS.length >= 40, 'Expected >= 40 solid fence & bridge guardrail AABBs');
+  const cs = new CollisionSystem();
+  const baxterFenceHit = cs.resolveVehicleBuildingOnly(-578, 341, 1.85);
+  assert.equal(baxterFenceHit.collided, true, 'Fort Baxter NW steel fence must physically stop vehicles');
+  const bridgeRailHit = cs.resolveVehicleBuildingOnly(120, 87, 1.85);
+  assert.equal(bridgeRailHit.collided, true, 'Starfish Causeway guardrail must physically stop vehicles');
+  const baxterGateOpen = cs.resolveVehicleBuildingOnly(-540, 341, 1.85);
+  assert.equal(baxterGateOpen.collided, false, 'Fort Baxter North Gate entrance must remain open');
+
+  // 2. Mega-Shop catalogs populated
+  assert.equal(TACTICAL_GEAR_ITEMS.length, 8);
+  assert.equal(DESIGNER_OUTFITS_SHOP.length, 6);
+  assert.equal(PLAYER_PERKS_SHOP.length, 4);
+  assert.equal(VICE_CHALLENGES.length, 5);
+
+  // 3. Solo purchases Heavy Armor (150), Vice Cola, AI Bodyguard, Designer Outfit & Permanent Perk
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'MegaShopTommy', outfit: 'tommy-hawaiian' });
+  try {
+    solo.player.cash = 5000;
+    let rArmor = null;
+    solo.emit('shop:buy', { itemId: 'heavy_armor' }, (r) => { rArmor = r; });
+    assert.equal(rArmor?.ok, true);
+    assert.equal(solo.player.armor, 150);
+
+    let rCola = null;
+    solo.emit('shop:buy', { itemId: 'energy_drink' }, (r) => { rCola = r; });
+    assert.equal(rCola?.ok, true);
+    assert.equal(rCola?.buff, 'energy_drink');
+
+    let rGuard = null;
+    solo.emit('shop:buy', { itemId: 'bodyguard_pager' }, (r) => { rGuard = r; });
+    assert.equal(rGuard?.ok, true);
+    assert.equal(rGuard?.summonBodyguard, true);
+
+    let rOutfit = null;
+    solo.emit('shop:buy', { itemId: 'outfit-vice-white' }, (r) => { rOutfit = r; });
+    assert.equal(rOutfit?.ok, true);
+    assert.equal(rOutfit?.outfitUnlocked, 'vice-white');
+    assert.equal(solo.player.outfit, 'vice-white');
+    assert.ok(solo.player.ownedOutfits.has('vice-white'));
+
+    let rPerk = null;
+    solo.emit('shop:buy', { itemId: 'perk_hustler' }, (r) => { rPerk = r; });
+    assert.equal(rPerk?.ok, true);
+    assert.equal(rPerk?.perkUnlocked, 'perk_hustler');
+    assert.ok(solo.player.ownedPerks.has('perk_hustler'));
   } finally {
     solo.destroy();
   }

@@ -1,5 +1,6 @@
 import {
   BUILDING_AABBS,
+  FENCE_AABBS,
   OCEAN_BOUNDS,
   WORLD_BOUNDS,
   clampToNearestLand,
@@ -12,6 +13,7 @@ const CELL_SIZE = 24;
 export class CollisionSystem {
   constructor() {
     this.aabbs = BUILDING_AABBS;
+    this.allSolids = [...BUILDING_AABBS, ...FENCE_AABBS];
     this.grid = new Map();
     this._buildSpatialGrid();
   }
@@ -21,8 +23,8 @@ export class CollisionSystem {
   }
 
   _buildSpatialGrid() {
-    for (let i = 0; i < this.aabbs.length; i++) {
-      const b = this.aabbs[i];
+    for (let i = 0; i < this.allSolids.length; i++) {
+      const b = this.allSolids[i];
       const minCx = Math.floor((b.minX - 3) / CELL_SIZE);
       const maxCx = Math.floor((b.maxX + 3) / CELL_SIZE);
       const minCz = Math.floor((b.minZ - 3) / CELL_SIZE);
@@ -44,6 +46,42 @@ export class CollisionSystem {
     return this.grid.get(this._cellKey(cx, cz)) || [];
   }
 
+  _resolveNearbyAabbs(x, z, radius) {
+    let nx = x;
+    let nz = z;
+    let collided = false;
+    const nearby = this._queryNearby(nx, nz);
+    for (let i = 0; i < nearby.length; i++) {
+      const b = nearby[i];
+      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      const dx = nx - closestX;
+      const dz = nz - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < radius * radius) {
+        collided = true;
+        if (distSq > 0.000001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = radius - dist;
+          nx += (dx / dist) * overlap;
+          nz += (dz / dist) * overlap;
+        } else {
+          const dLeft = Math.abs(nx - b.minX);
+          const dRight = Math.abs(b.maxX - nx);
+          const dTop = Math.abs(nz - b.minZ);
+          const dBottom = Math.abs(b.maxZ - nz);
+          const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+          if (minEdge === dLeft) nx = b.minX - radius;
+          else if (minEdge === dRight) nx = b.maxX + radius;
+          else if (minEdge === dTop) nz = b.minZ - radius;
+          else nz = b.maxZ + radius;
+        }
+      }
+    }
+    return { x: nx, z: nz, collided };
+  }
+
   resolvePlayerCircle(x, z, radius = 0.55) {
     let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
     let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
@@ -57,77 +95,19 @@ export class CollisionSystem {
       nz = landed.z;
     }
 
-    const nearby = this._queryNearby(nx, nz);
-    for (let i = 0; i < nearby.length; i++) {
-      const b = nearby[i];
-      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-      const dx = nx - closestX;
-      const dz = nz - closestZ;
-      const distSq = dx * dx + dz * dz;
-
-      if (distSq < radius * radius) {
-        collided = true;
-        if (distSq > 0.000001) {
-          const dist = Math.sqrt(distSq);
-          const overlap = radius - dist;
-          nx += (dx / dist) * overlap;
-          nz += (dz / dist) * overlap;
-        } else {
-          const dLeft = Math.abs(nx - b.minX);
-          const dRight = Math.abs(b.maxX - nx);
-          const dTop = Math.abs(nz - b.minZ);
-          const dBottom = Math.abs(b.maxZ - nz);
-          const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-          if (minEdge === dLeft) nx = b.minX - radius;
-          else if (minEdge === dRight) nx = b.maxX + radius;
-          else if (minEdge === dTop) nz = b.minZ - radius;
-          else nz = b.maxZ + radius;
-        }
-      }
-    }
-
-    return { x: nx, z: nz, collided };
+    const res = this._resolveNearbyAabbs(nx, nz, radius);
+    return { x: res.x, z: res.z, collided: collided || res.collided };
   }
 
   // Open-water-capable building collision for land cars & motorcycles:
-  // Allows driving straight off beaches/piers into Vice Bay & Ocean while keeping solid building walls!
+  // Allows driving straight off beaches/piers into Vice Bay & Ocean while keeping solid building walls & fences!
   resolveVehicleBuildingOnly(x, z, radius = 1.85) {
-    let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-    let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
-    let collided = nx !== x || nz !== z;
+    const nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+    const nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+    const collided = nx !== x || nz !== z;
 
-    const nearby = this._queryNearby(nx, nz);
-    for (let i = 0; i < nearby.length; i++) {
-      const b = nearby[i];
-      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-      const dx = nx - closestX;
-      const dz = nz - closestZ;
-      const distSq = dx * dx + dz * dz;
-
-      if (distSq < radius * radius) {
-        collided = true;
-        if (distSq > 0.000001) {
-          const dist = Math.sqrt(distSq);
-          const overlap = radius - dist;
-          nx += (dx / dist) * overlap;
-          nz += (dz / dist) * overlap;
-        } else {
-          const dLeft = Math.abs(nx - b.minX);
-          const dRight = Math.abs(b.maxX - nx);
-          const dTop = Math.abs(nz - b.minZ);
-          const dBottom = Math.abs(b.maxZ - nz);
-          const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-          if (minEdge === dLeft) nx = b.minX - radius;
-          else if (minEdge === dRight) nx = b.maxX + radius;
-          else if (minEdge === dTop) nz = b.minZ - radius;
-          else nz = b.maxZ + radius;
-        }
-      }
-    }
-
-    return { x: nx, z: nz, collided };
+    const res = this._resolveNearbyAabbs(nx, nz, radius);
+    return { x: res.x, z: res.z, collided: collided || res.collided };
   }
 
   // Strict water-only collision for boats (`squalo`): sails freely across OCEAN_BOUNDS

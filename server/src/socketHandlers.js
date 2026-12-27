@@ -273,12 +273,16 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       roomManager.updatePlayerState(socket.id, payload);
     });
 
-    socket.on('player:outfit', (payload) => {
-      if (!rateLimiter.allow(socket.id, 'player:outfit', 10, 5000)) return;
-      const res = roomManager.setPlayerOutfit(socket.id, payload?.outfit);
-      if (res?.room) {
-        io.to(`room:${res.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(res.room));
+    socket.on('player:outfit', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'player:outfit', 10, 5000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
       }
+      const res = roomManager.setPlayerOutfit(socket.id, payload?.outfit);
+      if (!res?.room) {
+        return ack?.({ ok: false, error: 'Invalid outfit.' });
+      }
+      io.to(`room:${res.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(res.room));
+      ack?.({ ok: true, outfit: res.player.outfit, player: roomManager.serializePlayer(res.player) });
     });
 
     // === VEHICLES ===
@@ -545,6 +549,11 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       ack?.({
         ok: true,
         ...(result.weaponUnlocked ? { weaponUnlocked: result.weaponUnlocked } : {}),
+        ...(result.outfitUnlocked ? { outfitUnlocked: result.outfitUnlocked } : {}),
+        ...(result.perkUnlocked ? { perkUnlocked: result.perkUnlocked } : {}),
+        ...(result.buff ? { buff: result.buff } : {}),
+        ...(result.summonBodyguard ? { summonBodyguard: result.summonBodyguard } : {}),
+        ...(result.durationSec ? { durationSec: result.durationSec } : {}),
         item: result.item,
         player: roomManager.serializePlayer(result.player),
       });

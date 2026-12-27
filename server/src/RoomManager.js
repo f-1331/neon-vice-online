@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import * as worldDataModule from './worldData.js';
 import {
   BUILDING_AABBS,
   INITIAL_PICKUPS,
@@ -40,7 +41,7 @@ const PICKUP_RESPAWN_MS = 22000;
 const CASH_PICKUP_RESPAWN_MS = 60000;
 const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
-const KILLSTREAK_BOUNTY_AMOUNT = 500;
+const KILLSTREAK_BOUNTY_AMOUNT = 150;
 const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
 const ZONE_BRIDGE_Z = {
   prawn: -295,
@@ -52,7 +53,33 @@ const BOAT_WATER_MARGIN = 3.8;
 const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
 const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
-const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
+const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
+
+const TACTICAL_SHOP_ITEMS = {
+  medkit: { id: 'medkit', cost: 120, name: 'Hospital Medkit' },
+  armor: { id: 'armor', cost: 220, name: 'Body Armor Vest' },
+  heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor' },
+  ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack' },
+  nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill' },
+  bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star' },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', durationSec: 45 },
+  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', durationSec: 90 },
+};
+
+const OUTFIT_SHOP_ITEMS = {
+  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Suit' },
+  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Synthwave Pink' },
+  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Turbo Tracksuit' },
+  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Bomber' },
+  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Velvet' },
+};
+
+const PERK_SHOP_ITEMS = {
+  perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
+  perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
+  perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Vice Hustler' },
+};
 
 const WEAPON_SHOP_ITEMS = {
   'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
@@ -172,102 +199,99 @@ function resolveCasinoBet(player, payload = {}) {
 }
 
 const SERVER_PROPERTIES = [
-  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 150, x: 250, z: 148 },
-  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 250, x: -250, z: 148 },
-  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 300, x: -362, z: -102 },
-  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 450, x: -362, z: 148 },
-  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 600, x: -362, z: 20 },
-  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 850, x: 250, z: -102 },
-  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 1400, x: 0, z: 38 },
+  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 25, x: 250, z: 148 },
+  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 45, x: -250, z: 148 },
+  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 60, x: -362, z: -102 },
+  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 85, x: -362, z: 148 },
+  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 115, x: -362, z: 20 },
+  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 155, x: 250, z: -102 },
+  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 210, x: 0, z: 38 },
+  { id: 'prop-grand-casino', name: 'Vice Grand Casino', cost: 14000, incomePerCycle: 245, x: 938, z: -275 },
+  { id: 'prop-royal-casino', name: 'Royal Vice Casino', cost: 16500, incomePerCycle: 280, x: 305, z: -1004 },
 ];
 
 const SERVER_VIP_DELIVERIES = [
   { id: 'vip-pcj600', model: 'pcj600', name: 'Custom Neon PCJ-600', color: '#ff2a85', neon: '#00f0ff', cost: 600 },
   { id: 'vip-cheetah', model: 'cheetah', name: 'Scarlet Cheetah V12', color: '#dc2626', neon: '#ffb347', cost: 1500 },
-  { id: 'vip-infernus', model: 'infernus', name: 'Gold Infernus Countach', color: '#fde047', neon: '#ff2a85', cost: 2200 },
+  { id: 'vip-banshee', model: 'banshee', name: 'Miami Banshee GT', color: '#00d9ff', neon: '#ff2a85', cost: 1350 },
+  { id: 'vip-deluxo', model: 'deluxo', name: 'Stainless Deluxo Coupe', color: '#cbd5e1', neon: '#00f0ff', cost: 1450 },
+  { id: 'vip-infernus', model: 'infernus', name: 'Gold Infernus Countach', color: '#fde047', neon: '#ff2a85', cost: 1800 },
   { id: 'vip-squalo', model: 'squalo', name: 'Squalo Offshore Speedboat', color: '#00f0ff', neon: '#ff2a85', cost: 3500 },
-  { id: 'vip-maverick', model: 'maverick', name: 'Vercetti Maverick Chopper', color: '#f8fafc', neon: '#ff2a85', cost: 5000 },
+  { id: 'vip-admiral', model: 'admiral', name: 'Executive White Admiral', color: '#f8fafc', neon: '#00f0ff', cost: 1200 },
+  { id: 'vip-maverick', model: 'maverick', name: 'Vercetti Maverick Chopper', color: '#f8fafc', neon: '#ff2a85', cost: 6500 },
+  { id: 'vip-skimmer', model: 'skimmer', name: 'Escobar Skimmer Seaplane', color: '#f8fafc', neon: '#ff2a85', cost: 5500 },
   { id: 'vip-rhino', model: 'rhino', name: 'Armored Rhino Tank', color: '#4b5b3c', neon: '#ffb347', cost: 9500 },
 ];
+
+function pushOutOfAABBs(nx, nz, radius, y, aabbs, useHeight = true, isFence = false) {
+  for (let i = 0; i < aabbs.length; i++) {
+    const b = aabbs[i];
+    if (useHeight) {
+      if (isFence) {
+        if (Number.isFinite(b.maxY) && y >= b.maxY + 0.35) continue;
+      } else if (y >= b.maxY - 0.65) {
+        continue;
+      }
+    }
+    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+    const dx = nx - closestX;
+    const dz = nz - closestZ;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < radius * radius) {
+      if (distSq > 0.000001) {
+        const dist = Math.sqrt(distSq);
+        const overlap = radius - dist;
+        nx += (dx / dist) * overlap;
+        nz += (dz / dist) * overlap;
+      } else {
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
+      }
+    }
+  }
+  return { x: nx, z: nz };
+}
+
+function resolveCircleWithFences(x, z, radius = 0.55) {
+  const landed = resolveCircleWorldCollision(x, z, radius);
+  return pushOutOfAABBs(landed.x, landed.z, radius, 0, FENCE_AABBS, false, true);
+}
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
   const minX = OCEAN_BOUNDS.minX + 12 + radius;
   const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
   const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
   const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
-  let nx = Math.max(minX, Math.min(maxX, x));
-  let nz = Math.max(minZ, Math.min(maxZ, z));
+  const nx = Math.max(minX, Math.min(maxX, x));
+  const nz = Math.max(minZ, Math.min(maxZ, z));
 
-  for (let i = 0; i < BUILDING_AABBS.length; i++) {
-    const b = BUILDING_AABBS[i];
-    if (y >= b.maxY - 0.65) continue;
-    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-    const dx = nx - closestX;
-    const dz = nz - closestZ;
-    const distSq = dx * dx + dz * dz;
+  const afterBuildings = pushOutOfAABBs(nx, nz, radius, y, BUILDING_AABBS, true, false);
+  return pushOutOfAABBs(afterBuildings.x, afterBuildings.z, radius, y, FENCE_AABBS, true, true);
+}
 
-    if (distSq < radius * radius) {
-      if (distSq > 0.000001) {
-        const dist = Math.sqrt(distSq);
-        const overlap = radius - dist;
-        nx += (dx / dist) * overlap;
-        nz += (dz / dist) * overlap;
-      } else {
-        const dLeft = Math.abs(nx - b.minX);
-        const dRight = Math.abs(b.maxX - nx);
-        const dTop = Math.abs(nz - b.minZ);
-        const dBottom = Math.abs(b.maxZ - nz);
-        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-        if (minEdge === dLeft) nx = b.minX - radius;
-        else if (minEdge === dRight) nx = b.maxX + radius;
-        else if (minEdge === dTop) nz = b.minZ - radius;
-        else nz = b.maxZ + radius;
-      }
-    }
-  }
-
-  return { x: nx, z: nz };
+function resolvePlayerCollision(x, z, radius = 0.55, y = 0) {
+  return resolveOpenWorldCollision(x, z, radius, y);
 }
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  return resolveOpenWorldCollision(x, z, radius, 0);
+  return resolvePlayerCollision(x, z, radius, 0);
 }
 
 function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
-  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+  const nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  const nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
 
-  for (let i = 0; i < BUILDING_AABBS.length; i++) {
-    const b = BUILDING_AABBS[i];
-    if (y >= b.maxY - 0.65) continue;
-    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-    const dx = nx - closestX;
-    const dz = nz - closestZ;
-    const distSq = dx * dx + dz * dz;
-
-    if (distSq < radius * radius) {
-      if (distSq > 0.000001) {
-        const dist = Math.sqrt(distSq);
-        const overlap = radius - dist;
-        nx += (dx / dist) * overlap;
-        nz += (dz / dist) * overlap;
-      } else {
-        const dLeft = Math.abs(nx - b.minX);
-        const dRight = Math.abs(b.maxX - nx);
-        const dTop = Math.abs(nz - b.minZ);
-        const dBottom = Math.abs(b.maxZ - nz);
-        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
-        if (minEdge === dLeft) nx = b.minX - radius;
-        else if (minEdge === dRight) nx = b.maxX + radius;
-        else if (minEdge === dTop) nz = b.minZ - radius;
-        else nz = b.maxZ + radius;
-      }
-    }
-  }
-
-  return { x: nx, z: nz };
+  const afterBuildings = pushOutOfAABBs(nx, nz, radius, y, BUILDING_AABBS, true, false);
+  return pushOutOfAABBs(afterBuildings.x, afterBuildings.z, radius, y, FENCE_AABBS, true, true);
 }
 
 function nearestCausewayBridgeZ(z) {
@@ -934,7 +958,7 @@ export class RoomManager {
     } else {
       const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
         ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
-        : resolveCircleWorldCollision(sideX, sideZ, 0.6);
+        : resolveCircleWithFences(sideX, sideZ, 0.6);
       const exitInWater = isPointInWater(safe.x, safe.z);
       occupant.x = safe.x;
       occupant.y = exitInWater ? 0 : Math.max(0, vehicle.y || 0);
@@ -1611,16 +1635,16 @@ export class RoomManager {
     const isEmpire = id.startsWith('empire-income-');
     const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
     const maxCap = isPackage
-      ? 250
+      ? 45
       : isStunt
-        ? 400
+        ? 85
         : isBonus
-          ? 1500
+          ? 250
           : isEmpire
-            ? 4500
+            ? 1200
             : isSideJob
-              ? 5000
-              : 40000;
+              ? 600
+              : 25000;
     const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(rewardCash) || 0)));
 
     if (id && safeCash > 0 && !player.completedChapters.has(id)) {
@@ -1682,16 +1706,16 @@ export class RoomManager {
     const isEmpire = chapterId.startsWith('empire-income-');
     const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
     const maxCap = isPackage
-      ? 250
+      ? 45
       : isStunt
-        ? 400
+        ? 85
         : isBonus
-          ? 1500
+          ? 250
           : isEmpire
-            ? 4500
+            ? 1200
             : isSideJob
-              ? 5000
-              : 40000;
+              ? 600
+              : 25000;
     const requestedCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload.rewardCash) || 0)));
 
     let awardedCash = 0;
@@ -1797,24 +1821,67 @@ export class RoomManager {
       return { room, player, item: weaponItem, weaponUnlocked: weaponItem.weaponId };
     }
 
-    const item = SHOP_ITEMS[itemId] || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
+    const outfitItem = OUTFIT_SHOP_ITEMS[itemId];
+    if (outfitItem) {
+      if (!(player.ownedOutfits instanceof Set)) {
+        player.ownedOutfits = new Set(
+          Array.isArray(player.ownedOutfits) ? player.ownedOutfits : ['tommy-hawaiian']
+        );
+      }
+      if (player.ownedOutfits.has(outfitItem.outfitId)) {
+        return { error: 'Outfit already owned.' };
+      }
+      if (player.cash < outfitItem.cost) {
+        return { error: `Need $${outfitItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= outfitItem.cost;
+      player.ownedOutfits.add(outfitItem.outfitId);
+      player.outfit = outfitItem.outfitId;
+      player.lastActivityAt = Date.now();
+      return { room, player, item: outfitItem, outfitUnlocked: outfitItem.outfitId };
+    }
+
+    const perkItem = PERK_SHOP_ITEMS[itemId];
+    if (perkItem) {
+      if (!(player.ownedPerks instanceof Set)) {
+        player.ownedPerks = new Set(
+          Array.isArray(player.ownedPerks) ? player.ownedPerks : []
+        );
+      }
+      if (player.ownedPerks.has(perkItem.perkId)) {
+        return { error: 'Perk already owned.' };
+      }
+      if (player.cash < perkItem.cost) {
+        return { error: `Need $${perkItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= perkItem.cost;
+      player.ownedPerks.add(perkItem.perkId);
+      player.lastActivityAt = Date.now();
+      return { room, player, item: perkItem, perkUnlocked: perkItem.perkId };
+    }
+
+    const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS[itemId];
     if (!item) return { error: 'Unknown item.' };
     if (player.cash < item.cost) return { error: `Need $${item.cost} (you have $${player.cash}).` };
 
     if (itemId === 'armor' && player.armor >= 100) return { error: 'Armor is already full.' };
+    if (itemId === 'heavy_armor' && player.armor >= 150) return { error: 'Heavy armor is already full.' };
     if (itemId === 'medkit' && player.health >= 100) return { error: 'Health is already full.' };
     if (itemId === 'bribe' && player.wantedStars <= 0) return { error: 'You have no Wanted Stars.' };
 
     player.cash -= item.cost;
     player.lastActivityAt = Date.now();
-    if (itemId === 'armor') player.armor = 100;
+    if (itemId === 'armor') player.armor = Math.max(player.armor, 100);
+    else if (itemId === 'heavy_armor') player.armor = 150;
     else if (itemId === 'medkit') player.health = 100;
     else if (itemId === 'bribe') {
-      player.wantedStars = Math.max(0, player.wantedStars - 2);
-      if (player.wantedStars === 0) {
-        player.crimeHeat = 0;
-        player.lastCrimeAt = 0;
-      }
+      player.wantedStars = 0;
+      player.crimeHeat = 0;
+      player.lastCrimeAt = 0;
+    } else if (itemId === 'energy_drink') {
+      return { room, player, item, buff: 'energy_drink', durationSec: 45 };
+    } else if (itemId === 'bodyguard_pager') {
+      return { room, player, item, summonBodyguard: true, durationSec: 90 };
     }
 
     return { room, player, item };
@@ -1858,10 +1925,10 @@ export class RoomManager {
     const rawZ = player.z + Math.cos(yaw) * 6.0;
     const isBoat = vip.model === 'squalo';
     const isRhino = vip.model === 'rhino';
-    const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+    const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : vip.model === 'skimmer' ? 2.6 : 1.9;
     const pos = isBoat
       ? clampToNearestWater(rawX, rawZ, 2.6)
-      : resolveCircleWorldCollision(rawX, rawZ, radius);
+      : resolveCircleWithFences(rawX, rawZ, radius);
     const maxHp = getVehicleMaxHp(vip.model, isRhino ? 500 : 100);
     const vehicle = {
       id: `vip-${vip.model}-${now}-${Math.random().toString(36).slice(2, 5)}`,
@@ -2044,7 +2111,7 @@ export class RoomManager {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          shooter.cash += cop.kind === 'boat' ? 350 : 250;
+          shooter.cash += cop.kind === 'boat' ? 60 : (cop.kind === 'cruiser' || cop.kind === 'swat') ? 45 : 25;
           shooter.kills += 1;
           shooter.killstreak += 1;
           if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
@@ -2113,7 +2180,7 @@ export class RoomManager {
             if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
               shooter.bounty = KILLSTREAK_BOUNTY_AMOUNT;
             }
-            shooter.cash += 350;
+            shooter.cash += 90;
             killInfo = this._eliminatePlayer(room, victim, {
               killerId: shooter.id,
               killerName: shooter.nickname,
@@ -2718,6 +2785,8 @@ export class RoomManager {
       storyChapter: p.storyChapter,
       ownedProperties: [...(p.ownedProperties || [])],
       ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
+      ownedOutfits: Array.from(p.ownedOutfits || ['tommy-hawaiian']),
+      ownedPerks: Array.from(p.ownedPerks || []),
       alive: p.alive,
       kills: p.kills,
       deaths: p.deaths,
@@ -2839,6 +2908,8 @@ export class RoomManager {
       completedChapters: new Set(),
       ownedProperties: new Set(),
       ownedWeapons: new Set(['fists']),
+      ownedOutfits: new Set(['tommy-hawaiian']),
+      ownedPerks: new Set(),
       alive: true,
       kills: 0,
       deaths: 0,

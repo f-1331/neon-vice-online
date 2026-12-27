@@ -514,12 +514,12 @@ test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to ki
     }
 
     assert.equal(hostPlayer.killstreak, 3);
-    assert.equal(hostPlayer.bounty, 500);
+    assert.equal(hostPlayer.bounty, 150);
     const serializedHost = server.roomManager.serializePlayer(hostPlayer);
     assert.equal(serializedHost.killstreak, 3);
-    assert.equal(serializedHost.bounty, 500);
+    assert.equal(serializedHost.bounty, 150);
 
-    // Guest revives and eliminates Host -> claims $500 bounty + $350 base kill cash
+    // Guest revives and eliminates Host -> claims $150 bounty + $90 base kill cash
     guestPlayer.alive = true;
     guestPlayer.health = 100;
     guestPlayer.spawnShieldUntil = 0;
@@ -547,8 +547,8 @@ test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to ki
     assert.equal(claimRes.killed, true);
 
     const bountyKillEvt = await bountyKillPromise;
-    assert.equal(bountyKillEvt.bountyClaimed, 500);
-    assert.equal(guestPlayer.cash, guestCashBefore + 350 + 500);
+    assert.equal(bountyKillEvt.bountyClaimed, 150);
+    assert.equal(guestPlayer.cash, guestCashBefore + 90 + 150);
     assert.equal(hostPlayer.killstreak, 0);
     assert.equal(hostPlayer.bounty, 0);
   } finally {
@@ -972,7 +972,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
       policeTargetId: 'vcpd-boat-1',
     });
     assert.equal(boat1.alive, false);
-    assert.equal(hostPlayer.cash, cashBefore + 350, 'Destroying VCPD Predator Boat must award +$350');
+    assert.equal(hostPlayer.cash, cashBefore + 60, 'Destroying VCPD Predator Boat must award +$60');
     assert.equal(hit2.killInfo?.victimName, 'VCPD Predator Boat');
   } finally {
     host.disconnect();
@@ -1364,6 +1364,24 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     const kEv = await killPromise;
     assert.equal(kEv.medicalFee, 50);
     assert.equal(p.cash, cashBeforeWasted - 50);
+
+    // Mega-Shop items on Dedicated Server: Heavy Armor (150), Designer Outfit, Permanent Perk & Bodyguard Pager
+    p.alive = true;
+    p.health = 100;
+    p.cash = 4000;
+    const hArm = await emitAck(host, 'shop:buy', { itemId: 'heavy_armor' });
+    assert.equal(hArm.ok, true);
+    assert.equal(p.armor, 150);
+    const dOut = await emitAck(host, 'shop:buy', { itemId: 'outfit-sunset-gold' });
+    assert.equal(dOut.ok, true);
+    assert.equal(dOut.outfitUnlocked, 'sunset-gold');
+    assert.equal(p.outfit, 'sunset-gold');
+    const pPer = await emitAck(host, 'shop:buy', { itemId: 'perk_stamina' });
+    assert.equal(pPer.ok, true);
+    assert.equal(pPer.perkUnlocked, 'perk_stamina');
+    const bgRes = await emitAck(host, 'shop:buy', { itemId: 'bodyguard_pager' });
+    assert.equal(bgRes.ok, true);
+    assert.equal(bgRes.summonBodyguard, true);
   } finally {
     host.disconnect();
     await server.close();

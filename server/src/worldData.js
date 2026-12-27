@@ -1381,6 +1381,75 @@ export const BUILDING_AABBS = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].map((b) =
   maxY: b.h,
 }));
 
+function generateFenceAabbs() {
+  const fences = [
+    // Fort Baxter Air Base 6 Perimeter Steel Fences (North Entrance Gate x: -551..-529, z: 341 open)
+    { id: 'fence-baxter-nw', minX: -605.5, maxX: -551.0, minZ: 340.5, maxZ: 341.5, maxY: 3.3 },
+    { id: 'fence-baxter-ne', minX: -529.0, maxX: -474.5, minZ: 340.5, maxZ: 341.5, maxY: 3.3 },
+    { id: 'fence-baxter-s', minX: -606.5, maxX: -473.5, minZ: 548.5, maxZ: 549.5, maxY: 3.3 },
+    { id: 'fence-baxter-w', minX: -606.5, maxX: -605.5, minZ: 341.0, maxZ: 549.0, maxY: 3.3 },
+    { id: 'fence-baxter-e1', minX: -474.5, maxX: -473.5, minZ: 341.0, maxZ: 443.0, maxY: 3.3 },
+    { id: 'fence-baxter-e2', minX: -474.5, maxX: -473.5, minZ: 463.0, maxZ: 549.0, maxY: 3.3 },
+    // Leaf Links Connector Bridge Railings
+    { id: 'rail-leaf-w', minX: -16.2, maxX: -15.2, minZ: -145, maxZ: -112, maxY: 1.4 },
+    { id: 'rail-leaf-e', minX: 15.2, maxX: 16.2, minZ: -145, maxZ: -112, maxY: 1.4 },
+  ];
+
+  // Exact water-crossing spans matching ViceCityWorld.js for all 14 bridges
+  const bridgeSpans = {
+    'bridge-far-north': [[-158, 158]],
+    'bridge-north': [[-152, -62], [62, 150]],
+    'bridge-links': [[-152, -52], [58, 150]],
+    'bridge-starfish': [[-150, -92], [92, 150]],
+    'bridge-south': [[-148, 148]],
+    'bridge-far-south': [[-158, -88], [88, 158]],
+    'bridge-paradise-north': [[498, 704]],
+    'bridge-paradise-south': [[492, 704]],
+    'bridge-west-north': [[-904, -736]],
+    'bridge-west-south': [[-904, -736]],
+    'bridge-north-west-skyway': [[-936, -776]],
+    'bridge-north-east-skyway': [[-936, -776]],
+    'bridge-south-west-keys': [[724, 966]],
+    'bridge-south-east-keys': [[710, 966]],
+  };
+
+  for (const br of BRIDGES) {
+    const spans = bridgeSpans[br.id] || [[-150, 150]];
+    const halfW = br.width / 2;
+    spans.forEach(([s0, s1], idx) => {
+      for (const side of [-1, 1]) {
+        const sideTag = br.orientation === 'vertical' ? (side < 0 ? 'w' : 'e') : (side < 0 ? 'n' : 's');
+        const id = `rail-${br.id}-${idx}-${sideTag}`;
+        if (br.orientation === 'vertical') {
+          const rx = br.x + side * (halfW + 0.18);
+          fences.push({
+            id,
+            minX: rx - 0.42,
+            maxX: rx + 0.42,
+            minZ: s0,
+            maxZ: s1,
+            maxY: 1.5,
+          });
+        } else {
+          const rz = br.z + side * (halfW + 0.18);
+          fences.push({
+            id,
+            minX: s0,
+            maxX: s1,
+            minZ: rz - 0.42,
+            maxZ: rz + 0.42,
+            maxY: 1.5,
+          });
+        }
+      }
+    });
+  }
+
+  return fences;
+}
+
+export const FENCE_AABBS = generateFenceAabbs();
+
 
 export const OUTFIT_IDS = [
   'vice-white',

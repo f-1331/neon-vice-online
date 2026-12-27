@@ -732,6 +732,81 @@ export default function HUD({
           </div>
         )}
 
+        {/* Live Vice Challenge Tracker + Active Tactical Buff Pills */}
+        {!anyModalOpen && (radarData?.challenge || (radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
+          <div className="space-y-1.5">
+            {radarData?.challenge && (() => {
+              const ch = radarData.challenge;
+              const cur = Math.max(0, Number(ch.cur ?? ch.current ?? ch.progress ?? 0));
+              const goal = Math.max(1, Number(ch.goal ?? ch.target ?? 1));
+              const pct = Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
+              const reward = Number(ch.reward ?? 0);
+              const unit = ch.unit || '';
+              return (
+                <div
+                  className="rounded-xl border border-[#ffd84d]/70 backdrop-blur-md p-2.5 shadow-lg"
+                  style={{
+                    backgroundColor: 'rgba(18, 8, 28, 0.86)',
+                    boxShadow: '0 0 18px rgba(255, 216, 77, 0.22)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1.5 text-[10px] font-display font-black uppercase tracking-wider">
+                    <span className="text-[#ffd84d] truncate">⚡ LIVE VICE CHALLENGE</span>
+                    {reward > 0 && (
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shrink-0">
+                        +${reward.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/95">
+                    <span className="truncate font-semibold">{ch.title || ch.name}</span>
+                    <span className="font-mono text-[11px] font-bold text-[#ff70b8] shrink-0 tabular-nums">
+                      {Math.min(Math.round(cur), goal)}{unit}/{goal}{unit}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 w-full h-1.5 rounded-full bg-black/75 border border-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-200"
+                      style={{
+                        width: `${pct}%`,
+                        background: 'linear-gradient(90deg, #ffd84d 0%, #ff5fa2 100%)',
+                        boxShadow: '0 0 8px rgba(255, 95, 162, 0.75)',
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+
+            {((radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(radarData?.bodyguardSec || 0) > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-400/80 text-[10px] font-display font-black uppercase tracking-wider text-emerald-200 backdrop-blur-md"
+                    style={{
+                      backgroundColor: 'rgba(6, 36, 24, 0.90)',
+                      boxShadow: '0 0 14px rgba(16, 185, 129, 0.45)',
+                    }}
+                  >
+                    🕶️ LANCE BODYGUARD: {Math.ceil(radarData.bodyguardSec)}s
+                  </span>
+                )}
+                {(radarData?.colaBuffSec || 0) > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#00f0ff]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#80ecff] backdrop-blur-md"
+                    style={{
+                      backgroundColor: 'rgba(6, 28, 42, 0.90)',
+                      boxShadow: '0 0 14px rgba(0, 240, 255, 0.40)',
+                    }}
+                  >
+                    ⚡ VICE COLA +25% SPD: {Math.ceil(radarData.colaBuffSec)}s
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Active Side Job Card (Taxi Fare / Vigilante / Mr. Black Payphone Contract) */}
         {sideJob && (
           <div
@@ -1521,7 +1596,7 @@ export default function HUD({
               <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">
                 <div
                   className="h-full bg-[#5cc8ff] transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, armor))}%` }}
+                  style={{ width: `${Math.max(0, Math.min(100, armor > 100 ? (armor / 150) * 100 : armor))}%` }}
                 />
               </div>
               <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">

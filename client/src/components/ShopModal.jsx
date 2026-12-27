@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
   Building2,
   Car,
   Check,
@@ -8,55 +9,53 @@ import {
   Flame,
   Heart,
   Shield,
+  Shirt,
   ShoppingBag,
   Siren,
   Sparkles,
+  Users,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
-import { SHOP_ITEMS } from '../config/worldData';
 import {
   CUSTOMS_PAINT_SWATCHES,
+  DESIGNER_OUTFITS_SHOP,
+  PLAYER_PERKS_SHOP,
   PROPERTIES,
+  TACTICAL_GEAR_ITEMS,
   VEHICLE_CUSTOMS_UPGRADES,
   VIP_DELIVERIES,
   WEAPON_SHOP_ITEMS,
 } from '../config/economy';
-
-const AMMO_PACK_ITEM = {
-  id: 'ammo',
-  cost: 200,
-  name: 'Full 6-Weapon Ammo Pack',
-  desc: 'Refills full mag + reserve ammo for Colt .45, MAC-10 SMG, Chrome Shotgun, RPG-7 & PSG-1 Sniper',
-};
 
 const SIDE_JOBS_GUIDE = [
   {
     id: 'job-courier',
     title: 'Pizza & Express Street Courier (No Mission Needed)',
     key: '[G] on foot or in any car/bike',
-    pay: '+$95 – $175 / delivery',
+    pay: '+$35 – $65 / delivery',
     desc: 'Press G anywhere on foot or in a regular car/bike to deliver hot orders across Ocean Beach, Starfish & Downtown for steady honest pay.',
   },
   {
     id: 'job-taxi',
     title: 'Kaufman Cabs Taxi Driver',
     key: '[G] inside yellow Kaufman Cab',
-    pay: '+$140 – $280 / fare',
+    pay: '+$45 – $90 / fare',
     desc: 'Pick up fares around Vice City and drop them off fast for speed bonuses. Owning Kaufman Cabs boosts fare pay by 1.5x.',
   },
   {
     id: 'job-vigilante',
     title: 'VCPD Vigilante Patrol',
     key: '[G] inside VCPD Cruiser or Rhino',
-    pay: '+$220+ / suspect',
+    pay: '+$65+ / suspect',
     desc: 'Hunt down wanted street criminals across Miami to earn clean escalating bounty payouts.',
   },
   {
     id: 'job-payphone',
     title: 'Mr. Black Payphone Contracts',
     key: '[F / E] at ringing cyan ☎ booths',
-    pay: '+$650 / contract',
+    pay: '+$180 / contract',
     desc: 'Answer ringing neon payphones on Ocean Drive, Washington Beach, Little Havana & Downtown for targeted side contracts.',
   },
   {
@@ -70,17 +69,20 @@ const SIDE_JOBS_GUIDE = [
     id: 'job-empire',
     title: 'Vice City Businesses & Real Estate',
     key: 'Buy in PROPERTIES tab',
-    pay: '+$90 – $1,200 / 30s',
+    pay: '+$25 – $280 / 45s',
     desc: 'Invest earned cash in Malibu Club, Kaufman Cabs, Boatyard, Sunshine Autos & Casinos for continuous passive income.',
   },
 ];
 
 const ICONS = {
   armor: Shield,
+  heavy_armor: Shield,
   medkit: Heart,
   bribe: Siren,
   nitro: Flame,
   ammo: Crosshair,
+  energy_drink: Zap,
+  bodyguard_pager: Users,
 };
 
 const CUSTOMS_ICONS = {
@@ -98,8 +100,12 @@ export default function ShopModal({
   wantedStars = 0,
   ownedProperties = [],
   ownedWeapons = ['fists'],
+  ownedOutfits = ['tommy-hawaiian'],
+  currentOutfit = 'tommy-hawaiian',
+  ownedPerks = [],
   activeVehicle = null,
   onBuy,
+  onEquipOutfit,
   onBuyProperty,
   onBuyVipVehicle,
   onCustomizeVehicle,
@@ -110,15 +116,18 @@ export default function ShopModal({
   const [msg, setMsg] = useState({ text: '', ok: true });
   const [busyId, setBusyId] = useState(null);
 
-  const ammuItems = useMemo(
-    () => (SHOP_ITEMS.some((i) => i.id === 'ammo') ? SHOP_ITEMS : [...SHOP_ITEMS, AMMO_PACK_ITEM]),
-    []
-  );
-
   const ownedSet = useMemo(() => new Set(ownedProperties || []), [ownedProperties]);
   const ownedWeaponsSet = useMemo(
     () => new Set(Array.isArray(ownedWeapons) && ownedWeapons.length > 0 ? ownedWeapons : ['fists']),
     [ownedWeapons]
+  );
+  const ownedOutfitsSet = useMemo(
+    () => new Set(Array.isArray(ownedOutfits) && ownedOutfits.length > 0 ? ownedOutfits : ['tommy-hawaiian']),
+    [ownedOutfits]
+  );
+  const ownedPerksSet = useMemo(
+    () => new Set(Array.isArray(ownedPerks) ? ownedPerks : []),
+    [ownedPerks]
   );
   const ownedCount = useMemo(
     () => PROPERTIES.filter((p) => ownedSet.has(p.id)).length,
@@ -141,6 +150,18 @@ export default function ShopModal({
     }
   };
 
+  const handleEquipOutfit = async (outfit) => {
+    setBusyId(outfit.id);
+    setMsg({ text: '', ok: true });
+    const res = await onEquipOutfit?.(outfit.outfitId);
+    setBusyId(null);
+    if (res === undefined || res?.ok !== false) {
+      setMsg({ text: `Equipped ${outfit.name}!`, ok: true });
+    } else {
+      setMsg({ text: res?.error || 'Could not equip outfit.', ok: false });
+    }
+  };
+
   const handleBuyProperty = async (prop) => {
     if (ownedSet.has(prop.id)) return;
     setBusyId(prop.id);
@@ -149,7 +170,7 @@ export default function ShopModal({
     setBusyId(null);
     if (res?.ok) {
       setMsg({
-        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString()} / 30s`,
+        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString()} / 45s`,
         ok: true,
       });
     } else {
@@ -187,6 +208,7 @@ export default function ShopModal({
 
   const tabs = [
     { id: 'ammu', label: 'AMMU-NATION', icon: Shield },
+    { id: 'style', label: 'STYLE & PERKS', icon: Shirt },
     { id: 'properties', label: `PROPERTIES (${ownedCount}/${PROPERTIES.length})`, icon: Building2 },
     { id: 'vip', label: 'VIP CARS', icon: Car },
     { id: 'customs', label: 'VICE CUSTOMS', icon: Wrench },
@@ -198,7 +220,7 @@ export default function ShopModal({
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
     >
       <div
-        className="w-full max-w-2xl rounded-2xl border-2 border-[#00f0ff]/60 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl rounded-2xl border-2 border-[#00f0ff]/60 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
       >
         {/* Header */}
@@ -227,10 +249,10 @@ export default function ShopModal({
             <div
               className="hidden sm:flex items-center gap-1.5 font-mono text-xs font-bold text-[#ffd84d] px-2.5 py-1 rounded-lg border border-[#ffd84d]/40"
               style={{ backgroundColor: 'rgba(20, 14, 6, 0.80)' }}
-              title="Passive Vice City Empire Income paid every 30 seconds"
+              title="Passive Vice City Empire Income paid every 45 seconds"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
-              <span>Empire +${totalEmpireIncome.toLocaleString()}/30s</span>
+              <span>Empire +${totalEmpireIncome.toLocaleString()}/45s</span>
             </div>
             <span
               className="flex items-center gap-1 font-mono text-sm font-bold text-emerald-400 px-2.5 py-1 rounded-lg border border-emerald-400/40"
@@ -256,12 +278,12 @@ export default function ShopModal({
           style={{ backgroundColor: 'rgba(20, 14, 6, 0.65)' }}
         >
           <span>Empire Passive Income</span>
-          <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 30s</span>
+          <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 45s</span>
         </div>
 
-        {/* 5-Tab Switcher */}
+        {/* 6-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-2"
+          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -279,6 +301,8 @@ export default function ShopModal({
                   active
                     ? tab.id === 'properties'
                       ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-lg'
+                      : tab.id === 'style'
+                      ? 'bg-purple-500/20 border-purple-400 text-purple-200 shadow-lg'
                       : tab.id === 'vip'
                       ? 'bg-[#ff2a85]/20 border-[#ff5fa2] text-pink-200 shadow-lg'
                       : tab.id === 'customs'
@@ -361,32 +385,74 @@ export default function ShopModal({
                 </div>
               </div>
 
-              {/* Gear & Ammo Refills */}
+              {/* Tactical Gear, Buffs & Bodyguard */}
               <div className="space-y-2 pt-2 border-t border-white/10">
-                <div className="px-1">
+                <div className="flex items-center justify-between px-1">
                   <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#80ecff] flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-[#00f0ff]" />
-                    GEAR &amp; AMMO REFILLS
+                    TACTICAL GEAR, BUFFS &amp; BODYGUARD
                   </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Instant Supply Drop
+                  </span>
                 </div>
 
                 <div className="space-y-2">
-                  {ammuItems.map((item) => {
+                  {TACTICAL_GEAR_ITEMS.map((item) => {
                     const Icon = ICONS[item.id] || ShoppingBag;
                     const canAfford = cash >= item.cost;
+                    const isBodyguard = item.id === 'bodyguard_pager';
+                    const isHeavyArmor = item.id === 'heavy_armor';
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-white/10 hover:border-[#00f0ff]/50 transition"
-                        style={{ backgroundColor: 'rgba(5, 3, 14, 0.70)' }}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                          isBodyguard
+                            ? 'border-emerald-400/70 hover:border-[#ffd84d]'
+                            : isHeavyArmor
+                            ? 'border-[#00f0ff]/70 hover:border-[#ff5fa2]'
+                            : 'border-white/10 hover:border-[#00f0ff]/50'
+                        }`}
+                        style={{
+                          backgroundColor: isBodyguard
+                            ? 'rgba(6, 32, 24, 0.78)'
+                            : isHeavyArmor
+                            ? 'rgba(8, 22, 38, 0.78)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                          boxShadow: isBodyguard
+                            ? '0 0 18px rgba(16, 185, 129, 0.22)'
+                            : isHeavyArmor
+                            ? '0 0 18px rgba(0, 240, 255, 0.20)'
+                            : undefined,
+                        }}
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-[#ff2a85]/15 border border-[#ff2a85]/40 flex items-center justify-center text-[#00f0ff] shrink-0">
+                          <div
+                            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                              isBodyguard
+                                ? 'bg-emerald-500/20 border-emerald-400/70 text-[#ffd84d]'
+                                : isHeavyArmor
+                                ? 'bg-[#00f0ff]/20 border-[#00f0ff]/70 text-[#80ecff]'
+                                : 'bg-[#ff2a85]/15 border-[#ff2a85]/40 text-[#00f0ff]'
+                            }`}
+                          >
                             <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
-                            <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
-                              {item.name}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                                {item.name}
+                              </span>
+                              {isBodyguard && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/60 font-display text-[9px] font-black uppercase tracking-wider text-emerald-200">
+                                  AI ALLY 90s
+                                </span>
+                              )}
+                              {isHeavyArmor && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-display text-[9px] font-black uppercase tracking-wider text-[#80ecff]">
+                                  150 ARMOR
+                                </span>
+                              )}
                             </div>
                             <div className="text-xs text-white/60">{item.desc}</div>
                           </div>
@@ -395,10 +461,173 @@ export default function ShopModal({
                           type="button"
                           disabled={!canAfford || busyId === item.id}
                           onClick={() => handleBuyItem(item)}
-                          className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          className={`shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition ${
+                            isBodyguard
+                              ? 'bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:from-[#ffe57f] hover:to-emerald-300'
+                              : isHeavyArmor
+                              ? 'bg-gradient-to-r from-[#00f0ff] to-[#ff70b8] hover:from-[#67f6ff] hover:to-[#ff8cc5]'
+                              : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400'
+                          }`}
                         >
                           ${item.cost.toLocaleString()}
                         </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'style' && (
+            <div className="space-y-4">
+              {/* 1986 Designer Wardrobe (6 Outfits) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+                    <Shirt className="w-3.5 h-3.5 text-[#ff2a85]" />
+                    1986 DESIGNER WARDROBE ({DESIGNER_OUTFITS_SHOP.length} OUTFITS)
+                  </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Owned: {ownedOutfitsSet.size}/{DESIGNER_OUTFITS_SHOP.length}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {DESIGNER_OUTFITS_SHOP.map((o) => {
+                    const owned = o.cost === 0 || ownedOutfitsSet.has(o.outfitId);
+                    const equipped = currentOutfit === o.outfitId;
+                    const canAfford = cash >= o.cost;
+                    return (
+                      <div
+                        key={o.id}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                          equipped
+                            ? 'border-[#ff5fa2]/80'
+                            : owned
+                            ? 'border-emerald-400/50'
+                            : 'border-white/10 hover:border-purple-400/60'
+                        }`}
+                        style={{
+                          backgroundColor: equipped
+                            ? 'rgba(42, 10, 38, 0.78)'
+                            : owned
+                            ? 'rgba(6, 36, 26, 0.65)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: 'rgba(18, 10, 34, 0.85)',
+                              borderColor: o.color,
+                              color: o.color,
+                            }}
+                          >
+                            <Shirt className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                                {o.name}
+                              </span>
+                              <span
+                                className="w-2.5 h-2.5 rounded-full border border-white/40 shrink-0"
+                                style={{ backgroundColor: o.color }}
+                              />
+                            </div>
+                            <div className="text-xs text-white/60">{o.desc}</div>
+                          </div>
+                        </div>
+
+                        {equipped ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-[#ff2a85]/25 border border-[#ff5fa2] text-pink-200">
+                            <Check className="w-3.5 h-3.5" />
+                            EQUIPPED
+                          </span>
+                        ) : owned ? (
+                          <button
+                            type="button"
+                            disabled={busyId === o.id}
+                            onClick={() => handleEquipOutfit(o)}
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                          >
+                            EQUIP
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford || busyId === o.id}
+                            onClick={() => handleBuyItem(o)}
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ff2a85] to-purple-500 hover:from-[#ff4294] hover:to-purple-400 text-white disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          >
+                            BUY ${o.cost.toLocaleString()}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Permanent Vice Empire Perks (4 Skills) */}
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-[#ffd84d]" />
+                    PERMANENT VICE EMPIRE PERKS ({PLAYER_PERKS_SHOP.length} SKILLS)
+                  </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Unlocked: {ownedPerksSet.size}/{PLAYER_PERKS_SHOP.length}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {PLAYER_PERKS_SHOP.map((p) => {
+                    const unlocked = ownedPerksSet.has(p.id);
+                    const canAfford = cash >= p.cost;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                          unlocked
+                            ? 'border-emerald-400/60'
+                            : 'border-white/10 hover:border-[#ffd84d]/60'
+                        }`}
+                        style={{
+                          backgroundColor: unlocked
+                            ? 'rgba(6, 36, 26, 0.72)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-[#ffd84d]/50 flex items-center justify-center text-[#ffd84d] shrink-0">
+                            <Award className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                              {p.name}
+                            </div>
+                            <div className="text-xs text-white/60">{p.desc}</div>
+                          </div>
+                        </div>
+
+                        {unlocked ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                            <Check className="w-3.5 h-3.5" />
+                            UNLOCKED
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford || busyId === p.id}
+                            onClick={() => handleBuyItem(p)}
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:from-[#ffe27a] hover:to-emerald-300 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          >
+                            UNLOCK ${p.cost.toLocaleString()}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -445,7 +674,7 @@ export default function ShopModal({
                           {prop.district}
                         </span>
                         <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                          +${prop.incomePerCycle.toLocaleString()} / 30s
+                          +${prop.incomePerCycle.toLocaleString()} / 45s
                         </span>
                       </div>
                       <div className="text-xs text-white/70 mt-0.5">{prop.perk}</div>

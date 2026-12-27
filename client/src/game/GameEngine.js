@@ -237,6 +237,12 @@ export class GameEngine {
     this.nearCasino = null;
     this.nearSubmergedVehicle = null;
     this.ownedWeapons = new Set(['fists']);
+    this.ownedOutfits = new Set(['tommy-hawaiian']);
+    this.ownedPerks = new Set();
+    this.colaBuffSec = 0;
+    this.bodyguard = null; // Live 3D hired Lance Vance AI Bodyguard!
+    this.challengeIndex = 0;
+    this.challengeProgress = 0;
     this.heliHeat = 0;
     this._heliOverheated = false;
     this._aaMissileTimer = 2.8;
@@ -2144,7 +2150,10 @@ export class GameEngine {
       const level = this.sideJob.level;
       const codename = this.sideJob.codename || 'Contract';
       const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-      const reward = isHit ? Math.round(650 * malibuMult) : Math.round(220 * level * malibuMult);
+      const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+      const reward = isHit
+        ? Math.round(180 * malibuMult * hustlerMult)
+        : Math.round((55 + Math.min(80, level * 15)) * malibuMult * hustlerMult);
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: isHit
@@ -2210,8 +2219,9 @@ export class GameEngine {
       );
       if (dist <= 8.5) {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(50, Math.round(this.sideJob.timeLeft * 0.7));
-        const reward = 95 + Math.min(80, level * 15) + speedBonus;
+        const speedBonus = Math.min(18, Math.round(this.sideJob.timeLeft * 0.25));
+        const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+        const reward = Math.round((32 + Math.min(28, level * 5) + speedBonus) * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-courier-${Date.now().toString(36)}-${level}`,
@@ -2238,9 +2248,10 @@ export class GameEngine {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       if (dist <= 10 && activeVeh?.meta?.model === 'taxi') {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(85, Math.round(this.sideJob.timeLeft * 1.4));
+        const speedBonus = Math.min(25, Math.round(this.sideJob.timeLeft * 0.4));
         const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 1.5 : 1;
-        const reward = Math.round((140 + level * 35 + speedBonus) * kaufmanMult);
+        const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+        const reward = Math.round((42 + Math.min(35, level * 7) + speedBonus) * kaufmanMult * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-taxi-${Date.now().toString(36)}-${level}`,
@@ -4070,7 +4081,8 @@ export class GameEngine {
       this.onToast?.(`🔫 ${stats.name}: Out of reserve ammo! Buy Ammo Pack at AMMU-NATION [B].`);
       return;
     }
-    this.reloadingUntil = now + stats.reloadMs;
+    const reloadMult = this.ownedPerks?.has('perk_gunsmith') ? 0.65 : 1.0;
+    this.reloadingUntil = now + Math.round(stats.reloadMs * reloadMult);
   }
 
   _finishReload(stats) {
@@ -5399,8 +5411,9 @@ export class GameEngine {
         );
         if (meleeHit.knockedOut) {
           this._reportCrime(1);
+          this._advanceChallenge('ko', 1);
           if (meleeHit.cashDrop > 0) {
-            const drop = Math.min(80, Math.round(meleeHit.cashDrop));
+            const drop = Math.max(8, Math.min(22, Math.round(meleeHit.cashDrop * 0.35)));
             this.socket.emit('story:reward', {
               chapterId: `combo-ko-${Date.now().toString(36)}`,
               rewardCash: drop,
@@ -5437,7 +5450,8 @@ export class GameEngine {
         if (this.effects?.spawnSparks) this.effects.spawnSparks(sp.x, sp.y ?? 1.0, sp.z);
         else this.effects?.spawnWallSparks?.(sp.x, sp.y ?? 1.0, sp.z);
         if ((pedShot.knockedOut || pedShot.killed) && pedShot.cashDrop > 0) {
-          const drop = Math.min(80, Math.round(pedShot.cashDrop));
+          this._advanceChallenge('ko', 1);
+          const drop = Math.max(8, Math.min(22, Math.round(pedShot.cashDrop * 0.35)));
           this.socket.emit('story:reward', {
             chapterId: `combo-ko-${Date.now().toString(36)}`,
             rewardCash: drop,
@@ -5721,6 +5735,12 @@ export class GameEngine {
             this.localRig?.setWeapon?.('fists');
           }
         }
+        if (Array.isArray(p.ownedOutfits) && p.ownedOutfits.length > 0) {
+          this.ownedOutfits = new Set(['tommy-hawaiian', ...p.ownedOutfits]);
+        }
+        if (Array.isArray(p.ownedPerks)) {
+          this.ownedPerks = new Set(p.ownedPerks);
+        }
         if (p.alive === false && this.localState.alive) {
           this.handleLocalEliminated();
         } else if (
@@ -5946,9 +5966,11 @@ export class GameEngine {
     const moving = forward !== 0 || right !== 0;
     const sprinting = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
     const wasOnLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
+    const sprintMult =
+      (this.ownedPerks?.has('perk_stamina') ? 1.18 : 1.0) * (this.colaBuffSec > 0 ? 1.25 : 1.0);
     const speed = wasOnLand
-      ? (sprinting ? SPRINT_SPEED : WALK_SPEED)
-      : (sprinting ? 10.5 : 7.5);
+      ? (sprinting ? SPRINT_SPEED * sprintMult : WALK_SPEED)
+      : (sprinting ? 10.5 * sprintMult : 7.5);
     let footVx = 0;
     let footVz = 0;
 
@@ -6398,7 +6420,8 @@ export class GameEngine {
       this.nitroCharge = Math.max(0, this.nitroCharge - dt * 28);
       this.carState.speed += accel * 1.9 * dt;
     } else {
-      this.nitroCharge = Math.min(100, this.nitroCharge + dt * 7.5);
+      const nitroRate = this.ownedPerks?.has('perk_driver') ? 15.0 : 7.5;
+      this.nitroCharge = Math.min(100, this.nitroCharge + dt * nitroRate);
       if (throttle > 0) {
         this.carState.speed += accel * dt;
       } else if (throttle < 0) {
@@ -7332,11 +7355,11 @@ export class GameEngine {
       }
     }
 
-    // 7. 30-Second Vice City Property Empire Passive Income Timer
+    // 7. 45-Second Vice City Property Empire Passive Income Timer (balanced gritty economy)
     if (this.ownedProperties.size > 0) {
       this.empireIncomeTimer -= dt;
       if (this.empireIncomeTimer <= 0) {
-        this.empireIncomeTimer = 30.0;
+        this.empireIncomeTimer = 45.0;
         let totalIncome = 0;
         for (let i = 0; i < PROPERTIES.length; i++) {
           if (this.ownedProperties.has(PROPERTIES[i].id)) {
@@ -7838,6 +7861,11 @@ export class GameEngine {
       nearCasino: this.nearCasino,
       nearSubmergedVehicle: this.nearSubmergedVehicle,
       bustProgress: Number((this.bustProgress || 0).toFixed(2)),
+      colaBuffSec: Math.ceil(this.colaBuffSec || 0),
+      bodyguardSec: this.bodyguard ? Math.ceil(this.bodyguard.timeLeft || 0) : 0,
+      challenge: this._getActiveChallengeHud(),
+      ownedOutfits: Array.from(this.ownedOutfits || ['tommy-hawaiian']),
+      ownedPerks: Array.from(this.ownedPerks || []),
       submergedVehicles: Array.from(this.vehicles.values())
         .filter((v) => v.meta.submerged && (v.meta.hp ?? 100) > 0)
         .map((v) => ({ id: v.meta.id, name: v.meta.name, x: v.current.x, z: v.current.z })),
@@ -8128,6 +8156,7 @@ export class GameEngine {
       this.socket.emit('combat:selfDamage', { damage: dmg, source: ah.attackerName || 'Angry Driver' });
     }
     this._updatePoliceBusting(dt);
+    this._updateBuffsBodyguardAndChallenges(dt);
     // Cockpit Stall / Overheat Warning Audio
     const needStallBeep =
       Boolean(this.localState.vehicleId) && (Boolean(this._planeStall) || Boolean(this._heliOverheated));
@@ -8397,7 +8426,7 @@ export class GameEngine {
     this.comboCount = Math.min(20, (this.comboCount || 0) + 1);
     this.comboTimer = 9.0;
     if (this.comboCount >= 2) {
-      const bonus = Math.min(220, this.comboCount * 35);
+      const bonus = Math.min(60, this.comboCount * 12);
       this.sfx.playComboChime?.(this.comboCount);
       this.socket.emit('story:reward', {
         chapterId: `combo-${this.comboCount}-${Date.now()}`,
@@ -8619,6 +8648,214 @@ export class GameEngine {
     return false;
   }
 
+  activateEnergyDrink(durationSec = 45) {
+    this.colaBuffSec = Math.max(this.colaBuffSec || 0, Number(durationSec) || 45);
+    this.sfx.playHeal?.();
+    this.onToast?.('⚡ 1986 VICE COLA TURBO! +25% Sprint Speed for 45 seconds!');
+    this.lastHudEmit = 0;
+  }
+
+  equipOutfit(outfitId) {
+    if (!outfitId) return;
+    if (!this.ownedOutfits?.has(outfitId) && outfitId !== 'tommy-hawaiian') {
+      this.onToast?.('👔 Buy this Designer Outfit in Shop [B] -> STYLE & PERKS first!');
+      return;
+    }
+    this._applyOutfitHotSwap(outfitId, true);
+    this.socket.emit('player:outfit', { outfit: outfitId });
+  }
+
+  summonBodyguard(durationSec = 90) {
+    this._dismissBodyguard();
+    const rig = new CharacterRig({
+      nickname: 'Lance Vance (Bodyguard)',
+      outfitId: 'vice-white',
+      isLocal: false,
+      isHost: false,
+    });
+    rig.setWeapon('smg');
+    const spawnX = this.localState.x + 2.4;
+    const spawnZ = this.localState.z + 2.4;
+    const spawnY = this._getTerrainY(spawnX, spawnZ);
+    rig.group.position.set(spawnX, spawnY, spawnZ);
+    this.scene.add(rig.group);
+    this.bodyguard = {
+      rig,
+      x: spawnX,
+      y: spawnY,
+      z: spawnZ,
+      yaw: this.localState.yaw,
+      timeLeft: Number(durationSec) || 90,
+      fireCooldown: 0.4,
+    };
+    this.sfx.playMissionChime?.();
+    this.onToast?.('🕶️ LANCE VANCE BODYGUARD ON DUTY! Armed with MAC-10 SMG for 90s!');
+    this.lastHudEmit = 0;
+  }
+
+  _dismissBodyguard() {
+    if (!this.bodyguard) return;
+    this.scene.remove(this.bodyguard.rig.group);
+    this.bodyguard.rig.dispose?.();
+    this.bodyguard = null;
+  }
+
+  _getChallengeList() {
+    return (
+      Economy.VICE_CHALLENGES || [
+        { id: 'ch-drift', title: 'Miami Drift King', kind: 'drift', goal: 300, unit: 'm', reward: 120 },
+        { id: 'ch-speed', title: 'Ocean Drive 150 KM/H', kind: 'speed', goal: 150, unit: 'km/h', reward: 95 },
+        { id: 'ch-summit', title: 'Climb Mt. Vice Highlands', kind: 'altitude', goal: 35, unit: 'm', reward: 140 },
+        { id: 'ch-casino', title: 'High Roller Casino Win', kind: 'casino', goal: 1, unit: 'win', reward: 110 },
+        { id: 'ch-brawl', title: 'Street Brawl Knockouts', kind: 'ko', goal: 3, unit: 'KOs', reward: 130 },
+      ]
+    );
+  }
+
+  _getActiveChallengeHud() {
+    const list = this._getChallengeList();
+    if (!list.length) return null;
+    const c = list[this.challengeIndex % list.length];
+    return {
+      id: c.id,
+      title: c.title,
+      progress: Math.min(c.goal, Math.floor(this.challengeProgress || 0)),
+      goal: c.goal,
+      unit: c.unit || '',
+      reward: c.reward || 100,
+    };
+  }
+
+  _advanceChallenge(kind, amount, absolute = false) {
+    const list = this._getChallengeList();
+    if (!list.length) return;
+    const c = list[this.challengeIndex % list.length];
+    if (!c || c.kind !== kind) return;
+    this.challengeProgress = absolute
+      ? Math.max(this.challengeProgress || 0, amount)
+      : (this.challengeProgress || 0) + amount;
+    if (this.challengeProgress >= c.goal) {
+      const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+      const payout = Math.round((c.reward || 100) * hustlerMult);
+      this.challengeProgress = 0;
+      this.challengeIndex = (this.challengeIndex + 1) % list.length;
+      this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
+      this.socket.emit('story:reward', {
+        chapterId: `combo-challenge-${c.id}-${Date.now().toString(36)}`,
+        rewardCash: payout,
+      });
+      this.onToast?.(`🏆 CHALLENGE PASSED: ${c.title}! +$${payout} Bonus!`);
+      this.lastHudEmit = 0;
+    }
+  }
+
+  notifyCasinoWin() {
+    this._advanceChallenge('casino', 1);
+  }
+
+  _updateBuffsBodyguardAndChallenges(dt) {
+    if (this.colaBuffSec > 0) {
+      this.colaBuffSec = Math.max(0, this.colaBuffSec - dt);
+    }
+
+    // Track live addictive Vice Challenges!
+    if (this.localState.vehicleId) {
+      const kmh = Math.abs(this.carState.speed) * 3.6;
+      if (this.carState.drifting && Math.abs(this.carState.speed) > 6) {
+        this._advanceChallenge('drift', Math.abs(this.carState.speed) * dt);
+      }
+      if (kmh >= 150) {
+        this._advanceChallenge('speed', kmh, true);
+      }
+    }
+    const curY = this.localState.vehicleId ? this.carState.y : this.localState.y;
+    if (curY >= 35 && this._getTerrainY(this.localState.x, this.localState.z) >= 32) {
+      this._advanceChallenge('altitude', curY, true);
+    }
+
+    // Update Hired 3D AI Bodyguard (Lance Vance)
+    if (this.bodyguard) {
+      const bg = this.bodyguard;
+      bg.timeLeft -= dt;
+      if (bg.timeLeft <= 0 || !this.localState.alive) {
+        this._dismissBodyguard();
+        this.onToast?.('🕶️ Lance Vance Bodyguard shift ended. Call again in Shop [B]!');
+        return;
+      }
+
+      const tx = (this.localState.vehicleId ? this.carState.x : this.localState.x) - Math.cos(this.localState.yaw) * 2.6;
+      const tz = (this.localState.vehicleId ? this.carState.z : this.localState.z) + Math.sin(this.localState.yaw) * 2.6;
+      const dx = tx - bg.x;
+      const dz = tz - bg.z;
+      const dist = Math.hypot(dx, dz);
+
+      let anim = 'idle';
+      if (dist > 34) {
+        bg.x = tx;
+        bg.z = tz;
+      } else if (dist > 3.2) {
+        const moveSpd = dist > 10 ? 13.0 : 8.2;
+        bg.x += (dx / dist) * moveSpd * dt;
+        bg.z += (dz / dist) * moveSpd * dt;
+        bg.yaw = lerpAngle(bg.yaw, Math.atan2(dx, dz), Math.min(1, dt * 10));
+        anim = dist > 10 ? 'sprint' : 'walk';
+      }
+      bg.y = this._getTerrainY(bg.x, bg.z);
+      bg.rig.group.visible = !this.localState.vehicleId;
+      bg.rig.group.position.set(bg.x, bg.y, bg.z);
+      bg.rig.group.rotation.y = bg.yaw;
+      bg.rig.updateAnimation(anim, dt);
+
+      // Engage nearest hostile mission guard or chasing VCPD officer within 38m!
+      bg.fireCooldown -= dt;
+      if (!this.localState.vehicleId && bg.fireCooldown <= 0) {
+        let targetGuard = null;
+        let bestGD = 38;
+        for (const g of this.missionGuards.values()) {
+          if (!g.alive) continue;
+          const gp = g.rig.group.position;
+          const d = Math.hypot(gp.x - bg.x, gp.z - bg.z);
+          if (d < bestGD) {
+            bestGD = d;
+            targetGuard = g;
+          }
+        }
+        if (targetGuard) {
+          bg.fireCooldown = 0.42;
+          const gp = targetGuard.rig.group.position;
+          bg.yaw = Math.atan2(gp.x - bg.x, gp.z - bg.z);
+          bg.rig.group.rotation.y = bg.yaw;
+          bg.rig.triggerAttack?.();
+          this.effects?.spawnTracer?.(
+            { x: bg.x, y: bg.y + 1.4, z: bg.z },
+            { x: gp.x, y: (gp.y || 0) + 1.2, z: gp.z },
+            'smg'
+          );
+          this.sfx.playShot?.('smg');
+          this._damageMissionGuard(targetGuard, 22, gp.x, (gp.y || 0) + 1.2, gp.z, 'LANCE HIT!');
+        } else if (this.localWantedStars >= 1) {
+          for (const cop of this.policeUnits.values()) {
+            if (!cop.meta.alive) continue;
+            const d = Math.hypot(cop.current.x - bg.x, cop.current.z - bg.z);
+            if (d <= 36) {
+              bg.fireCooldown = 0.55;
+              bg.yaw = Math.atan2(cop.current.x - bg.x, cop.current.z - bg.z);
+              bg.rig.group.rotation.y = bg.yaw;
+              bg.rig.triggerAttack?.();
+              this.effects?.spawnTracer?.(
+                { x: bg.x, y: bg.y + 1.4, z: bg.z },
+                { x: cop.current.x, y: 1.2, z: cop.current.z },
+                'smg'
+              );
+              this.sfx.playShot?.('smg');
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
   _updatePoliceBusting(dt) {
     if (!this.localState.alive || this.localWantedStars < 1 || this._isDrivingRhino()) {
       this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 2.5);
@@ -8725,6 +8962,7 @@ export class GameEngine {
     this._clearMissionEntities(true);
     this._clearSpikeStrips();
     this._cleanupCutsceneActor();
+    this._dismissBodyguard();
     this._cancelSideJob(false);
     if (this.sideJobMarker) {
       this.scene.remove(this.sideJobMarker.group);

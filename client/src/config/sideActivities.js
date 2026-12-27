@@ -1,8 +1,8 @@
 // 1986 GTA Vice City Side Activities (3.2km 10-Island Mega-Archipelago):
 // 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 5 AI Supercar Street Races
 
-export const STUNT_REWARD = 250;
-export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$250!';
+export const STUNT_REWARD = 85;
+export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$85!';
 export const PACKAGE_PICKUP_RADIUS = 2.6;
 
 export const STUNT_RAMPS = [
@@ -21,45 +21,45 @@ export const STUNT_RAMPS = [
 ];
 
 export const HIDDEN_PACKAGES = [
-  { id: 'pkg-01', x: 332, z: 396, area: 'Ocean Beach Lighthouse Cape', reward: 250 },
-  { id: 'pkg-02', x: 366, z: -315, area: 'North Vice Beach Sand', reward: 250 },
-  { id: 'pkg-03', x: 374, z: -102, area: 'Vice Point Lifeguard Tower', reward: 250 },
-  { id: 'pkg-04', x: 372, z: 148, area: 'Ocean Beach Palms', reward: 250 },
-  { id: 'pkg-05', x: 360, z: 280, area: 'South Ocean Beach', reward: 250 },
-  { id: 'pkg-06', x: 114, z: 256, area: "Colonel Cortez's Yacht Pier 2", reward: 250 },
-  { id: 'pkg-07', x: 286, z: -355, area: 'North Point Mall Entrance', reward: 250 },
-  { id: 'pkg-08', x: 284, z: -102, area: 'Malibu Club Sidewalk', reward: 250 },
-  { id: 'pkg-09', x: 284, z: 180, area: 'Ocean View South Alley', reward: 250 },
-  { id: 'pkg-10', x: 278, z: 356, area: 'Ammu-Nation Ocean Beach', reward: 250 },
-  { id: 'pkg-11', x: 0, z: 62, area: 'Vercetti Estate Fountain', reward: 250 },
-  { id: 'pkg-12', x: 0, z: 132, area: 'Starfish Island South Point', reward: 250 },
-  { id: 'pkg-13', x: 28, z: -85, area: 'Leaf Links Putting Green', reward: 250 },
-  { id: 'pkg-14', x: 0, z: -338, area: 'Prawn Island North Dock', reward: 250 },
-  { id: 'pkg-15', x: -322, z: -355, area: 'Hyman Memorial Stadium Plaza', reward: 250 },
-  { id: 'pkg-16', x: -216, z: -355, area: 'VCPD Downtown HQ Steps', reward: 250 },
-  { id: 'pkg-17', x: -216, z: -102, area: 'El Banco Corrupto Grande', reward: 250 },
-  { id: 'pkg-18', x: -324, z: -102, area: 'Kaufman Cabs Yard', reward: 250 },
-  { id: 'pkg-19', x: -324, z: 148, area: 'Sunshine Autos Lot', reward: 250 },
-  { id: 'pkg-20', x: -395, z: 392, area: "Escobar Int'l Runway End", reward: 250 },
+  { id: 'pkg-01', x: 332, z: 396, area: 'Ocean Beach Lighthouse Cape', reward: 45 },
+  { id: 'pkg-02', x: 366, z: -315, area: 'North Vice Beach Sand', reward: 45 },
+  { id: 'pkg-03', x: 374, z: -102, area: 'Vice Point Lifeguard Tower', reward: 45 },
+  { id: 'pkg-04', x: 372, z: 148, area: 'Ocean Beach Palms', reward: 45 },
+  { id: 'pkg-05', x: 360, z: 280, area: 'South Ocean Beach', reward: 45 },
+  { id: 'pkg-06', x: 114, z: 256, area: "Colonel Cortez's Yacht Pier 2", reward: 45 },
+  { id: 'pkg-07', x: 286, z: -355, area: 'North Point Mall Entrance', reward: 45 },
+  { id: 'pkg-08', x: 284, z: -102, area: 'Malibu Club Sidewalk', reward: 45 },
+  { id: 'pkg-09', x: 284, z: 180, area: 'Ocean View South Alley', reward: 45 },
+  { id: 'pkg-10', x: 278, z: 356, area: 'Ammu-Nation Ocean Beach', reward: 45 },
+  { id: 'pkg-11', x: 0, z: 62, area: 'Vercetti Estate Fountain', reward: 45 },
+  { id: 'pkg-12', x: 0, z: 132, area: 'Starfish Island South Point', reward: 45 },
+  { id: 'pkg-13', x: 28, z: -85, area: 'Leaf Links Putting Green', reward: 45 },
+  { id: 'pkg-14', x: 0, z: -338, area: 'Prawn Island North Dock', reward: 45 },
+  { id: 'pkg-15', x: -322, z: -355, area: 'Hyman Memorial Stadium Plaza', reward: 45 },
+  { id: 'pkg-16', x: -216, z: -355, area: 'VCPD Downtown HQ Steps', reward: 45 },
+  { id: 'pkg-17', x: -216, z: -102, area: 'El Banco Corrupto Grande', reward: 45 },
+  { id: 'pkg-18', x: -324, z: -102, area: 'Kaufman Cabs Yard', reward: 45 },
+  { id: 'pkg-19', x: -324, z: 148, area: 'Sunshine Autos Lot', reward: 45 },
+  { id: 'pkg-20', x: -395, z: 392, area: "Escobar Int'l Runway End", reward: 45 },
   // 10 NEW Expansion Island Hidden Packages across Paradise, West Industrial, North Bay Keys & South Vice Keys!
-  { id: 'pkg-21', x: 936, z: -275, area: 'Vice Grand Casino Steps', reward: 350 },
-  { id: 'pkg-22', x: 1148, z: 0, area: 'Paradise Beach Palms', reward: 350 },
-  { id: 'pkg-23', x: 798, z: 300, area: 'Dolphin Beach Club Pier', reward: 350 },
-  { id: 'pkg-24', x: -1194, z: 85, area: 'Sunshine Speedway Grandstand', reward: 350 },
-  { id: 'pkg-25', x: -996, z: -390, area: 'Westside VCPD Courtyard', reward: 350 },
-  { id: 'pkg-26', x: -996, z: 350, area: 'Westside Megaport Wharf', reward: 350 },
-  { id: 'pkg-27', x: 305, z: -1115, area: 'North Bay Marina Boardwalk', reward: 350 },
-  { id: 'pkg-28', x: -290, z: -1115, area: 'Sunset Arena Plaza', reward: 350 },
-  { id: 'pkg-29', x: 305, z: 1120, area: 'Tropicana Palms Patio', reward: 350 },
-  { id: 'pkg-30', x: -290, z: 1120, area: 'Vice Keys Naval Atoll', reward: 350 },
+  { id: 'pkg-21', x: 936, z: -275, area: 'Vice Grand Casino Steps', reward: 45 },
+  { id: 'pkg-22', x: 1148, z: 0, area: 'Paradise Beach Palms', reward: 45 },
+  { id: 'pkg-23', x: 798, z: 300, area: 'Dolphin Beach Club Pier', reward: 45 },
+  { id: 'pkg-24', x: -1194, z: 85, area: 'Sunshine Speedway Grandstand', reward: 45 },
+  { id: 'pkg-25', x: -996, z: -390, area: 'Westside VCPD Courtyard', reward: 45 },
+  { id: 'pkg-26', x: -996, z: 350, area: 'Westside Megaport Wharf', reward: 45 },
+  { id: 'pkg-27', x: 305, z: -1115, area: 'North Bay Marina Boardwalk', reward: 45 },
+  { id: 'pkg-28', x: -290, z: -1115, area: 'Sunset Arena Plaza', reward: 45 },
+  { id: 'pkg-29', x: 305, z: 1120, area: 'Tropicana Palms Patio', reward: 45 },
+  { id: 'pkg-30', x: -290, z: 1120, area: 'Vice Keys Naval Atoll', reward: 45 },
 ];
 
 export const RAMPAGE_MISSIONS = [
-  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 3000, area: 'Washington Beach' },
-  { id: 'rampage-downtown', name: 'Downtown RPG Chaos', x: -216, z: -490, weapon: 'rpg', targetKills: 6, timeLimitSec: 50, reward: 3500, area: 'Financial District' },
-  { id: 'rampage-north', name: 'North Point SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 3200, area: 'North Vice Point' },
-  { id: 'rampage-royal-casino', name: 'Royal Casino Shootout', x: 292, z: -1010, weapon: 'smg', targetKills: 8, timeLimitSec: 50, reward: 3600, area: 'North Bay Resort Keys' },
-  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 3800, area: 'South Vice Keys' },
+  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 160, area: 'Washington Beach' },
+  { id: 'rampage-downtown', name: 'Downtown RPG Chaos', x: -216, z: -490, weapon: 'rpg', targetKills: 6, timeLimitSec: 50, reward: 235, area: 'Financial District' },
+  { id: 'rampage-north', name: 'North Point SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 190, area: 'North Vice Point' },
+  { id: 'rampage-royal-casino', name: 'Royal Casino Shootout', x: 292, z: -1010, weapon: 'smg', targetKills: 8, timeLimitSec: 50, reward: 250, area: 'North Bay Resort Keys' },
+  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 280, area: 'South Vice Keys' },
 ];
 
 export const STREET_RACES = [
@@ -69,7 +69,7 @@ export const STREET_RACES = [
     startX: 305,
     startZ: 48,
     startYaw: Math.PI,
-    reward: 2500,
+    reward: 260,
     entryFee: 0,
     checkpoints: [
       { x: 305, z: -165 },
@@ -87,7 +87,7 @@ export const STREET_RACES = [
     startX: 305,
     startZ: 315,
     startYaw: 0,
-    reward: 3000,
+    reward: 290,
     entryFee: 0,
     checkpoints: [
       { x: 305, z: 560 },
@@ -104,7 +104,7 @@ export const STREET_RACES = [
     startX: 950,
     startZ: -165,
     startYaw: 0,
-    reward: 3500,
+    reward: 315,
     entryFee: 0,
     checkpoints: [
       { x: 950, z: 222 },
@@ -122,7 +122,7 @@ export const STREET_RACES = [
     startX: -1210,
     startZ: -295,
     startYaw: 0,
-    reward: 4000,
+    reward: 340,
     entryFee: 0,
     checkpoints: [
       { x: -1210, z: 222 },
@@ -140,7 +140,7 @@ export const STREET_RACES = [
     startX: -450,
     startZ: -772,
     startYaw: Math.PI,
-    reward: 950,
+    reward: 180,
     entryFee: 0,
     checkpoints: [
       { x: -450, z: -830 },

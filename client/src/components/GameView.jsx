@@ -621,6 +621,7 @@ export default function GameView({ session, onExitToMenu }) {
     const res = await emitRoomAck('casino:bet', payload);
     if (res?.ok && res.won) {
       engineRef.current?.sfx?.playMissionChime?.();
+      engineRef.current?.notifyCasinoWin?.();
     }
     return res;
   };
@@ -703,7 +704,18 @@ export default function GameView({ session, onExitToMenu }) {
     if (res?.ok && itemId === 'ammo') {
       engineRef.current?.refillAllAmmo?.();
     }
+    if (res?.ok && (itemId === 'energy_drink' || res.buff === 'energy_drink')) {
+      engineRef.current?.activateEnergyDrink?.(res.durationSec || 45);
+    }
+    if (res?.ok && (itemId === 'bodyguard_pager' || res.summonBodyguard)) {
+      engineRef.current?.summonBodyguard?.(res.durationSec || 90);
+    }
     return res;
+  };
+
+  const handleEquipOutfit = (outfitId) => {
+    if (!outfitId) return;
+    engineRef.current?.equipOutfit?.(outfitId);
   };
 
   const handleBuyProperty = async (propId) => {
@@ -856,11 +868,15 @@ export default function GameView({ session, onExitToMenu }) {
           wantedStars={selfPlayer?.wantedStars ?? 0}
           ownedProperties={ownedProperties}
           ownedWeapons={selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists']}
+          ownedOutfits={selfPlayer?.ownedOutfits || radarData?.ownedOutfits || ['tommy-hawaiian']}
+          currentOutfit={selfPlayer?.outfit || 'tommy-hawaiian'}
+          ownedPerks={selfPlayer?.ownedPerks || radarData?.ownedPerks || []}
           activeVehicle={radarData?.driving || null}
           onBuy={handleBuyItem}
           onBuyProperty={handleBuyProperty}
           onBuyVipVehicle={handleBuyVipVehicle}
           onCustomizeVehicle={handleCustomizeVehicle}
+          onEquipOutfit={handleEquipOutfit}
           onClose={handleCloseShop}
         />
       )}

@@ -2,13 +2,15 @@
 // to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
 
 import { STORY_CHAPTERS } from '../config/storyMissions.js';
-import { PROPERTIES } from '../config/economy.js';
+import { DESIGNER_OUTFITS_SHOP, PLAYER_PERKS_SHOP, PROPERTIES } from '../config/economy.js';
 
 const SAVE_KEY = 'neon_vice_online_save_v2';
 const SAVED_SERVERS_KEY = 'neon_vice_saved_servers_v1';
 const MAX_STORY_INDEX = Math.max(8, STORY_CHAPTERS.length);
 const VALID_PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
 const VALID_WEAPON_IDS = new Set(['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']);
+const VALID_OUTFIT_IDS = new Set(DESIGNER_OUTFITS_SHOP.map((o) => o.outfitId));
+const VALID_PERK_IDS = new Set(PLAYER_PERKS_SHOP.map((p) => p.id));
 
 export const DEFAULT_SAVE = {
   version: 2,
@@ -20,6 +22,8 @@ export const DEFAULT_SAVE = {
   discoveredEggs: [],
   ownedProperties: [],
   ownedWeapons: ['fists'],
+  ownedOutfits: ['tommy-hawaiian'],
+  ownedPerks: [],
   stuntsCompleted: 0,
   graphics: 'balanced', // 'low' | 'balanced' | 'high'
   updatedAt: 0,
@@ -101,6 +105,35 @@ function sanitizeWeapons(list) {
   return [...seen];
 }
 
+function sanitizeOwnedOutfits(list) {
+  const seen = new Set(['tommy-hawaiian']);
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const clean = item.trim();
+        if (VALID_OUTFIT_IDS.has(clean)) {
+          seen.add(clean);
+        }
+      }
+    }
+  }
+  return [...seen];
+}
+
+function sanitizeOwnedPerks(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const item of list) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (VALID_PERK_IDS.has(clean)) {
+        seen.add(clean);
+      }
+    }
+  }
+  return [...seen];
+}
+
 function cloneDefaultSave() {
   return {
     ...DEFAULT_SAVE,
@@ -108,6 +141,8 @@ function cloneDefaultSave() {
     discoveredEggs: [],
     ownedProperties: [],
     ownedWeapons: ['fists'],
+    ownedOutfits: ['tommy-hawaiian'],
+    ownedPerks: [],
   };
 }
 
@@ -126,6 +161,8 @@ export function loadSaveData() {
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
       ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
+      ownedOutfits: sanitizeOwnedOutfits(parsed.ownedOutfits),
+      ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: sanitizeGraphics(parsed.graphics),
       updatedAt: Number(parsed.updatedAt) || Date.now(),
@@ -144,6 +181,8 @@ export function writeSaveData(patch) {
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
   next.ownedWeapons = sanitizeWeapons(next.ownedWeapons);
+  next.ownedOutfits = sanitizeOwnedOutfits(next.ownedOutfits);
+  next.ownedPerks = sanitizeOwnedPerks(next.ownedPerks);
   next.graphics = sanitizeGraphics(next.graphics);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
@@ -236,6 +275,8 @@ export function importSaveJson(text) {
     discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
     ownedProperties: sanitizeProperties(parsed.ownedProperties),
     ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
+    ownedOutfits: sanitizeOwnedOutfits(parsed.ownedOutfits),
+    ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: sanitizeGraphics(parsed.graphics),
   });
