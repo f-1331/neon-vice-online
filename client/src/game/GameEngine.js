@@ -1154,22 +1154,25 @@ export class GameEngine {
     chute.visible = false;
 
     const canopyGeo = new THREE.SphereGeometry(2.15, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
-    const canopyMat = new THREE.MeshStandardMaterial({
+    const canopyMat = new THREE.MeshBasicMaterial({
       color: 0xff2a85,
-      emissive: 0x00f0ff,
-      emissiveIntensity: 0.28,
-      roughness: 0.55,
       side: THREE.DoubleSide,
     });
     const canopy = new THREE.Mesh(canopyGeo, canopyMat);
     canopy.position.y = 3.05;
     canopy.scale.set(1.18, 0.72, 0.92);
 
-    const stripeGeo = new THREE.SphereGeometry(2.17, 16, 10, -0.35, 0.7, 0, Math.PI * 0.47);
+    const stripeGeo = new THREE.SphereGeometry(2.18, 16, 10, -0.45, 0.9, 0, Math.PI * 0.47);
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide });
     const stripe = new THREE.Mesh(stripeGeo, stripeMat);
     stripe.position.y = 3.06;
     stripe.scale.set(1.18, 0.72, 0.92);
+
+    const goldGeo = new THREE.SphereGeometry(2.18, 16, 10, Math.PI - 0.45, 0.9, 0, Math.PI * 0.47);
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, side: THREE.DoubleSide });
+    const goldStripe = new THREE.Mesh(goldGeo, goldMat);
+    goldStripe.position.y = 3.06;
+    goldStripe.scale.set(1.18, 0.72, 0.92);
 
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
     const lineGeo = new THREE.CylinderGeometry(0.018, 0.018, 2.55, 4);
@@ -1185,7 +1188,7 @@ export class GameEngine {
       chute.add(line);
     }
 
-    chute.add(canopy, stripe);
+    chute.add(canopy, stripe, goldStripe);
     this.localRig?.group?.add(chute);
     this.parachuteRig = chute;
     return chute;
@@ -3622,10 +3625,12 @@ export class GameEngine {
   }
 
   _findNearestEnterableVehicle() {
+    if (this.parachuteActive) return null;
     let best = null;
     let bestDist = Infinity;
     for (const entry of this.vehicles.values()) {
       if (entry.meta.driverId || (entry.meta.hp ?? 100) <= 0) continue;
+      if (Math.abs((entry.current.y || 0) - (this.localState.y || 0)) > 4.2) continue;
       const maxReach = entry.meta.model === 'squalo' ? 10.5 : 5.4;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
       if (d <= maxReach && d < bestDist) {

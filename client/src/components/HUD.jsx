@@ -654,7 +654,7 @@ export default function HUD({
               ? 'top-48'
               : toastText
               ? 'top-24'
-              : 'top-4'
+              : 'top-14'
           }`}
         >
           {/* Boss / Convoy Target Health Bar */}
