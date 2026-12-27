@@ -1009,4 +1009,14 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
   } finally {
     solo.destroy();
   }
+
+  // 4. All 6 active Vice City radio stations carry iconic 1986 trackTitles & SoundFX supports tire blowout audio
+  const activeStations = RADIO_STATIONS.filter((s) => s.id !== 'off');
+  assert.equal(activeStations.length, 6);
+  for (const st of activeStations) {
+    assert.ok(typeof st.trackTitle === 'string' && st.trackTitle.length >= 6, `${st.id} missing 1986 trackTitle`);
+  }
+  const sfx = new SoundFX();
+  assert.equal(typeof sfx.playTireBlowout, 'function');
+  assert.doesNotThrow(() => sfx.playTireBlowout());
 });

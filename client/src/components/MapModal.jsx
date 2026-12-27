@@ -4,6 +4,7 @@ import {
   BRIDGES,
   BUILDINGS,
   CITY_FILLER_BUILDINGS,
+  INITIAL_PICKUPS,
   ISLAND_POLYGONS,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
@@ -52,6 +53,7 @@ const QUICK_LANDMARKS = [
   { id: 'sunshine-autos', label: 'Sunshine Autos', x: -322, z: 148, color: '#52e685' },
   { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
   { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 324, color: '#a3e635' },
+  { id: 'cape-lighthouse', label: 'Cape Vice Lighthouse', x: 404, z: 642, color: '#fb7185' },
 ];
 
 const LEAF_LINKS_CONNECTOR = [
@@ -1163,6 +1165,30 @@ export default function MapModal({
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+      }
+
+      // Golden Police Bribe Stars (★) & Neon Shirt Wardrobe Pickups (👕)
+      if (showCollectibles) {
+        for (let i = 0; i < INITIAL_PICKUPS.length; i++) {
+          const pk = INITIAL_PICKUPS[i];
+          if (pk.type !== 'bribe' && pk.type !== 'outfit') continue;
+          const pt = worldToCanvas(pk.x, pk.z);
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+          ctx.fillStyle = pk.type === 'bribe' ? '#2c1e04' : '#240b38';
+          ctx.fill();
+          ctx.strokeStyle = pk.type === 'bribe' ? '#ffd84d' : '#c84bff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = pk.type === 'bribe' ? '#ffd84d' : '#38bdf8';
+          ctx.font = '900 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pk.type === 'bribe' ? '★' : 'T', 0, 0.5);
+          ctx.restore();
+        }
       }
 
       // 11. Active Story Mission Marker (Big Gold Circle + "★")

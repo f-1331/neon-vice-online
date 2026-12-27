@@ -1434,6 +1434,7 @@ export class ViceCityWorld {
     this._buildCustomGpsBeacon();
     this._buildInstancedPalms();
     this._buildTropicalPromenadeHedgesAndSurf();
+    this._buildOceanDriveCafesAndSurfboards();
     this._buildInstancedStreetLamps();
     this._buildEasterEggs();
     this._buildFireHydrants();
@@ -6654,6 +6655,263 @@ export class ViceCityWorld {
       { mesh: surfMesh1, mat: surfMat1, tex: foamTex, phase: 0.0, ampX: 1.5, baseOpacity: 0.66 },
       { mesh: surfMesh2, mat: surfMat2, tex: null, phase: 2.3, ampX: 1.35, baseOpacity: 0.50 }
     );
+  }
+
+  _buildOceanDriveCafesAndSurfboards() {
+    const mergeParts = (parts) => {
+      const pos = [];
+      const norm = [];
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const e = new THREE.Euler();
+      const s = new THREE.Vector3();
+      const nMat = new THREE.Matrix3();
+      for (const pt of parts) {
+        const g = pt.geo.index ? pt.geo.toNonIndexed() : pt.geo;
+        e.set(pt.rx || 0, pt.ry || 0, pt.rz || 0);
+        q.setFromEuler(e);
+        s.set(pt.sx || 1, pt.sy || 1, pt.sz || 1);
+        m.compose(new THREE.Vector3(pt.x || 0, pt.y || 0, pt.z || 0), q, s);
+        nMat.getNormalMatrix(m);
+        const pa = g.attributes.position;
+        const na = g.attributes.normal;
+        for (let i = 0; i < pa.count; i++) {
+          v.set(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m);
+          n.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(nMat).normalize();
+          pos.push(v.x, v.y, v.z);
+          norm.push(n.x, n.y, n.z);
+        }
+        if (g !== pt.geo) g.dispose();
+        pt.geo.dispose();
+      }
+      const merged = this._track(new THREE.BufferGeometry());
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+      return merged;
+    };
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+
+    // 1. 1986 Ocean Drive Pastel Sidewalk Cafe Patios (InstancedMesh — ZERO PointLights)
+    // Placed along the wide western Ocean Drive promenade (x = 280.5), strictly clear of hotel AABBs
+    // (maxX <= 273), horizontal roads (z = 78 w18, z = -38 w14), Ocean Beach Snack Bar (278, 128),
+    // and Tommy's spawn (288, 148).
+    const cafeZs = [114, 134, 166, 178, 92, 56, 38, 4, -18, -56, -78, -118];
+    const cafePlacements = cafeZs
+      .map((z) => ({ x: 280.5, z }))
+      .filter((p) => {
+        if (!isPointOnLand(p.x, p.z, 1.5)) return false;
+        if (Math.hypot(p.x - 288, p.z - 148) < 8.0) return false;
+        if (Math.hypot(p.x - 278, p.z - 128) < 4.5) return false;
+        for (const r of ROADS.vertical) {
+          if (Math.abs(p.x - r.x) < r.width * 0.5 + 2.0 && p.z >= r.minZ - 2 && p.z <= r.maxZ + 2) {
+            return false;
+          }
+        }
+        for (const r of ROADS.horizontal) {
+          if (Math.abs(p.z - r.z) < r.width * 0.5 + 2.0 && p.x >= r.minX - 2 && p.x <= r.maxX + 2) {
+            return false;
+          }
+        }
+        for (const b of BUILDINGS) {
+          if (Math.abs(p.x - b.x) < b.w * 0.5 + 2.0 && Math.abs(p.z - b.z) < b.d * 0.5 + 2.0) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+    if (cafePlacements.length > 0) {
+      const patioColors = ['#ff5fa2', '#00f0ff', '#ffd84d', '#fb7185'];
+      const pCount = cafePlacements.length;
+
+      // Sculpted Art Deco white pedestal + round bistro tabletop (single LatheGeometry)
+      const tableProfile = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.34, 0.0),
+        new THREE.Vector2(0.34, 0.05),
+        new THREE.Vector2(0.13, 0.1),
+        new THREE.Vector2(0.06, 0.15),
+        new THREE.Vector2(0.055, 0.69),
+        new THREE.Vector2(0.66, 0.72),
+        new THREE.Vector2(0.68, 0.755),
+        new THREE.Vector2(0.66, 0.79),
+        new THREE.Vector2(0.0, 0.79),
+      ];
+      const tableGeo = this._track(new THREE.LatheGeometry(tableProfile, 14));
+      const tableMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#fdfaf5', roughness: 0.38, metalness: 0.08 })
+      );
+      const tableInst = this._track(new THREE.InstancedMesh(tableGeo, tableMat, pCount));
+      tableInst.castShadow = true;
+      tableInst.receiveShadow = true;
+
+      // Twin chrome-and-pastel retro cafe chairs
+      const chairFrameGeo = mergeParts([
+        { geo: new THREE.CylinderGeometry(0.018, 0.015, 0.44, 6), x: -0.17, y: 0.22, z: -0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.015, 0.44, 6), x: 0.17, y: 0.22, z: -0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.015, 0.44, 6), x: -0.17, y: 0.22, z: 0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.015, 0.44, 6), x: 0.17, y: 0.22, z: 0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.44, 6), x: -0.17, y: 0.66, z: -0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.44, 6), x: 0.17, y: 0.66, z: -0.17 },
+        { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.36, 6), x: 0, y: 0.88, z: -0.17, rz: Math.PI / 2 },
+      ]);
+      const chairPadGeo = mergeParts([
+        { geo: new THREE.BoxGeometry(0.38, 0.055, 0.38), x: 0, y: 0.455, z: 0 },
+        { geo: new THREE.BoxGeometry(0.36, 0.23, 0.045), x: 0, y: 0.73, z: -0.165 },
+      ]);
+      const chromeMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.82, roughness: 0.22 })
+      );
+      const chairPadMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.56 })
+      );
+      const chairFrameInst = this._track(new THREE.InstancedMesh(chairFrameGeo, chromeMat, pCount * 2));
+      const chairPadInst = this._track(new THREE.InstancedMesh(chairPadGeo, chairPadMat, pCount * 2));
+      chairFrameInst.castShadow = false;
+      chairPadInst.castShadow = true;
+
+      // Umbrella pole & tilted octagonal pastel striped canopy
+      const poleGeo = this._track(new THREE.CylinderGeometry(0.036, 0.042, 2.38, 8));
+      poleGeo.translate(0, 1.24, 0);
+      const canopyGeo = this._track(new THREE.ConeGeometry(1.42, 0.56, 8));
+      canopyGeo.translate(0, 2.48, 0);
+      const umbrellaTex = this._track(createUmbrellaTexture());
+      const canopyMat = this._track(
+        new THREE.MeshStandardMaterial({
+          color: '#ffffff',
+          map: umbrellaTex,
+          roughness: 0.52,
+          side: THREE.DoubleSide,
+        })
+      );
+      const poleInst = this._track(new THREE.InstancedMesh(poleGeo, chromeMat, pCount));
+      const canopyInst = this._track(new THREE.InstancedMesh(canopyGeo, canopyMat, pCount));
+      poleInst.castShadow = false;
+      canopyInst.castShadow = true;
+
+      cafePlacements.forEach((p, i) => {
+        const hex = patioColors[i % patioColors.length];
+        tmpColor.set(hex);
+
+        dummy.position.set(p.x, 0, p.z);
+        dummy.rotation.set(0, (i * 0.42) % (Math.PI * 2), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        tableInst.setMatrixAt(i, dummy.matrix);
+
+        // Playful slight tilt on umbrella pole + octagonal canopy
+        const tiltX = i % 2 === 0 ? 0.08 : -0.07;
+        const tiltZ = i % 3 === 0 ? -0.08 : 0.06;
+        dummy.position.set(p.x, 0, p.z);
+        dummy.rotation.set(tiltX, (i * 0.65) % (Math.PI * 2), tiltZ);
+        dummy.updateMatrix();
+        poleInst.setMatrixAt(i, dummy.matrix);
+        canopyInst.setMatrixAt(i, dummy.matrix);
+        canopyInst.setColorAt(i, tmpColor);
+
+        for (let side = 0; side < 2; side++) {
+          const ci = i * 2 + side;
+          const dz = side === 0 ? -0.92 : 0.92;
+          const dx = side === 0 ? 0.1 : -0.1;
+          const yaw = (side === 0 ? 0 : Math.PI) + (side === 0 ? 0.18 : -0.18);
+          dummy.position.set(p.x + dx, 0, p.z + dz);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.updateMatrix();
+          chairFrameInst.setMatrixAt(ci, dummy.matrix);
+          chairPadInst.setMatrixAt(ci, dummy.matrix);
+          chairPadInst.setColorAt(ci, tmpColor);
+        }
+      });
+
+      tableInst.instanceMatrix.needsUpdate = true;
+      chairFrameInst.instanceMatrix.needsUpdate = true;
+      chairPadInst.instanceMatrix.needsUpdate = true;
+      if (chairPadInst.instanceColor) chairPadInst.instanceColor.needsUpdate = true;
+      poleInst.instanceMatrix.needsUpdate = true;
+      canopyInst.instanceMatrix.needsUpdate = true;
+      if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+      tableInst.computeBoundingSphere();
+      chairFrameInst.computeBoundingSphere();
+      chairPadInst.computeBoundingSphere();
+      poleInst.computeBoundingSphere();
+      canopyInst.computeBoundingSphere();
+      this.group.add(tableInst, chairFrameInst, chairPadInst, poleInst, canopyInst);
+    }
+
+    // 2. Colorful 1986 Retro Surfboards on Golden Vice Beach Sand (InstancedMesh — ZERO PointLights)
+    const surfSpots = [
+      { x: 356, z: 190 },
+      { x: 360, z: 172 },
+      { x: 349, z: 134 },
+      { x: 359, z: 118 },
+      { x: 352, z: 92 },
+      { x: 357, z: 64 },
+      { x: 346, z: 28 },
+      { x: 362, z: -8 },
+      { x: 346, z: -42 },
+      { x: 344, z: -88 },
+      { x: 362, z: -135 },
+      { x: 346, z: -185 },
+      { x: 361, z: 245 },
+      { x: 346, z: 290 },
+    ].filter((p) => isPointOnLand(p.x, p.z, 2.0));
+
+    if (surfSpots.length > 0) {
+      const surfShape = new THREE.Shape();
+      surfShape.moveTo(0, 0);
+      surfShape.quadraticCurveTo(0.31, 0.5, 0.27, 1.32);
+      surfShape.quadraticCurveTo(0.17, 1.86, 0, 2.1);
+      surfShape.quadraticCurveTo(-0.17, 1.86, -0.27, 1.32);
+      surfShape.quadraticCurveTo(-0.31, 0.5, 0, 0);
+
+      const surfGeo = this._track(
+        new THREE.ExtrudeGeometry(surfShape, {
+          depth: 0.065,
+          bevelEnabled: true,
+          bevelThickness: 0.016,
+          bevelSize: 0.016,
+          bevelSegments: 2,
+          curveSegments: 12,
+        })
+      );
+      surfGeo.translate(0, 0, -0.0325);
+
+      const surfTex = this._track(createSurfboardTexture());
+      const surfMat = this._track(
+        new THREE.MeshStandardMaterial({
+          color: '#ffffff',
+          map: surfTex,
+          roughness: 0.24,
+          metalness: 0.08,
+        })
+      );
+      const surfInst = this._track(new THREE.InstancedMesh(surfGeo, surfMat, surfSpots.length));
+      surfInst.castShadow = true;
+      surfInst.receiveShadow = false;
+
+      const surfColors = ['#ff2a85', '#00f0ff', '#ffd84d', '#52e685', '#fb7185', '#c084fc'];
+      surfSpots.forEach((sp, i) => {
+        // Playful 8°–16° tilt angles stuck vertically into golden sand
+        const tiltRad = ((8 + ((i * 3) % 9)) * Math.PI) / 180;
+        const tiltSign = i % 2 === 0 ? 1 : -1;
+        dummy.position.set(sp.x, -0.18, sp.z);
+        dummy.rotation.set(tiltSign * tiltRad * 0.55, (i * 0.92) % (Math.PI * 2), -tiltSign * tiltRad);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        surfInst.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(surfColors[i % surfColors.length]);
+        surfInst.setColorAt(i, tmpColor);
+      });
+
+      surfInst.instanceMatrix.needsUpdate = true;
+      if (surfInst.instanceColor) surfInst.instanceColor.needsUpdate = true;
+      surfInst.computeBoundingSphere();
+      this.group.add(surfInst);
+    }
   }
 
   _buildInstancedStreetLamps() {

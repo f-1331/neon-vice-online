@@ -204,6 +204,10 @@ export class GameEngine {
     this.playerSirenOn = false;
     this._playerSirenTimer = 0;
     this._prevWantedStars = 0;
+    this.flatTireTimer = 0;
+    this._flatSparkTimer = 0;
+    this._spikeStrips = [];
+    this._nextRoadblockAt = 0;
     this.sideJob = null;
     this.sideJobMarker = null;
     this.nearPayphone = null;
@@ -3632,6 +3636,7 @@ export class GameEngine {
       this.lastPayNSprayAt = now;
       this.socket.emit('world:payNSpray', {}, (res) => {
         if (res?.ok) {
+          this.flatTireTimer = 0;
           this.sfx.playMissionChime();
           this.onToast?.(
             res.clearedHeat
@@ -5719,15 +5724,19 @@ export class GameEngine {
       }
     }
 
-    const maxSpd = wantNitro ? nitroMaxSpd : baseMaxSpd;
+    const maxSpd = (wantNitro ? nitroMaxSpd : baseMaxSpd) * (this.flatTireTimer > 0 && !isBoat ? 0.66 : 1.0);
     this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, maxSpd);
 
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
     const turnMult = drifting ? CAR_DRIFT_STEER_MULT : 1.0;
+    const flatWobble =
+      this.flatTireTimer > 0 && !isBoat && Math.abs(this.carState.speed) > 4
+        ? Math.sin(this.elapsedSec * 14) * 0.24
+        : 0;
     this.carState.steer = THREE.MathUtils.lerp(
       this.carState.steer,
-      steerInput,
+      steerInput + flatWobble,
       Math.min(1, dt * (isBike ? 15 : 11))
     );
     this.carState.yaw += this.carState.steer * steerRate * turnMult * speedNorm * reverseSign * dt;
@@ -7042,7 +7051,10 @@ export class GameEngine {
             nitroPct: Math.round(this.nitroCharge),
             headlightsOn: this.headlightsOn,
             sirenOn: Boolean(this.playerSirenOn),
+            flatTires: this.flatTireTimer > 0,
             radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
+            radioTrack: this.sfx.getCurrentStation?.()?.trackTitle || '',
+            radioColor: this.sfx.getCurrentStation?.()?.color || '#ff5fa2',
           }
         : null,
     });
@@ -7211,6 +7223,7 @@ export class GameEngine {
     this._updateSideJob(dt);
     this._updatePayphoneProximity(now);
     this._checkPayNSpray(now);
+    this._updateSpikeStrips(dt, now);
     this._checkHiddenPackages();
     this._checkCustomWaypoint();
     this._updateSandboxInteractions(dt, now);
@@ -7281,6 +7294,158 @@ export class GameEngine {
       this.renderer.render(this.scene, this.camera);
     }
   };
+
+  _clearSpikeStrips() {
+    for (let i = 0; i < this._spikeStrips.length; i++) {
+      const st = this._spikeStrips[i];
+      if (st.group) this.scene.remove(st.group);
+      for (let j = 0; j < st.disposables.length; j++) {
+        st.disposables[j].dispose?.();
+      }
+    }
+    this._spikeStrips.length = 0;
+  }
+
+  _spawnVcpdSpikeStrip(cx, cz, roadYaw) {
+    const g = new THREE.Group();
+    g.position.set(cx, 0, cz);
+    g.rotation.y = roadYaw;
+    const disposables = [];
+    const track = (r) => {
+      disposables.push(r);
+      return r;
+    };
+
+    // Center metal VCPD Spike Strip bar + 10 gleaming steel tire spikes
+    const baseMat = track(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.8 }));
+    const spikeMat = track(new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffd84d', emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.95 }));
+    const stripBase = new THREE.Mesh(track(new THREE.BoxGeometry(6.2, 0.08, 0.55)), baseMat);
+    stripBase.position.y = 0.04;
+    g.add(stripBase);
+    const spikeGeo = track(new THREE.ConeGeometry(0.065, 0.24, 5));
+    for (let i = -4; i <= 4; i++) {
+      const sp = new THREE.Mesh(spikeGeo, spikeMat);
+      sp.position.set(i * 0.68, 0.18, 0);
+      g.add(sp);
+    }
+
+    // Twin iconic 1986 Red/White VCPD Roadblock Sawhorses flanking the spike strip
+    const redBarMat = track(new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 0.55, roughness: 0.45 }));
+    const whiteBarMat = track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 }));
+    const beaconMat = track(new THREE.MeshBasicMaterial({ color: '#ff2a4d' }));
+    const boardGeo = track(new THREE.BoxGeometry(2.3, 0.34, 0.14));
+    const legGeo = track(new THREE.BoxGeometry(0.14, 1.05, 0.14));
+    const beaconGeo = track(new THREE.SphereGeometry(0.13, 8, 6));
+    for (const side of [-4.6, 4.6]) {
+      const topBoard = new THREE.Mesh(boardGeo, redBarMat);
+      topBoard.position.set(side, 0.92, 0);
+      const midBoard = new THREE.Mesh(boardGeo, whiteBarMat);
+      midBoard.position.set(side, 0.56, 0);
+      const legL = new THREE.Mesh(legGeo, baseMat);
+      legL.position.set(side - 0.85, 0.52, 0);
+      const legR = new THREE.Mesh(legGeo, baseMat);
+      legR.position.set(side + 0.85, 0.52, 0);
+      const lamp = new THREE.Mesh(beaconGeo, beaconMat);
+      lamp.position.set(side, 1.18, 0);
+      g.add(topBoard, midBoard, legL, legR, lamp);
+    }
+
+    this.scene.add(g);
+    this._spikeStrips.push({
+      x: cx,
+      z: cz,
+      yaw: roadYaw,
+      group: g,
+      disposables,
+      spawnedAt: performance.now(),
+      triggered: false,
+    });
+  }
+
+  _updateSpikeStrips(dt, now) {
+    // Decrement active flat-tire timer & emit metallic rim sparks on land cars
+    if (this.flatTireTimer > 0) {
+      this.flatTireTimer = Math.max(0, this.flatTireTimer - dt);
+      if (this.localState.vehicleId && Math.abs(this.carState.speed) > 4) {
+        this._flatSparkTimer -= dt;
+        if (this._flatSparkTimer <= 0) {
+          this._flatSparkTimer = 0.16;
+          this.effects?.spawnWallSparks?.(this.carState.x, 0.25, this.carState.z);
+        }
+      }
+      if (this.flatTireTimer === 0 && this.localState.vehicleId) {
+        this.onToast?.('🔧 Run-Flat Tires Stabilized!');
+        this.lastHudEmit = 0;
+      }
+    }
+
+    // Spawn a 3+ Star VCPD Roadblock & Spike Strip ahead of fast-driving wanted players
+    if (
+      this.localWantedStars >= 3 &&
+      this.localState.vehicleId &&
+      this.localState.alive &&
+      now >= this._nextRoadblockAt &&
+      this._spikeStrips.length < 2
+    ) {
+      const activeVeh = this.vehicles.get(this.localState.vehicleId);
+      const model = activeVeh?.meta?.model || '';
+      const isGroundCar = model !== 'maverick' && model !== 'squalo' && model !== 'rhino';
+      if (isGroundCar && this.carState.speed >= 11) {
+        const aheadX = this.carState.x + Math.sin(this.carState.yaw) * 72;
+        const aheadZ = this.carState.z + Math.cos(this.carState.yaw) * 72;
+        if (isPointOnLand(aheadX, aheadZ, 3.0)) {
+          this._spawnVcpdSpikeStrip(aheadX, aheadZ, this.carState.yaw);
+          this._nextRoadblockAt = now + 15000;
+          this.sfx.playPoliceDispatch?.();
+          this.onToast?.('🚧 VCPD ROADBLOCK & SPIKE STRIP AHEAD!');
+        }
+      }
+    }
+
+    // Evaluate collisions & cleanup expired/distant roadblocks
+    for (let i = this._spikeStrips.length - 1; i >= 0; i--) {
+      const st = this._spikeStrips[i];
+      const dist = Math.hypot(this.localState.x - st.x, this.localState.z - st.z);
+      if (dist > 140 || now - st.spawnedAt > 24000 || this.localWantedStars < 2) {
+        this.scene.remove(st.group);
+        for (let j = 0; j < st.disposables.length; j++) st.disposables[j].dispose?.();
+        this._spikeStrips.splice(i, 1);
+        continue;
+      }
+
+      if (!st.triggered && this.localState.vehicleId && dist < 7.2 && (this.carState.y || 0) < 1.2) {
+        const activeVeh = this.vehicles.get(this.localState.vehicleId);
+        const model = activeVeh?.meta?.model || '';
+        if (model === 'maverick' || model === 'squalo') continue;
+        // Project car position into roadblock local frame (fwd vs lateral)
+        const dx = this.carState.x - st.x;
+        const dz = this.carState.z - st.z;
+        const sinY = Math.sin(st.yaw);
+        const cosY = Math.cos(st.yaw);
+        const fwdDist = Math.abs(dx * sinY + dz * cosY);
+        const latDist = Math.abs(dx * cosY - dz * sinY);
+        if (fwdDist < 2.2 && latDist < 6.4) {
+          st.triggered = true;
+          if (latDist < 3.4 && model !== 'rhino') {
+            this.flatTireTimer = 6.5;
+            this.sfx.playTireBlowout?.();
+            this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
+            this.cameraDirector.addShake(0.45);
+            this.onToast?.("🚨 VCPD SPIKE STRIP! TIRES BLOWN — Hit Pay 'n' Spray or wait 6s!");
+            this.lastHudEmit = 0;
+          } else {
+            this.sfx.playCrash?.(1.0);
+            this.effects?.spawnWallSparks?.(this.carState.x, 0.85, this.carState.z);
+            this.cameraDirector.addShake(0.32);
+            this._registerCombo('Roadblock Breach');
+          }
+          this.scene.remove(st.group);
+          for (let j = 0; j < st.disposables.length; j++) st.disposables[j].dispose?.();
+          this._spikeStrips.splice(i, 1);
+        }
+      }
+    }
+  }
 
   _registerCombo(label = 'Action') {
     this.comboCount = Math.min(20, (this.comboCount || 0) + 1);
@@ -7377,6 +7542,7 @@ export class GameEngine {
     document.removeEventListener('pointerlockchange', this._onPointerLockChange);
 
     this._clearMissionEntities(true);
+    this._clearSpikeStrips();
     this._cancelSideJob(false);
     if (this.sideJobMarker) {
       this.scene.remove(this.sideJobMarker.group);

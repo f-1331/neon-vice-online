@@ -5,6 +5,7 @@ export const RADIO_STATIONS = [
   {
     id: 'flash-fm',
     name: 'Flash FM',
+    trackTitle: 'Neon Midnight Drive',
     genre: '80s Pop & Synthwave',
     color: '#ff5fa2',
     bpm: 118,
@@ -30,6 +31,7 @@ export const RADIO_STATIONS = [
   {
     id: 'fever-105',
     name: 'Fever 105',
+    trackTitle: 'Starfish Disco Groove',
     genre: 'Miami Disco Funk',
     color: '#ffd84d',
     bpm: 114,
@@ -55,6 +57,7 @@ export const RADIO_STATIONS = [
   {
     id: 'wave-103',
     name: 'Wave 103',
+    trackTitle: 'Miami Synth Pulse',
     genre: 'New Wave & Synthpop',
     color: '#00f0ff',
     bpm: 124,
@@ -80,6 +83,7 @@ export const RADIO_STATIONS = [
   {
     id: 'v-rock',
     name: 'V-Rock',
+    trackTitle: 'Sunset Overdrive',
     genre: '1986 Heavy Rock',
     color: '#ef4444',
     bpm: 132,
@@ -105,6 +109,7 @@ export const RADIO_STATIONS = [
   {
     id: 'emotion-983',
     name: 'Emotion 98.3',
+    trackTitle: "Ocean Breeze '86",
     genre: 'Sunset Power Ballads',
     color: '#c084fc',
     bpm: 92,
@@ -130,6 +135,7 @@ export const RADIO_STATIONS = [
   {
     id: 'wildstyle',
     name: 'Wildstyle',
+    trackTitle: 'Viceport Breakbeat',
     genre: '80s Electro Breakbeat',
     color: '#52e685',
     bpm: 120,
@@ -1820,6 +1826,43 @@ export class SoundFX {
     beep.connect(bg).connect(ctx.destination);
     beep.start(now + 0.09);
     beep.stop(now + 0.26);
+  }
+
+  playTireBlowout() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Punchy rubber tire blowout pop + metallic rim hiss
+    const pop = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    pop.type = 'triangle';
+    pop.frequency.setValueAtTime(165, now);
+    pop.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+    popGain.gain.setValueAtTime(0.28, now);
+    popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    pop.connect(popGain).connect(ctx.destination);
+    pop.start(now);
+    pop.stop(now + 0.19);
+
+    const dur = 0.34;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.42));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1400, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.2, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(hp).connect(ng).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
   }
 
   dispose() {

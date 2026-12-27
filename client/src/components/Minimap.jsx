@@ -3,6 +3,7 @@ import {
   BRIDGES,
   BUILDINGS,
   CITY_FILLER_BUILDINGS,
+  INITIAL_PICKUPS,
   ISLAND_POLYGONS,
   PAY_N_SPRAY,
   ROADS,
@@ -797,6 +798,29 @@ export default function Minimap({ radarData }) {
       const pns = project(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
       if (Math.hypot(pns.rx, pns.ry) <= RADIUS + 8) {
         drawPayNSprayBadge(ctx, pns.x, pns.y);
+      }
+
+      // Golden Police Bribe Stars (★) & Neon Shirt Wardrobe Pickups (👕) on Radar
+      for (let i = 0; i < INITIAL_PICKUPS.length; i++) {
+        const pk = INITIAL_PICKUPS[i];
+        if (pk.type !== 'bribe' && pk.type !== 'outfit') continue;
+        const pkp = project(pk.x, pk.z);
+        if (Math.hypot(pkp.rx, pkp.ry) > RADIUS + 6) continue;
+        ctx.save();
+        ctx.translate(pkp.x, pkp.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+        ctx.fillStyle = pk.type === 'bribe' ? '#2c1e04' : '#240b38';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = pk.type === 'bribe' ? '#ffd84d' : '#c84bff';
+        ctx.stroke();
+        ctx.fillStyle = pk.type === 'bribe' ? '#ffd84d' : '#38bdf8';
+        ctx.font = '900 7.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pk.type === 'bribe' ? '★' : 'T', 0, 0.5);
+        ctx.restore();
       }
 
       // 3 Rampage Skull Missions (neon pink/crimson diamond skull icons when on radar)

@@ -1546,9 +1546,13 @@ export default function HUD({
                 <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
               </div>
 
-              {/* Headlights, Siren & Radio Status Row */}
+              {/* Headlights, Siren, Flat Tires & Radio Status Row */}
               <div className="flex items-center justify-between gap-1.5 mb-2">
-                {driving.sirenOn ? (
+                {driving.flatTires ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-400/90 bg-red-600/35 text-[10px] font-mono font-black text-amber-200 animate-pulse">
+                    ⚠ FLAT TIRES
+                  </span>
+                ) : driving.sirenOn ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-rose-400/90 bg-rose-600/30 text-[10px] font-mono font-black text-rose-100 animate-pulse">
                     🚨 SIREN [H]
                   </span>
@@ -1564,11 +1568,30 @@ export default function HUD({
                   </span>
                 )}
                 {driving.radioName && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[115px]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[118px]">
                     📻 [J] {driving.radioName}
                   </span>
                 )}
               </div>
+
+              {/* Live 1986 Car Radio Track Title + 5-Bar Synth Equalizer */}
+              {driving.radioName && driving.radioName !== 'Radio Off' && driving.radioTrack && (
+                <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded-lg bg-black/50 border border-white/10">
+                  <span
+                    className="text-[10px] font-display font-bold truncate tracking-wide"
+                    style={{ color: driving.radioColor || '#ff5fa2' }}
+                  >
+                    ♪ {driving.radioTrack}
+                  </span>
+                  <span className="inline-flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
+                    <span className="w-0.5 h-2 bg-[#00f0ff] animate-pulse" />
+                    <span className="w-0.5 h-3 bg-[#ff5fa2] animate-bounce" />
+                    <span className="w-0.5 h-1.5 bg-[#ffd84d] animate-pulse" />
+                    <span className="w-0.5 h-2.5 bg-[#00f0ff] animate-bounce" />
+                    <span className="w-0.5 h-2 bg-[#ff5fa2] animate-pulse" />
+                  </span>
+                </div>
+              )}
 
               {/* Vehicle Armor / Condition bar (when damaged) */}
               {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
