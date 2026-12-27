@@ -43,6 +43,7 @@ export default function GameView({ session, onExitToMenu }) {
   const shopOpenRef = useRef(false);
   const mapOpenRef = useRef(false);
   const storyOpenRef = useRef(false);
+  const modalClosedAtRef = useRef(0);
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -107,7 +108,8 @@ export default function GameView({ session, onExitToMenu }) {
           !chatOpenRef.current &&
           !shopOpenRef.current &&
           !mapOpenRef.current &&
-          !storyOpenRef.current
+          !storyOpenRef.current &&
+          performance.now() - modalClosedAtRef.current > 350
         ) {
           setPaused(true);
         }
@@ -378,27 +380,33 @@ export default function GameView({ session, onExitToMenu }) {
 
       if (e.code === 'Escape' && !chatOpenRef.current) {
         if (mapOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          modalClosedAtRef.current = performance.now();
           mapOpenRef.current = false;
           setMapOpen(false);
           engineRef.current?.setPaused?.(false);
-          engineRef.current?.requestPointerLock();
           return;
         }
         if (storyOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          modalClosedAtRef.current = performance.now();
           storyOpenRef.current = false;
           setStoryOpen(false);
           engineRef.current?.setPaused?.(false);
-          engineRef.current?.requestPointerLock();
           return;
         }
         if (shopOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          modalClosedAtRef.current = performance.now();
           shopOpenRef.current = false;
           setShopOpen(false);
           engineRef.current?.setPaused?.(false);
-          engineRef.current?.requestPointerLock();
           return;
         }
-        if (!document.pointerLockElement) {
+        if (!document.pointerLockElement && performance.now() - modalClosedAtRef.current > 200) {
           setPaused((prev) => !prev);
         }
       }

@@ -12,13 +12,13 @@ const CANVAS_W = 860;
 const CANVAS_H = 620;
 
 const QUICK_LANDMARKS = [
-  { id: 'ocean-view', label: 'Ocean View Hotel (Safehouse)', x: 30, z: -10, color: '#ff5fa2' },
+  { id: 'ocean-view', label: 'Ocean View Hotel', x: 30, z: -10, color: '#ff5fa2' },
   { id: 'malibu', label: 'Malibu Club', x: -31, z: -70, color: '#c084fc' },
   { id: 'pay-n-spray', label: "Pay 'n' Spray Garage", x: -36, z: 4, color: '#ffd84d' },
   { id: 'pier', label: 'Ocean Beach Yacht Pier', x: 102, z: -18, color: '#00f0ff' },
   { id: 'vcpd', label: 'VCPD Police HQ', x: -30, z: -124, color: '#3b82f6' },
   { id: 'downtown', label: 'Downtown Miami Bank', x: -86, z: -10, color: '#52e685' },
-  { id: 'lighthouse', label: 'West Bay Marina & Lighthouse', x: -140, z: -108, color: '#ffb347' },
+  { id: 'lighthouse', label: 'West Bay Lighthouse', x: -140, z: -108, color: '#ffb347' },
 ];
 
 function worldToCanvas(wx, wz) {
@@ -325,17 +325,26 @@ export default function MapModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
-      <div className="w-full max-w-6xl rounded-2xl bg-[#110a22]/96 border-2 border-[#ff5fa2]/70 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div
+      className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-3 pointer-events-auto"
+      style={{ backgroundColor: 'rgba(5, 3, 14, 0.84)' }}
+    >
+      <div
+        className="w-full max-w-6xl rounded-2xl border-2 border-[#ff5fa2]/75 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
+        style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
+      >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-gradient-to-r from-[#ff2a85]/30 via-[#1b0e38] to-[#00f0ff]/20 border-b border-white/15 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="px-5 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-3"
+          style={{ background: 'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(0,240,255,0.18) 100%)' }}
+        >
           <div className="flex items-center gap-3">
-            <Compass className="w-6 h-6 text-[#ffd84d]" />
+            <Compass className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
-              <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-none">
+              <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
                 Vice City — Interactive Map
               </h2>
-              <p className="text-[11px] text-cyan-200/80 mt-0.5">
+              <p className="text-[11px] text-cyan-200/85 mt-0.5">
                 Click anywhere on the map to set a pink 3D GPS beacon &bull; Press{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> or{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
@@ -377,16 +386,16 @@ export default function MapModal({
         </div>
 
         {/* Body */}
-        <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto">
+        <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-y-auto">
           {/* Interactive Map Canvas */}
           <div className="lg:col-span-9 flex flex-col gap-2">
-            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#0d4d78] shadow-xl">
+            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#0d4d78] shadow-xl flex items-center justify-center">
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
                 onMouseMove={handleCanvasMove}
                 onMouseLeave={() => setHoverWorld(null)}
-                style={{ width: '100%', height: 'auto', display: 'block' }}
+                style={{ width: '100%', maxHeight: '64vh', objectFit: 'contain', display: 'block' }}
                 className="cursor-crosshair"
               />
               {hoverWorld && (

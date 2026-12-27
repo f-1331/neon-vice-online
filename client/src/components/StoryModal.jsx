@@ -56,19 +56,29 @@ export default function StoryModal({
   onClose,
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
-      <div className="w-full max-w-3xl rounded-2xl bg-[#110a22]/96 border-2 border-[#ffd84d]/65 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+    <div
+      className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
+      style={{ backgroundColor: 'rgba(5, 3, 14, 0.84)' }}
+    >
+      <div
+        className="w-full max-w-3xl rounded-2xl border-2 border-[#ffd84d]/75 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
+      >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-[#ff2a85]/30 via-[#1a0e35] to-[#ffd84d]/20 border-b border-white/15 flex items-center justify-between gap-3">
+        <div
+          className="px-6 py-4 border-b border-white/15 flex items-center justify-between gap-3"
+          style={{ background: 'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(255,216,77,0.18) 100%)' }}
+        >
           <div className="flex items-center gap-3">
-            <BookOpen className="w-6 h-6 text-[#ffd84d]" />
+            <BookOpen className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
-              <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-none">
+              <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-snug">
                 Vice City — Story Campaign
               </h2>
-              <p className="text-xs text-cyan-200/80 mt-0.5">
+              <p className="text-xs text-cyan-200/90 mt-1">
                 7-Chapter 1986 Ocean Beach Storyline &bull; Press{' '}
-                <span className="font-mono text-[#ffd84d]">Q</span> anytime to view or replay missions
+                <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
+                <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
             </div>
           </div>
@@ -96,20 +106,27 @@ export default function StoryModal({
         </div>
 
         {/* Chapters List */}
-        <div className="p-5 overflow-y-auto space-y-3">
+        <div className="p-4 overflow-y-auto space-y-2.5">
           {STORY_CHAPTERS.map((ch, idx) => {
             const isCompleted = storyCompletedAll || idx < currentChapterIndex;
             const isActive = !storyCompletedAll && idx === currentChapterIndex;
             return (
               <div
                 key={ch.id}
-                className={`rounded-xl p-3.5 border transition flex flex-col sm:flex-row sm:items-center gap-3.5 ${
+                className={`rounded-xl p-3 border transition flex flex-col sm:flex-row sm:items-center gap-3.5 ${
                   isActive
-                    ? 'bg-[#ffd84d]/12 border-[#ffd84d]/75 shadow-lg'
+                    ? 'border-[#ffd84d] shadow-lg'
                     : isCompleted
-                    ? 'bg-emerald-500/10 border-emerald-400/35'
-                    : 'bg-black/40 border-white/12 hover:border-white/25'
+                    ? 'border-emerald-400/50'
+                    : 'border-white/15 hover:border-white/30'
                 }`}
+                style={{
+                  backgroundColor: isActive
+                    ? 'rgba(42, 22, 18, 0.96)'
+                    : isCompleted
+                    ? 'rgba(11, 34, 28, 0.94)'
+                    : 'rgba(20, 14, 42, 0.94)',
+                }}
               >
                 <CharacterPortrait portrait={ch.portrait} size="sm" />
 

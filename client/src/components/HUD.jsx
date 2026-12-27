@@ -174,6 +174,7 @@ export default function HUD({
       />
 
       {/* TOP-LEFT: In-Game Chat + Kill Feed */}
+      {!introActive && (
       <div className="absolute top-4 left-4 w-64 lg:w-80 max-w-[calc(100vw-2rem)] space-y-2">
         <div>
           <div
@@ -325,6 +326,7 @@ export default function HUD({
           </div>
         )}
       </div>
+      )}
 
       {/* TOP-CENTER: Toast Notification Only (zero overlap with top-right server bar at any width!) */}
       {toastText && (
@@ -365,6 +367,7 @@ export default function HUD({
       )}
 
       {/* TOP-RIGHT: Room Status + Vice Action Strip + Classic Vice City HUD Cluster */}
+      {!introActive && (
       <div className="absolute top-3 right-4 flex flex-col items-end gap-2.5">
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Unmistakable Vice City MAP [M] & STORY [Q] Action Buttons */}
@@ -589,8 +592,10 @@ export default function HUD({
           </div>
         </div>
       </div>
+      )}
 
       {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Vice City Map */}
+      {!introActive && (
       <div className="absolute bottom-5 left-5">
         <div
           role="button"
@@ -615,6 +620,7 @@ export default function HUD({
           </div>
         </div>
       </div>
+      )}
 
       {/* BOTTOM-CENTER: Classic GTA Story Dialogue Subtitles with Character Portrait */}
       {storyDialogue && !anyModalOpen && !introActive && (
@@ -653,6 +659,7 @@ export default function HUD({
       )}
 
       {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) OR District Tag */}
+      {!introActive && (
       <div className="absolute bottom-5 right-5">
         {driving ? (
           <div
@@ -754,6 +761,7 @@ export default function HUD({
           )
         )}
       </div>
+      )}
 
       {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
       {nearbyVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (

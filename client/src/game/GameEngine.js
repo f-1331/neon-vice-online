@@ -424,6 +424,20 @@ export class GameEngine {
     this.setInputEnabled(!isPaused);
   }
 
+  _emitCurrentChapterBriefing() {
+    const chapter = STORY_CHAPTERS[this.storyIndex];
+    if (!chapter || this.storyCompletedAll) return;
+    this.onStoryEvent?.({
+      type: 'started',
+      chapter,
+      speaker: chapter.giver,
+      speakerColor: chapter.giverColor,
+      giverRole: chapter.giverRole,
+      portrait: chapter.portrait,
+      text: chapter.briefing,
+    });
+  }
+
   skipIntro() {
     if (!this.introActive) return;
     this.introActive = false;
@@ -431,6 +445,7 @@ export class GameEngine {
     this.keys.clear();
     this.mouseDown = false;
     this._updateCamera(0.016);
+    this._emitCurrentChapterBriefing();
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
   }
@@ -1734,6 +1749,8 @@ export class GameEngine {
     if (this.introTime >= INTRO_DURATION) {
       this.introActive = false;
       this.introTime = INTRO_DURATION;
+      this._emitCurrentChapterBriefing();
+      this.lastHudEmit = 0;
       return;
     }
 

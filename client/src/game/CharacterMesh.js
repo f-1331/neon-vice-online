@@ -380,33 +380,33 @@ function createAviatorLensGeometry(side = -1) {
 // Contoured skull-hugging 1980s hair base shell with tapered back nape (NOT a boxy cap!)
 function createHairShellGeometry() {
   const pts = [
-    new THREE.Vector2(0.008, 0.158),  // Crown peak
-    new THREE.Vector2(0.095, 0.150),  // Upper crown fullness
-    new THREE.Vector2(0.146, 0.118),  // Side volume
-    new THREE.Vector2(0.156, 0.068),  // Mid temple volume
-    new THREE.Vector2(0.148, 0.012),  // Over-ear taper
-    new THREE.Vector2(0.130, -0.046), // Lower back volume
-    new THREE.Vector2(0.104, -0.092), // Feathered nape taper
+    new THREE.Vector2(0.008, 0.162),  // Crown peak
+    new THREE.Vector2(0.104, 0.154),  // Upper crown fullness
+    new THREE.Vector2(0.156, 0.120),  // Side volume
+    new THREE.Vector2(0.164, 0.068),  // Mid temple / occiput volume (fully covers back cranium!)
+    new THREE.Vector2(0.158, 0.012),  // Over-ear taper
+    new THREE.Vector2(0.142, -0.046), // Lower back volume
+    new THREE.Vector2(0.112, -0.092), // Feathered nape taper
     new THREE.Vector2(0.008, -0.098),
   ];
   const geo = new THREE.LatheGeometry(pts, 18);
-  geo.scale(0.96, 1.0, 1.04);
+  geo.scale(0.97, 1.0, 1.07);
 
-  // Sculpt open front hairline so hair frames forehead naturally while sweeping low at the nape!
+  // Sculpt open front hairline so hair frames forehead naturally while fully covering rear occiput!
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    if (z > 0.01 && y < 0.075) {
+    if (z > 0.02 && y < 0.075) {
       // Pull front-lower shell vertices back cleanly behind the brow/face
       const pull = THREE.MathUtils.clamp((0.075 - y) / 0.17, 0, 1);
       z -= pull * 0.135;
       y += pull * 0.035;
-    } else if (z < -0.02) {
-      // Add subtle wavy fullness along the rear hair layers for 3rd-person view
-      const wave = Math.sin(y * 36 + x * 12) * 0.006;
-      z -= 0.016 + wave;
+    } else if (z <= 0.02) {
+      // Full, lush wavy volume across the entire back of head for 3rd-person view (zero cranium poke-through!)
+      const wave = Math.sin(y * 34 + x * 12) * 0.005;
+      z -= 0.024 + wave;
     }
     pos.setXYZ(i, x, y, z);
   }
