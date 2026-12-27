@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { BookOpen, Crown, Download, Globe, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
+import { BookOpen, Bug, Crown, Download, Globe, Lightbulb, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
 import { exportSaveJson, importSaveJson, resetSaveData, saveServerProfile } from '../net/SaveManager';
+import FeedbackModal from './FeedbackModal';
 
 export default function PauseModal({
   roomMeta,
@@ -11,6 +12,7 @@ export default function PauseModal({
   onChangeGraphics,
   onOpenMap,
   onOpenStory,
+  onOpenFeedback,
   onResume,
   onLeaveRoom,
   onKickPlayer,
@@ -20,6 +22,7 @@ export default function PauseModal({
   const fileRef = useRef(null);
   const [saveNotice, setSaveNotice] = useState('');
   const [confirmHardcore, setConfirmHardcore] = useState(false);
+  const [localFeedbackTab, setLocalFeedbackTab] = useState(null);
   const isHost = roomMeta?.hostId === selfId;
   const [roomName, setRoomName] = useState(roomMeta?.name || '');
   const [isPrivate, setIsPrivate] = useState(Boolean(roomMeta?.isPrivate));
@@ -28,7 +31,16 @@ export default function PauseModal({
   const [statusMsg, setStatusMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const selfPlayer = players.find((p) => p.id === selfId);
   const otherPlayers = players.filter((p) => p.id !== selfId);
+
+  const openFeedback = (tab) => {
+    if (typeof onOpenFeedback === 'function') {
+      onOpenFeedback(tab);
+    } else {
+      setLocalFeedbackTab(tab);
+    }
+  };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -84,7 +96,7 @@ export default function PauseModal({
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto">
           {/* Controls Reference & Quick Navigation */}
           <div className="space-y-3">
-            {/* Quick Access: Full City Map & 7-Chapter Story Journal */}
+            {/* Quick Access: Full City Map, Story Journal & Feedback */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -101,6 +113,22 @@ export default function PauseModal({
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 Story Journal (Q)
+              </button>
+              <button
+                type="button"
+                onClick={() => openFeedback('bug')}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#ff2a85]/20 hover:bg-[#ff2a85]/35 border border-[#ff5fa2]/60 text-pink-100 font-display font-bold text-[11px] uppercase tracking-wider transition"
+              >
+                <Bug className="w-3.5 h-3.5 text-[#ff5fa2]" />
+                Bug Report
+              </button>
+              <button
+                type="button"
+                onClick={() => openFeedback('suggestion')}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-[#ffd84d]/60 text-[#ffd84d] font-display font-bold text-[11px] uppercase tracking-wider transition"
+              >
+                <Lightbulb className="w-3.5 h-3.5 text-[#ffd84d]" />
+                Ideas
               </button>
             </div>
 
@@ -428,6 +456,24 @@ export default function PauseModal({
           </div>
         </div>
       </div>
+
+      {localFeedbackTab && (
+        <FeedbackModal
+          nickname={selfPlayer?.nickname || 'Player'}
+          diagnostics={
+            selfPlayer
+              ? {
+                  x: selfPlayer.x,
+                  y: selfPlayer.y,
+                  z: selfPlayer.z,
+                  vehicle: selfPlayer.vehicleId || null,
+                }
+              : null
+          }
+          initialTab={localFeedbackTab}
+          onClose={() => setLocalFeedbackTab(null)}
+        />
+      )}
     </div>
   );
 }

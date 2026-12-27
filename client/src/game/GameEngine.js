@@ -238,7 +238,14 @@ export class GameEngine {
     this.nearSubmergedVehicle = null;
     this.ownedWeapons = new Set(['fists']);
     this.ownedOutfits = new Set(['tommy-hawaiian']);
+    this.ownedHairStyles = new Set(['pompadour']);
+    this.ownedAccessories = new Set(['aviators', 'none']);
+    this.localHairStyle = saved.hairStyle || 'pompadour';
+    this.localHairColor = saved.hairColor || null;
+    this.localAccessory = saved.accessory || 'aviators';
     this.ownedPerks = new Set();
+    this.swimOxygen = 100;
+    this._drownDmgTimer = 0;
     this.colaBuffSec = 0;
     this.bodyguard = null; // Live 3D hired Lance Vance AI Bodyguard!
     this.challengeIndex = 0;
@@ -5649,6 +5656,8 @@ export class GameEngine {
     this.localState.vy = 0;
     this.localState.onGround = true;
     this.localState.swimming = false;
+    this.swimOxygen = 100;
+    this._drownDmgTimer = 0;
     this.localState.alive = true;
     this.localState.vehicleId = null;
     this.carState.id = null;
@@ -5673,15 +5682,27 @@ export class GameEngine {
 
   _applyOutfitHotSwap(nextOutfitId, notify = true) {
     if (!nextOutfitId || nextOutfitId === this.localOutfitId) return;
-    const outfitLabels = {
-      'tommy-hawaiian': 'Tommy Vercetti Hawaiian',
-      'vice-white': 'Vice White Linen Suit',
-      'neon-pink': 'Ocean Beach Neon Pink',
-      'miami-cyan': 'Miami Cyan Cruiser',
-      'sunset-gold': 'Sunset Gold Syndicate',
-      'midnight-purple': 'Midnight Purple VIP',
-    };
-    this.localOutfitId = nextOutfitId;
+    this._rebuildLocalAppearance({ outfit: nextOutfitId }, notify);
+  }
+
+  _rebuildLocalAppearance({ outfit, hairStyle, hairColor, accessory } = {}, notify = true) {
+    const nextOutfit = outfit || this.localOutfitId || 'tommy-hawaiian';
+    const nextHair = hairStyle || this.localHairStyle || 'pompadour';
+    const nextHairColor = hairColor !== undefined ? hairColor : this.localHairColor;
+    const nextAccessory = accessory || this.localAccessory || 'aviators';
+    if (
+      nextOutfit === this.localOutfitId &&
+      nextHair === this.localHairStyle &&
+      nextHairColor === this.localHairColor &&
+      nextAccessory === this.localAccessory
+    ) {
+      return;
+    }
+    this.localOutfitId = nextOutfit;
+    this.localHairStyle = nextHair;
+    this.localHairColor = nextHairColor;
+    this.localAccessory = nextAccessory;
+
     const prevVisible = this.localRig?.group ? this.localRig.group.visible : true;
     if (this.localRig) {
       this.scene.remove(this.localRig.group);
@@ -5689,7 +5710,10 @@ export class GameEngine {
     }
     this.localRig = new CharacterRig({
       nickname: this.localNickname,
-      outfitId: nextOutfitId,
+      outfitId: nextOutfit,
+      hairStyle: nextHair,
+      hairColor: nextHairColor,
+      accessory: nextAccessory,
       isLocal: true,
       isHost: this.hostId === this.selfId,
     });
@@ -5701,9 +5725,19 @@ export class GameEngine {
     if (notify) {
       this.sfx.playPackagePickup?.();
       this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.1, this.localState.z, 10);
-      this.onToast?.(`👕 Wardrobe Changed: ${outfitLabels[nextOutfitId] || nextOutfitId} [O]`);
+      this.onToast?.(`💈 Style Updated: ${nextOutfit} • ${nextHair} • ${nextAccessory}`);
     }
     this.lastHudEmit = 0;
+  }
+
+  equipAppearance({ outfit, hairStyle, hairColor, accessory } = {}) {
+    this._rebuildLocalAppearance({ outfit, hairStyle, hairColor, accessory }, true);
+    this.socket.emit('player:appearance', {
+      outfit: this.localOutfitId,
+      hairStyle: this.localHairStyle,
+      hairColor: this.localHairColor,
+      accessory: this.localAccessory,
+    });
   }
 
   applySnapshot(snapshot) {
@@ -5716,8 +5750,21 @@ export class GameEngine {
       activeIds.add(p.id);
       if (p.id === this.selfId) {
         this.localWantedStars = p.wantedStars || 0;
-        if (p.outfit && p.outfit !== this.localOutfitId) {
-          this._applyOutfitHotSwap(p.outfit, true);
+        if (
+          (p.outfit && p.outfit !== this.localOutfitId) ||
+          (p.hairStyle && p.hairStyle !== this.localHairStyle) ||
+          (p.hairColor !== undefined && p.hairColor !== this.localHairColor) ||
+          (p.accessory && p.accessory !== this.localAccessory)
+        ) {
+          this._rebuildLocalAppearance(
+            {
+              outfit: p.outfit || this.localOutfitId,
+              hairStyle: p.hairStyle || this.localHairStyle,
+              hairColor: p.hairColor !== undefined ? p.hairColor : this.localHairColor,
+              accessory: p.accessory || this.localAccessory,
+            },
+            true
+          );
         }
         if (Array.isArray(p.ownedProperties) && p.ownedProperties.length > 0) {
           for (let i = 0; i < p.ownedProperties.length; i++) {
@@ -5737,6 +5784,12 @@ export class GameEngine {
         }
         if (Array.isArray(p.ownedOutfits) && p.ownedOutfits.length > 0) {
           this.ownedOutfits = new Set(['tommy-hawaiian', ...p.ownedOutfits]);
+        }
+        if (Array.isArray(p.ownedHairStyles) && p.ownedHairStyles.length > 0) {
+          this.ownedHairStyles = new Set(['pompadour', ...p.ownedHairStyles]);
+        }
+        if (Array.isArray(p.ownedAccessories) && p.ownedAccessories.length > 0) {
+          this.ownedAccessories = new Set(['aviators', 'none', ...p.ownedAccessories]);
         }
         if (Array.isArray(p.ownedPerks)) {
           this.ownedPerks = new Set(p.ownedPerks);
@@ -5776,6 +5829,9 @@ export class GameEngine {
         const rig = new CharacterRig({
           nickname: p.nickname,
           outfitId: p.outfit,
+          hairStyle: p.hairStyle || 'pompadour',
+          hairColor: p.hairColor || null,
+          accessory: p.accessory || 'aviators',
           isLocal: false,
           isHost: p.id === this.hostId,
         });
@@ -5801,12 +5857,20 @@ export class GameEngine {
         };
         this.remotePlayers.set(p.id, entry);
       } else {
-        if (p.outfit && entry.meta?.outfit && p.outfit !== entry.meta.outfit) {
+        if (
+          (p.outfit && entry.meta?.outfit && p.outfit !== entry.meta.outfit) ||
+          (p.hairStyle && p.hairStyle !== entry.meta?.hairStyle) ||
+          (p.hairColor !== undefined && p.hairColor !== entry.meta?.hairColor) ||
+          (p.accessory && p.accessory !== entry.meta?.accessory)
+        ) {
           this.scene.remove(entry.rig.group);
           entry.rig.dispose();
           const newRig = new CharacterRig({
             nickname: p.nickname,
             outfitId: p.outfit,
+            hairStyle: p.hairStyle || 'pompadour',
+            hairColor: p.hairColor || null,
+            accessory: p.accessory || 'aviators',
             isLocal: false,
             isHost: p.id === this.hostId,
           });
@@ -6043,23 +6107,68 @@ export class GameEngine {
       }
       this.localState.anim = 'jump';
     } else if (!onLand && this.localState.y <= 0.35) {
-      // Real 3D swimming in Vice Bay & Atlantic Ocean!
+      // Active Button-Controlled Swimming: Hold [SPACE] to tread/rise, [WASD] to swim, [C/Ctrl] to dive — standing idle SINKS & drains O2!
       if (!wasSwimming) {
         this.sfx.playSplash?.();
+        this.localState.y = Math.min(this.localState.y, -0.56);
       }
       this.localState.swimming = true;
       this.localState.onGround = true;
       this.localState.vy = 0;
-      this.localState.y = THREE.MathUtils.lerp(this.localState.y, -0.58, Math.min(1, dt * 8));
+
+      const treading = this.inputEnabled && !this.introActive && this.keys.has('Space');
+      const diving =
+        this.inputEnabled &&
+        !this.introActive &&
+        (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyC'));
+
+      if (treading) {
+        // Strong upward kick toward the breathing surface (-0.52m)!
+        this.localState.y = Math.min(-0.52, this.localState.y + 2.45 * dt);
+      } else if (diving) {
+        this.localState.y = Math.max(-3.8, this.localState.y - 1.95 * dt);
+      } else if (moving) {
+        // Active WASD strokes keep you gently swimming at current depth (slight buoyancy near surface)
+        if (this.localState.y > -0.78) {
+          this.localState.y = THREE.MathUtils.lerp(this.localState.y, -0.62, Math.min(1, dt * 3.5));
+        } else {
+          this.localState.y = Math.min(-0.62, this.localState.y + 0.35 * dt);
+        }
+      } else {
+        // IDLE IN WATER -> SINKS steadily downward! Must press [SPACE] or [WASD] to stay afloat!
+        this.localState.y = Math.max(-3.8, this.localState.y - 0.72 * dt);
+      }
+
       this.localState.anim = 'swim';
 
+      // Underwater Oxygen (O2) & Drowning Damage
+      if (this.localState.y < -1.08) {
+        this.swimOxygen = Math.max(0, (this.swimOxygen ?? 100) - dt * 11.5);
+        if (Math.random() < 0.25) {
+          this.effects?.spawnWaterBubbles?.(this.localState.x, this.localState.y + 1.25, this.localState.z);
+        }
+        if (this.swimOxygen <= 0) {
+          this._drownDmgTimer = (this._drownDmgTimer || 0) - dt;
+          if (this._drownDmgTimer <= 0) {
+            this._drownDmgTimer = 0.9;
+            this.handleLocalHurt();
+            this.effects?.spawnFloatingText?.(this.localState.x, this.localState.y + 2.1, this.localState.z, '🫧 -14 O2', '#38bdf8');
+            this.onToast?.('🫧 DROWNING! Hold [SPACE] to swim up for air!');
+            this.socket.emit('combat:selfDamage', { damage: 14, source: 'Drowning' });
+          }
+        }
+      } else {
+        this.swimOxygen = Math.min(100, (this.swimOxygen ?? 100) + dt * 38);
+        this._drownDmgTimer = 0;
+      }
+
       this.swimRippleTimer -= dt;
-      if (this.swimRippleTimer <= 0) {
+      if (this.swimRippleTimer <= 0 && this.localState.y > -1.2) {
         this.swimRippleTimer = 0.26;
         this.effects?.spawnSwimRipple?.(this.localState.x, this.localState.z);
       }
 
-      if (moving) {
+      if (moving || treading) {
         this.swimSplashTimer -= dt;
         if (this.swimSplashTimer <= 0) {
           this.swimSplashTimer = sprinting ? 0.42 : 0.56;
@@ -6070,6 +6179,8 @@ export class GameEngine {
       }
     } else {
       this.localState.swimming = false;
+      this.swimOxygen = Math.min(100, (this.swimOxygen ?? 100) + dt * 50);
+      this._drownDmgTimer = 0;
       if (onLand && this.localState.y < floorY) {
         // Effortlessly climb onto Vice Beach, seawalls, or Mt. Vice Highland slopes!
         this.localState.y = THREE.MathUtils.lerp(
@@ -7861,10 +7972,20 @@ export class GameEngine {
       nearCasino: this.nearCasino,
       nearSubmergedVehicle: this.nearSubmergedVehicle,
       bustProgress: Number((this.bustProgress || 0).toFixed(2)),
+      swimOxygen: Math.round(this.swimOxygen ?? 100),
+      isSinking: Boolean(this.localState.swimming && this.localState.y < -1.05),
       colaBuffSec: Math.ceil(this.colaBuffSec || 0),
       bodyguardSec: this.bodyguard ? Math.ceil(this.bodyguard.timeLeft || 0) : 0,
       challenge: this._getActiveChallengeHud(),
       ownedOutfits: Array.from(this.ownedOutfits || ['tommy-hawaiian']),
+      ownedHairStyles: Array.from(this.ownedHairStyles || ['pompadour']),
+      ownedAccessories: Array.from(this.ownedAccessories || ['aviators', 'none']),
+      appearance: {
+        outfit: this.localOutfitId,
+        hairStyle: this.localHairStyle,
+        hairColor: this.localHairColor,
+        accessory: this.localAccessory,
+      },
       ownedPerks: Array.from(this.ownedPerks || []),
       submergedVehicles: Array.from(this.vehicles.values())
         .filter((v) => v.meta.submerged && (v.meta.hp ?? 100) > 0)

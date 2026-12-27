@@ -1588,6 +1588,269 @@ function createWarehouseFacadeTexture() {
   return _finalizeFacadeCanvas(canvas);
 }
 
+// Style 5: Retro 1986 Neon Strip Mall / Diner Plaza (256x256)
+function createNeonStripMallFacadeTexture() {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#fff9f2';
+  ctx.fillRect(0, 0, S, S);
+
+  // Retro glass-block vertical piers
+  for (let x = 0; x < S; x += 64) {
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(x, 0, 8, S);
+    ctx.fillStyle = 'rgba(56,189,248,0.35)';
+    for (let gy = 4; gy < S; gy += 10) {
+      ctx.fillRect(x + 1, gy, 6, 7);
+    }
+  }
+
+  // Glowing horizontal magenta & cyan fascia sign bands
+  ctx.fillStyle = '#17092b';
+  ctx.fillRect(0, 12, S, 24);
+  ctx.fillStyle = '#ff2a85';
+  ctx.fillRect(0, 15, S, 5);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(0, 26, S, 5);
+
+  // Upper clerestory plaza windows
+  for (let bx = 12; bx < S; bx += 64) {
+    ctx.fillStyle = '#1e1b2e';
+    ctx.fillRect(bx, 48, 44, 42);
+    const g = ctx.createLinearGradient(bx, 48, bx, 90);
+    g.addColorStop(0, '#fbcfe8');
+    g.addColorStop(0.5, '#38bdf8');
+    g.addColorStop(1, '#0f172a');
+    ctx.fillStyle = g;
+    ctx.fillRect(bx + 2, 50, 40, 38);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(bx + 20, 50, 2, 38);
+  }
+
+  // Mid-wall neon diner fascia band + checkerboard tile trim
+  ctx.fillStyle = '#1e1b2e';
+  ctx.fillRect(0, 108, S, 20);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(0, 111, S, 4);
+  ctx.fillStyle = '#ff4d94';
+  ctx.fillRect(0, 120, S, 4);
+  for (let tx = 0; tx < S; tx += 8) {
+    ctx.fillStyle = (tx / 8) % 2 === 0 ? '#18181b' : '#fef3c7';
+    ctx.fillRect(tx, 128, 8, 6);
+    ctx.fillStyle = (tx / 8) % 2 === 1 ? '#18181b' : '#fef3c7';
+    ctx.fillRect(tx, 134, 8, 6);
+  }
+
+  // Bright illuminated storefront display windows along ground arcade
+  for (let bx = 11; bx < S; bx += 64) {
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(bx - 2, 152, 50, 96);
+    const sg = ctx.createLinearGradient(bx, 154, bx, 246);
+    sg.addColorStop(0, '#fef08a');
+    sg.addColorStop(0.55, '#fb923c');
+    sg.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = sg;
+    ctx.fillRect(bx, 154, 46, 92);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(bx + 22, 154, 2, 92);
+  }
+  return _finalizeFacadeCanvas(canvas);
+}
+
+// Style 6: Art Deco Cinema / Lounge Tower (256x256)
+function createDecoCinemaTowerFacadeTexture() {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#fdf8f3';
+  ctx.fillRect(0, 0, S, S);
+
+  // Fluted vertical Deco pilasters
+  for (let x = 0; x < S; x += 32) {
+    ctx.fillStyle = '#f1e7dd';
+    ctx.fillRect(x, 0, 7, S);
+    ctx.fillStyle = 'rgba(100,116,139,0.28)';
+    ctx.fillRect(x + 2, 0, 1.5, S);
+    ctx.fillRect(x + 4.5, 0, 1.5, S);
+  }
+
+  // Top geometric Deco chevron frieze
+  ctx.fillStyle = '#1e1b2e';
+  ctx.fillRect(0, 0, S, 20);
+  ctx.strokeStyle = '#ffd84d';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let x = 0; x <= S; x += 16) {
+    ctx.lineTo(x, x % 32 === 0 ? 15 : 5);
+  }
+  ctx.stroke();
+
+  // Central vertical glowing pastel/neon lounge rib
+  ctx.fillStyle = '#241038';
+  ctx.fillRect(116, 20, 24, S - 20);
+  ctx.fillStyle = '#ff6ec7';
+  ctx.fillRect(121, 24, 5, S - 28);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(130, 24, 5, S - 28);
+
+  // Tall recessed Art Deco lounge windows flanking the vertical neon spine
+  const floors = 6;
+  const floorH = (S - 64) / floors;
+  for (let r = 0; r < floors; r++) {
+    const wy = 26 + r * floorH;
+    for (const wx of [10, 42, 74, 150, 182, 214]) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(wx - 1.5, wy, 21, floorH - 7);
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + floorH - 7);
+      wg.addColorStop(0, (r + wx) % 3 === 0 ? '#fde68a' : '#a5f3fc');
+      wg.addColorStop(1, '#1e1b2e');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx, wy + 1.5, 18, floorH - 10);
+    }
+  }
+
+  // Ground cinema marquee entrance
+  ctx.fillStyle = '#1e1b2e';
+  ctx.fillRect(0, S - 36, S, 36);
+  ctx.fillStyle = '#ff2a85';
+  ctx.fillRect(0, S - 36, S, 3);
+  ctx.fillStyle = '#fde047';
+  for (let mx = 10; mx < S; mx += 18) {
+    ctx.fillRect(mx, S - 29, 8, 8);
+  }
+  return _finalizeFacadeCanvas(canvas);
+}
+
+// Style 7: Tropical High-Rise Resort Condo with Cantilevered White Balconies (256x256)
+function createTropicalResortCondoFacadeTexture() {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#f4fbf9';
+  ctx.fillRect(0, 0, S, S);
+
+  const floors = 8;
+  const floorH = S / floors;
+  const cols = 4;
+  const colW = S / cols;
+
+  for (let r = 0; r < floors; r++) {
+    const fy = r * floorH;
+    // Deep recessed lanai sliding glass doors
+    for (let c = 0; c < cols; c++) {
+      const gx = c * colW + 5;
+      const gw = colW - 10;
+      const lit = (r * 5 + c * 3) % 7 < 3;
+      const lg = ctx.createLinearGradient(gx, fy + 4, gx, fy + floorH - 9);
+      if (lit) {
+        lg.addColorStop(0, '#fef9c3');
+        lg.addColorStop(0.55, '#fbbf24');
+        lg.addColorStop(1, '#475569');
+      } else {
+        lg.addColorStop(0, '#bae6fd');
+        lg.addColorStop(0.5, '#0ea5e9');
+        lg.addColorStop(1, '#0f172a');
+      }
+      ctx.fillStyle = lg;
+      ctx.fillRect(gx, fy + 4, gw, floorH - 12);
+      // Sliding door frame
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(gx + gw * 0.5 - 1, fy + 4, 2, floorH - 12);
+    }
+
+    // Crisp white cantilevered horizontal balcony slab + cast shadow underneath
+    ctx.fillStyle = 'rgba(15,23,42,0.34)';
+    ctx.fillRect(0, fy, S, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, fy + floorH - 8, S, 5);
+    // Teal/glass balcony balustrade bars
+    ctx.fillStyle = 'rgba(20,184,166,0.45)';
+    ctx.fillRect(0, fy + floorH - 13, S, 5);
+    ctx.fillStyle = '#cbd5e1';
+    for (let rx = 4; rx < S; rx += 12) {
+      ctx.fillRect(rx, fy + floorH - 13, 1.5, 5);
+    }
+  }
+  return _finalizeFacadeCanvas(canvas);
+}
+
+// Style 8: 1980s Brutalist Sandstone Downtown Office (256x256)
+function createBrutalistOfficeFacadeTexture() {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+
+  // Ribbed precast concrete base
+  ctx.fillStyle = '#e7dfd4';
+  ctx.fillRect(0, 0, S, S);
+  for (let x = 0; x < S; x += 4) {
+    ctx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(68,64,60,0.16)';
+    ctx.fillRect(x, 0, 2, S);
+  }
+
+  const floors = 7;
+  const floorH = (S - 28) / floors;
+
+  // Deeply recessed horizontal bronze/amber ribbon windows
+  for (let r = 0; r < floors; r++) {
+    const fy = 10 + r * floorH;
+    // Heavy concrete spandrel beam shadow
+    ctx.fillStyle = 'rgba(28,25,23,0.42)';
+    ctx.fillRect(0, fy + 2, S, 4);
+
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(6, fy + 6, S - 12, floorH - 12);
+    for (let wx = 10; wx < S - 14; wx += 24) {
+      const lit = (r * 11 + wx) % 9 < 3;
+      const bg = ctx.createLinearGradient(wx, fy + 7, wx, fy + floorH - 7);
+      if (lit) {
+        bg.addColorStop(0, '#fef08a');
+        bg.addColorStop(0.6, '#d97706');
+        bg.addColorStop(1, '#292524');
+      } else {
+        bg.addColorStop(0, '#94a3b8');
+        bg.addColorStop(0.4, '#44403c');
+        bg.addColorStop(1, '#0c0a09');
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(wx, fy + 7, 20, floorH - 14);
+    }
+  }
+
+  // Heavy structural vertical concrete piers
+  for (let px = 0; px < S; px += 64) {
+    ctx.fillStyle = '#d6ccc0';
+    ctx.fillRect(px, 0, 9, S);
+    ctx.fillStyle = 'rgba(28,25,23,0.28)';
+    ctx.fillRect(px + 9, 0, 2.5, S);
+  }
+
+  // Recessed colonnade plaza base
+  ctx.fillStyle = '#292524';
+  ctx.fillRect(0, S - 22, S, 22);
+  for (let lx = 14; lx < S; lx += 32) {
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(lx, S - 18, 16, 14);
+  }
+  return _finalizeFacadeCanvas(canvas);
+}
+
 function createSurfFoamTexture() {
   if (typeof document === 'undefined') {
     const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
@@ -5005,26 +5268,59 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 6b. 249 INSTANCED 1986 MIAMI CITY BLOCKS IN 4 ARCHITECTURAL STYLES (~9 DRAW CALLS!)
+  // 6b. 249 INSTANCED 1986 MIAMI CITY BLOCKS IN 8 ARCHITECTURAL STYLES (~20 DRAW CALLS!)
   // =========================================================================
   _buildInstancedCityBlocks() {
     if (CITY_FILLER_BUILDINGS.length === 0) return;
 
     const groups = {
-      artDeco: [],
-      skyscraper: [],
-      havana: [],
-      industrial: [],
+      artDecoHotel: [],
+      mirrorSkyscraper: [],
+      spanishVilla: [],
+      harborWarehouse: [],
+      neonStripMall: [],
+      decoCinemaTower: [],
+      tropicalResortCondo: [],
+      brutalistOffice: [],
     };
     for (const b of CITY_FILLER_BUILDINGS) {
-      if (b.style === 'glass-tower' || b.style === 'deco-skyscraper' || b.style === 'office-midrise') {
-        groups.skyscraper.push(b);
-      } else if (b.style === 'havana-storefront' || b.style === 'pastel-condo' || b.style === 'commercial-block') {
-        groups.havana.push(b);
-      } else if (b.style === 'warehouse' || b.style === 'military-barracks') {
-        groups.industrial.push(b);
-      } else {
-        groups.artDeco.push(b);
+      switch (b.style) {
+        case 'mirror-skyscraper':
+        case 'glass-tower':
+          groups.mirrorSkyscraper.push(b);
+          break;
+        case 'spanish-villa':
+        case 'havana-storefront':
+          groups.spanishVilla.push(b);
+          break;
+        case 'harbor-warehouse':
+        case 'warehouse':
+        case 'military-barracks':
+          groups.harborWarehouse.push(b);
+          break;
+        case 'neon-strip-mall':
+        case 'commercial-block':
+          groups.neonStripMall.push(b);
+          break;
+        case 'deco-cinema-tower':
+        case 'art-deco-tower':
+          groups.decoCinemaTower.push(b);
+          break;
+        case 'tropical-resort-condo':
+        case 'pastel-condo':
+          groups.tropicalResortCondo.push(b);
+          break;
+        case 'brutalist-office':
+        case 'office-midrise':
+        case 'deco-skyscraper':
+          groups.brutalistOffice.push(b);
+          break;
+        case 'art-deco-hotel':
+        case 'deco-hotel':
+        case 'stepped-hotel':
+        default:
+          groups.artDecoHotel.push(b);
+          break;
       }
     }
 
@@ -5032,12 +5328,43 @@ export class ViceCityWorld {
     const glassTex = this._track(createGlassSkyscraperFacadeTexture());
     const havanaTex = this._track(createHavanaCondoFacadeTexture());
     const warehouseTex = this._track(createWarehouseFacadeTexture());
+    const stripMallTex = this._track(createNeonStripMallFacadeTexture());
+    const cinemaTex = this._track(createDecoCinemaTowerFacadeTexture());
+    const resortCondoTex = this._track(createTropicalResortCondoFacadeTexture());
+    const brutalistTex = this._track(createBrutalistOfficeFacadeTexture());
     this._instancedFacadeTex = decoTex;
-    this._instancedFacadeTextures = [decoTex, glassTex, havanaTex, warehouseTex];
+    this._instancedFacadeTextures = [
+      decoTex,
+      glassTex,
+      havanaTex,
+      warehouseTex,
+      stripMallTex,
+      cinemaTex,
+      resortCondoTex,
+      brutalistTex,
+    ];
 
     const bodyGeo = this._track(new THREE.BoxGeometry(1, 1, 1));
     const spireGeo = this._track(new THREE.CylinderGeometry(0.14, 0.58, 1, 4));
     spireGeo.rotateY(Math.PI / 4);
+    const hippedRoofGeo = this._track(new THREE.CylinderGeometry(0.18, 0.78, 1, 4));
+    hippedRoofGeo.rotateY(Math.PI / 4);
+    const chamferGeo = this._track(new THREE.CylinderGeometry(0.68, 0.72, 1, 8));
+    chamferGeo.rotateY(Math.PI / 8);
+
+    // Sawtooth industrial roof ridge normalized to [-0.5..0.5] in X, Y, Z
+    const sawShape = new THREE.Shape();
+    sawShape.moveTo(-0.5, -0.5);
+    sawShape.lineTo(-0.5, 0.5);
+    sawShape.lineTo(0.0, -0.5);
+    sawShape.lineTo(0.0, 0.5);
+    sawShape.lineTo(0.5, -0.5);
+    sawShape.closePath();
+    const sawtoothGeo = this._track(
+      new THREE.ExtrudeGeometry(sawShape, { depth: 1, bevelEnabled: false })
+    );
+    sawtoothGeo.translate(0, 0, -0.5);
+
     const roofNeonGeo = this._track(new THREE.BoxGeometry(1, 0.52, 1));
     const roofNeonMat = this._track(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
 
@@ -5047,67 +5374,117 @@ export class ViceCityWorld {
     const crownMatMetal = this._track(
       new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28, metalness: 0.65 })
     );
+    const crownMatTerracotta = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.74, metalness: 0.08 })
+    );
+    const crownMatConcrete = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, metalness: 0.08 })
+    );
 
     const styleConfigs = [
       {
-        key: 'artDeco',
-        list: groups.artDeco,
+        key: 'artDecoHotel',
+        list: groups.artDecoHotel,
         tex: decoTex,
-        roughness: 0.68,
+        roughness: 0.66,
         metalness: 0.08,
         crownGeo: bodyGeo,
         crownMat: crownMatStucco,
         crownTints: ['#fdf2e9', '#fce7f3', '#e0f2fe', '#fef3c7'],
-        neonRoof: true,
       },
       {
-        key: 'skyscraper',
-        list: groups.skyscraper,
+        key: 'mirrorSkyscraper',
+        list: groups.mirrorSkyscraper,
         tex: glassTex,
-        roughness: 0.22,
-        metalness: 0.62,
+        roughness: 0.20,
+        metalness: 0.66,
         crownGeo: spireGeo,
         crownMat: crownMatMetal,
-        crownTints: ['#cbd5e1', '#93c5fd', '#c4b5fd', '#e2e8f0'],
-        neonRoof: true,
+        crownTints: ['#cbd5e1', '#93c5fd', '#7dd3fc', '#fde68a'],
       },
       {
-        key: 'havana',
-        list: groups.havana,
+        key: 'spanishVilla',
+        list: groups.spanishVilla,
         tex: havanaTex,
         roughness: 0.76,
         metalness: 0.05,
-        crownGeo: bodyGeo,
-        crownMat: crownMatStucco,
-        crownTints: ['#c2410c', '#b45309', '#ea580c', '#d97706'],
-        neonRoof: true,
+        crownGeo: hippedRoofGeo,
+        crownMat: crownMatTerracotta,
+        crownTints: ['#c2410c', '#b45309', '#d97706', '#9a3412'],
       },
       {
-        key: 'industrial',
-        list: groups.industrial,
+        key: 'harborWarehouse',
+        list: groups.harborWarehouse,
         tex: warehouseTex,
         roughness: 0.82,
-        metalness: 0.24,
-        crownGeo: bodyGeo,
+        metalness: 0.26,
+        crownGeo: sawtoothGeo,
         crownMat: crownMatMetal,
         crownTints: ['#64748b', '#475569', '#78716c', '#52525b'],
-        neonRoof: false,
+      },
+      {
+        key: 'neonStripMall',
+        list: groups.neonStripMall,
+        tex: stripMallTex,
+        roughness: 0.56,
+        metalness: 0.14,
+        crownGeo: bodyGeo,
+        crownMat: crownMatStucco,
+        crownTints: ['#1e1b2e', '#2e1065', '#172554', '#3b0764'],
+      },
+      {
+        key: 'decoCinemaTower',
+        list: groups.decoCinemaTower,
+        tex: cinemaTex,
+        roughness: 0.54,
+        metalness: 0.18,
+        crownGeo: spireGeo,
+        crownMat: crownMatStucco,
+        crownTints: ['#ffe4e6', '#fce7f3', '#fef3c7', '#e0f2fe'],
+      },
+      {
+        key: 'tropicalResortCondo',
+        list: groups.tropicalResortCondo,
+        tex: resortCondoTex,
+        roughness: 0.58,
+        metalness: 0.12,
+        crownGeo: bodyGeo,
+        crownMat: crownMatStucco,
+        crownTints: ['#22d3ee', '#38bdf8', '#2dd4bf', '#67e8f9'],
+      },
+      {
+        key: 'brutalistOffice',
+        list: groups.brutalistOffice,
+        tex: brutalistTex,
+        roughness: 0.84,
+        metalness: 0.10,
+        crownGeo: chamferGeo,
+        crownMat: crownMatConcrete,
+        crownTints: ['#d6ccc0', '#e7dfd4', '#cbd5e1', '#c7bdb1'],
       },
     ];
 
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
 
-    const neonBuildings = [...groups.artDeco, ...groups.skyscraper, ...groups.havana];
+    // Glowing horizontal rooftop fascia neon collar on coastal, mall, deco & resort styles
+    const neonBuildings = [
+      ...groups.artDecoHotel,
+      ...groups.mirrorSkyscraper,
+      ...groups.neonStripMall,
+      ...groups.decoCinemaTower,
+      ...groups.tropicalResortCondo,
+    ];
     if (neonBuildings.length > 0) {
       const roofNeonInst = this._track(new THREE.InstancedMesh(roofNeonGeo, roofNeonMat, neonBuildings.length));
       roofNeonInst.castShadow = false;
       roofNeonInst.receiveShadow = false;
       for (let i = 0; i < neonBuildings.length; i++) {
         const b = neonBuildings[i];
-        dummy.position.set(b.x, b.h + 0.24, b.z);
+        const isStripMall = b.style === 'neon-strip-mall' || b.style === 'commercial-block';
+        dummy.position.set(b.x, b.h + (isStripMall ? 0.36 : 0.24), b.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(b.w + 0.35, 1, b.d + 0.35);
+        dummy.scale.set(b.w + 0.42, isStripMall ? 1.45 : 1, b.d + 0.42);
         dummy.updateMatrix();
         roofNeonInst.setMatrixAt(i, dummy.matrix);
         tmpColor.set(b.neon || '#00f0ff');
@@ -5117,6 +5494,30 @@ export class ViceCityWorld {
       if (roofNeonInst.instanceColor) roofNeonInst.instanceColor.needsUpdate = true;
       roofNeonInst.computeBoundingSphere();
       this.group.add(roofNeonInst);
+    }
+
+    // Glowing vertical pastel/neon trim fin on Art Deco Cinema / Lounge Towers (ZERO PointLights!)
+    if (groups.decoCinemaTower.length > 0) {
+      const finInst = this._track(
+        new THREE.InstancedMesh(roofNeonGeo, roofNeonMat, groups.decoCinemaTower.length)
+      );
+      finInst.castShadow = false;
+      finInst.receiveShadow = false;
+      for (let i = 0; i < groups.decoCinemaTower.length; i++) {
+        const b = groups.decoCinemaTower[i];
+        const finH = b.h + 4.2;
+        dummy.position.set(b.x, finH * 0.5, b.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1.15, finH / 0.52, b.d + 0.65);
+        dummy.updateMatrix();
+        finInst.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(b.neon || '#ff6ec7');
+        finInst.setColorAt(i, tmpColor);
+      }
+      finInst.instanceMatrix.needsUpdate = true;
+      if (finInst.instanceColor) finInst.instanceColor.needsUpdate = true;
+      finInst.computeBoundingSphere();
+      this.group.add(finInst);
     }
 
     for (const cfg of styleConfigs) {
@@ -5150,22 +5551,40 @@ export class ViceCityWorld {
         tmpColor.set(b.color || '#fff1e6');
         bodyInst.setColorAt(i, tmpColor);
 
-        if (cfg.key === 'skyscraper') {
-          const spireH = Math.min(12.5, Math.max(4.5, b.h * (0.18 + (i % 3) * 0.04)));
-          const spireW = Math.max(5.5, b.w * 0.52);
-          const spireD = Math.max(5.5, b.d * 0.52);
+        if (cfg.key === 'mirrorSkyscraper') {
+          const spireH = Math.min(13.5, Math.max(5.0, b.h * (0.20 + (i % 3) * 0.04)));
+          const spireW = Math.max(5.0, b.w * 0.48);
+          const spireD = Math.max(5.0, b.d * 0.48);
           dummy.position.set(b.x, b.h + 0.45 + spireH * 0.5, b.z);
           dummy.scale.set(spireW, spireH, spireD);
-        } else if (cfg.key === 'havana') {
-          const trimH = 1.25;
-          dummy.position.set(b.x, b.h + 0.45 + trimH * 0.5, b.z);
-          dummy.scale.set(b.w + 0.8, trimH, b.d + 0.8);
-        } else if (cfg.key === 'industrial') {
-          const ventH = 1.6 + (i % 2) * 0.8;
-          dummy.position.set(b.x + (i % 2 === 0 ? -b.w * 0.14 : b.w * 0.14), b.h + ventH * 0.5, b.z);
-          dummy.scale.set(Math.max(4, b.w * 0.34), ventH, Math.max(4, b.d * 0.34));
+        } else if (cfg.key === 'spanishVilla') {
+          const roofH = Math.min(4.2, Math.max(2.2, b.h * 0.16));
+          dummy.position.set(b.x, b.h + roofH * 0.5, b.z);
+          dummy.scale.set(b.w + 1.4, roofH, b.d + 1.4);
+        } else if (cfg.key === 'harborWarehouse') {
+          const sawH = 2.6 + (i % 2) * 0.8;
+          dummy.position.set(b.x, b.h + sawH * 0.5, b.z);
+          dummy.scale.set(b.w * 0.96, sawH, b.d * 0.96);
+        } else if (cfg.key === 'neonStripMall') {
+          const signH = 1.6 + (i % 2) * 0.6;
+          dummy.position.set(b.x, b.h + 0.72 + signH * 0.5, b.z);
+          dummy.scale.set(b.w * 0.78, signH, b.d * 0.24);
+        } else if (cfg.key === 'decoCinemaTower') {
+          const ziggH = Math.min(6.2, Math.max(2.6, b.h * 0.18));
+          dummy.position.set(b.x, b.h + 0.48 + ziggH * 0.5, b.z);
+          dummy.scale.set(b.w * 0.62, ziggH, b.d * 0.62);
+        } else if (cfg.key === 'tropicalResortCondo') {
+          // Rooftop turquoise pool deck slab framed by white cantilevered coping
+          const deckH = 0.85;
+          dummy.position.set(b.x, b.h + 0.48 + deckH * 0.5, b.z);
+          dummy.scale.set(b.w * 0.68, deckH, b.d * 0.62);
+        } else if (cfg.key === 'brutalistOffice') {
+          // Corner chamfered sandstone mechanical penthouse box
+          const boxH = Math.min(5.2, Math.max(2.2, b.h * 0.12));
+          dummy.position.set(b.x + (i % 2 === 0 ? b.w * 0.12 : -b.w * 0.12), b.h + boxH * 0.5, b.z);
+          dummy.scale.set(b.w * 0.58, boxH, b.d * 0.58);
         } else {
-          // Art Deco stepped penthouse crown
+          // Ocean Drive Art Deco Boutique Hotel stepped parapet penthouse
           const phH = Math.min(4.8, Math.max(1.8, b.h * (0.14 + (i % 3) * 0.04)));
           const phW = Math.max(3.2, b.w * (0.48 + (i % 2) * 0.14));
           const phD = Math.max(3.2, b.d * (0.46 + ((i + 1) % 2) * 0.14));

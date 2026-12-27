@@ -25,7 +25,14 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../config/worldData.js';
-import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
+import {
+  ACCESSORIES_SHOP,
+  DESIGNER_OUTFITS_SHOP,
+  HAIR_COLORS_SHOP,
+  HAIR_STYLES_SHOP,
+  PROPERTIES,
+  VIP_DELIVERIES,
+} from '../config/economy.js';
 
 const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
 
@@ -40,13 +47,27 @@ const TACTICAL_SHOP_ITEMS = {
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
 };
 
-const OUTFIT_SHOP_ITEMS = {
-  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Suit' },
-  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Synthwave Pink' },
-  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Turbo Tracksuit' },
-  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Bomber' },
-  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Velvet' },
-};
+const OUTFIT_SHOP_ITEMS = Object.fromEntries(
+  DESIGNER_OUTFITS_SHOP.map((o) => [o.id, o])
+);
+
+const HAIR_SHOP_ITEMS = Object.fromEntries(
+  HAIR_STYLES_SHOP.map((h) => [h.id, h])
+);
+
+const HAIR_COLOR_SHOP_ITEMS = Object.fromEntries(
+  HAIR_COLORS_SHOP.map((c) => [c.id, c])
+);
+
+const ACCESSORY_SHOP_ITEMS = Object.fromEntries(
+  ACCESSORIES_SHOP.map((a) => [a.id, a])
+);
+
+const VALID_OUTFIT_CYCLE = DESIGNER_OUTFITS_SHOP.map((o) => o.outfitId);
+const VALID_OUTFIT_IDS = new Set(VALID_OUTFIT_CYCLE);
+const VALID_HAIR_STYLES = new Set(HAIR_STYLES_SHOP.map((h) => h.hairStyle));
+const VALID_HAIR_COLORS = new Set(HAIR_COLORS_SHOP.map((c) => c.hairColor.toLowerCase()));
+const VALID_ACCESSORIES = new Set(ACCESSORIES_SHOP.map((a) => a.accessoryId));
 
 const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
@@ -615,7 +636,7 @@ function getMaxPassengers(model) {
 
 // === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 30Hz) ===
 export class P2PHostSocket {
-  constructor({ nickname, outfit, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
+  constructor({ nickname, outfit, hairStyle, hairColor, accessory, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
     this.isP2P = true;
     this.roomCode = generateRoomCode();
     this.hostToken = generateHostToken();
@@ -651,7 +672,7 @@ export class P2PHostSocket {
     };
 
     this.players = new Map();
-    this.players.set(this.id, this._makePlayer(this.id, nickname, outfit));
+    this.players.set(this.id, this._makePlayer(this.id, nickname, outfit, { hairStyle, hairColor, accessory }));
 
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
@@ -832,7 +853,11 @@ export class P2PHostSocket {
     }
 
     const guestId = conn.peer;
-    const player = this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white');
+    const player = this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white', {
+      hairStyle: msg.hairStyle,
+      hairColor: msg.hairColor,
+      accessory: msg.accessory,
+    });
     this.players.set(guestId, player);
     this.connections.set(guestId, conn);
     this.roomMeta.playerCount = this.players.size;
@@ -897,13 +922,26 @@ export class P2PHostSocket {
     });
   }
 
-  _makePlayer(id, nickname, outfit) {
+  _makePlayer(id, nickname, outfit, { hairStyle, hairColor, accessory } = {}) {
     const sp = SAFE_SPAWNS[this.players.size % SAFE_SPAWNS.length];
     const now = Date.now();
+    const cleanOutfit = typeof outfit === 'string' && VALID_OUTFIT_IDS.has(outfit) ? outfit : 'tommy-hawaiian';
+    const cleanHairStyle = typeof hairStyle === 'string' && VALID_HAIR_STYLES.has(hairStyle) ? hairStyle : 'pompadour';
+    const cleanHairColor =
+      typeof hairColor === 'string' && VALID_HAIR_COLORS.has(hairColor.trim().toLowerCase())
+        ? hairColor.trim().toLowerCase()
+        : null;
+    const cleanAccessory = typeof accessory === 'string' && VALID_ACCESSORIES.has(accessory) ? accessory : 'aviators';
+    const ownedOutfits = new Set(['tommy-hawaiian', cleanOutfit]);
+    const ownedHairStyles = new Set(['pompadour', cleanHairStyle]);
+    const ownedAccessories = new Set(['aviators', 'none', cleanAccessory]);
     return {
       id,
       nickname: String(nickname || 'Player').slice(0, 18),
-      outfit: outfit || 'tommy-hawaiian',
+      outfit: cleanOutfit,
+      hairStyle: cleanHairStyle,
+      hairColor: cleanHairColor,
+      accessory: cleanAccessory,
       x: sp.x,
       y: sp.y,
       z: sp.z,
@@ -921,7 +959,9 @@ export class P2PHostSocket {
       completedChapters: new Set(),
       ownedProperties: new Set(),
       ownedWeapons: new Set(['fists']),
-      ownedOutfits: new Set(['tommy-hawaiian']),
+      ownedOutfits,
+      ownedHairStyles,
+      ownedAccessories,
       ownedPerks: new Set(),
       alive: true,
       kills: 0,
@@ -1012,6 +1052,9 @@ export class P2PHostSocket {
   _serializePlayer(p) {
     return {
       ...p,
+      hairStyle: p.hairStyle || 'pompadour',
+      hairColor: p.hairColor ?? null,
+      accessory: p.accessory || 'aviators',
       x: Number((p.x || 0).toFixed(3)),
       y: Number((p.y || 0).toFixed(3)),
       z: Number((p.z || 0).toFixed(3)),
@@ -1022,6 +1065,8 @@ export class P2PHostSocket {
       ownedProperties: [...(p.ownedProperties || [])],
       ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
       ownedOutfits: Array.from(p.ownedOutfits || ['tommy-hawaiian']),
+      ownedHairStyles: Array.from(p.ownedHairStyles || ['pompadour']),
+      ownedAccessories: Array.from(p.ownedAccessories || ['aviators', 'none']),
       ownedPerks: Array.from(p.ownedPerks || []),
     };
   }
@@ -1223,14 +1268,65 @@ export class P2PHostSocket {
     }
 
     if (event === 'player:outfit') {
-      const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
-      if (typeof payload?.outfit === 'string' && validOutfits.includes(payload.outfit)) {
+      if (typeof payload?.outfit === 'string' && VALID_OUTFIT_IDS.has(payload.outfit)) {
         player.outfit = payload.outfit;
         player.lastActivityAt = now;
         this._broadcastAll('room:state', this.getSnapshot());
         return ack?.({ ok: true, outfit: player.outfit, player: this._serializePlayer(player) });
       }
       return ack?.({ ok: false, error: 'Invalid outfit.' });
+    }
+
+    if (event === 'player:appearance') {
+      if (payload?.outfit !== undefined) {
+        if (typeof payload.outfit !== 'string' || !VALID_OUTFIT_IDS.has(payload.outfit)) {
+          return ack?.({ ok: false, error: 'Invalid outfit.' });
+        }
+        if (!player.ownedOutfits?.has(payload.outfit)) {
+          return ack?.({ ok: false, error: 'Outfit not owned.' });
+        }
+        player.outfit = payload.outfit;
+      }
+      if (payload?.hairStyle !== undefined) {
+        if (typeof payload.hairStyle !== 'string' || !VALID_HAIR_STYLES.has(payload.hairStyle)) {
+          return ack?.({ ok: false, error: 'Invalid hairstyle.' });
+        }
+        if (!player.ownedHairStyles?.has(payload.hairStyle)) {
+          return ack?.({ ok: false, error: 'Hairstyle not owned.' });
+        }
+        player.hairStyle = payload.hairStyle;
+      }
+      if (payload?.hairColor !== undefined) {
+        if (payload.hairColor === null || payload.hairColor === '') {
+          player.hairColor = null;
+        } else if (
+          typeof payload.hairColor === 'string' &&
+          VALID_HAIR_COLORS.has(payload.hairColor.trim().toLowerCase())
+        ) {
+          player.hairColor = payload.hairColor.trim().toLowerCase();
+        } else {
+          return ack?.({ ok: false, error: 'Invalid hair color.' });
+        }
+      }
+      if (payload?.accessory !== undefined) {
+        if (typeof payload.accessory !== 'string' || !VALID_ACCESSORIES.has(payload.accessory)) {
+          return ack?.({ ok: false, error: 'Invalid accessory.' });
+        }
+        if (!player.ownedAccessories?.has(payload.accessory)) {
+          return ack?.({ ok: false, error: 'Accessory not owned.' });
+        }
+        player.accessory = payload.accessory;
+      }
+      player.lastActivityAt = now;
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        outfit: player.outfit,
+        hairStyle: player.hairStyle,
+        hairColor: player.hairColor,
+        accessory: player.accessory,
+        player: this._serializePlayer(player),
+      });
     }
 
     if (event === 'vehicle:enter') {
@@ -2078,6 +2174,76 @@ export class P2PHostSocket {
         });
       }
 
+      const hairItem = HAIR_SHOP_ITEMS[itemId];
+      if (hairItem) {
+        if (!(player.ownedHairStyles instanceof Set)) {
+          player.ownedHairStyles = new Set(
+            Array.isArray(player.ownedHairStyles) ? player.ownedHairStyles : ['pompadour']
+          );
+        }
+        if (player.ownedHairStyles.has(hairItem.hairStyle)) {
+          return ack?.({ ok: false, error: 'Hairstyle already owned.' });
+        }
+        if (player.cash < hairItem.cost) {
+          return ack?.({ ok: false, error: `Need $${hairItem.cost}.` });
+        }
+        player.cash -= hairItem.cost;
+        player.ownedHairStyles.add(hairItem.hairStyle);
+        player.hairStyle = hairItem.hairStyle;
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          hairStyleUnlocked: hairItem.hairStyle,
+          item: hairItem,
+          player: this._serializePlayer(player),
+        });
+      }
+
+      const hairColorItem = HAIR_COLOR_SHOP_ITEMS[itemId];
+      if (hairColorItem) {
+        const nextHex = hairColorItem.hairColor.toLowerCase();
+        if (String(player.hairColor || '').toLowerCase() === nextHex) {
+          return ack?.({ ok: false, error: 'Hair color already equipped.' });
+        }
+        if (player.cash < hairColorItem.cost) {
+          return ack?.({ ok: false, error: `Need $${hairColorItem.cost}.` });
+        }
+        player.cash -= hairColorItem.cost;
+        player.hairColor = nextHex;
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          hairColorApplied: nextHex,
+          item: hairColorItem,
+          player: this._serializePlayer(player),
+        });
+      }
+
+      const accItem = ACCESSORY_SHOP_ITEMS[itemId];
+      if (accItem) {
+        if (!(player.ownedAccessories instanceof Set)) {
+          player.ownedAccessories = new Set(
+            Array.isArray(player.ownedAccessories) ? player.ownedAccessories : ['aviators', 'none']
+          );
+        }
+        if (player.ownedAccessories.has(accItem.accessoryId)) {
+          return ack?.({ ok: false, error: 'Accessory already owned.' });
+        }
+        if (player.cash < accItem.cost) {
+          return ack?.({ ok: false, error: `Need $${accItem.cost}.` });
+        }
+        player.cash -= accItem.cost;
+        player.ownedAccessories.add(accItem.accessoryId);
+        player.accessory = accItem.accessoryId;
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          accessoryUnlocked: accItem.accessoryId,
+          item: accItem,
+          player: this._serializePlayer(player),
+        });
+      }
+
       const perkItem = PERK_SHOP_ITEMS[itemId];
       if (perkItem) {
         if (!(player.ownedPerks instanceof Set)) {
@@ -2364,9 +2530,8 @@ export class P2PHostSocket {
         pk.respawnAt = now + 35000;
         this._pickupsDirty = true;
       } else if (pk.type === 'outfit') {
-        const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
-        const curIdx = validOutfits.indexOf(player.outfit);
-        player.outfit = validOutfits[(curIdx + 1) % validOutfits.length];
+        const curIdx = VALID_OUTFIT_CYCLE.indexOf(player.outfit);
+        player.outfit = VALID_OUTFIT_CYCLE[(curIdx + 1) % VALID_OUTFIT_CYCLE.length];
         pk.active = false;
         pk.respawnAt = now + 12000;
         this._pickupsDirty = true;
@@ -2706,11 +2871,14 @@ export class P2PHostSocket {
 
 // === P2P CLIENT SOCKET (connects to Host's Room Code over WebRTC DataChannel) ===
 export class P2PClientSocket {
-  constructor({ roomCode, nickname, outfit, password }) {
+  constructor({ roomCode, nickname, outfit, hairStyle, hairColor, accessory, password }) {
     this.isP2P = true;
     this.roomCode = String(roomCode || '').trim().toUpperCase();
     this.nickname = nickname;
     this.outfit = outfit;
+    this.hairStyle = hairStyle;
+    this.hairColor = hairColor;
+    this.accessory = accessory;
     this.password = password || '';
     this.id = null;
     this.peer = null;
@@ -2739,6 +2907,9 @@ export class P2PClientSocket {
             type: 'p2p:hello',
             nickname: this.nickname,
             outfit: this.outfit,
+            hairStyle: this.hairStyle,
+            hairColor: this.hairColor,
+            accessory: this.accessory,
             password: this.password,
           });
         });

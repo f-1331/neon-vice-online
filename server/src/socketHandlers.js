@@ -65,6 +65,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         hostSocketId: socket.id,
         nickname: payload?.nickname,
         outfit: payload?.outfit,
+        hairStyle: payload?.hairStyle,
+        hairColor: payload?.hairColor,
+        accessory: payload?.accessory,
         roomName: payload?.roomName,
         isPrivate: payload?.isPrivate,
         password: payload?.password,
@@ -101,6 +104,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         roomId: payload?.roomId,
         nickname: payload?.nickname,
         outfit: payload?.outfit,
+        hairStyle: payload?.hairStyle,
+        hairColor: payload?.hairColor,
+        accessory: payload?.accessory,
         password: payload?.password,
       });
 
@@ -143,6 +149,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         roomId: target.id,
         nickname: payload?.nickname,
         outfit: payload?.outfit,
+        hairStyle: payload?.hairStyle,
+        hairColor: payload?.hairColor,
+        accessory: payload?.accessory,
       });
       if (result.error) {
         return ack?.({ ok: false, error: result.error, code: result.code });
@@ -283,6 +292,25 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       }
       io.to(`room:${res.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(res.room));
       ack?.({ ok: true, outfit: res.player.outfit, player: roomManager.serializePlayer(res.player) });
+    });
+
+    socket.on('player:appearance', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'player:appearance', 15, 5000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const res = roomManager.setPlayerAppearance(socket.id, payload);
+      if (!res || res.error) {
+        return ack?.({ ok: false, error: res?.error || 'Invalid appearance.' });
+      }
+      io.to(`room:${res.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(res.room));
+      ack?.({
+        ok: true,
+        outfit: res.player.outfit,
+        hairStyle: res.player.hairStyle,
+        hairColor: res.player.hairColor,
+        accessory: res.player.accessory,
+        player: roomManager.serializePlayer(res.player),
+      });
     });
 
     // === VEHICLES ===
@@ -550,6 +578,9 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         ok: true,
         ...(result.weaponUnlocked ? { weaponUnlocked: result.weaponUnlocked } : {}),
         ...(result.outfitUnlocked ? { outfitUnlocked: result.outfitUnlocked } : {}),
+        ...(result.hairStyleUnlocked ? { hairStyleUnlocked: result.hairStyleUnlocked } : {}),
+        ...(result.hairColorApplied ? { hairColorApplied: result.hairColorApplied } : {}),
+        ...(result.accessoryUnlocked ? { accessoryUnlocked: result.accessoryUnlocked } : {}),
         ...(result.perkUnlocked ? { perkUnlocked: result.perkUnlocked } : {}),
         ...(result.buff ? { buff: result.buff } : {}),
         ...(result.summonBodyguard ? { summonBodyguard: result.summonBodyguard } : {}),

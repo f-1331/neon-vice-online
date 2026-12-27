@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  Bug,
   Car,
   Crown,
   DollarSign,
   Globe,
+  Lightbulb,
   Lock,
   Map as MapIcon,
   Mountain,
@@ -25,6 +27,7 @@ import { STORY_CHAPTERS } from '../config/storyMissions';
 import { deleteSavedServer, loadSaveData, loadSavedServers } from '../net/SaveManager';
 import { SERVER_URL } from '../net/socketClient';
 import CharacterPreview3D from './CharacterPreview3D';
+import FeedbackModal from './FeedbackModal';
 
 export default function MainMenu({
   connected,
@@ -38,6 +41,7 @@ export default function MainMenu({
   onQuickJoin,
   onStartSolo,
   onRefreshRooms,
+  onOpenFeedback,
   pendingPasswordRoom,
   onClearPendingPasswordRoom,
   banner,
@@ -56,6 +60,15 @@ export default function MainMenu({
   const [joinPassword, setJoinPassword] = useState('');
   const [modalError, setModalError] = useState('');
   const [localError, setLocalError] = useState('');
+  const [localFeedbackTab, setLocalFeedbackTab] = useState(null);
+
+  const openFeedback = (tab) => {
+    if (typeof onOpenFeedback === 'function') {
+      onOpenFeedback(tab);
+    } else {
+      setLocalFeedbackTab(tab);
+    }
+  };
 
   // Open password modal automatically if user arrived via ?room= link to a Private room
   useEffect(() => {
@@ -274,7 +287,25 @@ export default function MainMenu({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openFeedback('bug')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ff2a85]/20 hover:bg-[#ff2a85]/35 border border-[#ff5fa2]/60 text-xs font-display font-bold uppercase tracking-wider text-pink-100 transition"
+              title="Report a bug with screenshots or video clip"
+            >
+              <Bug className="w-3.5 h-3.5 text-[#ff5fa2]" />
+              <span>Bug Report</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openFeedback('suggestion')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-[#ffd84d]/60 text-xs font-display font-bold uppercase tracking-wider text-[#ffd84d] transition"
+              title="Share a feature idea for Vice City"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-[#ffd84d]" />
+              <span>Ideas</span>
+            </button>
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 border border-white/10 text-xs text-white/75">
               <Users className="w-3.5 h-3.5 text-[#00f0ff]" />
               <span>{totalOnline} Online</span>
@@ -818,6 +849,14 @@ export default function MainMenu({
             </div>
           </form>
         </div>
+      )}
+
+      {localFeedbackTab && (
+        <FeedbackModal
+          nickname={nickname || 'Player'}
+          initialTab={localFeedbackTab}
+          onClose={() => setLocalFeedbackTab(null)}
+        />
       )}
     </div>
   );

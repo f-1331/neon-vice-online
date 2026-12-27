@@ -22,7 +22,14 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../config/worldData.js';
-import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
+import {
+  ACCESSORIES_SHOP,
+  DESIGNER_OUTFITS_SHOP,
+  HAIR_COLORS_SHOP,
+  HAIR_STYLES_SHOP,
+  PROPERTIES,
+  VIP_DELIVERIES,
+} from '../config/economy.js';
 import { loadSaveData, writeSaveData } from './SaveManager.js';
 
 const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
@@ -38,13 +45,25 @@ const TACTICAL_SHOP_ITEMS = {
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
 };
 
-const OUTFIT_SHOP_ITEMS = {
-  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Suit' },
-  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Synthwave Pink' },
-  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Turbo Tracksuit' },
-  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Bomber' },
-  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Velvet' },
-};
+const OUTFIT_SHOP_ITEMS = Object.fromEntries(
+  DESIGNER_OUTFITS_SHOP.map((o) => [o.id, o])
+);
+
+const HAIR_SHOP_ITEMS = Object.fromEntries(
+  HAIR_STYLES_SHOP.map((h) => [h.id, h])
+);
+
+const HAIR_COLOR_SHOP_ITEMS = Object.fromEntries(
+  HAIR_COLORS_SHOP.map((c) => [c.id, c])
+);
+
+const ACCESSORY_SHOP_ITEMS = Object.fromEntries(
+  ACCESSORIES_SHOP.map((a) => [a.id, a])
+);
+
+const VALID_HAIR_STYLES = new Set(HAIR_STYLES_SHOP.map((h) => h.hairStyle));
+const VALID_HAIR_COLORS = new Set(HAIR_COLORS_SHOP.map((c) => c.hairColor.toLowerCase()));
+const VALID_ACCESSORIES = new Set(ACCESSORIES_SHOP.map((a) => a.accessoryId));
 
 const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
@@ -172,14 +191,8 @@ function resolveCasinoBet(player, payload = {}) {
   return { ok: false, error: 'Invalid casino game.' };
 }
 
-const VALID_OUTFIT_CYCLE = [
-  'tommy-hawaiian',
-  'vice-white',
-  'neon-pink',
-  'miami-cyan',
-  'sunset-gold',
-  'midnight-purple',
-];
+const VALID_OUTFIT_CYCLE = DESIGNER_OUTFITS_SHOP.map((o) => o.outfitId);
+const VALID_OUTFIT_SET = new Set(VALID_OUTFIT_CYCLE);
 
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
 const OWNED_WEAPONS_FALLBACK_KEY = 'neon_vice_owned_weapons_v1';
@@ -746,10 +759,23 @@ export class LocalSoloSocket {
 
     const saved = loadSaveData();
     const homeSpawn = SAFE_SPAWNS[0];
+    const initialOutfit = VALID_OUTFIT_SET.has(outfit)
+      ? outfit
+      : VALID_OUTFIT_SET.has(saved?.outfit)
+      ? saved.outfit
+      : 'tommy-hawaiian';
+    const ownedOutfitsSet = loadSavedOwnedOutfits(saved);
+    ownedOutfitsSet.add(initialOutfit);
     this.player = {
       id: this.id,
       nickname: nickname || 'TommyV',
-      outfit: outfit || 'tommy-hawaiian',
+      outfit: initialOutfit,
+      hairStyle: VALID_HAIR_STYLES.has(saved?.hairStyle) ? saved.hairStyle : 'pompadour',
+      hairColor:
+        typeof saved?.hairColor === 'string' && VALID_HAIR_COLORS.has(saved.hairColor.toLowerCase())
+          ? saved.hairColor.toLowerCase()
+          : null,
+      accessory: VALID_ACCESSORIES.has(saved?.accessory) ? saved.accessory : 'aviators',
       x: homeSpawn.x,
       y: homeSpawn.y,
       z: homeSpawn.z,
@@ -765,7 +791,20 @@ export class LocalSoloSocket {
       completedChapters: new Set(),
       ownedProperties: loadSavedOwnedProperties(saved),
       ownedWeapons: loadSavedOwnedWeapons(saved),
-      ownedOutfits: loadSavedOwnedOutfits(saved),
+      ownedOutfits: ownedOutfitsSet,
+      ownedHairStyles: new Set([
+        'pompadour',
+        ...(Array.isArray(saved?.ownedHairStyles)
+          ? saved.ownedHairStyles.filter((h) => VALID_HAIR_STYLES.has(h))
+          : []),
+      ]),
+      ownedAccessories: new Set([
+        'aviators',
+        'none',
+        ...(Array.isArray(saved?.ownedAccessories)
+          ? saved.ownedAccessories.filter((a) => VALID_ACCESSORIES.has(a))
+          : []),
+      ]),
       ownedPerks: loadSavedOwnedPerks(saved),
       alive: true,
       kills: saved.kills,
@@ -848,9 +887,14 @@ export class LocalSoloSocket {
   _serializePlayer() {
     return {
       ...this.player,
+      hairStyle: this.player.hairStyle || 'pompadour',
+      hairColor: this.player.hairColor ?? null,
+      accessory: this.player.accessory || 'aviators',
       ownedProperties: [...this.player.ownedProperties],
       ownedWeapons: Array.from(this.player.ownedWeapons || ['fists']),
       ownedOutfits: Array.from(this.player.ownedOutfits || ['tommy-hawaiian']),
+      ownedHairStyles: Array.from(this.player.ownedHairStyles || ['pompadour']),
+      ownedAccessories: Array.from(this.player.ownedAccessories || ['aviators', 'none']),
       ownedPerks: Array.from(this.player.ownedPerks || []),
     };
   }
@@ -1098,6 +1142,66 @@ export class LocalSoloSocket {
         return;
       }
       ack?.({ ok: false, error: 'Invalid outfit.' });
+      return;
+    }
+
+    if (event === 'player:appearance') {
+      const savePatch = {};
+      if (payload?.outfit !== undefined) {
+        if (typeof payload.outfit !== 'string' || !VALID_OUTFIT_SET.has(payload.outfit)) {
+          return ack?.({ ok: false, error: 'Invalid outfit.' });
+        }
+        if (!this.player.ownedOutfits?.has(payload.outfit)) {
+          return ack?.({ ok: false, error: 'Outfit not owned.' });
+        }
+        this.player.outfit = payload.outfit;
+        savePatch.outfit = payload.outfit;
+      }
+      if (payload?.hairStyle !== undefined) {
+        if (typeof payload.hairStyle !== 'string' || !VALID_HAIR_STYLES.has(payload.hairStyle)) {
+          return ack?.({ ok: false, error: 'Invalid hairstyle.' });
+        }
+        if (!this.player.ownedHairStyles?.has(payload.hairStyle)) {
+          return ack?.({ ok: false, error: 'Hairstyle not owned.' });
+        }
+        this.player.hairStyle = payload.hairStyle;
+        savePatch.hairStyle = payload.hairStyle;
+      }
+      if (payload?.hairColor !== undefined) {
+        if (payload.hairColor === null || payload.hairColor === '') {
+          this.player.hairColor = null;
+          savePatch.hairColor = null;
+        } else if (
+          typeof payload.hairColor === 'string' &&
+          VALID_HAIR_COLORS.has(payload.hairColor.trim().toLowerCase())
+        ) {
+          const cleanHex = payload.hairColor.trim().toLowerCase();
+          this.player.hairColor = cleanHex;
+          savePatch.hairColor = cleanHex;
+        } else {
+          return ack?.({ ok: false, error: 'Invalid hair color.' });
+        }
+      }
+      if (payload?.accessory !== undefined) {
+        if (typeof payload.accessory !== 'string' || !VALID_ACCESSORIES.has(payload.accessory)) {
+          return ack?.({ ok: false, error: 'Invalid accessory.' });
+        }
+        if (!this.player.ownedAccessories?.has(payload.accessory)) {
+          return ack?.({ ok: false, error: 'Accessory not owned.' });
+        }
+        this.player.accessory = payload.accessory;
+        savePatch.accessory = payload.accessory;
+      }
+      writeSaveData(savePatch);
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({
+        ok: true,
+        outfit: this.player.outfit,
+        hairStyle: this.player.hairStyle,
+        hairColor: this.player.hairColor,
+        accessory: this.player.accessory,
+        player: this._serializePlayer(),
+      });
       return;
     }
 
@@ -1637,6 +1741,90 @@ export class LocalSoloSocket {
           ok: true,
           outfitUnlocked: outfitItem.outfitId,
           item: outfitItem,
+          player: this._serializePlayer(),
+        });
+        return;
+      }
+
+      const hairItem = HAIR_SHOP_ITEMS[itemId];
+      if (hairItem) {
+        if (!(this.player.ownedHairStyles instanceof Set)) {
+          this.player.ownedHairStyles = new Set(
+            Array.isArray(this.player.ownedHairStyles) ? this.player.ownedHairStyles : ['pompadour']
+          );
+        }
+        if (this.player.ownedHairStyles.has(hairItem.hairStyle)) {
+          return ack?.({ ok: false, error: 'Hairstyle already owned.' });
+        }
+        if (this.player.cash < hairItem.cost) {
+          return ack?.({ ok: false, error: `Need $${hairItem.cost}.` });
+        }
+        this.player.cash -= hairItem.cost;
+        this.player.ownedHairStyles.add(hairItem.hairStyle);
+        this.player.hairStyle = hairItem.hairStyle;
+        writeSaveData({
+          cash: this.player.cash,
+          hairStyle: hairItem.hairStyle,
+          ownedHairStyles: Array.from(this.player.ownedHairStyles),
+        });
+        this._dispatch('room:state', this.getSnapshot());
+        ack?.({
+          ok: true,
+          hairStyleUnlocked: hairItem.hairStyle,
+          item: hairItem,
+          player: this._serializePlayer(),
+        });
+        return;
+      }
+
+      const hairColorItem = HAIR_COLOR_SHOP_ITEMS[itemId];
+      if (hairColorItem) {
+        const nextHex = hairColorItem.hairColor.toLowerCase();
+        if (String(this.player.hairColor || '').toLowerCase() === nextHex) {
+          return ack?.({ ok: false, error: 'Hair color already equipped.' });
+        }
+        if (this.player.cash < hairColorItem.cost) {
+          return ack?.({ ok: false, error: `Need $${hairColorItem.cost}.` });
+        }
+        this.player.cash -= hairColorItem.cost;
+        this.player.hairColor = nextHex;
+        writeSaveData({ cash: this.player.cash, hairColor: nextHex });
+        this._dispatch('room:state', this.getSnapshot());
+        ack?.({
+          ok: true,
+          hairColorApplied: nextHex,
+          item: hairColorItem,
+          player: this._serializePlayer(),
+        });
+        return;
+      }
+
+      const accItem = ACCESSORY_SHOP_ITEMS[itemId];
+      if (accItem) {
+        if (!(this.player.ownedAccessories instanceof Set)) {
+          this.player.ownedAccessories = new Set(
+            Array.isArray(this.player.ownedAccessories) ? this.player.ownedAccessories : ['aviators', 'none']
+          );
+        }
+        if (this.player.ownedAccessories.has(accItem.accessoryId)) {
+          return ack?.({ ok: false, error: 'Accessory already owned.' });
+        }
+        if (this.player.cash < accItem.cost) {
+          return ack?.({ ok: false, error: `Need $${accItem.cost}.` });
+        }
+        this.player.cash -= accItem.cost;
+        this.player.ownedAccessories.add(accItem.accessoryId);
+        this.player.accessory = accItem.accessoryId;
+        writeSaveData({
+          cash: this.player.cash,
+          accessory: accItem.accessoryId,
+          ownedAccessories: Array.from(this.player.ownedAccessories),
+        });
+        this._dispatch('room:state', this.getSnapshot());
+        ack?.({
+          ok: true,
+          accessoryUnlocked: accItem.accessoryId,
+          item: accItem,
           player: this._serializePlayer(),
         });
         return;

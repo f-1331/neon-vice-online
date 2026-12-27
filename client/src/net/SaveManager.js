@@ -2,7 +2,14 @@
 // to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
 
 import { STORY_CHAPTERS } from '../config/storyMissions.js';
-import { DESIGNER_OUTFITS_SHOP, PLAYER_PERKS_SHOP, PROPERTIES } from '../config/economy.js';
+import {
+  ACCESSORIES_SHOP,
+  DESIGNER_OUTFITS_SHOP,
+  HAIR_COLORS_SHOP,
+  HAIR_STYLES_SHOP,
+  PLAYER_PERKS_SHOP,
+  PROPERTIES,
+} from '../config/economy.js';
 
 const SAVE_KEY = 'neon_vice_online_save_v2';
 const SAVED_SERVERS_KEY = 'neon_vice_saved_servers_v1';
@@ -11,6 +18,9 @@ const VALID_PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
 const VALID_WEAPON_IDS = new Set(['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']);
 const VALID_OUTFIT_IDS = new Set(DESIGNER_OUTFITS_SHOP.map((o) => o.outfitId));
 const VALID_PERK_IDS = new Set(PLAYER_PERKS_SHOP.map((p) => p.id));
+const VALID_HAIR_STYLES = new Set(HAIR_STYLES_SHOP.map((h) => h.hairStyle));
+const VALID_HAIR_COLORS = new Set(HAIR_COLORS_SHOP.map((c) => c.hairColor.toLowerCase()));
+const VALID_ACCESSORIES = new Set(ACCESSORIES_SHOP.map((a) => a.accessoryId));
 
 export const DEFAULT_SAVE = {
   version: 2,
@@ -18,11 +28,17 @@ export const DEFAULT_SAVE = {
   storyIndex: 0,
   kills: 0,
   deaths: 0,
+  outfit: 'tommy-hawaiian',
+  hairStyle: 'pompadour',
+  hairColor: null,
+  accessory: 'aviators',
   collectedPackages: [],
   discoveredEggs: [],
   ownedProperties: [],
   ownedWeapons: ['fists'],
   ownedOutfits: ['tommy-hawaiian'],
+  ownedHairStyles: ['pompadour'],
+  ownedAccessories: ['aviators', 'none'],
   ownedPerks: [],
   stuntsCompleted: 0,
   graphics: 'balanced', // 'low' | 'balanced' | 'high'
@@ -134,6 +150,69 @@ function sanitizeOwnedPerks(list) {
   return [...seen];
 }
 
+function sanitizeOutfit(value) {
+  if (typeof value === 'string') {
+    const clean = value.trim();
+    if (VALID_OUTFIT_IDS.has(clean)) return clean;
+  }
+  return 'tommy-hawaiian';
+}
+
+function sanitizeHairStyle(value) {
+  if (typeof value === 'string') {
+    const clean = value.trim();
+    if (VALID_HAIR_STYLES.has(clean)) return clean;
+  }
+  return 'pompadour';
+}
+
+function sanitizeHairColor(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'string') {
+    const clean = value.trim().toLowerCase();
+    if (VALID_HAIR_COLORS.has(clean)) return clean;
+  }
+  return null;
+}
+
+function sanitizeAccessory(value) {
+  if (typeof value === 'string') {
+    const clean = value.trim();
+    if (VALID_ACCESSORIES.has(clean)) return clean;
+  }
+  return 'aviators';
+}
+
+function sanitizeOwnedHairStyles(list) {
+  const seen = new Set(['pompadour']);
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const clean = item.trim();
+        if (VALID_HAIR_STYLES.has(clean)) {
+          seen.add(clean);
+        }
+      }
+    }
+  }
+  return [...seen];
+}
+
+function sanitizeOwnedAccessories(list) {
+  const seen = new Set(['aviators', 'none']);
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const clean = item.trim();
+        if (VALID_ACCESSORIES.has(clean)) {
+          seen.add(clean);
+        }
+      }
+    }
+  }
+  return [...seen];
+}
+
 function cloneDefaultSave() {
   return {
     ...DEFAULT_SAVE,
@@ -142,6 +221,8 @@ function cloneDefaultSave() {
     ownedProperties: [],
     ownedWeapons: ['fists'],
     ownedOutfits: ['tommy-hawaiian'],
+    ownedHairStyles: ['pompadour'],
+    ownedAccessories: ['aviators', 'none'],
     ownedPerks: [],
   };
 }
@@ -157,11 +238,17 @@ export function loadSaveData() {
       storyIndex: sanitizeStoryIndex(parsed.storyIndex),
       kills: Math.max(0, Number(parsed.kills) || 0),
       deaths: Math.max(0, Number(parsed.deaths) || 0),
+      outfit: sanitizeOutfit(parsed.outfit),
+      hairStyle: sanitizeHairStyle(parsed.hairStyle),
+      hairColor: sanitizeHairColor(parsed.hairColor),
+      accessory: sanitizeAccessory(parsed.accessory),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
       ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
       ownedOutfits: sanitizeOwnedOutfits(parsed.ownedOutfits),
+      ownedHairStyles: sanitizeOwnedHairStyles(parsed.ownedHairStyles),
+      ownedAccessories: sanitizeOwnedAccessories(parsed.ownedAccessories),
       ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: sanitizeGraphics(parsed.graphics),
@@ -177,11 +264,17 @@ export function writeSaveData(patch) {
   const next = { ...current, ...patch, updatedAt: Date.now() };
   next.storyIndex = sanitizeStoryIndex(next.storyIndex);
   next.cash = sanitizeCash(next.cash);
+  next.outfit = sanitizeOutfit(next.outfit);
+  next.hairStyle = sanitizeHairStyle(next.hairStyle);
+  next.hairColor = sanitizeHairColor(next.hairColor);
+  next.accessory = sanitizeAccessory(next.accessory);
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
   next.ownedWeapons = sanitizeWeapons(next.ownedWeapons);
   next.ownedOutfits = sanitizeOwnedOutfits(next.ownedOutfits);
+  next.ownedHairStyles = sanitizeOwnedHairStyles(next.ownedHairStyles);
+  next.ownedAccessories = sanitizeOwnedAccessories(next.ownedAccessories);
   next.ownedPerks = sanitizeOwnedPerks(next.ownedPerks);
   next.graphics = sanitizeGraphics(next.graphics);
   try {
@@ -271,11 +364,17 @@ export function importSaveJson(text) {
     storyIndex: sanitizeStoryIndex(parsed.storyIndex),
     kills: Number(parsed.kills) || 0,
     deaths: Number(parsed.deaths) || 0,
+    outfit: sanitizeOutfit(parsed.outfit),
+    hairStyle: sanitizeHairStyle(parsed.hairStyle),
+    hairColor: sanitizeHairColor(parsed.hairColor),
+    accessory: sanitizeAccessory(parsed.accessory),
     collectedPackages: sanitizePackages(parsed.collectedPackages),
     discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
     ownedProperties: sanitizeProperties(parsed.ownedProperties),
     ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
     ownedOutfits: sanitizeOwnedOutfits(parsed.ownedOutfits),
+    ownedHairStyles: sanitizeOwnedHairStyles(parsed.ownedHairStyles),
+    ownedAccessories: sanitizeOwnedAccessories(parsed.ownedAccessories),
     ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: sanitizeGraphics(parsed.graphics),

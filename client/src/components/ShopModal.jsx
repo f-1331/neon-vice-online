@@ -8,6 +8,8 @@ import {
   DollarSign,
   Flame,
   Heart,
+  Palette,
+  Scissors,
   Shield,
   Shirt,
   ShoppingBag,
@@ -18,16 +20,75 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import {
-  CUSTOMS_PAINT_SWATCHES,
-  DESIGNER_OUTFITS_SHOP,
-  PLAYER_PERKS_SHOP,
-  PROPERTIES,
-  TACTICAL_GEAR_ITEMS,
-  VEHICLE_CUSTOMS_UPGRADES,
-  VIP_DELIVERIES,
-  WEAPON_SHOP_ITEMS,
-} from '../config/economy';
+import * as economyConfig from '../config/economy';
+
+const {
+  CUSTOMS_PAINT_SWATCHES = [],
+  PLAYER_PERKS_SHOP = [],
+  PROPERTIES = [],
+  TACTICAL_GEAR_ITEMS = [],
+  VEHICLE_CUSTOMS_UPGRADES = [],
+  VIP_DELIVERIES = [],
+  WEAPON_SHOP_ITEMS = [],
+} = economyConfig;
+
+const FALLBACK_HAIR_STYLES = [
+  { id: 'pompadour', name: '1986 Vice Pompadour', cost: 0, desc: 'Classic high-volume Ocean Drive sweep.' },
+  { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 180, desc: 'Sharp Miami kingpin swept-back finish.' },
+  { id: 'miami-mullet', name: 'Ocean Drive Mullet', cost: 220, desc: 'Business up front, 1986 party in the back.' },
+  { id: 'flat-top', name: '80s Hi-Top Fade', cost: 260, desc: 'Precision geometric fade straight off Starfish Island.' },
+  { id: 'curly-fro', name: 'Starfish Afro', cost: 280, desc: 'Full retro curls with downtown club attitude.' },
+  { id: 'mohawk', name: 'Downtown Punk Mohawk', cost: 340, desc: 'Rebellious spiked ridge for midnight street raids.' },
+  { id: 'buzz', name: 'VCPD Buzz Cut', cost: 150, desc: 'Clean tactical close-cropped trim.' },
+];
+
+const FALLBACK_HAIR_COLORS = [
+  { id: 'espresso', name: 'Espresso Black', color: '#1c1512', cost: 0 },
+  { id: 'chestnut', name: 'Havana Chestnut', color: '#5c3317', cost: 90 },
+  { id: 'platinum', name: 'Malibu Platinum', color: '#e5e7eb', cost: 140 },
+  { id: 'sunset-gold', name: 'Miami Sun Blonde', color: '#facc15', cost: 120 },
+  { id: 'neon-pink', name: 'Starlight Pink', color: '#ff2a85', cost: 180 },
+  { id: 'miami-cyan', name: 'Ocean Electric Cyan', color: '#00f0ff', cost: 180 },
+];
+
+const FALLBACK_ACCESSORIES = [
+  { id: 'aviators', name: 'Vice Aviators', cost: 0, desc: 'Iconic 1986 mirrored gold-rim sunglasses.' },
+  { id: 'gold-chain', name: '24K Gold Chain', cost: 450, desc: 'Heavy Cuban-link gold chain for Starfish bosses.' },
+  { id: 'fedora', name: 'Panama Fedora', cost: 320, desc: 'Breezy cream resort fedora with dark band.' },
+  { id: 'neon-visor', name: 'Neon Visor', cost: 380, desc: 'Glowing synthwave cyber-visor for night cruises.' },
+  { id: 'none', name: 'Clean (No Accessory)', cost: 0, desc: 'Remove eyewear, hats, and jewelry.' },
+];
+
+const FALLBACK_EXTRA_OUTFITS = [
+  { id: 'outfit-pastel-mint', outfitId: 'pastel-mint', name: 'Ocean Beach Pastel Mint', cost: 520, color: '#34d399', desc: '1986 pastel mint blazer & white tee.' },
+  { id: 'outfit-cuban-guayabera', outfitId: 'cuban-guayabera', name: 'Little Havana Guayabera', cost: 580, color: '#fb923c', desc: 'Classic pleated coral resort button-down.' },
+  { id: 'outfit-crimson-mob', outfitId: 'crimson-mob', name: 'Starlight Crimson Blazer', cost: 790, color: '#ef4444', desc: 'High-stakes red tailored velvet evening jacket.' },
+  { id: 'outfit-vcpd-undercover', outfitId: 'vcpd-undercover', name: 'VCPD Undercover Crockett', cost: 1100, color: '#38bdf8', desc: 'Rolled-sleeve slate detective suit.' },
+];
+
+const HAIR_STYLES_SHOP =
+  Array.isArray(economyConfig.HAIR_STYLES_SHOP) && economyConfig.HAIR_STYLES_SHOP.length > 0
+    ? economyConfig.HAIR_STYLES_SHOP
+    : FALLBACK_HAIR_STYLES;
+
+const HAIR_COLORS_SHOP =
+  Array.isArray(economyConfig.HAIR_COLORS_SHOP) && economyConfig.HAIR_COLORS_SHOP.length > 0
+    ? economyConfig.HAIR_COLORS_SHOP
+    : FALLBACK_HAIR_COLORS;
+
+const ACCESSORIES_SHOP =
+  Array.isArray(economyConfig.ACCESSORIES_SHOP) && economyConfig.ACCESSORIES_SHOP.length > 0
+    ? economyConfig.ACCESSORIES_SHOP
+    : FALLBACK_ACCESSORIES;
+
+const DESIGNER_OUTFITS_SHOP = (() => {
+  const base = Array.isArray(economyConfig.DESIGNER_OUTFITS_SHOP)
+    ? economyConfig.DESIGNER_OUTFITS_SHOP
+    : [];
+  if (base.length >= 10) return base;
+  const seen = new Set(base.map((o) => o.id));
+  return [...base, ...FALLBACK_EXTRA_OUTFITS.filter((o) => !seen.has(o.id))];
+})();
 
 const SIDE_JOBS_GUIDE = [
   {
@@ -102,10 +163,16 @@ export default function ShopModal({
   ownedWeapons = ['fists'],
   ownedOutfits = ['tommy-hawaiian'],
   currentOutfit = 'tommy-hawaiian',
+  hairStyle = 'pompadour',
+  hairColor = '#1c1512',
+  accessory = 'aviators',
+  ownedHairStyles = ['pompadour'],
+  ownedAccessories = ['aviators', 'none'],
   ownedPerks = [],
   activeVehicle = null,
   onBuy,
   onEquipOutfit,
+  onEquipAppearance,
   onBuyProperty,
   onBuyVipVehicle,
   onCustomizeVehicle,
@@ -115,6 +182,7 @@ export default function ShopModal({
   const [selectedPaint, setSelectedPaint] = useState(CUSTOMS_PAINT_SWATCHES[0]);
   const [msg, setMsg] = useState({ text: '', ok: true });
   const [busyId, setBusyId] = useState(null);
+  const [purchasedColors, setPurchasedColors] = useState(() => new Set());
 
   const ownedSet = useMemo(() => new Set(ownedProperties || []), [ownedProperties]);
   const ownedWeaponsSet = useMemo(
@@ -124,6 +192,14 @@ export default function ShopModal({
   const ownedOutfitsSet = useMemo(
     () => new Set(Array.isArray(ownedOutfits) && ownedOutfits.length > 0 ? ownedOutfits : ['tommy-hawaiian']),
     [ownedOutfits]
+  );
+  const ownedHairSet = useMemo(
+    () => new Set(Array.isArray(ownedHairStyles) && ownedHairStyles.length > 0 ? ownedHairStyles : ['pompadour']),
+    [ownedHairStyles]
+  );
+  const ownedAccessoriesSet = useMemo(
+    () => new Set(Array.isArray(ownedAccessories) && ownedAccessories.length > 0 ? ownedAccessories : ['aviators', 'none']),
+    [ownedAccessories]
   );
   const ownedPerksSet = useMemo(
     () => new Set(Array.isArray(ownedPerks) ? ownedPerks : []),
@@ -138,28 +214,39 @@ export default function ShopModal({
     [ownedSet]
   );
 
-  const handleBuyItem = async (item) => {
-    setBusyId(item.id);
+  const handleBuyItem = async (item, buyKeyOverride) => {
+    const buyKey = buyKeyOverride || item.id;
+    setBusyId(buyKey);
     setMsg({ text: '', ok: true });
-    const res = await onBuy?.(item.id);
+    const res = await onBuy?.(buyKey);
     setBusyId(null);
     if (res?.ok) {
       setMsg({ text: `Purchased ${item.name}!`, ok: true });
     } else {
       setMsg({ text: res?.error || 'Purchase failed.', ok: false });
     }
+    return res;
+  };
+
+  const handleEquipAppearancePatch = async (patch, label, busyKey) => {
+    setBusyId(busyKey);
+    setMsg({ text: '', ok: true });
+    let res;
+    if (typeof onEquipAppearance === 'function') {
+      res = await onEquipAppearance(patch);
+    } else if (patch.outfit) {
+      res = await onEquipOutfit?.(patch.outfit);
+    }
+    setBusyId(null);
+    if (res === undefined || res?.ok !== false) {
+      setMsg({ text: `Equipped ${label}!`, ok: true });
+    } else {
+      setMsg({ text: res?.error || 'Could not update appearance.', ok: false });
+    }
   };
 
   const handleEquipOutfit = async (outfit) => {
-    setBusyId(outfit.id);
-    setMsg({ text: '', ok: true });
-    const res = await onEquipOutfit?.(outfit.outfitId);
-    setBusyId(null);
-    if (res === undefined || res?.ok !== false) {
-      setMsg({ text: `Equipped ${outfit.name}!`, ok: true });
-    } else {
-      setMsg({ text: res?.error || 'Could not equip outfit.', ok: false });
-    }
+    await handleEquipAppearancePatch({ outfit: outfit.outfitId }, outfit.name, outfit.id);
   };
 
   const handleBuyProperty = async (prop) => {
@@ -480,9 +567,256 @@ export default function ShopModal({
           )}
 
           {activeTab === 'style' && (
-            <div className="space-y-4">
-              {/* 1986 Designer Wardrobe (6 Outfits) */}
-              <div className="space-y-2">
+            <div className="space-y-5">
+              {/* 1986 Barber Shop — Hairstyles (7) + Hair Dye Swatches (6) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#00f0ff] flex items-center gap-1.5">
+                    <Scissors className="w-3.5 h-3.5 text-[#00f0ff]" />
+                    1986 BARBER SHOP — HAIRSTYLES ({HAIR_STYLES_SHOP.length})
+                  </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Unlocked: {ownedHairSet.size}/{HAIR_STYLES_SHOP.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {HAIR_STYLES_SHOP.map((h) => {
+                    const styleKey = h.hairId || h.id;
+                    const buyKey = String(h.id).startsWith('hair-') ? h.id : `hair-${styleKey}`;
+                    const owned =
+                      h.cost === 0 || ownedHairSet.has(styleKey) || ownedHairSet.has(buyKey);
+                    const equipped = hairStyle === styleKey;
+                    const canAfford = cash >= h.cost;
+                    return (
+                      <div
+                        key={h.id}
+                        className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border transition ${
+                          equipped
+                            ? 'border-[#00f0ff]'
+                            : owned
+                            ? 'border-emerald-400/50'
+                            : 'border-white/10 hover:border-[#00f0ff]/60'
+                        }`}
+                        style={{
+                          backgroundColor: equipped
+                            ? 'rgba(8, 30, 44, 0.78)'
+                            : owned
+                            ? 'rgba(6, 36, 26, 0.65)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-display text-xs font-bold uppercase tracking-wide text-white truncate">
+                            {h.name}
+                          </div>
+                          <div className="text-[11px] text-white/60 truncate">
+                            {h.desc || '1986 Vice City salon cut'}
+                          </div>
+                        </div>
+
+                        {equipped ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-[#00f0ff]/20 border border-[#00f0ff] text-[#80ecff]">
+                            <Check className="w-3 h-3" />
+                            EQUIPPED
+                          </span>
+                        ) : owned ? (
+                          <button
+                            type="button"
+                            disabled={busyId === buyKey}
+                            onClick={() =>
+                              handleEquipAppearancePatch({ hairStyle: styleKey }, h.name, buyKey)
+                            }
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                          >
+                            EQUIP
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford || busyId === buyKey}
+                            onClick={() => handleBuyItem(h, buyKey)}
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          >
+                            BUY ${h.cost.toLocaleString()}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Hair Dye Swatches (6 Colors) */}
+                <div
+                  className="p-3.5 rounded-xl border border-white/10 space-y-2.5"
+                  style={{ backgroundColor: 'rgba(5, 3, 14, 0.72)' }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-[11px] font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5 text-[#ff5fa2]" />
+                      HAIR DYE SWATCHES ({HAIR_COLORS_SHOP.length} COLORS)
+                    </span>
+                    <span className="font-mono text-[10px] text-white/60">
+                      Active: {hairColor}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {HAIR_COLORS_SHOP.map((c) => {
+                      const colorKey = c.colorId || c.id;
+                      const buyKey = String(c.id).startsWith('haircolor-')
+                        ? c.id
+                        : `haircolor-${colorKey}`;
+                      const active =
+                        typeof hairColor === 'string' &&
+                        hairColor.toLowerCase() === String(c.color).toLowerCase();
+                      const owned =
+                        c.cost === 0 ||
+                        active ||
+                        purchasedColors.has(colorKey) ||
+                        ownedHairSet.has(buyKey) ||
+                        ownedHairSet.has(colorKey);
+                      const canAfford = cash >= c.cost;
+
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          disabled={(!owned && !canAfford) || busyId === buyKey}
+                          onClick={async () => {
+                            if (owned) {
+                              await handleEquipAppearancePatch(
+                                { hairColor: c.color },
+                                `${c.name} Hair Dye`,
+                                buyKey
+                              );
+                            } else {
+                              const res = await handleBuyItem(c, buyKey);
+                              if (res?.ok) {
+                                setPurchasedColors((prev) => new Set(prev).add(colorKey));
+                              }
+                            }
+                          }}
+                          className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition disabled:opacity-40 ${
+                            active
+                              ? 'bg-[#ff2a85]/20 border-[#ff5fa2] shadow-lg'
+                              : owned
+                              ? 'bg-emerald-500/10 border-emerald-400/45 hover:border-emerald-300'
+                              : 'bg-black/45 border-white/10 hover:border-[#ffd84d]/60'
+                          }`}
+                        >
+                          <span
+                            className="w-6 h-6 rounded-full border-2 border-white/60 shrink-0"
+                            style={{ backgroundColor: c.color }}
+                          />
+                          <span className="text-[10px] font-semibold text-white truncate w-full text-center">
+                            {c.name}
+                          </span>
+                          <span
+                            className={`text-[9px] font-mono font-bold uppercase ${
+                              active
+                                ? 'text-pink-200'
+                                : owned
+                                ? 'text-emerald-300'
+                                : 'text-[#ffd84d]'
+                            }`}
+                          >
+                            {active ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY $${c.cost}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Accessories (5 Items) */}
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
+                    ACCESSORIES ({ACCESSORIES_SHOP.length} ITEMS)
+                  </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Active: {accessory}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ACCESSORIES_SHOP.map((a) => {
+                    const accKey = a.accessoryId || a.id;
+                    const buyKey =
+                      String(a.id).startsWith('accessory-') || String(a.id).startsWith('acc-')
+                        ? a.id
+                        : `accessory-${accKey}`;
+                    const owned =
+                      a.cost === 0 ||
+                      ownedAccessoriesSet.has(accKey) ||
+                      ownedAccessoriesSet.has(buyKey) ||
+                      ownedAccessoriesSet.has(`acc-${accKey}`);
+                    const equipped = accessory === accKey;
+                    const canAfford = cash >= a.cost;
+                    return (
+                      <div
+                        key={a.id}
+                        className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border transition ${
+                          equipped
+                            ? 'border-[#ffd84d]'
+                            : owned
+                            ? 'border-emerald-400/50'
+                            : 'border-white/10 hover:border-[#ffd84d]/60'
+                        }`}
+                        style={{
+                          backgroundColor: equipped
+                            ? 'rgba(38, 28, 8, 0.78)'
+                            : owned
+                            ? 'rgba(6, 36, 26, 0.65)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-display text-xs font-bold uppercase tracking-wide text-white truncate">
+                            {a.name}
+                          </div>
+                          <div className="text-[11px] text-white/60 truncate">
+                            {a.desc || '1986 Vice City signature accessory'}
+                          </div>
+                        </div>
+
+                        {equipped ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-amber-400/20 border border-[#ffd84d] text-[#ffd84d]">
+                            <Check className="w-3 h-3" />
+                            EQUIPPED
+                          </span>
+                        ) : owned ? (
+                          <button
+                            type="button"
+                            disabled={busyId === buyKey}
+                            onClick={() =>
+                              handleEquipAppearancePatch({ accessory: accKey }, a.name, buyKey)
+                            }
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                          >
+                            EQUIP
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford || busyId === buyKey}
+                            onClick={() => handleBuyItem(a, buyKey)}
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold bg-gradient-to-r from-[#ffd84d] to-[#ff70b8] hover:from-[#ffe27a] hover:to-[#ff8cc5] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          >
+                            BUY ${a.cost.toLocaleString()}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 1986 Designer Wardrobe (10 Outfits) */}
+              <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
                     <Shirt className="w-3.5 h-3.5 text-[#ff2a85]" />

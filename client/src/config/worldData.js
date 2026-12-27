@@ -995,6 +995,23 @@ export const INITIAL_VEHICLES = [
   { id: 'plane-1', model: 'skimmer', name: 'Escobar Skimmer Seaplane', color: '#f8fafc', neon: '#ff2a85', x: -345, z: 365, yaw: Math.PI / 2 },
   { id: 'boat-5', model: 'squalo', name: 'Atlantic Lagoon Squalo', color: '#ff5fa2', neon: '#ffd84d', x: 605, z: 40, yaw: 0 },
   { id: 'boat-6', model: 'squalo', name: 'South Keys Offshore', color: '#22d3ee', neon: '#ff2a85', x: 0, z: 920, yaw: Math.PI },
+  // 16 Additional Enterable Parked Vehicles across Ocean Drive, Malibu, Starfish, Downtown, Little Havana, Mt. Vice Highlands, Paradise, Stunt Park & North Bay Keys!
+  { id: 'car-ocean-bike', model: 'pcj600', name: 'Ocean Drive PCJ-600', color: '#ff2a85', neon: '#00f0ff', x: 298.5, z: 185, yaw: 0 },
+  { id: 'car-ocean-deluxo', model: 'deluxo', name: 'Ocean Beach Deluxo', color: '#cbd5e1', neon: '#ff2a85', x: 311, z: 215, yaw: Math.PI },
+  { id: 'car-wash-banshee', model: 'banshee', name: 'Washington Banshee', color: '#00d9ff', neon: '#ff2a85', x: 201, z: -32, yaw: 0 },
+  { id: 'car-malibu-infernus', model: 'infernus', name: 'Malibu Club Infernus', color: '#f8fafc', neon: '#ff2a85', x: 201, z: -120, yaw: 0 },
+  { id: 'car-vp-cheetah', model: 'cheetah', name: 'Vice Point Cheetah', color: '#dc2626', neon: '#ffd84d', x: 298.5, z: -245, yaw: 0 },
+  { id: 'car-starfish-banshee', model: 'banshee', name: 'Starfish Banshee', color: '#f8fafc', neon: '#00f0ff', x: -24, z: 92, yaw: Math.PI / 2 },
+  { id: 'car-dt-pcj', model: 'pcj600', name: 'Downtown PCJ-600', color: '#fde047', neon: '#00f0ff', x: -311, z: -365, yaw: Math.PI },
+  { id: 'car-dt-taxi', model: 'taxi', name: 'Downtown Kaufman Cab', color: '#facc15', neon: '#ffb347', x: -201, z: -355, yaw: 0 },
+  { id: 'car-havana-admiral', model: 'admiral', name: 'Little Havana Admiral', color: '#fde68a', neon: '#ffb347', x: -201, z: 135, yaw: 0 },
+  { id: 'car-airport-cheetah', model: 'cheetah', name: 'Escobar Cheetah', color: '#38bdf8', neon: '#ff2a85', x: -338, z: 318, yaw: Math.PI / 2 },
+  { id: 'car-mtvice-base-bike', model: 'pcj600', name: 'Mt. Vice Trail PCJ-600', color: '#22c55e', neon: '#00f0ff', x: -444, z: -782, y: getTerrainHeight(-444, -782), yaw: Math.PI },
+  { id: 'car-mtvice-summit-cheetah', model: 'cheetah', name: 'Mt. Vice Summit Cheetah', color: '#ff2a85', neon: '#ffd84d', x: -435, z: -1125, y: getTerrainHeight(-435, -1125), yaw: -Math.PI / 4 },
+  { id: 'car-mtvice-summit-bike', model: 'pcj600', name: 'Mt. Vice Summit PCJ-600', color: '#00f0ff', neon: '#ff2a85', x: -464, z: -1125, y: getTerrainHeight(-464, -1125), yaw: Math.PI / 4 },
+  { id: 'car-paradise-infernus', model: 'infernus', name: 'Paradise Strip Infernus', color: '#fde047', neon: '#ff2a85', x: 944, z: -195, yaw: 0 },
+  { id: 'car-stunt-pcj', model: 'pcj600', name: 'Stunt Park PCJ-600', color: '#ff2a85', neon: '#ffd84d', x: 30, z: -1060, yaw: Math.PI / 2 },
+  { id: 'car-northkeys-deluxo', model: 'deluxo', name: 'North Bay Deluxo', color: '#e2e8f0', neon: '#00f0ff', x: -18, z: -1024, yaw: Math.PI / 2 },
 ];
 
 export const INITIAL_PICKUPS = [
@@ -1190,14 +1207,41 @@ function generateCityFillerBuildings() {
     return (n >>> 0) / 4294967295;
   };
 
-  const eastColors = ['#fff1e6', '#ffe0ec', '#d6f5ec', '#fff6cc', '#e4dcff', '#ffdcc8', '#d8f0ff', '#fce4f1'];
+  // 14 Authentic 1986 Miami Architectural Hues (mint cream, coral peach, flamingo rose, turquoise pastel,
+  // warm buttercream, dusty lavender, seafoam, sunset apricot, champagne ivory, sky cerulean,
+  // terracotta blush, coastal teal, warm limestone, dusk indigo)
+  const miamiHues = [
+    '#d8f5ec',
+    '#ffd4c2',
+    '#ffd6e7',
+    '#bff2ef',
+    '#fff2be',
+    '#e2d7fb',
+    '#cdeee0',
+    '#ffd9b3',
+    '#fff5e4',
+    '#cbe8ff',
+    '#f2c6b6',
+    '#7ec4cf',
+    '#e6dcc8',
+    '#546587',
+  ];
+  const eastColors = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11].map((i) => miamiHues[i]);
   const eastNeons = ['#ff2a85', '#00f0ff', '#ffb347', '#ff6ec7', '#38bdf8', '#c084fc'];
-  const finColors = ['#3b4d63', '#475569', '#52657c', '#64748b', '#5b6d82', '#94a3b8'];
+  const finColors = [9, 11, 12, 13, 5, 8, 3].map((i) => miamiHues[i]);
   const finNeons = ['#00f0ff', '#ff2a85', '#ffb347', '#38bdf8', '#a855f7'];
-  const havanaColors = ['#ffe4b5', '#fed7aa', '#fef08a', '#fbcfe8', '#bae6fd', '#d8b4a0', '#f5e1d0'];
+  const havanaColors = [1, 2, 4, 6, 7, 8, 10, 12].map((i) => miamiHues[i]);
   const havanaNeons = ['#ffb347', '#ff4d94', '#00e5ff', '#facc15', '#22c55e'];
-  const portColors = ['#64748b', '#57606a', '#6b7280', '#78716c', '#55624e', '#94a3b8'];
+  const portColors = [10, 11, 12, 13, 6, 8].map((i) => miamiHues[i]);
   const portNeons = ['#facc15', '#38bdf8', '#f59e0b', '#22c55e'];
+
+  function pickDistinct(pool, seed, cIdx, rIdx, prevVal) {
+    let idxPick = (cIdx * 5 + rIdx * 3 + Math.floor(seed * pool.length)) % pool.length;
+    if (pool[idxPick] === prevVal && pool.length > 1) {
+      idxPick = (idxPick + 1) % pool.length;
+    }
+    return pool[idxPick];
+  }
 
   function overlapsRoad(minX, maxX, minZ, maxZ, pad = 6) {
     for (const r of ROADS.vertical) {
@@ -1305,6 +1349,8 @@ function generateCityFillerBuildings() {
   let idx = 1;
   for (let c = 0; c < columns.length; c++) {
     const col = columns[c];
+    let prevColor = null;
+    let prevStyle = null;
     for (let r = 0; r < zRows.length; r++) {
       const z = zRows[r];
       // Preserve iconic unobstructed 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista!
@@ -1331,34 +1377,43 @@ function generateCityFillerBuildings() {
 
       let color, neon, style, h;
       if (col.island === 'east' || col.island === 'keys') {
-        color = eastColors[Math.floor(h1 * eastColors.length)];
+        color = pickDistinct(eastColors, h1, c, r, prevColor);
         neon = eastNeons[Math.floor(h2 * eastNeons.length)];
-        const eastStyles = ['deco-hotel', 'pastel-condo', 'art-deco-tower', 'stepped-hotel'];
-        style = eastStyles[Math.floor(h3 * eastStyles.length)];
+        const eastStyles =
+          z < -410 || col.x > 700
+            ? ['art-deco-hotel', 'deco-cinema-tower', 'tropical-resort-condo', 'mirror-skyscraper', 'neon-strip-mall']
+            : ['art-deco-hotel', 'deco-cinema-tower', 'tropical-resort-condo', 'neon-strip-mall', 'spanish-villa'];
+        style = pickDistinct(eastStyles, h3, c, r, prevStyle);
         h = z < -410 || col.x > 700 ? Math.round(22 + h3 * 24) : Math.round(14 + h3 * 20);
       } else if (z < -410) {
-        color = finColors[Math.floor(h1 * finColors.length)];
+        color = pickDistinct(finColors, h1, c, r, prevColor);
         neon = finNeons[Math.floor(h2 * finNeons.length)];
-        const finStyles = ['glass-tower', 'deco-skyscraper', 'office-midrise'];
-        style = finStyles[Math.floor(h3 * finStyles.length)];
+        const finStyles = ['mirror-skyscraper', 'brutalist-office', 'deco-cinema-tower', 'tropical-resort-condo'];
+        style = pickDistinct(finStyles, h3, c, r, prevStyle);
         h = Math.round(38 + h3 * 42);
       } else if (z < -215) {
-        color = finColors[Math.floor(h1 * finColors.length)];
+        color = pickDistinct(finColors, h1, c, r, prevColor);
         neon = finNeons[Math.floor(h2 * finNeons.length)];
-        style = h3 > 0.45 ? 'glass-tower' : 'office-midrise';
+        const dtStyles = ['mirror-skyscraper', 'brutalist-office', 'neon-strip-mall', 'art-deco-hotel'];
+        style = pickDistinct(dtStyles, h3, c, r, prevStyle);
         h = Math.round(26 + h3 * 30);
       } else if (z < 175) {
-        color = havanaColors[Math.floor(h1 * havanaColors.length)];
+        color = pickDistinct(havanaColors, h1, c, r, prevColor);
         neon = havanaNeons[Math.floor(h2 * havanaNeons.length)];
-        const havStyles = ['havana-storefront', 'pastel-condo', 'commercial-block'];
-        style = havStyles[Math.floor(h3 * havStyles.length)];
+        const havStyles = ['spanish-villa', 'neon-strip-mall', 'tropical-resort-condo', 'art-deco-hotel'];
+        style = pickDistinct(havStyles, h3, c, r, prevStyle);
         h = Math.round(12 + h3 * 14);
       } else {
-        color = portColors[Math.floor(h1 * portColors.length)];
+        color = pickDistinct(portColors, h1, c, r, prevColor);
         neon = portNeons[Math.floor(h2 * portNeons.length)];
-        style = col.x < -465 ? 'military-barracks' : 'warehouse';
+        const portStyles = col.x < -465
+          ? ['harbor-warehouse', 'brutalist-office', 'neon-strip-mall']
+          : ['harbor-warehouse', 'neon-strip-mall', 'brutalist-office'];
+        style = pickDistinct(portStyles, h3, c, r, prevStyle);
         h = Math.round(12 + h3 * 12);
       }
+      prevColor = color;
+      prevStyle = style;
 
       results.push({
         id: `filler-${String(idx++).padStart(3, '0')}`,

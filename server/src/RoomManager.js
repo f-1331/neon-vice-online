@@ -67,12 +67,66 @@ const TACTICAL_SHOP_ITEMS = {
 };
 
 const OUTFIT_SHOP_ITEMS = {
-  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Suit' },
-  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Synthwave Pink' },
-  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Turbo Tracksuit' },
-  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Bomber' },
-  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Velvet' },
+  'outfit-tommy-hawaiian': { id: 'outfit-tommy-hawaiian', outfitId: 'tommy-hawaiian', cost: 0, name: 'Tommy Hawaiian Classic' },
+  'outfit-beach-shorts': { id: 'outfit-beach-shorts', outfitId: 'beach-shorts', cost: 180, name: 'Ocean Beach Lifeguard' },
+  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Linen Suit' },
+  'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Ocean Drive Neon Pink' },
+  'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Miami Cyan Cruiser' },
+  'outfit-biker-leather': { id: 'outfit-biker-leather', outfitId: 'biker-leather', cost: 540, name: 'V-Rock Leather Biker' },
+  'outfit-golf-club': { id: 'outfit-golf-club', outfitId: 'golf-club', cost: 620, name: 'Leaf Links Country Club' },
+  'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Gold Kingpin' },
+  'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Syndicate VIP' },
+  'outfit-tuxedo-boss': { id: 'outfit-tuxedo-boss', outfitId: 'tuxedo-boss', cost: 1650, name: 'Vercetti Estate Tuxedo' },
 };
+
+const HAIR_SHOP_ITEMS = {
+  'hair-pompadour': { id: 'hair-pompadour', hairStyle: 'pompadour', cost: 0, name: '1986 Tommy Pompadour' },
+  'hair-bald': { id: 'hair-bald', hairStyle: 'bald', cost: 60, name: 'Clean Shaved' },
+  'hair-buzz': { id: 'hair-buzz', hairStyle: 'buzz', cost: 75, name: 'Tactical Buzz Cut' },
+  'hair-slickback': { id: 'hair-slickback', hairStyle: 'slickback', cost: 110, name: 'Wall Street Slick-Back' },
+  'hair-afro': { id: 'hair-afro', hairStyle: 'afro', cost: 140, name: '80s Retro Afro' },
+  'hair-mohawk': { id: 'hair-mohawk', hairStyle: 'mohawk', cost: 160, name: 'Vice Punk Mohawk' },
+  'hair-long-wave': { id: 'hair-long-wave', hairStyle: 'long-wave', cost: 180, name: 'Miami Surfer Waves' },
+};
+
+const HAIR_COLOR_SHOP_ITEMS = {
+  'haircolor-jet-black': { id: 'haircolor-jet-black', hairColor: '#1c1512', cost: 0, name: 'Jet Black' },
+  'haircolor-espresso': { id: 'haircolor-espresso', hairColor: '#5c3a21', cost: 55, name: 'Espresso Brown' },
+  'haircolor-bleach-blonde': { id: 'haircolor-bleach-blonde', hairColor: '#eab308', cost: 80, name: 'Bleach Blonde' },
+  'haircolor-crimson-punk': { id: 'haircolor-crimson-punk', hairColor: '#dc2626', cost: 95, name: 'Crimson Punk' },
+  'haircolor-cyber-cyan': { id: 'haircolor-cyber-cyan', hairColor: '#00f0ff', cost: 110, name: 'Cyber Cyan' },
+  'haircolor-silver-fox': { id: 'haircolor-silver-fox', hairColor: '#e2e8f0', cost: 120, name: 'Silver Fox' },
+};
+
+const ACCESSORY_SHOP_ITEMS = {
+  'acc-aviators': { id: 'acc-aviators', accessoryId: 'aviators', cost: 0, name: '1986 Wayfarer Aviators' },
+  'acc-none': { id: 'acc-none', accessoryId: 'none', cost: 0, name: 'No Eyewear / Clean' },
+  'acc-neon-visor': { id: 'acc-neon-visor', accessoryId: 'neon-visor', cost: 160, name: 'Ocean Beach Neon Visor' },
+  'acc-gold-chain': { id: 'acc-gold-chain', accessoryId: 'gold-chain', cost: 240, name: 'Miami 24K Gold Chain' },
+  'acc-fedora': { id: 'acc-fedora', accessoryId: 'fedora', cost: 290, name: 'Vice Panama Fedora Hat' },
+};
+
+const ALL_OUTFIT_IDS = [
+  'tommy-hawaiian',
+  'vice-white',
+  'neon-pink',
+  'miami-cyan',
+  'sunset-gold',
+  'midnight-purple',
+  'beach-shorts',
+  'biker-leather',
+  'golf-club',
+  'tuxedo-boss',
+];
+const VALID_OUTFIT_SET = new Set(ALL_OUTFIT_IDS);
+const VALID_HAIR_STYLES = new Set(Object.values(HAIR_SHOP_ITEMS).map((h) => h.hairStyle));
+const VALID_HAIR_COLORS = new Set(Object.values(HAIR_COLOR_SHOP_ITEMS).map((c) => c.hairColor.toLowerCase()));
+const VALID_ACCESSORIES = new Set(Object.values(ACCESSORY_SHOP_ITEMS).map((a) => a.accessoryId));
+
+function sanitizeRoomOutfit(raw) {
+  if (typeof raw === 'string' && VALID_OUTFIT_SET.has(raw)) return raw;
+  return sanitizeOutfit(raw);
+}
 
 const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
@@ -609,7 +663,7 @@ export class RoomManager {
     this._onAfkKick = null;
   }
 
-  createRoom({ hostSocketId, nickname, outfit, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
+  createRoom({ hostSocketId, nickname, outfit, hairStyle, hairColor, accessory, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
     if (this.rooms.size >= MAX_ROOMS) {
       return { error: 'Server room capacity reached. Try joining an existing room.' };
     }
@@ -711,14 +765,18 @@ export class RoomManager {
     };
 
     this.rooms.set(id, room);
-    const player = this._spawnPlayer(room, hostSocketId, cleanNick, sanitizeOutfit(outfit));
+    const player = this._spawnPlayer(room, hostSocketId, cleanNick, sanitizeRoomOutfit(outfit), {
+      hairStyle,
+      hairColor,
+      accessory,
+    });
     room.players.set(hostSocketId, player);
     this.socketRoom.set(hostSocketId, id);
 
     return { room, player };
   }
 
-  joinRoom({ socketId, roomId, nickname, outfit, password }) {
+  joinRoom({ socketId, roomId, nickname, outfit, hairStyle, hairColor, accessory, password }) {
     const cleanNick = sanitizeNickname(nickname);
     if (!cleanNick) return { error: 'Nickname must be 2–18 characters.' };
 
@@ -747,7 +805,11 @@ export class RoomManager {
 
     this.leaveRoom(socketId);
 
-    const player = this._spawnPlayer(room, socketId, cleanNick, sanitizeOutfit(outfit));
+    const player = this._spawnPlayer(room, socketId, cleanNick, sanitizeRoomOutfit(outfit), {
+      hairStyle,
+      hairColor,
+      accessory,
+    });
     room.players.set(socketId, player);
     this.socketRoom.set(socketId, room.id);
 
@@ -927,8 +989,58 @@ export class RoomManager {
     const room = this.getRoomForSocket(socketId);
     if (!room) return null;
     const player = room.players.get(socketId);
-    if (!player || typeof outfit !== 'string' || !OUTFIT_IDS.includes(outfit)) return null;
+    if (!player || typeof outfit !== 'string' || !VALID_OUTFIT_SET.has(outfit)) return null;
     player.outfit = outfit;
+    player.lastActivityAt = Date.now();
+    return { room, player };
+  }
+
+  setPlayerAppearance(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player) return { error: 'Player not found.' };
+
+    if (payload?.outfit !== undefined) {
+      if (typeof payload.outfit !== 'string' || !VALID_OUTFIT_SET.has(payload.outfit)) {
+        return { error: 'Invalid outfit.' };
+      }
+      if (!player.ownedOutfits?.has(payload.outfit)) {
+        return { error: 'Outfit not owned.' };
+      }
+      player.outfit = payload.outfit;
+    }
+    if (payload?.hairStyle !== undefined) {
+      if (typeof payload.hairStyle !== 'string' || !VALID_HAIR_STYLES.has(payload.hairStyle)) {
+        return { error: 'Invalid hairstyle.' };
+      }
+      if (!player.ownedHairStyles?.has(payload.hairStyle)) {
+        return { error: 'Hairstyle not owned.' };
+      }
+      player.hairStyle = payload.hairStyle;
+    }
+    if (payload?.hairColor !== undefined) {
+      if (payload.hairColor === null || payload.hairColor === '') {
+        player.hairColor = null;
+      } else if (
+        typeof payload.hairColor === 'string' &&
+        VALID_HAIR_COLORS.has(payload.hairColor.trim().toLowerCase())
+      ) {
+        player.hairColor = payload.hairColor.trim().toLowerCase();
+      } else {
+        return { error: 'Invalid hair color.' };
+      }
+    }
+    if (payload?.accessory !== undefined) {
+      if (typeof payload.accessory !== 'string' || !VALID_ACCESSORIES.has(payload.accessory)) {
+        return { error: 'Invalid accessory.' };
+      }
+      if (!player.ownedAccessories?.has(payload.accessory)) {
+        return { error: 'Accessory not owned.' };
+      }
+      player.accessory = payload.accessory;
+    }
+
     player.lastActivityAt = Date.now();
     return { room, player };
   }
@@ -1841,6 +1953,61 @@ export class RoomManager {
       return { room, player, item: outfitItem, outfitUnlocked: outfitItem.outfitId };
     }
 
+    const hairItem = HAIR_SHOP_ITEMS[itemId];
+    if (hairItem) {
+      if (!(player.ownedHairStyles instanceof Set)) {
+        player.ownedHairStyles = new Set(
+          Array.isArray(player.ownedHairStyles) ? player.ownedHairStyles : ['pompadour']
+        );
+      }
+      if (player.ownedHairStyles.has(hairItem.hairStyle)) {
+        return { error: 'Hairstyle already owned.' };
+      }
+      if (player.cash < hairItem.cost) {
+        return { error: `Need $${hairItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= hairItem.cost;
+      player.ownedHairStyles.add(hairItem.hairStyle);
+      player.hairStyle = hairItem.hairStyle;
+      player.lastActivityAt = Date.now();
+      return { room, player, item: hairItem, hairStyleUnlocked: hairItem.hairStyle };
+    }
+
+    const hairColorItem = HAIR_COLOR_SHOP_ITEMS[itemId];
+    if (hairColorItem) {
+      const nextHex = hairColorItem.hairColor.toLowerCase();
+      if (String(player.hairColor || '').toLowerCase() === nextHex) {
+        return { error: 'Hair color already equipped.' };
+      }
+      if (player.cash < hairColorItem.cost) {
+        return { error: `Need $${hairColorItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= hairColorItem.cost;
+      player.hairColor = nextHex;
+      player.lastActivityAt = Date.now();
+      return { room, player, item: hairColorItem, hairColorApplied: nextHex };
+    }
+
+    const accItem = ACCESSORY_SHOP_ITEMS[itemId];
+    if (accItem) {
+      if (!(player.ownedAccessories instanceof Set)) {
+        player.ownedAccessories = new Set(
+          Array.isArray(player.ownedAccessories) ? player.ownedAccessories : ['aviators', 'none']
+        );
+      }
+      if (player.ownedAccessories.has(accItem.accessoryId)) {
+        return { error: 'Accessory already owned.' };
+      }
+      if (player.cash < accItem.cost) {
+        return { error: `Need $${accItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= accItem.cost;
+      player.ownedAccessories.add(accItem.accessoryId);
+      player.accessory = accItem.accessoryId;
+      player.lastActivityAt = Date.now();
+      return { room, player, item: accItem, accessoryUnlocked: accItem.accessoryId };
+    }
+
     const perkItem = PERK_SHOP_ITEMS[itemId];
     if (perkItem) {
       if (!(player.ownedPerks instanceof Set)) {
@@ -2559,8 +2726,8 @@ export class RoomManager {
         pk.active = false;
         pk.respawnAt = now + 35000;
       } else if (pk.type === 'outfit') {
-        const curIdx = OUTFIT_IDS.indexOf(player.outfit);
-        player.outfit = OUTFIT_IDS[(curIdx + 1) % OUTFIT_IDS.length];
+        const curIdx = ALL_OUTFIT_IDS.indexOf(player.outfit);
+        player.outfit = ALL_OUTFIT_IDS[(curIdx + 1) % ALL_OUTFIT_IDS.length];
         pk.active = false;
         pk.respawnAt = now + 12000;
       } else if (pk.type === 'weapon') {
@@ -2770,6 +2937,9 @@ export class RoomManager {
       id: p.id,
       nickname: p.nickname,
       outfit: p.outfit,
+      hairStyle: p.hairStyle || 'pompadour',
+      hairColor: p.hairColor ?? null,
+      accessory: p.accessory || 'aviators',
       x: Number(p.x.toFixed(3)),
       y: Number(p.y.toFixed(3)),
       z: Number(p.z.toFixed(3)),
@@ -2786,6 +2956,8 @@ export class RoomManager {
       ownedProperties: [...(p.ownedProperties || [])],
       ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
       ownedOutfits: Array.from(p.ownedOutfits || ['tommy-hawaiian']),
+      ownedHairStyles: Array.from(p.ownedHairStyles || ['pompadour']),
+      ownedAccessories: Array.from(p.ownedAccessories || ['aviators', 'none']),
       ownedPerks: Array.from(p.ownedPerks || []),
       alive: p.alive,
       kills: p.kills,
@@ -2885,12 +3057,22 @@ export class RoomManager {
     return chosen;
   }
 
-  _spawnPlayer(room, socketId, nickname, outfit) {
+  _spawnPlayer(room, socketId, nickname, outfit, { hairStyle, hairColor, accessory } = {}) {
     const chosen = this._pickSafeSpawn(room, socketId);
+    const cleanOutfit = sanitizeRoomOutfit(outfit);
+    const cleanHairStyle = typeof hairStyle === 'string' && VALID_HAIR_STYLES.has(hairStyle) ? hairStyle : 'pompadour';
+    const cleanHairColor =
+      typeof hairColor === 'string' && VALID_HAIR_COLORS.has(hairColor.trim().toLowerCase())
+        ? hairColor.trim().toLowerCase()
+        : null;
+    const cleanAccessory = typeof accessory === 'string' && VALID_ACCESSORIES.has(accessory) ? accessory : 'aviators';
     return {
       id: socketId,
       nickname,
-      outfit,
+      outfit: cleanOutfit,
+      hairStyle: cleanHairStyle,
+      hairColor: cleanHairColor,
+      accessory: cleanAccessory,
       x: chosen.x,
       y: chosen.y,
       z: chosen.z,
@@ -2908,7 +3090,9 @@ export class RoomManager {
       completedChapters: new Set(),
       ownedProperties: new Set(),
       ownedWeapons: new Set(['fists']),
-      ownedOutfits: new Set(['tommy-hawaiian']),
+      ownedOutfits: new Set(['tommy-hawaiian', cleanOutfit]),
+      ownedHairStyles: new Set(['pompadour', cleanHairStyle]),
+      ownedAccessories: new Set(['aviators', 'none', cleanAccessory]),
       ownedPerks: new Set(),
       alive: true,
       kills: 0,

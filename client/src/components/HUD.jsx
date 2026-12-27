@@ -442,6 +442,7 @@ export default function HUD({
   onOpenShop,
   onOpenMap,
   onOpenStory,
+  onOpenFeedback,
   onSkipIntro,
   onSkipCutscene,
   onRequestPointerLock,
@@ -1239,7 +1240,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Swimming Indicator Pill */}
+      {/* BOTTOM-CENTER: Active Button-Controlled Swimming & O2 Oxygen Breath Bar */}
       {radarData?.self?.swimming && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
@@ -1247,13 +1248,38 @@ export default function HUD({
           }`}
         >
           <div
-            className="px-4 py-1.5 rounded-full border-2 border-[#00f0ff]/80 text-xs font-display font-bold tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md whitespace-nowrap"
+            className={`px-4 py-2 rounded-2xl border-2 text-xs font-display font-bold tracking-wider backdrop-blur-md whitespace-nowrap flex flex-col items-center gap-1 ${
+              (radarData.swimOxygen ?? 100) <= 30 || radarData.isSinking
+                ? 'border-red-400/90 text-red-200 animate-pulse'
+                : 'border-[#00f0ff]/80 text-[#80ecff] shadow-neon-cyan'
+            }`}
             style={{
-              backgroundColor: 'rgba(6, 32, 48, 0.90)',
-              boxShadow: '0 0 18px rgba(0, 240, 255, 0.45)',
+              backgroundColor:
+                (radarData.swimOxygen ?? 100) <= 30 || radarData.isSinking
+                  ? 'rgba(48, 8, 18, 0.92)'
+                  : 'rgba(6, 32, 48, 0.90)',
             }}
           >
-            🌊 SWIMMING &bull; WASD Swim &bull; Shift Fast
+            <div>
+              {radarData.isSinking
+                ? '🫧 SINKING! HOLD [SPACE] TO RISE FOR AIR!'
+                : '🌊 SWIMMING • [SPACE] Tread/Rise • [WASD] Swim • [C] Dive'}
+            </div>
+            <div className="w-56 flex items-center gap-2">
+              <span className="font-mono text-[10px] text-white/80">O2 {radarData.swimOxygen ?? 100}%</span>
+              <div className="flex-1 h-1.5 rounded-full bg-black/60 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-100 ${
+                    (radarData.swimOxygen ?? 100) <= 30
+                      ? 'bg-red-500'
+                      : (radarData.swimOxygen ?? 100) <= 60
+                        ? 'bg-amber-400'
+                        : 'bg-[#00f0ff]'
+                  }`}
+                  style={{ width: `${Math.max(0, Math.min(100, radarData.swimOxygen ?? 100))}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1458,6 +1484,16 @@ export default function HUD({
             <ShoppingBag className="w-3 h-3 text-[#ffd84d]" />
             <span>SHOP</span>
             <span className="font-mono text-[9px] text-[#ffd84d]">[B]</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenFeedback?.('bug')}
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#ff5fa2]/70 hover:border-[#ffd84d] text-pink-200 hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
+            style={{ backgroundColor: 'rgba(34, 8, 28, 0.78)' }}
+            title="Report Bugs (Video/Images) & Suggest New Ideas"
+          >
+            <span>🐛</span>
+            <span>BUGS / IDEAS</span>
           </button>
 
           <div

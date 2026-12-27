@@ -115,11 +115,42 @@ export const TACTICAL_GEAR_ITEMS = [
 
 export const DESIGNER_OUTFITS_SHOP = [
   { id: 'outfit-tommy-hawaiian', outfitId: 'tommy-hawaiian', name: 'Tommy Hawaiian Classic', cost: 0, color: '#06b6d4', desc: 'Signature 1986 Ocean Beach turquoise palm shirt.' },
+  { id: 'outfit-beach-shorts', outfitId: 'beach-shorts', name: 'Ocean Beach Lifeguard', cost: 180, color: '#fb7185', desc: 'Coral tank shirt, teal beach shorts & crisp white sneakers.' },
   { id: 'outfit-vice-white', outfitId: 'vice-white', name: 'Vice White Linen Suit', cost: 350, color: '#f8fafc', desc: 'Crisp Miami pinstripe blazer & pastel tee.' },
   { id: 'outfit-neon-pink', outfitId: 'neon-pink', name: 'Ocean Drive Neon Pink', cost: 420, color: '#ff2a85', desc: 'High-roller Malibu Club nightlife blazer.' },
   { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', name: 'Miami Cyan Cruiser', cost: 480, color: '#00f0ff', desc: 'Electric synthwave Riviera resort fit.' },
+  { id: 'outfit-biker-leather', outfitId: 'biker-leather', name: 'V-Rock Leather Biker', cost: 540, color: '#dc2626', desc: 'Black leather biker jacket, crimson tee, dark jeans & combat boots.' },
+  { id: 'outfit-golf-club', outfitId: 'golf-club', name: 'Leaf Links Country Club', cost: 620, color: '#6ee7b7', desc: 'Mint country club polo, cream slacks & pastel loafers.' },
   { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', name: 'Sunset Gold Kingpin', cost: 950, color: '#ffd84d', desc: 'Starfish Island boss tailored gold-accent suit.' },
   { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', name: 'Midnight Syndicate VIP', cost: 1250, color: '#a855f7', desc: 'Elite Starlight Vault dark velvet tuxedo.' },
+  { id: 'outfit-tuxedo-boss', outfitId: 'tuxedo-boss', name: 'Vercetti Estate Tuxedo', cost: 1650, color: '#facc15', desc: 'Jet-black Estate tuxedo, crisp white shirt & gold bowtie trim.' },
+];
+
+export const HAIR_STYLES_SHOP = [
+  { id: 'hair-pompadour', hairStyle: 'pompadour', name: '1986 Tommy Pompadour', cost: 0, desc: 'Iconic 1986 swept-back Vice City pompadour crest.' },
+  { id: 'hair-bald', hairStyle: 'bald', name: 'Clean Shaved', cost: 60, desc: 'Sleek razor-shaved scalp built for tropical heat.' },
+  { id: 'hair-buzz', hairStyle: 'buzz', name: 'Tactical Buzz Cut', cost: 75, desc: 'Tight military buzz cut for Vice Point operations.' },
+  { id: 'hair-slickback', hairStyle: 'slickback', name: 'Wall Street Slick-Back', cost: 110, desc: 'High-gloss gelled-back 1986 executive style.' },
+  { id: 'hair-afro', hairStyle: 'afro', name: '80s Retro Afro', cost: 140, desc: 'Voluminous 1980s Ocean Beach disco afro.' },
+  { id: 'hair-mohawk', hairStyle: 'mohawk', name: 'Vice Punk Mohawk', cost: 160, desc: 'Spiked V-Rock downtown punk fin ridge.' },
+  { id: 'hair-long-wave', hairStyle: 'long-wave', name: 'Miami Surfer Waves', cost: 180, desc: 'Flowing feathered 1986 surfer side & back locks.' },
+];
+
+export const HAIR_COLORS_SHOP = [
+  { id: 'haircolor-jet-black', hairColor: '#1c1512', color: '#1c1512', name: 'Jet Black', cost: 0, desc: 'Classic 1986 midnight raven black.' },
+  { id: 'haircolor-espresso', hairColor: '#5c3a21', color: '#5c3a21', name: 'Espresso Brown', cost: 55, desc: 'Rich Little Havana roasted espresso.' },
+  { id: 'haircolor-bleach-blonde', hairColor: '#eab308', color: '#eab308', name: 'Bleach Blonde', cost: 80, desc: 'Sun-bleached Ocean Beach surfer blonde.' },
+  { id: 'haircolor-crimson-punk', hairColor: '#dc2626', color: '#dc2626', name: 'Crimson Punk', cost: 95, desc: 'Electric V-Rock stage crimson dye.' },
+  { id: 'haircolor-cyber-cyan', hairColor: '#00f0ff', color: '#00f0ff', name: 'Cyber Cyan', cost: 110, desc: 'Neon Malibu Club synthwave cyan.' },
+  { id: 'haircolor-silver-fox', hairColor: '#e2e8f0', color: '#e2e8f0', name: 'Silver Fox', cost: 120, desc: 'Distinguished Starfish Island platinum silver.' },
+];
+
+export const ACCESSORIES_SHOP = [
+  { id: 'acc-aviators', accessoryId: 'aviators', name: '1986 Wayfarer Aviators', cost: 0, color: '#eab308', desc: 'Signature 1986 gold-bridge Wayfarer sunglasses.' },
+  { id: 'acc-none', accessoryId: 'none', name: 'No Eyewear / Clean', cost: 0, color: '#94a3b8', desc: 'Clean unshaded look with zero eyewear.' },
+  { id: 'acc-neon-visor', accessoryId: 'neon-visor', name: 'Ocean Beach Neon Visor', cost: 160, color: '#00f0ff', desc: 'Glowing cyan & hot-pink 1986 boardwalk visor.' },
+  { id: 'acc-gold-chain', accessoryId: 'gold-chain', name: 'Miami 24K Gold Chain', cost: 240, color: '#facc15', desc: 'Heavy 24K Miami Cuban gold chain + aviators.' },
+  { id: 'acc-fedora', accessoryId: 'fedora', name: 'Vice Panama Fedora Hat', cost: 290, color: '#f8fafc', desc: 'Crisp Panama fedora with synthwave ribbon + aviators.' },
 ];
 
 export const PLAYER_PERKS_SHOP = [

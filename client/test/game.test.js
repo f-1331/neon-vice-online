@@ -42,9 +42,12 @@ import {
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import {
+  ACCESSORIES_SHOP,
   CASINO_LOCATIONS,
   CUSTOMS_PAINT_SWATCHES,
   DESIGNER_OUTFITS_SHOP,
+  HAIR_COLORS_SHOP,
+  HAIR_STYLES_SHOP,
   MISSION_START_MARKERS,
   PLAYER_PERKS_SHOP,
   PROPERTIES,
@@ -103,7 +106,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
 
   assert.equal(STUNT_RAMPS.length, 12);
   assert.equal(HIDDEN_PACKAGES.length, 30);
-  assert.equal(INITIAL_VEHICLES.length, 38);
+  assert.equal(INITIAL_VEHICLES.length, 54);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -134,7 +137,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 32, 'Expected 32 land/heli/plane vehicles in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 48, 'Expected 48 land/heli/plane vehicles in INITIAL_VEHICLES');
   const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
   assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in INITIAL_VEHICLES');
 
@@ -1330,9 +1333,18 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
 
   // 2. Mega-Shop catalogs populated
   assert.equal(TACTICAL_GEAR_ITEMS.length, 8);
-  assert.equal(DESIGNER_OUTFITS_SHOP.length, 6);
+  assert.equal(DESIGNER_OUTFITS_SHOP.length, 10);
+  assert.equal(HAIR_STYLES_SHOP.length, 7);
+  assert.equal(HAIR_COLORS_SHOP.length, 6);
+  assert.equal(ACCESSORIES_SHOP.length, 5);
   assert.equal(PLAYER_PERKS_SHOP.length, 4);
   assert.equal(VICE_CHALLENGES.length, 5);
+
+  // 2b. 8 Distinct Architectural Styles & 14 Color Palettes across 249 city buildings
+  const styles = new Set(CITY_FILLER_BUILDINGS.map((b) => b.style));
+  const colors = new Set(CITY_FILLER_BUILDINGS.map((b) => b.color));
+  assert.equal(styles.size, 8, 'Expected 8 distinct 1986 architectural styles');
+  assert.equal(colors.size, 14, 'Expected 14 distinct 1986 Miami building color palettes');
 
   // 3. Solo purchases Heavy Armor (150), Vice Cola, AI Bodyguard, Designer Outfit & Permanent Perk
   resetSaveData();
@@ -1366,6 +1378,34 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
     assert.equal(rPerk?.ok, true);
     assert.equal(rPerk?.perkUnlocked, 'perk_hustler');
     assert.ok(solo.player.ownedPerks.has('perk_hustler'));
+
+    // 4. 1986 Barber Shop: buy hairstyle, hair dye, accessory, new tuxedo outfit & live player:appearance swap
+    solo.player.cash = 4000;
+    let rHair = null;
+    solo.emit('shop:buy', { itemId: 'hair-afro' }, (r) => { rHair = r; });
+    assert.equal(rHair?.ok, true);
+    assert.equal(solo.player.hairStyle, 'afro');
+
+    let rDye = null;
+    solo.emit('shop:buy', { itemId: 'haircolor-cyber-cyan' }, (r) => { rDye = r; });
+    assert.equal(rDye?.ok, true);
+    assert.equal(solo.player.hairColor, '#00f0ff');
+
+    let rAcc = null;
+    solo.emit('shop:buy', { itemId: 'acc-gold-chain' }, (r) => { rAcc = r; });
+    assert.equal(rAcc?.ok, true);
+    assert.equal(solo.player.accessory, 'gold-chain');
+
+    let rTux = null;
+    solo.emit('shop:buy', { itemId: 'outfit-tuxedo-boss' }, (r) => { rTux = r; });
+    assert.equal(rTux?.ok, true);
+    assert.equal(solo.player.outfit, 'tuxedo-boss');
+
+    let rApp = null;
+    solo.emit('player:appearance', { outfit: 'vice-white', hairStyle: 'pompadour', accessory: 'aviators' }, (r) => { rApp = r; });
+    assert.equal(rApp?.ok, true);
+    assert.equal(solo.player.outfit, 'vice-white');
+    assert.equal(solo.player.hairStyle, 'pompadour');
   } finally {
     solo.destroy();
   }

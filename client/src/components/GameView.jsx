@@ -10,6 +10,8 @@ import ShopModal from './ShopModal';
 import MapModal from './MapModal';
 import StoryModal from './StoryModal';
 import CasinoModal from './CasinoModal';
+import FeedbackModal from './FeedbackModal';
+import { getDistrictAt } from '../config/worldData';
 
 export default function GameView({ session, onExitToMenu }) {
   const mountRef = useRef(null);
@@ -31,6 +33,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [storyOpen, setStoryOpen] = useState(false);
   const [casinoOpen, setCasinoOpen] = useState(false);
   const [casinoName, setCasinoName] = useState('Starlight Ocean Casino');
+  const [feedbackTab, setFeedbackTab] = useState(null);
   const [customWaypoint, setCustomWaypoint] = useState(null);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
@@ -718,6 +721,33 @@ export default function GameView({ session, onExitToMenu }) {
     engineRef.current?.equipOutfit?.(outfitId);
   };
 
+  const handleEquipAppearance = (opts) => {
+    if (!opts) return;
+    engineRef.current?.equipAppearance?.(opts);
+  };
+
+  const handleOpenFeedback = (tab = 'bug') => {
+    pausedRef.current = false;
+    shopOpenRef.current = false;
+    mapOpenRef.current = false;
+    storyOpenRef.current = false;
+    casinoOpenRef.current = false;
+    setPaused(false);
+    setShopOpen(false);
+    setMapOpen(false);
+    setStoryOpen(false);
+    setCasinoOpen(false);
+    setFeedbackTab(tab);
+    engineRef.current?.setPaused?.(true);
+    engineRef.current?.exitPointerLock();
+  };
+
+  const handleCloseFeedback = () => {
+    setFeedbackTab(null);
+    engineRef.current?.setPaused?.(false);
+    engineRef.current?.requestPointerLock();
+  };
+
   const handleBuyProperty = async (propId) => {
     const res = await engineRef.current?.buyProperty?.(propId);
     if (res?.ok) {
@@ -778,6 +808,7 @@ export default function GameView({ session, onExitToMenu }) {
             !mapOpen &&
             !storyOpen &&
             !casinoOpen &&
+            !feedbackTab &&
             !pointerLocked &&
             !radarData?.introActive
           ) {
@@ -817,6 +848,7 @@ export default function GameView({ session, onExitToMenu }) {
         }}
         onOpenMap={handleOpenMap}
         onOpenStory={handleOpenStory}
+        onOpenFeedback={handleOpenFeedback}
         onSkipIntro={handleSkipIntro}
         onSkipCutscene={() => engineRef.current?.skipCutscene?.()}
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
@@ -869,7 +901,12 @@ export default function GameView({ session, onExitToMenu }) {
           ownedProperties={ownedProperties}
           ownedWeapons={selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists']}
           ownedOutfits={selfPlayer?.ownedOutfits || radarData?.ownedOutfits || ['tommy-hawaiian']}
-          currentOutfit={selfPlayer?.outfit || 'tommy-hawaiian'}
+          currentOutfit={selfPlayer?.outfit || radarData?.appearance?.outfit || 'tommy-hawaiian'}
+          hairStyle={selfPlayer?.hairStyle || radarData?.appearance?.hairStyle || 'pompadour'}
+          hairColor={selfPlayer?.hairColor || radarData?.appearance?.hairColor || '#1c1512'}
+          accessory={selfPlayer?.accessory || radarData?.appearance?.accessory || 'aviators'}
+          ownedHairStyles={selfPlayer?.ownedHairStyles || radarData?.ownedHairStyles || ['pompadour']}
+          ownedAccessories={selfPlayer?.ownedAccessories || radarData?.ownedAccessories || ['aviators', 'none']}
           ownedPerks={selfPlayer?.ownedPerks || radarData?.ownedPerks || []}
           activeVehicle={radarData?.driving || null}
           onBuy={handleBuyItem}
@@ -877,6 +914,7 @@ export default function GameView({ session, onExitToMenu }) {
           onBuyVipVehicle={handleBuyVipVehicle}
           onCustomizeVehicle={handleCustomizeVehicle}
           onEquipOutfit={handleEquipOutfit}
+          onEquipAppearance={handleEquipAppearance}
           onClose={handleCloseShop}
         />
       )}
@@ -904,6 +942,27 @@ export default function GameView({ session, onExitToMenu }) {
         />
       )}
 
+      {feedbackTab && (
+        <FeedbackModal
+          nickname={selfPlayer?.nickname || 'Tommy'}
+          initialTab={feedbackTab}
+          diagnostics={
+            radarData?.self
+              ? {
+                  x: Math.round(radarData.self.x),
+                  y: Math.round((radarData.self.y || 0) * 10) / 10,
+                  z: Math.round(radarData.self.z),
+                  district: getDistrictAt(radarData.self.x, radarData.self.z),
+                  fps: radarData.fps || 60,
+                  vehicle: radarData.driving?.name || 'On Foot',
+                  version: 'Neon Vice 1986 Live',
+                }
+              : null
+          }
+          onClose={handleCloseFeedback}
+        />
+      )}
+
       {paused && (
         <PauseModal
           roomMeta={roomMeta}
@@ -914,6 +973,7 @@ export default function GameView({ session, onExitToMenu }) {
           onChangeGraphics={setGraphics}
           onOpenMap={handleOpenMap}
           onOpenStory={handleOpenStory}
+          onOpenFeedback={handleOpenFeedback}
           onResume={handleResume}
           onLeaveRoom={handleLeaveRoom}
           onResetHardcoreSave={() => {

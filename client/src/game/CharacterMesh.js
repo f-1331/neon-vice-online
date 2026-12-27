@@ -1123,6 +1123,163 @@ function createSwatHelmetGeometry() {
   return geo;
 }
 
+// Tight military buzz-cut cap hugging the cranium
+function createBuzzHairGeometry() {
+  const pts = [
+    new THREE.Vector2(0.005, 0.104),
+    new THREE.Vector2(0.068, 0.098),
+    new THREE.Vector2(0.096, 0.072),
+    new THREE.Vector2(0.101, 0.034),
+    new THREE.Vector2(0.095, -0.006),
+    new THREE.Vector2(0.074, -0.042),
+    new THREE.Vector2(0.005, -0.046),
+  ];
+  const geo = new THREE.LatheGeometry(pts.reverse(), 18);
+  geo.scale(0.91, 1.03, 1.06);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (z > 0.012 && y < 0.048) {
+      const pull = THREE.MathUtils.clamp((0.048 - y) / 0.095, 0, 1);
+      z -= pull * 0.090;
+      y += pull * 0.026;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sleek Wall Street gelled slick-back crest
+function createSlickBackCrestGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.020, 0.058);
+  s.quadraticCurveTo(0.034, 0.066, 0.076, 0.078);
+  s.quadraticCurveTo(0.082, 0.100, 0.044, 0.112);
+  s.quadraticCurveTo(-0.012, 0.116, -0.074, 0.098);
+  s.quadraticCurveTo(-0.092, 0.076, -0.070, 0.054);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.112,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.015,
+    bevelSegments: 3,
+    curveSegments: 10,
+  });
+  geo.translate(0, 0, -0.056);
+  geo.rotateY(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sculpted V-Rock downtown punk mohawk fin ridge
+function createMohawkFinGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.098, 0.002);
+  s.lineTo(-0.122, 0.045);
+  s.lineTo(-0.094, 0.088);
+  s.lineTo(-0.116, 0.126);
+  s.lineTo(-0.052, 0.158);
+  s.lineTo(0.0, 0.186);
+  s.lineTo(0.046, 0.172);
+  s.lineTo(0.086, 0.146);
+  s.lineTo(0.074, 0.096);
+  s.lineTo(0.022, 0.084);
+  s.lineTo(-0.054, 0.054);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.007,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.012);
+  geo.rotateY(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 1986 Vice Panama Fedora crown & brim
+function createFedoraCrownGeometry() {
+  const pts = [
+    new THREE.Vector2(0.005, 0.086),
+    new THREE.Vector2(0.068, 0.088),
+    new THREE.Vector2(0.080, 0.074),
+    new THREE.Vector2(0.094, 0.028),
+    new THREE.Vector2(0.100, 0.0),
+  ];
+  const geo = new THREE.LatheGeometry(pts.reverse(), 20);
+  geo.scale(0.95, 1.0, 1.08);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (y > 0.062) {
+      // Classic pinched front crown crease
+      const pinch = Math.max(0, 1 - Math.abs(x) / 0.036) * THREE.MathUtils.clamp((z + 0.04) / 0.12, 0, 1);
+      y -= pinch * 0.014;
+    }
+    pos.setY(i, y);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createFedoraBrimGeometry() {
+  const pts = [
+    new THREE.Vector2(0.094, 0.004),
+    new THREE.Vector2(0.122, 0.001),
+    new THREE.Vector2(0.156, -0.007),
+    new THREE.Vector2(0.156, -0.013),
+    new THREE.Vector2(0.120, -0.005),
+    new THREE.Vector2(0.094, -0.002),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 24);
+  geo.scale(0.98, 1.0, 1.12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (z < 0) y += Math.min(0.016, (-z) * 0.10);
+    else y -= Math.min(0.012, z * 0.08);
+    pos.setY(i, y);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 1986 Ocean Beach translucent curved visor bill
+function createNeonVisorBrimGeometry() {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, 0.155, -Math.PI * 0.36, Math.PI * 0.36, false);
+  s.absarc(0, 0, 0.092, Math.PI * 0.36, -Math.PI * 0.36, true);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+  geo.rotateX(Math.PI / 2);
+  geo.rotateY(-Math.PI / 2);
+  geo.scale(1.0, 1.0, 1.06);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // Builds a sleek beveled 1980s white leather high-top sneaker upper
 function createSneakerUpperGeometry() {
   const s = new THREE.Shape();
@@ -1245,7 +1402,58 @@ function getSharedCharacterGeometries() {
     eyePupil: new THREE.SphereGeometry(0.0065, 8, 6),
     mouth: new THREE.CapsuleGeometry(0.0038, 0.026, 4, 6),
     hairShell: createHairShellGeometry(),
+    buzzHair: createBuzzHairGeometry(),
     pompadourCrest: createPompadourCrestGeometry(),
+    slickBackCrest: createSlickBackCrestGeometry(),
+    mohawkFin: createMohawkFinGeometry(),
+    mohawkSpike: new THREE.ConeGeometry(0.017, 0.068, 7),
+    afroCore: new THREE.SphereGeometry(0.126, 16, 14),
+    afroPuff: new THREE.SphereGeometry(0.062, 10, 8),
+    surferWaveL: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.046, 0.108, 0.042),
+        new THREE.Vector3(-0.096, 0.066, 0.014),
+        new THREE.Vector3(-0.106, 0.004, -0.026),
+        new THREE.Vector3(-0.094, -0.064, -0.056),
+        new THREE.Vector3(-0.076, -0.106, -0.074),
+      ],
+      0.024,
+      0.030,
+      0.016,
+      12
+    ),
+    surferWaveR: createHairLockGeometry(
+      [
+        new THREE.Vector3(0.046, 0.108, 0.042),
+        new THREE.Vector3(0.096, 0.066, 0.014),
+        new THREE.Vector3(0.106, 0.004, -0.026),
+        new THREE.Vector3(0.094, -0.064, -0.056),
+        new THREE.Vector3(0.076, -0.106, -0.074),
+      ],
+      0.024,
+      0.030,
+      0.016,
+      12
+    ),
+    surferBackLock: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.066, 0.044, -0.078),
+        new THREE.Vector3(-0.024, -0.028, -0.102),
+        new THREE.Vector3(0.024, -0.028, -0.102),
+        new THREE.Vector3(0.066, 0.044, -0.078),
+      ],
+      0.024,
+      0.032,
+      0.024,
+      10
+    ),
+    fedoraCrown: createFedoraCrownGeometry(),
+    fedoraBrim: createFedoraBrimGeometry(),
+    fedoraRibbon: new THREE.CylinderGeometry(0.099, 0.101, 0.018, 20),
+    neonVisorBrim: createNeonVisorBrimGeometry(),
+    neonVisorBand: new THREE.CylinderGeometry(0.097, 0.097, 0.022, 20, 1, true),
+    cubanChain: new THREE.TorusGeometry(0.082, 0.013, 10, 22, Math.PI * 1.18),
+    cubanMedallion: new THREE.OctahedronGeometry(0.024, 0),
     hairLockFront: createHairLockGeometry(
       [
         new THREE.Vector3(-0.058, 0.092, 0.056),
@@ -1405,8 +1613,20 @@ function hashString(str = '') {
 // gold Cuban chain + medallion, wristwatch, sculpted pompadour hair, gold-bridge aviator shades,
 // sculpted 80s high-top sneakers & detailed 3D weapons.
 export class CharacterRig {
-  constructor({ nickname, outfitId, isLocal = false, isHost = false, role = 'player' }) {
+  constructor({
+    nickname,
+    outfitId,
+    hairStyle = 'pompadour',
+    hairColor = null,
+    accessory = 'aviators',
+    isLocal = false,
+    isHost = false,
+    role = 'player',
+  }) {
     this.outfit = getOutfitById(outfitId);
+    this.hairStyle = typeof hairStyle === 'string' && hairStyle ? hairStyle : 'pompadour';
+    this.hairColor = typeof hairColor === 'string' && hairColor ? hairColor : null;
+    this.accessory = typeof accessory === 'string' && accessory ? accessory : 'aviators';
     this.isLocal = isLocal;
     this.nickname = nickname;
     this.isHost = isHost;
@@ -1498,6 +1718,10 @@ export class CharacterRig {
 
     const isHawaiian = !isPolice && !isSwat && !isSyndicate && effectiveOutfitId === 'tommy-hawaiian';
     const isViceWhite = !isPolice && !isSwat && effectiveOutfitId === 'vice-white';
+    const isBiker = !isPolice && !isSwat && effectiveOutfitId === 'biker-leather';
+    const isTuxedo = !isPolice && !isSwat && effectiveOutfitId === 'tuxedo-boss';
+    const isBeach = !isPolice && !isSwat && effectiveOutfitId === 'beach-shorts';
+    const isGolf = !isPolice && !isSwat && effectiveOutfitId === 'golf-club';
     const textureStyle = isHawaiian
       ? 'hawaiian'
       : isViceWhite
@@ -1508,7 +1732,11 @@ export class CharacterRig {
       ? 'swat'
       : 'tailored';
 
+    const resolvedHairStyle = this.hairStyle;
+    const resolvedAccessory = this.accessory;
     const wearsShades = isSwat
+      ? false
+      : resolvedAccessory === 'none' || resolvedAccessory === 'neon-visor'
       ? false
       : role !== 'citizen' || hashString(nickname || effectiveOutfitId || 'vc') % 3 !== 0;
 
@@ -1518,15 +1746,15 @@ export class CharacterRig {
       shirtHex: palette.shirt,
       style: textureStyle,
     });
-    const isJeans = isHawaiian || effectiveOutfitId === 'sunset-gold';
+    const isJeans = isHawaiian || effectiveOutfitId === 'sunset-gold' || isBiker;
     const denimTex = getCachedDenimTexture(palette.pants, isJeans);
 
     const jacketMat = track(
       new THREE.MeshStandardMaterial({
         color: fabricTex ? '#ffffff' : palette.jacket,
         map: fabricTex || null,
-        roughness: isHawaiian || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
-        metalness: isHawaiian || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
+        roughness: isBiker ? 0.26 : isHawaiian || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
+        metalness: isBiker ? 0.24 : isHawaiian || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
       })
     );
     const oliveBrownMat = isPolice
@@ -1573,7 +1801,13 @@ export class CharacterRig {
         metalness: 0.04,
       })
     );
-    const sneakerBaseColor = isPolice || isSwat ? '#111827' : '#f8fafc';
+    const sneakerBaseColor = isPolice || isSwat || isBiker || isTuxedo
+      ? '#111827'
+      : isGolf
+      ? '#f5d0fe'
+      : isBeach
+      ? '#ffffff'
+      : '#f8fafc';
     const shoesMat = track(
       new THREE.MeshStandardMaterial({ color: sneakerBaseColor, roughness: 0.34, metalness: 0.08 })
     );
@@ -1584,10 +1818,10 @@ export class CharacterRig {
       })
     );
     const soleMat = track(
-      new THREE.MeshStandardMaterial({ color: isPolice || isSwat ? '#09090b' : '#eef2f6', roughness: 0.68 })
+      new THREE.MeshStandardMaterial({ color: isPolice || isSwat || isTuxedo ? '#09090b' : '#eef2f6', roughness: 0.68 })
     );
     const outsoleMat = track(
-      new THREE.MeshStandardMaterial({ color: isPolice || isSwat ? '#050507' : '#334155', roughness: 0.86 })
+      new THREE.MeshStandardMaterial({ color: isPolice || isSwat || isBiker ? '#050507' : '#334155', roughness: 0.86 })
     );
     const skinMat = track(
       new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.50, metalness: 0.02 })
@@ -1604,8 +1838,13 @@ export class CharacterRig {
     const eyePupilMat = track(
       new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 0.2 })
     );
+    const resolvedHairColor = this.hairColor || palette.hair;
     const hairMat = track(
-      new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.28, metalness: 0.16 })
+      new THREE.MeshStandardMaterial({
+        color: resolvedHairColor,
+        roughness: resolvedHairStyle === 'slickback' ? 0.14 : resolvedHairStyle === 'buzz' ? 0.62 : 0.28,
+        metalness: resolvedHairStyle === 'slickback' ? 0.26 : 0.16,
+      })
     );
     const goldMat = track(
       new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.94, roughness: 0.18 })
@@ -1872,6 +2111,51 @@ export class CharacterRig {
       chain.position.set(0, 1.504, 0.120);
 
       this.bodyPivot.add(blazerHem, innerShirt, chestSkin, lapelL, lapelR, backCollar, pocketSq, chain);
+
+      if (isTuxedo) {
+        const bowL = new THREE.Mesh(track(new THREE.ConeGeometry(0.016, 0.032, 6)), goldMat);
+        bowL.rotation.z = -Math.PI / 2;
+        bowL.position.set(-0.016, 1.504, 0.148);
+        const bowR = new THREE.Mesh(track(new THREE.ConeGeometry(0.016, 0.032, 6)), goldMat);
+        bowR.rotation.z = Math.PI / 2;
+        bowR.position.set(0.016, 1.504, 0.148);
+        const bowKnot = new THREE.Mesh(track(new THREE.SphereGeometry(0.010, 8, 6)), goldMat);
+        bowKnot.position.set(0, 1.504, 0.152);
+        this.bodyPivot.add(bowL, bowR, bowKnot);
+      }
+    }
+
+    // Miami 24K Gold Chain accessory (heavy Cuban links + diamond medallion over chest)
+    if (!isSwat && !isPolice && resolvedAccessory === 'gold-chain') {
+      const cubanChain = new THREE.Mesh(g.cubanChain, goldMat);
+      cubanChain.rotation.set(0.32, 0, Math.PI * 0.91);
+      cubanChain.position.set(0, 1.498, 0.118);
+
+      const cubanLoop = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.014, 0.004, 6, 12)),
+        goldMat
+      );
+      cubanLoop.position.set(0, 1.414, 0.158);
+
+      const cubanMedallion = new THREE.Mesh(g.cubanMedallion, goldMat);
+      cubanMedallion.scale.set(1.0, 1.25, 0.45);
+      cubanMedallion.position.set(0, 1.388, 0.162);
+
+      const cubanGem = new THREE.Mesh(
+        track(new THREE.OctahedronGeometry(0.010, 0)),
+        track(
+          new THREE.MeshStandardMaterial({
+            color: '#00f0ff',
+            emissive: '#00f0ff',
+            emissiveIntensity: 0.9,
+            metalness: 0.3,
+            roughness: 0.1,
+          })
+        )
+      );
+      cubanGem.scale.set(0.9, 1.1, 0.5);
+      cubanGem.position.set(0, 1.388, 0.171);
+      this.bodyPivot.add(cubanChain, cubanLoop, cubanMedallion, cubanGem);
     }
 
     // === SCULPTED NECK & 7.5-HEAD ATHLETIC 1986 HERO HEAD ===
@@ -1968,6 +2252,105 @@ export class CharacterRig {
       capBadge.position.set(0, 0.108, 0.104);
 
       this.headGroup.add(sideHair, capBand, capCrown, capBrim, capCord, capBadge);
+    } else if (resolvedHairStyle === 'bald') {
+      // Clean Shaved: smooth cranium without hair locks
+    } else if (resolvedHairStyle === 'buzz') {
+      const buzzCap = new THREE.Mesh(g.buzzHair, hairMat);
+      buzzCap.position.set(0, 0.032, -0.008);
+      const sbL = new THREE.Mesh(g.sideburn, hairMat);
+      sbL.scale.set(0.85, 0.55, 0.85);
+      sbL.position.set(-0.082, 0.014, 0.014);
+      const sbR = new THREE.Mesh(g.sideburn, hairMat);
+      sbR.scale.set(0.85, 0.55, 0.85);
+      sbR.position.set(0.082, 0.014, 0.014);
+      this.headGroup.add(buzzCap, sbL, sbR);
+    } else if (resolvedHairStyle === 'slickback') {
+      const hairShell = new THREE.Mesh(g.hairShell, hairMat);
+      hairShell.position.set(0, 0.014, -0.008);
+      const slickCrest = new THREE.Mesh(g.slickBackCrest, hairMat);
+      slickCrest.position.set(0, 0.016, -0.012);
+      const lockCrownWave = new THREE.Mesh(g.hairLockCrownWave, hairMat);
+      const lockBackFlow = new THREE.Mesh(g.hairLockBackFlow, hairMat);
+      const lockNape = new THREE.Mesh(g.hairLockNape, hairMat);
+      const sbL = new THREE.Mesh(g.sideburn, hairMat);
+      sbL.position.set(-0.084, 0.008, 0.016);
+      sbL.rotation.z = 0.08;
+      const sbR = new THREE.Mesh(g.sideburn, hairMat);
+      sbR.position.set(0.084, 0.008, 0.016);
+      sbR.rotation.z = -0.08;
+      this.headGroup.add(hairShell, slickCrest, lockCrownWave, lockBackFlow, lockNape, sbL, sbR);
+    } else if (resolvedHairStyle === 'afro') {
+      const afroCore = new THREE.Mesh(g.afroCore, hairMat);
+      afroCore.scale.set(1.06, 0.96, 1.04);
+      afroCore.position.set(0, 0.068, -0.018);
+      this.headGroup.add(afroCore);
+      const puffOffsets = [
+        [0, 0.142, -0.014, 1.15],
+        [-0.078, 0.118, 0.016, 1.0],
+        [0.078, 0.118, 0.016, 1.0],
+        [-0.096, 0.068, -0.020, 1.05],
+        [0.096, 0.068, -0.020, 1.05],
+        [-0.068, 0.088, -0.088, 1.05],
+        [0.068, 0.088, -0.088, 1.05],
+        [0, 0.056, -0.110, 1.12],
+        [0, 0.112, 0.046, 0.92],
+      ];
+      for (const [px, py, pz, ps] of puffOffsets) {
+        const puff = new THREE.Mesh(g.afroPuff, hairMat);
+        puff.scale.setScalar(ps);
+        puff.position.set(px, py, pz);
+        this.headGroup.add(puff);
+      }
+      const sbL = new THREE.Mesh(g.sideburn, hairMat);
+      sbL.position.set(-0.084, 0.008, 0.016);
+      const sbR = new THREE.Mesh(g.sideburn, hairMat);
+      sbR.position.set(0.084, 0.008, 0.016);
+      this.headGroup.add(sbL, sbR);
+    } else if (resolvedHairStyle === 'mohawk') {
+      const mohawkFin = new THREE.Mesh(g.mohawkFin, hairMat);
+      mohawkFin.position.set(0, 0.020, -0.008);
+      this.headGroup.add(mohawkFin);
+      const spikeSpecs = [
+        [0.145, 0.066, 0.44],
+        [0.172, 0.020, 0.18],
+        [0.176, -0.032, -0.12],
+        [0.150, -0.080, -0.46],
+        [0.102, -0.112, -0.82],
+      ];
+      for (const [sy, sz, rx] of spikeSpecs) {
+        const spike = new THREE.Mesh(g.mohawkSpike, hairMat);
+        spike.position.set(0, sy, sz);
+        spike.rotation.x = rx;
+        this.headGroup.add(spike);
+      }
+    } else if (resolvedHairStyle === 'long-wave') {
+      const hairShell = new THREE.Mesh(g.hairShell, hairMat);
+      hairShell.position.set(0, 0.016, -0.006);
+      const lockFront = new THREE.Mesh(g.hairLockFront, hairMat);
+      const lockPart = new THREE.Mesh(g.hairLockPart, hairMat);
+      const lockTempleR = new THREE.Mesh(g.hairLockTempleR, hairMat);
+      const surferWaveL = new THREE.Mesh(g.surferWaveL, hairMat);
+      const surferWaveR = new THREE.Mesh(g.surferWaveR, hairMat);
+      const surferBackLock = new THREE.Mesh(g.surferBackLock, hairMat);
+      const lockBackFlow = new THREE.Mesh(g.hairLockBackFlow, hairMat);
+      const lockNape = new THREE.Mesh(g.hairLockNape, hairMat);
+      const sbL = new THREE.Mesh(g.sideburn, hairMat);
+      sbL.position.set(-0.084, 0.008, 0.016);
+      const sbR = new THREE.Mesh(g.sideburn, hairMat);
+      sbR.position.set(0.084, 0.008, 0.016);
+      this.headGroup.add(
+        hairShell,
+        lockFront,
+        lockPart,
+        lockTempleR,
+        surferWaveL,
+        surferWaveR,
+        surferBackLock,
+        lockBackFlow,
+        lockNape,
+        sbL,
+        sbR
+      );
     } else {
       // Multi-layered swept-back glossy 1980s dark pompadour hair (shell + sculpted crest + 6 feathered wave locks + tapered sideburns)
       const hairShell = new THREE.Mesh(g.hairShell, hairMat);
@@ -2002,6 +2385,64 @@ export class CharacterRig {
         sbL,
         sbR
       );
+    }
+
+    // Head accessories: Vice Panama Fedora Hat or Ocean Beach Neon Visor (emissive materials only)
+    if (!isSwat && !isPolice && resolvedAccessory === 'fedora') {
+      const fedoraMat = track(
+        new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.58, metalness: 0.05 })
+      );
+      const ribbonMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#ff2a85',
+          emissive: '#ff2a85',
+          emissiveIntensity: 0.28,
+          roughness: 0.42,
+        })
+      );
+      const fedoraGroup = new THREE.Group();
+      fedoraGroup.position.set(0, 0.094, -0.004);
+      fedoraGroup.rotation.x = -0.06;
+
+      const crown = new THREE.Mesh(g.fedoraCrown, fedoraMat);
+      const brim = new THREE.Mesh(g.fedoraBrim, fedoraMat);
+      const ribbon = new THREE.Mesh(g.fedoraRibbon, ribbonMat);
+      ribbon.scale.set(0.96, 1.0, 1.09);
+      ribbon.position.y = 0.012;
+      fedoraGroup.add(crown, brim, ribbon);
+      this.headGroup.add(fedoraGroup);
+    } else if (!isSwat && !isPolice && resolvedAccessory === 'neon-visor') {
+      const visorBandMat = track(
+        new THREE.MeshStandardMaterial({
+          color: '#ff2a85',
+          emissive: '#ff2a85',
+          emissiveIntensity: 0.7,
+          roughness: 0.28,
+        })
+      );
+      const visorBrimMat = track(
+        new THREE.MeshPhysicalMaterial({
+          color: '#00f0ff',
+          emissive: '#00f0ff',
+          emissiveIntensity: 0.55,
+          roughness: 0.12,
+          metalness: 0.15,
+          transparent: true,
+          opacity: 0.76,
+        })
+      );
+      const visorGroup = new THREE.Group();
+      visorGroup.position.set(0, 0.052, -0.002);
+
+      const band = new THREE.Mesh(g.neonVisorBand, visorBandMat);
+      band.scale.set(0.94, 1.0, 1.08);
+
+      const brim = new THREE.Mesh(g.neonVisorBrim, visorBrimMat);
+      brim.position.set(0, -0.006, 0.004);
+      brim.rotation.x = 0.18;
+
+      visorGroup.add(band, brim);
+      this.headGroup.add(visorGroup);
     }
 
     // Sharp 1986 Wayfarer-Aviator Sunglasses with Metallic Bridge

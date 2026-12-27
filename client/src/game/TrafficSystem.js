@@ -110,6 +110,18 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-26', axis: 'x', laneZ: 1022.5, min: -390, max: 390, pos: 110, dir: -1, speed: 13.8, model: 'stinger', name: 'Stinger', color: '#22d3ee', neon: '#ff2a85' },
   // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,800 in road cash bundles!
   { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Vice Securicar', color: '#1e293b', neon: '#facc15', customHp: 140 },
+  // === +40% LIVING TRAFFIC DENSITY BOOST (11 EXTRA RETRO CRUISERS, 250m DISTANCE-CULLED -> 60 FPS!) ===
+  { id: 'ai-27', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -280, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#00f0ff', neon: '#ff2a85' },
+  { id: 'ai-28', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: -140, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#00f0ff' },
+  { id: 'ai-29', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 290, dir: 1, speed: 12.8, model: 'oceanic', name: 'Oceanic', color: '#ff5fa2', neon: '#ffd84d' },
+  { id: 'ai-30', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: 180, dir: -1, speed: 14.4, model: 'stinger', name: 'Stinger', color: '#fde047', neon: '#00f0ff' },
+  { id: 'ai-31', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: 110, dir: 1, speed: 13.5, model: 'admiral', name: 'Admiral', color: '#e2e8f0', neon: '#ff2a85' },
+  { id: 'ai-32', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -290, dir: -1, speed: 13.2, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-33', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: 160, dir: -1, speed: 13.6, model: 'cheetah', name: 'Cheetah', color: '#dc2626', neon: '#ffb347' },
+  { id: 'ai-34', axis: 'x', laneZ: 75.5, min: -620, max: 405, pos: 120, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#ff2a85', neon: '#00f0ff' },
+  { id: 'ai-35', axis: 'x', laneZ: -167.5, min: -620, max: 405, pos: -160, dir: 1, speed: 13.0, model: 'oceanic', name: 'Oceanic', color: '#38bdf8', neon: '#ffd84d' },
+  { id: 'ai-36', axis: 'z', laneX: 947.5, min: -380, max: 380, pos: -210, dir: 1, speed: 14.5, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
+  { id: 'ai-37', axis: 'x', laneZ: 224.5, min: 305, max: 1110, pos: 840, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
 ];
 
 export const PEDESTRIAN_ROUTES = [

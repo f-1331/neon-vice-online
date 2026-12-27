@@ -8,6 +8,7 @@ import {
 } from './net/PeerMultiplayerBridge';
 import MainMenu from './components/MainMenu';
 import GameView from './components/GameView';
+import FeedbackModal from './components/FeedbackModal';
 
 const STORAGE_NICK = 'neonvice_nickname';
 const STORAGE_OUTFIT = 'neonvice_outfit';
@@ -52,6 +53,7 @@ export default function App() {
   const [pendingPasswordRoom, setPendingPasswordRoom] = useState(null);
   const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
+  const [feedbackTab, setFeedbackTab] = useState(null);
   const inviteHandledRef = useRef(false);
 
   const rooms = useMemo(
@@ -402,23 +404,33 @@ export default function App() {
   }
 
   return (
-    <MainMenu
-      connected={connected}
-      rooms={rooms}
-      nickname={nickname}
-      setNickname={setNickname}
-      outfit={outfit}
-      setOutfit={setOutfit}
-      onCreateRoom={handleCreateRoom}
-      onJoinRoom={handleJoinRoom}
-      onQuickJoin={handleQuickJoin}
-      onStartSolo={handleStartSolo}
-      onRefreshRooms={handleRefreshRooms}
-      pendingPasswordRoom={pendingPasswordRoom}
-      onClearPendingPasswordRoom={() => setPendingPasswordRoom(null)}
-      banner={banner}
-      onDismissBanner={() => setBanner('')}
-      busy={busy}
-    />
+    <>
+      <MainMenu
+        connected={connected}
+        rooms={rooms}
+        nickname={nickname}
+        setNickname={setNickname}
+        outfit={outfit}
+        setOutfit={setOutfit}
+        onCreateRoom={handleCreateRoom}
+        onJoinRoom={handleJoinRoom}
+        onQuickJoin={handleQuickJoin}
+        onStartSolo={handleStartSolo}
+        onRefreshRooms={handleRefreshRooms}
+        onOpenFeedback={(tab = 'bug') => setFeedbackTab(tab)}
+        pendingPasswordRoom={pendingPasswordRoom}
+        onClearPendingPasswordRoom={() => setPendingPasswordRoom(null)}
+        banner={banner}
+        onDismissBanner={() => setBanner('')}
+        busy={busy}
+      />
+      {feedbackTab && (
+        <FeedbackModal
+          nickname={nickname}
+          initialTab={feedbackTab}
+          onClose={() => setFeedbackTab(null)}
+        />
+      )}
+    </>
   );
 }

@@ -89,7 +89,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(getLandZone(865, 20), 'paradise');
   assert.equal(getLandZone(-1095, 85), 'industrial');
 
-  assert.equal(INITIAL_VEHICLES.length, 38);
+  assert.equal(INITIAL_VEHICLES.length, 54);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
   assert.equal(SAFE_SPAWNS[0].x, 288);
@@ -111,7 +111,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in server INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in server INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in server INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 32, 'Expected 32 land/heli/plane vehicles in server INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 48, 'Expected 48 land/heli/plane vehicles in server INITIAL_VEHICLES');
   const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
   assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in server INITIAL_VEHICLES');
 
@@ -1382,6 +1382,18 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     const bgRes = await emitAck(host, 'shop:buy', { itemId: 'bodyguard_pager' });
     assert.equal(bgRes.ok, true);
     assert.equal(bgRes.summonBodyguard, true);
+
+    // Barber Shop & Appearance sync on Dedicated Server
+    p.cash = 3000;
+    const hBuy = await emitAck(host, 'shop:buy', { itemId: 'hair-mohawk' });
+    assert.equal(hBuy.ok, true);
+    assert.equal(p.hairStyle, 'mohawk');
+    const aBuy = await emitAck(host, 'shop:buy', { itemId: 'acc-fedora' });
+    assert.equal(aBuy.ok, true);
+    assert.equal(p.accessory, 'fedora');
+    const appRes = await emitAck(host, 'player:appearance', { hairStyle: 'pompadour', accessory: 'fedora' });
+    assert.equal(appRes.ok, true);
+    assert.equal(p.hairStyle, 'pompadour');
   } finally {
     host.disconnect();
     await server.close();
