@@ -69,7 +69,7 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-25', axis: 'z', laneX: 307.5, min: -1200, max: -560, pos: -880, dir: -1, speed: 14.5, model: 'oceanic', name: 'Oceanic', color: '#c084fc', neon: '#00f0ff' },
   // South Vice Keys — Overseas Keys Promenade (z = 1020)
   { id: 'ai-26', axis: 'x', laneZ: 1022.5, min: -390, max: 390, pos: 110, dir: -1, speed: 13.8, model: 'stinger', name: 'Stinger', color: '#22d3ee', neon: '#ff2a85' },
-  // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,000 in road cash bundles!
+  // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,800 in road cash bundles!
   { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Vice Securicar', color: '#1e293b', neon: '#facc15', customHp: 140 },
 ];
 
@@ -308,6 +308,8 @@ export class TrafficSystem {
         dodgeTimer: 0,
         dodgeDirX: 0,
         dodgeDirZ: 0,
+        attackCooldown: 0,
+        anim: 'walk',
       });
     }
   }
@@ -340,7 +342,7 @@ export class TrafficSystem {
     group.position.set(clearPos.x, 0, clearPos.z);
     this.scene.add(group);
 
-    const value = Number.isFinite(customValue) ? customValue : 40 + Math.floor(Math.random() * 81); // $40-$120 or $250 Securicar
+    const value = Number.isFinite(customValue) ? customValue : 15 + Math.floor(Math.random() * 31); // $15-$45 street cash or $350 Securicar
     this.droppedCash.push({
       group,
       stackPivot,
@@ -373,6 +375,8 @@ export class TrafficSystem {
     p.dodgeTimer = 0;
     p.dodgeDirX = 0;
     p.dodgeDirZ = 0;
+    p.attackCooldown = 0;
+    p.anim = 'walk';
     p.rig.setHitFlash(0);
     p.rig.group.position.set(p.x, 0, p.z);
     p.rig.group.rotation.set(0, p.yaw, 0);
@@ -388,11 +392,11 @@ export class TrafficSystem {
     c.rig.setDriverVisual(false);
     this.notifyPanic(c.x, c.z, 32);
     if (c.isSecuricar) {
-      // Scatter 8 glowing $250 cash stacks ($2,000 total heist payout!) across the street
+      // Scatter 8 glowing $350 cash stacks ($2,800 total heist payout!) across the street
       for (let k = 0; k < 8; k++) {
         const ang = (k / 8) * Math.PI * 2;
         const rad = 2.6 + (k % 2) * 1.6;
-        this._spawnCashDrop(c.x + Math.cos(ang) * rad, c.z + Math.sin(ang) * rad, 250);
+        this._spawnCashDrop(c.x + Math.cos(ang) * rad, c.z + Math.sin(ang) * rad, 350);
       }
     }
     if (explodedList) {
@@ -592,6 +596,20 @@ export class TrafficSystem {
     return driver;
   }
 
+  _launchCombatRagdoll(target, dirX, dirZ, baseBackSpeed = 5.4, baseUpSpeed = 3.4) {
+    const backSpeed = baseBackSpeed + Math.random() * 2.6;
+    target.vx = dirX * backSpeed + (Math.random() - 0.5) * 1.4;
+    target.vz = dirZ * backSpeed + (Math.random() - 0.5) * 1.4;
+    target.vy = baseUpSpeed + Math.random() * 1.6;
+    target.spinX = (Math.random() > 0.5 ? 1 : -1) * (7.0 + Math.random() * 5.0);
+    target.spinZ = (Math.random() > 0.5 ? 1 : -1) * (5.0 + Math.random() * 4.5);
+    target.bounced = false;
+    target.state = 'ragdoll';
+    target.hp = 0;
+    target.timer = 3.5;
+    this._spawnCashDrop(target.x, target.z);
+  }
+
   _launchPersonRagdoll(target, fwdX, fwdZ, outX, outZ, absSpeed) {
     const throwX = fwdX * 0.65 + outX * 0.65;
     const throwZ = fwdZ * 0.65 + outZ * 0.65;
@@ -647,7 +665,7 @@ export class TrafficSystem {
       }
     };
 
-    checkList(this.pedestrians, ['walking', 'fleeing']);
+    checkList(this.pedestrians, ['walking', 'fleeing', 'fighting']);
     checkList(this.ejectedDrivers, ['chasing', 'fleeing']);
 
     return {
@@ -720,7 +738,7 @@ export class TrafficSystem {
       }
     };
 
-    testCandidates(this.pedestrians, ['walking', 'fleeing']);
+    testCandidates(this.pedestrians, ['walking', 'fleeing', 'fighting']);
     testCandidates(this.ejectedDrivers, ['chasing', 'fleeing']);
 
     if (!bestTarget) return null;
@@ -733,17 +751,7 @@ export class TrafficSystem {
     const knockedOut = bestTarget.hp <= 0;
     if (knockedOut) {
       const horizLen = Math.hypot(dx, dz) || 1;
-      const backSpeed = 5.4 + Math.random() * 2.6;
-      bestTarget.vx = (dx / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
-      bestTarget.vz = (dz / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
-      bestTarget.vy = 3.4 + Math.random() * 1.6;
-      bestTarget.spinX = (Math.random() > 0.5 ? 1 : -1) * (7.0 + Math.random() * 5.0);
-      bestTarget.spinZ = (Math.random() > 0.5 ? 1 : -1) * (5.0 + Math.random() * 4.5);
-      bestTarget.bounced = false;
-      bestTarget.state = 'ragdoll';
-      bestTarget.hp = 0;
-      bestTarget.timer = 3.5;
-      this._spawnCashDrop(bestTarget.x, bestTarget.z);
+      this._launchCombatRagdoll(bestTarget, dx / horizLen, dz / horizLen, 5.4, 3.4);
     }
 
     return {
@@ -753,82 +761,251 @@ export class TrafficSystem {
     };
   }
 
+  /**
+   * Resolve close-range fist / melee punches against sidewalk pedestrians and ejected drivers.
+   */
+  hitPedestriansByMelee(px, py, pz, fwdX, fwdZ, range = 3.2, damage = 28) {
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) return null;
+
+    const rawFx = Number(fwdX);
+    const rawFz = Number(fwdZ);
+    const fwdLen = Math.hypot(rawFx, rawFz);
+    const normFwdX = fwdLen > 1e-6 ? rawFx / fwdLen : 0;
+    const normFwdZ = fwdLen > 1e-6 ? rawFz / fwdLen : 1;
+
+    const maxRange = Math.max(0.5, Number(range) || 3.2);
+    const dmg = Math.max(1, Number(damage) || 28);
+    const playerY = Number.isFinite(py) ? py : 0;
+
+    let bestTarget = null;
+    let bestList = null;
+    let bestDist = maxRange + 1;
+
+    const testMeleeList = (list, activeStates) => {
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (!activeStates.includes(p.state) || p.hp <= 0) continue;
+        if (Math.abs(playerY - (p.y || 0)) > 3.5) continue;
+
+        const dx = p.x - px;
+        const dz = p.z - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > maxRange) continue;
+
+        // Within 1.55m omnidirectional brawl reach OR generous forward punch cone (dot >= 0.18)
+        if (dist > 1.55) {
+          const dot = (dx / dist) * normFwdX + (dz / dist) * normFwdZ;
+          if (dot < 0.18) continue;
+        }
+
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestTarget = p;
+          bestList = list;
+        }
+      }
+    };
+
+    testMeleeList(this.pedestrians, ['walking', 'fleeing', 'fighting']);
+    testMeleeList(this.ejectedDrivers, ['chasing', 'fleeing']);
+
+    if (!bestTarget) return null;
+
+    const rawDx = bestTarget.x - px;
+    const rawDz = bestTarget.z - pz;
+    const dLen = Math.hypot(rawDx, rawDz);
+    const pushX = dLen > 0.01 ? rawDx / dLen : normFwdX;
+    const pushZ = dLen > 0.01 ? rawDz / dLen : normFwdZ;
+
+    // Knock target slightly back even on non-lethal punches (kept on land & clear of walls)
+    const knockLand = clampToNearestLand(bestTarget.x + pushX * 0.45, bestTarget.z + pushZ * 0.45, 0.8);
+    const knockClear = pushOutOfBuildings(knockLand.x, knockLand.z, 0.55);
+    bestTarget.x = knockClear.x;
+    bestTarget.z = knockClear.z;
+    bestTarget.rig.group.position.set(bestTarget.x, bestTarget.y || 0, bestTarget.z);
+
+    bestTarget.hp -= dmg;
+    bestTarget.hitFlash = 0.25;
+    bestTarget.rig.setHitFlash(1.0);
+    this.notifyPanic(bestTarget.x, bestTarget.z, 18);
+
+    const knockedOut = bestTarget.hp <= 0;
+    let foughtBack = false;
+
+    if (knockedOut) {
+      this._launchCombatRagdoll(bestTarget, pushX, pushZ, 5.8, 3.8);
+    } else if (bestList === this.pedestrians) {
+      if (bestTarget.state === 'fighting') {
+        bestTarget.timer = Math.max(bestTarget.timer || 0, 22.0);
+        foughtBack = true;
+      } else if (Math.random() < 0.35) {
+        bestTarget.state = 'fighting';
+        bestTarget.timer = 22.0;
+        bestTarget.attackCooldown = 0.45;
+        foughtBack = true;
+      } else {
+        bestTarget.state = 'fleeing';
+        bestTarget.fleeDirX = pushX;
+        bestTarget.fleeDirZ = pushZ;
+        bestTarget.timer = 7.5;
+      }
+    } else {
+      if (bestTarget.state === 'chasing') {
+        bestTarget.timer = Math.max(bestTarget.timer || 0, 28.0);
+        foughtBack = true;
+      } else if (Math.random() < 0.35) {
+        bestTarget.hostile = true;
+        bestTarget.state = 'chasing';
+        bestTarget.timer = 22.0;
+        bestTarget.attackCooldown = 0.45;
+        foughtBack = true;
+      } else {
+        bestTarget.state = 'fleeing';
+        bestTarget.fleeDirX = pushX;
+        bestTarget.fleeDirZ = pushZ;
+        bestTarget.timer = 10.0;
+      }
+    }
+
+    return {
+      hit: true,
+      knockedOut,
+      foughtBack,
+      point: { x: bestTarget.x, y: 1.25, z: bestTarget.z },
+    };
+  }
+
+  _stepHostileFighter(fighter, safeDt, px, pz, isInVehicle, isRhino, chaseSpeed, shoutText) {
+    fighter.timer -= safeDt;
+    const dx = px - fighter.x;
+    const dz = pz - fighter.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (fighter.timer <= 0 || !Number.isFinite(dist) || dist > 75) {
+      return { expired: true, hit: null };
+    }
+
+    if (fighter.attackCooldown > 0) {
+      fighter.attackCooldown = Math.max(0, fighter.attackCooldown - safeDt);
+    }
+
+    const dirX = dist > 0.001 ? dx / dist : 0;
+    const dirZ = dist > 0.001 ? dz / dist : 1;
+    const targetYaw = Math.atan2(dirX, dirZ);
+    fighter.yaw = lerpAngle(fighter.yaw, targetYaw, Math.min(1, safeDt * 13));
+
+    if (dist > 1.75) {
+      const step = Math.min(chaseSpeed * safeDt, Math.max(0, dist - 1.45));
+      const rawX = fighter.x + dirX * step;
+      const rawZ = fighter.z + dirZ * step;
+      const land = clampToNearestLand(rawX, rawZ, 0.9);
+      const clear = pushOutOfBuildings(land.x, land.z, 0.65);
+
+      // If blocked by a building wall or shoreline, slide laterally toward Tommy
+      if (Math.hypot(clear.x - rawX, clear.z - rawZ) > 0.06) {
+        const slideX = fighter.x - dirZ * chaseSpeed * safeDt * 0.7;
+        const slideZ = fighter.z + dirX * chaseSpeed * safeDt * 0.7;
+        const slideLand = clampToNearestLand(slideX, slideZ, 0.9);
+        const slideClear = pushOutOfBuildings(slideLand.x, slideLand.z, 0.65);
+        fighter.x = slideClear.x;
+        fighter.z = slideClear.z;
+      } else {
+        fighter.x = clear.x;
+        fighter.z = clear.z;
+      }
+      fighter.y = 0;
+    }
+
+    let hit = null;
+    if (dist <= 2.3) {
+      fighter.anim = 'attack';
+      if (fighter.attackCooldown <= 0) {
+        fighter.attackCooldown = 1.05;
+        fighter.rig.triggerAttack();
+        const dmg = isRhino ? 0 : isInVehicle ? 3 : 7;
+        hit = {
+          damage: dmg,
+          driverPos: { x: fighter.x, z: fighter.z },
+          shout: shoutText,
+        };
+      }
+    } else {
+      fighter.anim = 'sprint';
+    }
+
+    fighter.rig.group.visible = true;
+    fighter.rig.group.position.set(fighter.x, 0, fighter.z);
+    fighter.rig.group.rotation.set(0, fighter.yaw, 0);
+    fighter.rig.updateAnimation(fighter.anim === 'attack' ? 'idle' : fighter.anim, safeDt);
+
+    return { expired: false, hit };
+  }
+
   updateHostileDrivers(dt, px, pz, isInVehicle = false, isRhino = false) {
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
-    if (safeDt <= 0 || this.ejectedDrivers.length === 0) return null;
+    if (safeDt <= 0) return null;
 
     let hitReport = null;
+    const recordHit = (hit) => {
+      if (!hit) return;
+      if (!hitReport) {
+        hitReport = {
+          hit: true,
+          damage: hit.damage,
+          driverPos: hit.driverPos,
+          shout: hit.shout,
+        };
+      } else {
+        hitReport.damage += hit.damage;
+      }
+    };
 
     for (let i = this.ejectedDrivers.length - 1; i >= 0; i--) {
       const d = this.ejectedDrivers[i];
       if (!d.hostile || d.state !== 'chasing') continue;
 
-      d.timer -= safeDt;
-      const dx = px - d.x;
-      const dz = pz - d.z;
-      const dist = Math.hypot(dx, dz);
-
-      if (d.timer <= 0 || !Number.isFinite(dist) || dist > 75) {
+      const res = this._stepHostileFighter(
+        d,
+        safeDt,
+        px,
+        pz,
+        isInVehicle,
+        isRhino,
+        7.4,
+        "HEY! THAT'S MY CAR!"
+      );
+      if (res.expired) {
         this._removeEjectedDriverAt(i);
-        continue;
+      } else {
+        recordHit(res.hit);
       }
+    }
 
-      if (d.attackCooldown > 0) {
-        d.attackCooldown = Math.max(0, d.attackCooldown - safeDt);
-      }
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      const p = this.pedestrians[i];
+      if (p.state !== 'fighting') continue;
 
-      const dirX = dist > 0.001 ? dx / dist : 0;
-      const dirZ = dist > 0.001 ? dz / dist : 1;
-      const targetYaw = Math.atan2(dirX, dirZ);
-      d.yaw = lerpAngle(d.yaw, targetYaw, Math.min(1, safeDt * 13));
-
-      if (dist > 1.75) {
-        const chaseSpeed = 7.4;
-        const step = Math.min(chaseSpeed * safeDt, Math.max(0, dist - 1.45));
-        const rawX = d.x + dirX * step;
-        const rawZ = d.z + dirZ * step;
-        const land = clampToNearestLand(rawX, rawZ, 0.9);
-        const clear = pushOutOfBuildings(land.x, land.z, 0.65);
-
-        // If blocked by a building wall or shoreline, slide laterally toward Tommy
-        if (Math.hypot(clear.x - rawX, clear.z - rawZ) > 0.06) {
-          const slideX = d.x - dirZ * chaseSpeed * safeDt * 0.7;
-          const slideZ = d.z + dirX * chaseSpeed * safeDt * 0.7;
-          const slideLand = clampToNearestLand(slideX, slideZ, 0.9);
-          const slideClear = pushOutOfBuildings(slideLand.x, slideLand.z, 0.65);
-          d.x = slideClear.x;
-          d.z = slideClear.z;
+      const res = this._stepHostileFighter(
+        p,
+        safeDt,
+        px,
+        pz,
+        isInVehicle,
+        isRhino,
+        6.9,
+        'HEY! WATCH IT!'
+      );
+      if (res.expired) {
+        p.state = 'walking';
+        p.attackCooldown = 0;
+        if (p.axis === 'z') {
+          p.pos = THREE.MathUtils.clamp(p.z, p.min, p.max);
         } else {
-          d.x = clear.x;
-          d.z = clear.z;
-        }
-        d.y = 0;
-      }
-
-      if (dist <= 2.3) {
-        d.anim = 'attack';
-        if (d.attackCooldown <= 0) {
-          d.attackCooldown = 1.05;
-          d.rig.triggerAttack();
-          const dmg = isRhino ? 0 : isInVehicle ? 3 : 7;
-          if (!hitReport) {
-            hitReport = {
-              hit: true,
-              damage: dmg,
-              driverPos: { x: d.x, z: d.z },
-              shout: "HEY! THAT'S MY CAR!",
-            };
-          } else {
-            hitReport.damage += dmg;
-          }
+          p.pos = THREE.MathUtils.clamp(p.x, p.min, p.max);
         }
       } else {
-        d.anim = 'sprint';
+        recordHit(res.hit);
       }
-
-      d.rig.group.position.set(d.x, 0, d.z);
-      d.rig.group.rotation.set(0, d.yaw, 0);
-      d.rig.updateAnimation(d.anim === 'attack' ? 'idle' : d.anim, safeDt);
     }
 
     return hitReport;
@@ -1487,6 +1664,11 @@ export class TrafficSystem {
             p.pos = THREE.MathUtils.clamp(p.x, p.min, p.max);
           }
         }
+        continue;
+      }
+
+      if (p.state === 'fighting') {
+        // Hostile street-brawler chase & punches are stepped in updateHostileDrivers()
         continue;
       }
 

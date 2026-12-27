@@ -136,6 +136,7 @@ export class GameEngine {
     onHitmarker,
     onStoryEvent,
     onToast,
+    onOpenShop,
   }) {
     this.container = container;
     this.selfId = selfId;
@@ -145,6 +146,7 @@ export class GameEngine {
     this.onHitmarker = onHitmarker;
     this.onStoryEvent = onStoryEvent;
     this.onToast = onToast;
+    this.onOpenShop = onOpenShop;
 
     this.destroyed = false;
     this.inputEnabled = true;
@@ -197,6 +199,14 @@ export class GameEngine {
       rpg: WEAPON_STATS.rpg.magSize,
       sniper: WEAPON_STATS.sniper.magSize,
     };
+    this.reserveAmmo = {
+      fists: Infinity,
+      pistol: 48,
+      smg: 96,
+      shotgun: 24,
+      rpg: 6,
+      sniper: 18,
+    };
     this.ammoState = this.ammo;
     this.reloadingUntil = 0;
     this.lastShotTime = 0;
@@ -212,6 +222,8 @@ export class GameEngine {
     this.sideJobMarker = null;
     this.nearPayphone = null;
     this.nearHealKiosk = null;
+    this.nearAmmuNation = null;
+    this.activeCutscene = null;
     this._lastPayphoneRingAt = 0;
     this._hitContractCount = 0;
     this.stuntSlowMo = false;
@@ -425,6 +437,13 @@ export class GameEngine {
         if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
           e.preventDefault();
           this.skipIntro();
+        }
+        return;
+      }
+      if (this.activeCutscene) {
+        if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') && !e.repeat) {
+          e.preventDefault();
+          this.skipCutscene();
         }
         return;
       }
@@ -685,6 +704,33 @@ export class GameEngine {
     this.mouseDown = false;
     this._updateCamera(0.016);
     this._emitCurrentChapterBriefing();
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
+  _startMissionCutscene({ title, speaker, speakerColor = '#ff5fa2', text, focusX, focusZ, duration = 4.6 }) {
+    if (this.introActive) return;
+    this.activeCutscene = {
+      title: title || 'VICE CITY 1986',
+      speaker: speaker || 'TOMMY VERCETTI',
+      speakerColor,
+      text: text || '',
+      focusX: Number.isFinite(focusX) ? focusX : this.localState.x,
+      focusZ: Number.isFinite(focusZ) ? focusZ : this.localState.z,
+      elapsed: 0,
+      duration,
+    };
+    this.keys.clear();
+    this.mouseDown = false;
+    this.sniperScopeToggle = false;
+    this.lastHudEmit = 0;
+  }
+
+  skipCutscene() {
+    if (!this.activeCutscene) return;
+    this.activeCutscene = null;
+    this.keys.clear();
+    this.mouseDown = false;
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
   }
@@ -961,6 +1007,11 @@ export class GameEngine {
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
     this.ammo.rpg = WEAPON_STATS.rpg.magSize;
     this.ammo.sniper = WEAPON_STATS.sniper.magSize;
+    this.reserveAmmo.pistol = 72;
+    this.reserveAmmo.smg = 160;
+    this.reserveAmmo.shotgun = 40;
+    this.reserveAmmo.rpg = 10;
+    this.reserveAmmo.sniper = 30;
     this.reloadingUntil = 0;
     this.sfx.playHitmarker();
     this.lastHudEmit = 0;
@@ -1536,7 +1587,7 @@ export class GameEngine {
       return;
     }
     if (!this.localState.vehicleId) {
-      this.onToast?.('Enter a Kaufman Cab (Taxi) or Rhino Tank (PANZER) to start Side Jobs!');
+      this._startCourierJob(1);
       return;
     }
     const entry = this.vehicles.get(this.localState.vehicleId);
@@ -1554,8 +1605,35 @@ export class GameEngine {
     ) {
       this._startVigilanteJob(1);
     } else {
-      this.onToast?.('Press [G] inside a Kaufman Cab (Taxi) or Rhino Tank for Side Jobs!');
+      this._startCourierJob(1);
     }
+  }
+
+  _startCourierJob(level = 1) {
+    this._cleanupVigilanteTarget();
+    const candidates = TAXI_DESTINATIONS.filter((lm) => {
+      const d = Math.hypot(lm.x - this.localState.x, lm.z - this.localState.z);
+      return d >= 65 && d <= 260;
+    });
+    const fallback = TAXI_DESTINATIONS.filter(
+      (lm) => Math.hypot(lm.x - this.localState.x, lm.z - this.localState.z) >= 55
+    );
+    const pool = candidates.length > 0 ? candidates : fallback.length > 0 ? fallback : TAXI_DESTINATIONS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+
+    this.sideJob = {
+      kind: 'courier',
+      level,
+      label: `Pizza / Express Delivery: ${picked.name}`,
+      targetX: picked.x,
+      targetZ: picked.z,
+      timeLeft: 70,
+      target: null,
+    };
+    this._setSideJobMarkerStyle(0x22c55e, picked.x, picked.z);
+    this.sfx.playHitmarker();
+    this.onToast?.(`🍕 DELIVERY #${level}: Deliver order to ${picked.name} for modest honest pay (+$95-$145)!`);
+    this.lastHudEmit = 0;
   }
 
   _startTaxiJob(level = 1) {
@@ -1707,7 +1785,7 @@ export class GameEngine {
     };
     this._setSideJobMarkerStyle(0x00f0ff, safe.x, safe.z);
     this.sfx.playMissionChime();
-    this.onToast?.(`☎ MR. BLACK ("${picked.codename}"): Eliminate ${picked.name} for +$2,000! (${booth?.name || 'Payphone'})`);
+    this.onToast?.(`☎ MR. BLACK ("${picked.codename}"): Eliminate ${picked.name} for +$650! (${booth?.name || 'Payphone'})`);
     this.lastHudEmit = 0;
   }
 
@@ -1715,6 +1793,7 @@ export class GameEngine {
     if (!this.world?.getPayphoneBooths || !this.localState.alive || this.localState.vehicleId) {
       this.nearPayphone = null;
       this.nearHealKiosk = null;
+      this.nearAmmuNation = null;
       return;
     }
     const booths = this.world.getPayphoneBooths();
@@ -1747,6 +1826,20 @@ export class GameEngine {
       }
     }
     this.nearHealKiosk = closestKiosk && bestKD <= 3.6 ? closestKiosk : null;
+
+    // Check 3D Ammu-Nation Weapon Storefront proximity
+    let closestAmmu = null;
+    let bestAD = Infinity;
+    const ammus = this.world.getAmmuNationShops?.() || [];
+    for (let i = 0; i < ammus.length; i++) {
+      const a = ammus[i];
+      const d = Math.hypot(a.x - this.localState.x, a.z - this.localState.z);
+      if (d < bestAD) {
+        bestAD = d;
+        closestAmmu = a;
+      }
+    }
+    this.nearAmmuNation = closestAmmu && bestAD <= 4.6 ? closestAmmu : null;
   }
 
   _detonateExplosiveBarrel(bx, bz, depth = 0) {
@@ -1811,7 +1904,7 @@ export class GameEngine {
       const level = this.sideJob.level;
       const codename = this.sideJob.codename || 'Contract';
       const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-      const reward = isHit ? Math.round(2000 * malibuMult) : Math.round(450 * level * malibuMult);
+      const reward = isHit ? Math.round(650 * malibuMult) : Math.round(220 * level * malibuMult);
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: isHit
@@ -1870,6 +1963,33 @@ export class GameEngine {
       this.sideJobMarker.ring.scale.set(pulse, pulse, 1);
     }
 
+    if (this.sideJob.kind === 'courier') {
+      const dist = Math.hypot(
+        this.localState.x - this.sideJob.targetX,
+        this.localState.z - this.sideJob.targetZ
+      );
+      if (dist <= 8.5) {
+        const level = this.sideJob.level;
+        const speedBonus = Math.min(50, Math.round(this.sideJob.timeLeft * 0.7));
+        const reward = 95 + Math.min(80, level * 15) + speedBonus;
+        this.sfx.playMissionChime();
+        this.socket.emit('story:reward', {
+          chapterId: `sidejob-courier-${Date.now().toString(36)}-${level}`,
+          rewardCash: reward,
+        });
+        this.effects?.spawnFloatingText?.(
+          this.sideJob.targetX,
+          2.6,
+          this.sideJob.targetZ,
+          `+$${reward} DELIVERY #${level}!`,
+          '#4ade80'
+        );
+        this.onToast?.(`🍕 DELIVERY #${level} COMPLETE! +$${reward} (Next drop-off marked on radar)`);
+        this._startCourierJob(level + 1);
+      }
+      return;
+    }
+
     if (this.sideJob.kind === 'taxi') {
       const dist = Math.hypot(
         this.localState.x - this.sideJob.targetX,
@@ -1878,9 +1998,9 @@ export class GameEngine {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       if (dist <= 10 && activeVeh?.meta?.model === 'taxi') {
         const level = this.sideJob.level;
-        const speedBonus = Math.round(this.sideJob.timeLeft * 6);
-        const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 2 : 1;
-        const reward = (300 + level * 75 + speedBonus) * kaufmanMult;
+        const speedBonus = Math.min(85, Math.round(this.sideJob.timeLeft * 1.4));
+        const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 1.5 : 1;
+        const reward = Math.round((140 + level * 35 + speedBonus) * kaufmanMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-taxi-${Date.now().toString(36)}-${level}`,
@@ -2736,6 +2856,17 @@ export class GameEngine {
     const chapter = STORY_CHAPTERS[index];
 
     this._startStoryStage(0);
+
+    const firstWp = this._getStageWaypoints(this._getCurrentStoryStage(chapter), chapter)?.[0];
+    this._startMissionCutscene({
+      title: `CHAPTER ${chapter.number || index + 1}: ${chapter.title}`,
+      speaker: chapter.giver,
+      speakerColor: chapter.giverColor,
+      text: chapter.briefing,
+      focusX: firstWp?.x ?? this.localState.x,
+      focusZ: firstWp?.z ?? this.localState.z,
+      duration: 4.5,
+    });
 
     this.onStoryEvent?.({
       type: 'briefing',
@@ -3671,7 +3802,24 @@ export class GameEngine {
     const now = performance.now();
     if (now < this.reloadingUntil) return;
     if (this.ammo[stats.id] >= stats.magSize) return;
+    if (!this.cheats.nutterTools && (this.reserveAmmo[stats.id] || 0) <= 0) {
+      this.onToast?.(`🔫 ${stats.name}: Out of reserve ammo! Buy Ammo Pack at AMMU-NATION [B].`);
+      return;
+    }
     this.reloadingUntil = now + stats.reloadMs;
+  }
+
+  _finishReload(stats) {
+    if (!stats || stats.magSize <= 0) return;
+    if (this.cheats.nutterTools) {
+      this.ammo[stats.id] = stats.magSize;
+      return;
+    }
+    const need = Math.max(0, stats.magSize - (this.ammo[stats.id] || 0));
+    const avail = Math.max(0, this.reserveAmmo[stats.id] || 0);
+    const load = Math.min(need, avail);
+    this.ammo[stats.id] = (this.ammo[stats.id] || 0) + load;
+    this.reserveAmmo[stats.id] = avail - load;
   }
 
   _findNearestEnterableVehicle() {
@@ -3717,6 +3865,14 @@ export class GameEngine {
     // Answer ringing Mr. Black Payphone when standing beside a booth on foot!
     if (!this.localState.vehicleId && this.nearPayphone) {
       this._startPayphoneContract(this.nearPayphone);
+      return;
+    }
+
+    // Enter 3D Ammu-Nation Weapon Storefront when standing beside one on foot!
+    if (!this.localState.vehicleId && this.nearAmmuNation && !this.nearPayphone) {
+      this.exitPointerLock();
+      this.onOpenShop?.();
+      this.onToast?.(`🔫 Welcome to ${this.nearAmmuNation.name}!`);
       return;
     }
 
@@ -4409,7 +4565,7 @@ export class GameEngine {
 
     if (this.reloadingUntil > 0) {
       if (now < this.reloadingUntil) return;
-      this.ammo[stats.id] = stats.magSize;
+      this._finishReload(stats);
       this.reloadingUntil = 0;
     }
 
@@ -4421,11 +4577,15 @@ export class GameEngine {
         this.ammo[stats.id] = stats.magSize;
       } else {
         if (this.ammo[stats.id] <= 0) {
-          this._startReload();
+          if ((this.reserveAmmo[stats.id] || 0) > 0) {
+            this._startReload();
+          } else {
+            this.onToast?.(`🔫 ${stats.name}: Empty! Restock at AMMU-NATION [B] or switch weapons.`);
+          }
           return;
         }
         this.ammo[stats.id] -= 1;
-        if (this.ammo[stats.id] <= 0) {
+        if (this.ammo[stats.id] <= 0 && (this.reserveAmmo[stats.id] || 0) > 0) {
           this.reloadingUntil = now + stats.reloadMs;
         }
       }
@@ -4870,7 +5030,37 @@ export class GameEngine {
 
     this.effects.spawnTracer(muzzleOrigin, hitPoint, stats.id);
     this.sfx.playShot(stats.id);
-    if (stats.id !== 'fists') {
+    if (stats.id === 'fists') {
+      // Dedicated close-quarters 1986 Vice City street-brawl fist hit detection on ALL nearby pedestrians & drivers!
+      const meleeHit = this.traffic?.hitPedestriansByMelee?.(
+        this.localState.x,
+        this.localState.y,
+        this.localState.z,
+        Math.sin(this.localState.yaw),
+        Math.cos(this.localState.yaw),
+        3.3,
+        stats.damage
+      );
+      if (meleeHit?.hit) {
+        this.sfx.playPedHit?.();
+        this.onHitmarker?.(Boolean(meleeHit.knockedOut));
+        this.cameraDirector.addShake(0.16);
+        const mp = meleeHit.point || hitPoint;
+        this.effects?.spawnWallSparks?.(mp.x, mp.y ?? 1.2, mp.z);
+        this.effects?.spawnFloatingText?.(
+          mp.x,
+          (mp.y ?? 1.2) + 0.55,
+          mp.z,
+          meleeHit.knockedOut ? '👊 KO!' : `-${stats.damage}`,
+          meleeHit.knockedOut ? '#ff2a85' : '#ffd84d'
+        );
+        if (meleeHit.knockedOut) {
+          this._reportCrime(1);
+        } else if (meleeHit.foughtBack) {
+          this.onToast?.('🥊 Watch out! Local street brawler is fighting back!');
+        }
+      }
+    } else {
       this.traffic?.notifyPanic?.(muzzleOrigin.x, muzzleOrigin.z, stats.id === 'sniper' ? 38 : 26);
       this.cameraDirector.addShake(stats.id === 'sniper' ? 0.34 : stats.id === 'pistol' ? 0.2 : 0.11);
       this.camPitch = THREE.MathUtils.clamp(
@@ -5051,6 +5241,11 @@ export class GameEngine {
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
     this.ammo.rpg = WEAPON_STATS.rpg.magSize;
     this.ammo.sniper = WEAPON_STATS.sniper.magSize;
+    this.reserveAmmo.pistol = 48;
+    this.reserveAmmo.smg = 96;
+    this.reserveAmmo.shotgun = 24;
+    this.reserveAmmo.rpg = 6;
+    this.reserveAmmo.sniper = 18;
     this.sniperScopeToggle = false;
     this.playerSirenOn = false;
     this._playerSirenTimer = 0;
@@ -6626,6 +6821,33 @@ export class GameEngine {
       nitroActive: isDriving && this.carState.nitroActive,
     });
 
+    if (!this.introActive && this.activeCutscene) {
+      const cs = this.activeCutscene;
+      cs.elapsed += dt;
+      if (cs.elapsed >= cs.duration) {
+        this.activeCutscene = null;
+        this.lastHudEmit = 0;
+        return;
+      }
+      const p = THREE.MathUtils.clamp(cs.elapsed / cs.duration, 0, 1);
+      const orbitAngle = this.localState.yaw + 0.9 + p * 1.45;
+      const dist = THREE.MathUtils.lerp(5.8, 9.4, p);
+      const camX = this.localState.x + Math.sin(orbitAngle) * dist;
+      const camY = (this.localState.y || 0) + THREE.MathUtils.lerp(2.1, 4.4, p);
+      const camZ = this.localState.z + Math.cos(orbitAngle) * dist;
+      const clamped = this.collision?.clampCameraPosition
+        ? this.collision.clampCameraPosition(
+            { x: this.localState.x, y: (this.localState.y || 0) + 1.4, z: this.localState.z },
+            { x: camX, y: camY, z: camZ }
+          )
+        : { x: camX, y: camY, z: camZ };
+      this.camera.position.lerp(new THREE.Vector3(clamped.x, Math.max(1.4, clamped.y), clamped.z), 1 - Math.exp(-5.0 * dt));
+      const lookX = THREE.MathUtils.lerp(this.localState.x, cs.focusX, Math.min(0.28, p * 0.35));
+      const lookZ = THREE.MathUtils.lerp(this.localState.z, cs.focusZ, Math.min(0.28, p * 0.35));
+      this.camera.lookAt(lookX, (this.localState.y || 0) + 1.5, lookZ);
+      return;
+    }
+
     if (!this.introActive) return;
 
     this.introTime += dt;
@@ -6976,6 +7198,15 @@ export class GameEngine {
       payphones: this.world?.getPayphoneBooths?.() || [],
       nearPayphone: this.nearPayphone,
       nearHealKiosk: this.nearHealKiosk,
+      nearAmmuNation: this.nearAmmuNation,
+      cutscene: this.activeCutscene
+        ? {
+            title: this.activeCutscene.title,
+            speaker: this.activeCutscene.speaker,
+            speakerColor: this.activeCutscene.speakerColor,
+            text: this.activeCutscene.text,
+          }
+        : null,
       stuntSlowMo: Boolean(this.stuntSlowMo),
       lightningFlash: this.lightningFlash,
       combo: this.comboCount >= 2 ? { count: this.comboCount, timeLeft: this.comboTimer } : null,
@@ -7022,6 +7253,8 @@ export class GameEngine {
         name: weaponStats.name,
         slot: weaponStats.slot,
         ammo: this.ammo[this.localState.weapon],
+        reserve: this.reserveAmmo[this.localState.weapon] ?? 0,
+        infinite: Boolean(this.cheats.nutterTools),
         magSize: weaponStats.magSize,
         reloading,
         reloadProgress: reloading
@@ -7451,7 +7684,7 @@ export class GameEngine {
     this.comboCount = Math.min(20, (this.comboCount || 0) + 1);
     this.comboTimer = 9.0;
     if (this.comboCount >= 2) {
-      const bonus = Math.min(1000, this.comboCount * 100);
+      const bonus = Math.min(220, this.comboCount * 35);
       this.sfx.playComboChime?.(this.comboCount);
       this.socket.emit('story:reward', {
         chapterId: `combo-${this.comboCount}-${Date.now()}`,

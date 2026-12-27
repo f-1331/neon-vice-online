@@ -41,24 +41,42 @@ A high-performance, 60 FPS browser-based 3D online multiplayer game inspired by 
 
 | Key / Input | Action |
 |---|---|
-| `Click` viewport / `Right-Drag` | Lock mouse / Shoot / Free-look camera |
-| `W A S D` / Arrow Keys | Move on foot / Drive vehicle |
-| `Left Shift` | Sprint (on foot) / **Turbo Nitro** (driving) |
-| `Space` | Jump (on foot) / **Handbrake Drift** (driving) |
-| `F` or `E` | Enter / Exit nearby unoccupied vehicle |
-| `H` | Car Horn |
+| `Click` viewport / `Right-Drag` | Lock mouse / Shoot or Punch (`Fists`) / Free-look camera |
+| `W A S D` / Arrow Keys | Move on foot / Drive vehicle / Fly Maverick Helicopter |
+| `Left Shift` | Sprint (on foot) / **Turbo Nitro** (driving) / Descend (Helicopter) |
+| `Space` | Jump (on foot) / **Handbrake Drift** (driving) / Climb (Helicopter) |
+| `F` or `E` | Enter/Exit vehicle, **Parachute bailout** (mid-air), answer **Payphone (`☎`)**, or enter **AMMU-NATION** |
+| `G` | **Start/Stop Non-Mission Work Jobs** (Street/Pizza Courier, Taxi Fare, or Vigilante Patrol) |
+| `H` | Car Horn / **Toggle Continuous VCPD Siren** (Police Cruiser & Rhino) |
+| `X` | Toggle Vehicle Headlights (`ON / OFF`) |
+| `O` | Instant Live Wardrobe Outfit Swap (6 Vice City outfits) |
 | `V` | Cycle Camera Mode (`Standard TPS` / `Close Aim` / `Cinematic Wide`) |
 | `Hold C` | Look Behind (Rear-View Mirror) |
-| `1` / `2` / `3` or Wheel | Switch weapon (`Fists` / `Vice 9mm` / `Neon SMG`) |
-| `R` | Reload current weapon |
-| `B` | Open Vice Stash Shop (Armor, Medkit, Bribe, Nitro Refill) |
-| `J` | Cycle 5-Station 80s Synthwave Radio |
+| `1`–`6` or Wheel | Switch weapon (`1 Fists` / `2 9mm` / `3 SMG` / `4 Shotgun` / `5 RPG-7` / `6 PSG-1 Sniper`) |
+| `Z` or `Hold RMB` | Toggle **6× Neon Optical Sniper Scope** & Laser Rangefinder (with Slot 6 PSG-1) |
+| `R` | Reload current weapon (from finite reserve ammo — restock at AMMU-NATION `[B]`) |
+| `B` | Open **AMMU-NATION**, Properties, VIP Cars & **Work / Earning Guide** |
+| `M` | Open 3.2km Full Archipelago Map (`2x Zoom` & Fast Travel) |
+| `Q` | Open 7-Chapter Story Missions & 3D Cutscene Tracker |
+| `J` | Cycle 6-Station 1986 Vice City Radio (`Flash FM`, `Fever 105`, `Wave 103`, `V-Rock`, `Emotion 98.3`, `Wildstyle`) |
 | `L` | Cycle Sky Atmosphere (Sunset / Twilight / Midnight) |
 | `K` | Toggle Tropical Neon Rain + Ambient Rain Audio |
-| `M` | Mute / Unmute Audio |
+| `N` | Mute / Unmute Audio |
 | `T` / `Enter` | In-Game Chat (`/help`, `/players`, `/unstuck`, `/clear`) |
 | `Hold Tab` | Scoreboard (Kills, Deaths, Host Kick) |
 | `ESC` | Pause Menu, Graphics Quality, Save Export/Import & Host Settings |
+
+---
+
+## Earning Cash Without Missions (Oddiy Ishlab Pul Topish Qo'llanmasi)
+
+You do **not** have to play Story Missions to earn money. Press **`[G]`** anytime to start modest, repeatable Vice City jobs (also listed in-game under **`[B]` → `WORK / GUIDE`**):
+
+1. **Pizza & Street Express Courier (`[G]` on foot or in any car/motorcycle):** Deliver orders to Ocean Beach, Starfish Island & Downtown landmarks for **`+$95 – $175`** per delivery.
+2. **Kaufman Cabs Taxi Driver (`[G]` inside a yellow Taxi):** Pick up and drop off passengers across the city for **`+$140 – $280`** per fare (`1.5×` with Kaufman Cabs property).
+3. **VCPD Vigilante Patrol (`[G]` inside a VCPD Cruiser or Rhino Tank):** Eliminate street suspects for **`+$220+`** escalating payouts.
+4. **Mr. Black Payphone Contracts (`[F]`/`[E]` at ringing cyan `☎` booths):** Complete targeted hits for **`+$650`**.
+5. **Vice City Real Estate (`[B]` → `PROPERTIES`):** Invest your honest earnings into 9 businesses (Malibu Club, Kaufman Cabs, Sunshine Autos, Vice Grand Casino, etc.) for steady passive income every 30 seconds.
 
 ---
 

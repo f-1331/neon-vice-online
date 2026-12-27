@@ -93,66 +93,45 @@ function getSoftUnderglowTexture() {
 let sharedBeamTex = null;
 function getHeadlightBeamTexture() {
   if (sharedBeamTex) return sharedBeamTex;
+  const w = 128;
+  const h = 256;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 128, 256);
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
 
-  // Outer warm-white headlight road cone
-  const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0.0, 'rgba(255, 252, 224, 0.92)');
-  grad.addColorStop(0.28, 'rgba(255, 245, 198, 0.54)');
-  grad.addColorStop(0.68, 'rgba(255, 238, 182, 0.18)');
-  grad.addColorStop(1.0, 'rgba(255, 235, 175, 0.0)');
+  // PlaneGeometry rotated -PI/2 maps UV v=1 (canvas y=0) near bumper -> v=0 (canvas y=255) far ahead
+  for (let py = 0; py < h; py++) {
+    const t = py / (h - 1);
+    const halfW = 0.24 + 0.72 * Math.pow(t, 0.82);
+    const nearFade = t <= 0.04 ? 0 : t >= 0.16 ? 1 : ((t - 0.04) / 0.12) * ((t - 0.04) / 0.12) * (3 - 2 * ((t - 0.04) / 0.12));
+    const farFade = Math.pow(Math.max(0, 1 - Math.max(0, t - 0.12) / 0.88), 1.65);
+    const longFade = nearFade * farFade;
 
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(46, 256);
-  ctx.lineTo(82, 256);
-  ctx.lineTo(126, 0);
-  ctx.lineTo(2, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  // Bright halogen core streak right down beam centerline
-  const core = ctx.createLinearGradient(0, 256, 0, 40);
-  core.addColorStop(0.0, 'rgba(255, 255, 245, 0.72)');
-  core.addColorStop(0.5, 'rgba(255, 250, 220, 0.25)');
-  core.addColorStop(1.0, 'rgba(255, 245, 200, 0.0)');
-  ctx.fillStyle = core;
-  ctx.beginPath();
-  ctx.moveTo(55, 256);
-  ctx.lineTo(73, 256);
-  ctx.lineTo(94, 40);
-  ctx.lineTo(34, 40);
-  ctx.closePath();
-  ctx.fill();
+    for (let px = 0; px < w; px++) {
+      const nx = (px / (w - 1) - 0.5) * 2;
+      const lat = Math.abs(nx) / halfW;
+      let alpha = 0;
+      let core = 0;
+      if (lat < 1) {
+        const latFalloff = Math.pow(1 - lat * lat, 2.0);
+        const latCore = Math.abs(nx) / (halfW * 0.45);
+        core = latCore < 1 ? Math.pow(1 - latCore * latCore, 2.2) * Math.pow(1 - t, 1.35) : 0;
+        alpha = longFade * (latFalloff * 0.78 + core * 0.52);
+      }
+      const idx = (py * w + px) * 4;
+      data[idx] = 255;
+      data[idx + 1] = Math.min(255, Math.round(248 + 7 * core));
+      data[idx + 2] = Math.min(255, Math.round(212 + 34 * core));
+      data[idx + 3] = Math.max(0, Math.min(255, Math.round(alpha * 255)));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
   sharedBeamTex = new THREE.CanvasTexture(c);
   return sharedBeamTex;
-}
-
-let sharedConeTex = null;
-function getHeadlightConeTexture() {
-  if (sharedConeTex) return sharedConeTex;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 64, 256);
-
-  // ConeGeometry UVs map v = 1 (top, y = 0) at apex near lens -> v = 0 (bottom, y = 256) at far open base
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, 'rgba(255, 253, 232, 0.88)');
-  grad.addColorStop(0.18, 'rgba(255, 247, 208, 0.46)');
-  grad.addColorStop(0.58, 'rgba(255, 239, 185, 0.14)');
-  grad.addColorStop(1.0, 'rgba(255, 235, 175, 0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 256);
-
-  sharedConeTex = new THREE.CanvasTexture(c);
-  return sharedConeTex;
 }
 
 let sharedRadialGlowTex = null;
@@ -1507,6 +1486,11 @@ export class VehicleRig {
     this.policeBeaconRMat = null;
     this._sirenFlashTime = 0;
     this._waveTime = Math.random() * Math.PI * 2;
+    this._prevSpeed = 0;
+    this._suspPitch = 0;
+    this._suspRoll = 0;
+    this._suspBounce = 0;
+    this._roadPhase = Math.random() * Math.PI * 2;
     this.wheelSpin = 0;
     this.headlightsOn = true;
     this.headlightMats = [];
@@ -3510,55 +3494,41 @@ export class VehicleRig {
         color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
-      })
-    );
-    const beamConeMat = track(
-      new THREE.MeshBasicMaterial({
-        color: '#fff8d6',
-        map: getHeadlightConeTexture(),
-        transparent: true,
-        opacity: 0.14,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
     const beamGeo = track(new THREE.PlaneGeometry(2.35, 7.6));
-    const coneLen = 7.0;
-    const beamConeGeo = track(new THREE.ConeGeometry(0.92, coneLen, 16, 1, true));
-    beamConeGeo.rotateX(-Math.PI / 2);
-    beamConeGeo.translate(0, 0, coneLen / 2);
 
     this.headlightBeams = new THREE.Group();
     const beamZ = isOceanic || isSedan ? 5.95 : 5.75;
-    const lensZ = isOceanic || isSedan ? 2.30 : 2.12;
-    const lensY = isOceanic || isSedan ? 0.74 : 0.72;
-    const headFlareGeo = track(new THREE.PlaneGeometry(0.58, 0.42));
+    const flareX = isOceanic ? 0.685 : isAdmiral ? 0.67 : isTaxi || isVcpd ? 0.72 : 0.64;
+    const flareY = isOceanic ? 0.78 : isAdmiral ? 0.73 : isTaxi || isVcpd ? 0.74 : 0.77;
+    const flareZ = isOceanic ? 2.37 : isSedan ? 2.38 : 2.18;
+    const headFlareGeo = track(new THREE.PlaneGeometry(0.42, 0.30));
     const headFlareMat = track(
       new THREE.MeshBasicMaterial({
         color: '#fff9d6',
         map: getRadialGlowTexture(),
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       })
     );
-    for (const hx of [-0.68, 0.68]) {
+    for (const side of [-1, 1]) {
       const groundBeam = new THREE.Mesh(beamGeo, beamMat);
       groundBeam.rotation.x = -Math.PI / 2;
-      groundBeam.position.set(hx, 0.052, beamZ);
-      const airCone = new THREE.Mesh(beamConeGeo, beamConeMat);
-      airCone.position.set(hx, lensY, lensZ);
-      airCone.rotation.x = 0.085;
+      groundBeam.position.set(side * 0.68, 0.068, beamZ);
       const lensFlare = new THREE.Mesh(headFlareGeo, headFlareMat);
-      lensFlare.position.set(hx, lensY + 0.01, lensZ + 0.04);
-      this.headlightBeams.add(groundBeam, airCone, lensFlare);
+      lensFlare.position.set(side * flareX, flareY, flareZ);
+      this.headlightBeams.add(groundBeam, lensFlare);
     }
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
@@ -4133,36 +4103,35 @@ export class VehicleRig {
         color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
-    const beamConeMat = track(
+    const headFlareGeo = track(new THREE.PlaneGeometry(0.42, 0.30));
+    const headFlareMat = track(
       new THREE.MeshBasicMaterial({
-        color: '#fff8d6',
-        map: getHeadlightConeTexture(),
+        color: '#fff9d6',
+        map: getRadialGlowTexture(),
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       })
     );
-    const bikeConeLen = 6.2;
-    const bikeConeGeo = track(new THREE.ConeGeometry(0.82, bikeConeLen, 16, 1, true));
-    bikeConeGeo.rotateX(-Math.PI / 2);
-    bikeConeGeo.translate(0, 0, bikeConeLen / 2);
 
     this.headlightBeams = new THREE.Group();
     const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(1.95, 6.8)), beamMat);
     beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.052, 4.35);
-    const bikeCone = new THREE.Mesh(bikeConeGeo, beamConeMat);
-    bikeCone.position.set(0, 0.87, 1.04);
-    bikeCone.rotation.x = 0.11;
-    this.headlightBeams.add(beam, bikeCone);
+    beam.position.set(0, 0.068, 4.35);
+    const lensFlare = new THREE.Mesh(headFlareGeo, headFlareMat);
+    lensFlare.position.set(0, 0.87, 1.09);
+    this.headlightBeams.add(beam, lensFlare);
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
 
@@ -4639,38 +4608,37 @@ export class VehicleRig {
         color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.54,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
-    const beamConeMat = track(
+    const headFlareGeo = track(new THREE.PlaneGeometry(0.42, 0.30));
+    const headFlareMat = track(
       new THREE.MeshBasicMaterial({
-        color: '#fff8d6',
-        map: getHeadlightConeTexture(),
+        color: '#fff9d6',
+        map: getRadialGlowTexture(),
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       })
     );
-    const tankConeLen = 7.0;
-    const tankConeGeo = track(new THREE.ConeGeometry(0.9, tankConeLen, 14, 1, true));
-    tankConeGeo.rotateX(-Math.PI / 2);
-    tankConeGeo.translate(0, 0, tankConeLen / 2);
 
     this.headlightBeams = new THREE.Group();
     const beamGeo = track(new THREE.PlaneGeometry(1.9, 7.2));
-    for (const sx of [-1.12, 1.12]) {
+    for (const side of [-1, 1]) {
       const beam = new THREE.Mesh(beamGeo, beamMat);
       beam.rotation.x = -Math.PI / 2;
-      beam.position.set(sx, 0.052, 6.05);
-      const cone = new THREE.Mesh(tankConeGeo, beamConeMat);
-      cone.position.set(sx, 1.18, 2.38);
-      cone.rotation.x = 0.14;
-      this.headlightBeams.add(beam, cone);
+      beam.position.set(side * 1.12, 0.068, 6.05);
+      const lensFlare = new THREE.Mesh(headFlareGeo, headFlareMat);
+      lensFlare.position.set(side * 1.18, 1.32, 2.54);
+      this.headlightBeams.add(beam, lensFlare);
     }
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
@@ -5185,36 +5153,35 @@ export class VehicleRig {
         color: '#f8fafc',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.52,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
-    const searchConeMat = track(
+    const headFlareGeo = track(new THREE.PlaneGeometry(0.42, 0.30));
+    const headFlareMat = track(
       new THREE.MeshBasicMaterial({
         color: '#f8fafc',
-        map: getHeadlightConeTexture(),
+        map: getRadialGlowTexture(),
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       })
     );
-    const searchConeLen = 8.4;
-    const searchConeGeo = track(new THREE.ConeGeometry(1.35, searchConeLen, 16, 1, true));
-    searchConeGeo.rotateX(-Math.PI / 2);
-    searchConeGeo.translate(0, 0, searchConeLen / 2);
 
     this.headlightBeams = new THREE.Group();
     const searchBeam = new THREE.Mesh(track(new THREE.PlaneGeometry(3.2, 9.2)), beamMat);
-    searchBeam.rotation.x = -Math.PI / 2 + 0.14;
-    searchBeam.position.set(0, 0.18, 6.45);
-    const searchCone = new THREE.Mesh(searchConeGeo, searchConeMat);
-    searchCone.position.set(0, 0.50, 2.13);
-    searchCone.rotation.x = 0.24;
-    this.headlightBeams.add(searchBeam, searchCone);
+    searchBeam.rotation.x = -Math.PI / 2;
+    searchBeam.position.set(0, 0.068, 6.45);
+    const lensFlare = new THREE.Mesh(headFlareGeo, headFlareMat);
+    lensFlare.position.set(0, 0.48, 2.17);
+    this.headlightBeams.add(searchBeam, lensFlare);
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
   }
@@ -5699,36 +5666,39 @@ export class VehicleRig {
         color: '#e0f7ff',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.50,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
-    const boatConeMat = track(
+    const headFlareGeo = track(new THREE.PlaneGeometry(0.42, 0.30));
+    const headFlareMat = track(
       new THREE.MeshBasicMaterial({
         color: '#e0f7ff',
-        map: getHeadlightConeTexture(),
+        map: getRadialGlowTexture(),
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
       })
     );
-    const boatConeLen = 6.8;
-    const boatConeGeo = track(new THREE.ConeGeometry(0.95, boatConeLen, 14, 1, true));
-    boatConeGeo.rotateX(-Math.PI / 2);
-    boatConeGeo.translate(0, 0, boatConeLen / 2);
 
     this.headlightBeams = new THREE.Group();
     const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(2.6, 7.2)), beamMat);
     beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.08, 6.95);
-    const boatCone = new THREE.Mesh(boatConeGeo, boatConeMat);
-    boatCone.position.set(0, 0.85, 3.25);
-    boatCone.rotation.x = 0.10;
-    this.headlightBeams.add(beam, boatCone);
+    beam.position.set(0, 0.068, 6.95);
+    this.headlightBeams.add(beam);
+    for (const side of [-1, 1]) {
+      const lensFlare = new THREE.Mesh(headFlareGeo, headFlareMat);
+      lensFlare.position.set(side * 0.28, 0.84, 3.09);
+      lensFlare.rotation.y = side * 0.38;
+      this.headlightBeams.add(lensFlare);
+    }
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
   }
@@ -5765,7 +5735,7 @@ export class VehicleRig {
       if (active) {
         mat.color.set('#fffce8');
         mat.emissive.set('#fff2b0');
-        mat.emissiveIntensity = 1.8;
+        mat.emissiveIntensity = 2.2;
       } else {
         mat.color.set('#475569');
         mat.emissive.set('#1e293b');
@@ -5828,15 +5798,22 @@ export class VehicleRig {
     nitro = false,
     occupied = false,
     headlightsOn,
+    airborne = false,
     dt = 0.016,
   }) {
     if (typeof headlightsOn === 'boolean' && headlightsOn !== this.headlightsOn) {
       this.setHeadlights(headlightsOn);
     }
+    const safeDt = THREE.MathUtils.clamp(Number(dt) || 0.016, 0.001, 0.08);
+    const accel = dt > 0.0001 ? THREE.MathUtils.clamp((speed - this._prevSpeed) / safeDt, -22, 22) : 0;
+    this._prevSpeed = speed;
+    this._roadPhase += safeDt * (6 + Math.min(Math.abs(speed), 45) * 0.85);
+
     const isBike = this.model === 'pcj600';
     const isTank = this.model === 'rhino';
     const isHeli = this.model === 'maverick';
     const isBoat = this.model === 'squalo';
+    const isAirborne = Boolean(airborne);
     const wheelR = isBike ? 0.34 : isTank ? 0.36 : 0.37;
 
     this.wheelSpin += (speed * dt) / wheelR;
@@ -5945,57 +5922,104 @@ export class VehicleRig {
       pu.rotation.x = THREE.MathUtils.lerp(pu.rotation.x, targetPopup, Math.min(1, dt * 9));
     }
 
-    // Dynamic body roll & acceleration/braking/flight/planing pitch
+    // Dynamic suspension weight-transfer pitch, cornering roll & road-vibration bounce
     // - Maverick Helicopter: subtle aerodynamic bank roll & forward pitch tilt during flight!
     // - Squalo Speedboat: bows lifts smoothly onto plane with speed + gentle tropical wave roll!
-    // - PCJ-600 sportbike leans smoothly into turns: roll = -steer * 0.28!
+    // - PCJ-600 sportbike leans smoothly into turns: roll = -steer * 0.28 + damped accel/brake pitch!
     // - Rhino Panzer Tank has ZERO body-roll / pitch wobble so it feels massive & unstoppable!
-    const targetRoll = isTank
-      ? 0
-      : isHeli
-      ? occupied
-        ? THREE.MathUtils.clamp(-steer * 0.24, -0.26, 0.26)
-        : 0
-      : isBoat
-      ? THREE.MathUtils.clamp(-steer * (0.12 + Math.abs(speed) * 0.005), -0.22, 0.22) +
-        Math.cos(this._waveTime * 0.85) * 0.028
-      : isBike
-      ? -steer * 0.28
-      : THREE.MathUtils.clamp(-steer * (speed / 30) * 0.068, -0.085, 0.085);
-    this.chassisGroup.rotation.z = THREE.MathUtils.lerp(
-      this.chassisGroup.rotation.z,
-      targetRoll,
-      Math.min(1, dt * (isHeli || isBoat ? 6 : 10))
-    );
+    // - Cars: nose lifts on acceleration/nitro, dives on braking, body rolls outward in turns/drifts, subtle high-speed road bounce!
+    const suspTarget = this.chassisGroup || this.bodyGroup || this.group;
+    const absSpeed = Math.abs(speed);
+    const speedVib = !isAirborne && absSpeed > 2 ? THREE.MathUtils.clamp((absSpeed - 2) / 30, 0, 1) : 0;
 
-    const targetPitch = isTank
-      ? 0
-      : isHeli
-      ? occupied
-        ? THREE.MathUtils.clamp((speed / 30) * 0.16, -0.14, 0.22)
-        : 0
-      : isBoat
-      ? -THREE.MathUtils.clamp((Math.abs(speed) / 26) * 0.13 + (nitro && occupied ? 0.04 : 0), 0, 0.18) +
-        Math.sin(this._waveTime) * 0.022
-      : nitro && occupied
-      ? isBike
-        ? -0.045
-        : -0.025
-      : drifting
-      ? 0.018
-      : 0;
-    this.chassisGroup.rotation.x = THREE.MathUtils.lerp(
-      this.chassisGroup.rotation.x,
-      targetPitch,
-      Math.min(1, dt * (isHeli || isBoat ? 5.5 : 8))
-    );
+    if (isTank) {
+      this._suspRoll = THREE.MathUtils.lerp(this._suspRoll, 0, Math.min(1, safeDt * 10));
+      this._suspPitch = THREE.MathUtils.lerp(this._suspPitch, 0, Math.min(1, safeDt * 10));
+      this._suspBounce = THREE.MathUtils.lerp(this._suspBounce, 0, Math.min(1, safeDt * 10));
+      suspTarget.rotation.z = this._suspRoll;
+      suspTarget.rotation.x = this._suspPitch;
+      suspTarget.position.y = this._suspBounce;
+    } else if (isHeli) {
+      const targetRoll = occupied ? THREE.MathUtils.clamp(-steer * 0.24, -0.26, 0.26) : 0;
+      const targetPitch = occupied ? THREE.MathUtils.clamp((speed / 30) * 0.16, -0.14, 0.22) : 0;
+      this._suspRoll = THREE.MathUtils.lerp(this._suspRoll, targetRoll, Math.min(1, safeDt * 6));
+      this._suspPitch = THREE.MathUtils.lerp(this._suspPitch, targetPitch, Math.min(1, safeDt * 5.5));
+      this._suspBounce = 0;
+      suspTarget.rotation.z = this._suspRoll;
+      suspTarget.rotation.x = this._suspPitch;
+    } else if (isBoat) {
+      const targetRoll =
+        THREE.MathUtils.clamp(-steer * (0.12 + absSpeed * 0.005), -0.22, 0.22) +
+        Math.cos(this._waveTime * 0.85) * 0.028;
+      const targetPitch =
+        -THREE.MathUtils.clamp((absSpeed / 26) * 0.13 + (nitro && occupied ? 0.04 : 0), 0, 0.18) +
+        Math.sin(this._waveTime) * 0.022;
+      this._suspRoll = THREE.MathUtils.lerp(this._suspRoll, targetRoll, Math.min(1, safeDt * 6));
+      this._suspPitch = THREE.MathUtils.lerp(this._suspPitch, targetPitch, Math.min(1, safeDt * 5.5));
+      suspTarget.rotation.z = this._suspRoll;
+      suspTarget.rotation.x = this._suspPitch;
+    } else if (isBike) {
+      const targetRoll = -steer * 0.28;
+      const targetPitch = isAirborne
+        ? 0
+        : THREE.MathUtils.clamp(
+            -accel * 0.002 + (nitro && occupied ? -0.032 : drifting ? 0.014 : 0),
+            -0.065,
+            0.055
+          );
+      const targetBounce = isAirborne
+        ? 0
+        : THREE.MathUtils.clamp(
+            Math.sin(this._roadPhase) * (0.008 * speedVib) - Math.abs(accel) * 0.0004,
+            -0.016,
+            0.014
+          );
+      this._suspRoll = THREE.MathUtils.lerp(this._suspRoll, targetRoll, Math.min(1, safeDt * 10));
+      this._suspPitch = THREE.MathUtils.lerp(this._suspPitch, targetPitch, Math.min(1, safeDt * 8.5));
+      this._suspBounce = THREE.MathUtils.lerp(this._suspBounce, targetBounce, Math.min(1, safeDt * 12));
+      suspTarget.rotation.z = this._suspRoll;
+      suspTarget.rotation.x = this._suspPitch;
+      suspTarget.position.y = this._suspBounce;
+    } else {
+      const speedFactor = THREE.MathUtils.clamp(speed / 26, -1.1, 1.15);
+      const targetPitch = isAirborne
+        ? 0
+        : THREE.MathUtils.clamp(
+            -accel * 0.0024 + (nitro && occupied ? -0.022 : 0) + (drifting ? 0.014 : 0),
+            -0.058,
+            0.062
+          );
+      const targetRoll = isAirborne
+        ? 0
+        : THREE.MathUtils.clamp(
+            steer * speedFactor * (drifting ? 0.068 : 0.048),
+            -0.075,
+            0.075
+          );
+      const targetBounce = isAirborne
+        ? 0
+        : THREE.MathUtils.clamp(
+            (Math.sin(this._roadPhase) * 0.65 + Math.sin(this._roadPhase * 2.35) * 0.35) * (0.011 * speedVib) -
+              Math.abs(accel) * 0.00055 +
+              (drifting ? Math.sin(this._roadPhase * 1.6) * 0.006 : 0),
+            -0.024,
+            0.020
+          );
+      const suspLerp = Math.min(1, safeDt * 8.5);
+      this._suspPitch = THREE.MathUtils.lerp(this._suspPitch, targetPitch, suspLerp);
+      this._suspRoll = THREE.MathUtils.lerp(this._suspRoll, targetRoll, suspLerp);
+      this._suspBounce = THREE.MathUtils.lerp(this._suspBounce, targetBounce, Math.min(1, safeDt * 12));
+      suspTarget.rotation.x = this._suspPitch;
+      suspTarget.rotation.z = this._suspRoll;
+      suspTarget.position.y = this._suspBounce;
+    }
 
     // Respect player headlight toggle (`setHeadlights(on)`) across lenses, beams & taillights
     for (const mat of this.headlightMats) {
       if (lightsActive) {
         mat.color.set('#fffce8');
         mat.emissive.set('#fff2b0');
-        mat.emissiveIntensity = 1.8;
+        mat.emissiveIntensity = 2.2;
       } else if (!this.headlightsOn) {
         mat.color.set('#475569');
         mat.emissive.set('#1e293b');

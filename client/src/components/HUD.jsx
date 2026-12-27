@@ -266,6 +266,7 @@ export default function HUD({
   onOpenMap,
   onOpenStory,
   onSkipIntro,
+  onSkipCutscene,
   onRequestPointerLock,
   damageFlash,
   hitmarker,
@@ -978,7 +979,26 @@ export default function HUD({
               boxShadow: '0 0 22px rgba(0, 240, 255, 0.55)',
             }}
           >
-            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer Mr. Black&apos;s Payphone (+$2,000 Contract)
+            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer Mr. Black&apos;s Payphone (+$650 Contract)
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: 3D Walk-Up AMMU-NATION Weapon Storefront Prompt */}
+      {radarData?.nearAmmuNation && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#ff5fa2]/90 text-xs font-display font-bold tracking-wider text-pink-100 backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(34, 6, 24, 0.92)',
+              boxShadow: '0 0 20px rgba(255, 42, 133, 0.5)',
+            }}
+          >
+            🔫 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Enter {radarData.nearAmmuNation.name} (Weapons, Ammo &amp; Work Guide)
           </div>
         </div>
       )}
@@ -1316,7 +1336,7 @@ export default function HUD({
                   {weapon.reloading
                     ? 'RELOAD'
                     : weapon.magSize > 0
-                    ? `${weapon.ammo}-∞`
+                    ? `${weapon.ammo}/${weapon.infinite ? '∞' : (weapon.reserve ?? 0)}`
                     : 'MELEE'}
                 </div>
               )}
@@ -1805,6 +1825,52 @@ export default function HUD({
                 } transition-transform`}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 1986 VICE CITY 3D STORY MISSION CUTSCENE LETTERBOX OVERLAY */}
+      {!introActive && !paused && radarData?.cutscene && (
+        <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
+          <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ffd84d]/50 flex items-center justify-between px-6">
+            <span className="font-display text-xs uppercase tracking-[0.25em] text-[#ffd84d]">
+              {radarData.cutscene.title}
+            </span>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-[#80ecff]">
+              3D MISSION CUTSCENE
+            </span>
+          </div>
+
+          <div className="flex-1 flex flex-col items-center justify-end pb-6 px-6 text-center">
+            <div
+              className="max-w-2xl px-6 py-4 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl"
+              style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+            >
+              <div
+                className="font-display text-xs font-black uppercase tracking-[0.22em] mb-1"
+                style={{ color: radarData.cutscene.speakerColor || '#ff5fa2' }}
+              >
+                {radarData.cutscene.speaker}
+              </div>
+              <div className="text-sm sm:text-base text-white font-medium leading-relaxed">
+                &ldquo;{radarData.cutscene.text}&rdquo;
+              </div>
+            </div>
+          </div>
+
+          <div className="h-14 sm:h-16 w-full bg-black/95 border-t border-[#ff5fa2]/45 flex items-center justify-between px-6">
+            <span className="text-xs text-white/70 hidden sm:inline">
+              Press <span className="font-mono font-bold text-[#ffd84d]">SPACE</span> or{' '}
+              <span className="font-mono font-bold text-[#ffd84d]">ENTER</span> to skip cutscene
+            </span>
+            <button
+              type="button"
+              onClick={onSkipCutscene}
+              className="pointer-events-auto ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] text-white font-display font-bold text-xs uppercase tracking-wider shadow-neon-pink transition"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              SKIP CUTSCENE [SPACE]
+            </button>
           </div>
         </div>
       )}

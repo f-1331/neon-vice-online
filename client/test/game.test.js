@@ -1023,4 +1023,14 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
   assert.equal(sfx.getCurrentStation().trackTitle, 'Neon Midnight Drive');
   assert.equal(typeof sfx.playTireBlowout, 'function');
   assert.doesNotThrow(() => sfx.playTireBlowout());
+
+  // 5. All 3 3D Ammu-Nation storefronts sit on land & strictly clear of buildings
+  for (const shop of [
+    { name: 'Ocean Beach Ammu-Nation', x: 278, z: 186 },
+    { name: 'Downtown Ammu-Nation', x: -214, z: -195 },
+    { name: 'Vice Point Ammu-Nation', x: 284, z: -345 },
+  ]) {
+    assert.equal(isPointOnLand(shop.x, shop.z), true, `${shop.name} must sit on LAND_ZONES`);
+    assert.equal(overlapsBuilding(shop.x, shop.z, 0.5), null, `${shop.name} must not overlap buildings`);
+  }
 });

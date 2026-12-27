@@ -19,9 +19,47 @@ import { PROPERTIES, VIP_DELIVERIES } from '../config/economy';
 const AMMO_PACK_ITEM = {
   id: 'ammo',
   cost: 200,
-  name: 'Full 5-Weapon Ammo Pack',
-  desc: 'Refills full ammo for Colt .45, MAC-10 SMG, Chrome Shotgun & RPG Launcher',
+  name: 'Full 6-Weapon Ammo Pack',
+  desc: 'Refills full mag + reserve ammo for Colt .45, MAC-10 SMG, Chrome Shotgun, RPG-7 & PSG-1 Sniper',
 };
+
+const SIDE_JOBS_GUIDE = [
+  {
+    id: 'job-courier',
+    title: 'Pizza & Express Street Courier (No Mission Needed)',
+    key: '[G] on foot or in any car/bike',
+    pay: '+$95 – $175 / delivery',
+    desc: 'Press G anywhere on foot or in a regular car/bike to deliver hot orders across Ocean Beach, Starfish & Downtown for steady honest pay.',
+  },
+  {
+    id: 'job-taxi',
+    title: 'Kaufman Cabs Taxi Driver',
+    key: '[G] inside yellow Kaufman Cab',
+    pay: '+$140 – $280 / fare',
+    desc: 'Pick up fares around Vice City and drop them off fast for speed bonuses. Owning Kaufman Cabs boosts fare pay by 1.5x.',
+  },
+  {
+    id: 'job-vigilante',
+    title: 'VCPD Vigilante Patrol',
+    key: '[G] inside VCPD Cruiser or Rhino',
+    pay: '+$220+ / suspect',
+    desc: 'Hunt down wanted street criminals across Miami to earn clean escalating bounty payouts.',
+  },
+  {
+    id: 'job-payphone',
+    title: 'Mr. Black Payphone Contracts',
+    key: '[F / E] at ringing cyan ☎ booths',
+    pay: '+$650 / contract',
+    desc: 'Answer ringing neon payphones on Ocean Drive, Washington Beach, Little Havana & Downtown for targeted side contracts.',
+  },
+  {
+    id: 'job-empire',
+    title: 'Vice City Businesses & Real Estate',
+    key: 'Buy in PROPERTIES tab',
+    pay: '+$150 – $1,200 / 30s',
+    desc: 'Invest earned cash in Malibu Club, Kaufman Cabs, Boatyard, Sunshine Autos & Casinos for continuous passive income.',
+  },
+];
 
 const ICONS = {
   armor: Shield,
@@ -105,6 +143,7 @@ export default function ShopModal({
     { id: 'ammu', label: 'AMMU-NATION', icon: Shield },
     { id: 'properties', label: `PROPERTIES (${ownedCount}/${PROPERTIES.length})`, icon: Building2 },
     { id: 'vip', label: 'VIP CARS', icon: Car },
+    { id: 'jobs', label: 'WORK / GUIDE', icon: DollarSign },
   ];
 
   return (
@@ -173,9 +212,9 @@ export default function ShopModal({
           <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 30s</span>
         </div>
 
-        {/* 3-Tab Switcher */}
+        {/* 4-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-3 gap-2"
+          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -349,6 +388,38 @@ export default function ShopModal({
                 </div>
               );
             })}
+
+          {activeTab === 'jobs' && (
+            <div className="space-y-2.5">
+              <div
+                className="p-3 rounded-xl border border-emerald-400/40 text-xs text-emerald-100 leading-relaxed"
+                style={{ backgroundColor: 'rgba(6, 32, 24, 0.72)' }}
+              >
+                <strong className="text-[#ffd84d] uppercase font-display tracking-wider">
+                  Earn Cash Without Missions (Oddiy ishlab pul topish):
+                </strong>{' '}
+                Press <span className="font-mono font-bold text-[#00f0ff]">[G]</span> anytime on foot or in any car to run quick deliveries, taxi fares, or vigilante patrols — or visit 3D <span className="font-bold text-rose-300">AMMU-NATION</span> storefronts across Ocean Beach, Downtown &amp; Vice Point!
+              </div>
+              {SIDE_JOBS_GUIDE.map((job) => (
+                <div
+                  key={job.id}
+                  className="p-3.5 rounded-xl border border-white/10 flex flex-col gap-1"
+                  style={{ backgroundColor: 'rgba(5, 3, 14, 0.72)' }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                      {job.title}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono text-[10px] font-bold text-emerald-300">
+                      {job.pay}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[11px] text-[#00f0ff]">{job.key}</div>
+                  <div className="text-xs text-white/70">{job.desc}</div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {msg.text && (
             <div

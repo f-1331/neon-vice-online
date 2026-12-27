@@ -235,6 +235,16 @@ export default function GameView({ session, onExitToMenu }) {
       onToast: (text) => {
         showToast(text);
       },
+      onOpenShop: () => {
+        mapOpenRef.current = false;
+        storyOpenRef.current = false;
+        shopOpenRef.current = true;
+        setMapOpen(false);
+        setStoryOpen(false);
+        setShopOpen(true);
+        engineRef.current?.setPaused?.(true);
+        engineRef.current?.exitPointerLock();
+      },
     });
     engineRef.current = engine;
 
@@ -733,6 +743,7 @@ export default function GameView({ session, onExitToMenu }) {
         onOpenMap={handleOpenMap}
         onOpenStory={handleOpenStory}
         onSkipIntro={handleSkipIntro}
+        onSkipCutscene={() => engineRef.current?.skipCutscene?.()}
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         damageFlash={damageFlash}
         hitmarker={hitmarker}
