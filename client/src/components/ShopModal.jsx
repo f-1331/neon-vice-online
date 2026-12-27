@@ -11,10 +11,17 @@ import {
   ShoppingBag,
   Siren,
   Sparkles,
+  Wrench,
   X,
 } from 'lucide-react';
 import { SHOP_ITEMS } from '../config/worldData';
-import { PROPERTIES, VIP_DELIVERIES, WEAPON_SHOP_ITEMS } from '../config/economy';
+import {
+  CUSTOMS_PAINT_SWATCHES,
+  PROPERTIES,
+  VEHICLE_CUSTOMS_UPGRADES,
+  VIP_DELIVERIES,
+  WEAPON_SHOP_ITEMS,
+} from '../config/economy';
 
 const AMMO_PACK_ITEM = {
   id: 'ammo',
@@ -76,6 +83,14 @@ const ICONS = {
   ammo: Crosshair,
 };
 
+const CUSTOMS_ICONS = {
+  respray: Sparkles,
+  underglow: Flame,
+  bulletproof_tires: Shield,
+  armor: Wrench,
+  turbo: Car,
+};
+
 export default function ShopModal({
   cash = 0,
   health = 100,
@@ -83,12 +98,15 @@ export default function ShopModal({
   wantedStars = 0,
   ownedProperties = [],
   ownedWeapons = ['fists'],
+  activeVehicle = null,
   onBuy,
   onBuyProperty,
   onBuyVipVehicle,
+  onCustomizeVehicle,
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('ammu');
+  const [selectedPaint, setSelectedPaint] = useState(CUSTOMS_PAINT_SWATCHES[0]);
   const [msg, setMsg] = useState({ text: '', ok: true });
   const [busyId, setBusyId] = useState(null);
 
@@ -151,10 +169,27 @@ export default function ShopModal({
     }
   };
 
+  const handleInstallUpgrade = async (upgrade) => {
+    setBusyId(upgrade.id);
+    setMsg({ text: '', ok: true });
+    const res = await onCustomizeVehicle?.({
+      upgradeId: upgrade.id,
+      color: selectedPaint.color,
+      neon: selectedPaint.neon,
+    });
+    setBusyId(null);
+    if (res?.ok) {
+      setMsg({ text: `Installed ${upgrade.name}!`, ok: true });
+    } else {
+      setMsg({ text: res?.error || 'Vehicle upgrade failed.', ok: false });
+    }
+  };
+
   const tabs = [
     { id: 'ammu', label: 'AMMU-NATION', icon: Shield },
     { id: 'properties', label: `PROPERTIES (${ownedCount}/${PROPERTIES.length})`, icon: Building2 },
     { id: 'vip', label: 'VIP CARS', icon: Car },
+    { id: 'customs', label: 'VICE CUSTOMS', icon: Wrench },
     { id: 'jobs', label: 'WORK / GUIDE', icon: DollarSign },
   ];
 
@@ -224,9 +259,9 @@ export default function ShopModal({
           <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 30s</span>
         </div>
 
-        {/* 4-Tab Switcher */}
+        {/* 5-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2"
+          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-2"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -240,12 +275,14 @@ export default function ShopModal({
                   setActiveTab(tab.id);
                   setMsg({ text: '', ok: true });
                 }}
-                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display text-[11px] font-bold uppercase tracking-wider border transition ${
+                className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl font-display text-[11px] font-bold uppercase tracking-wider border transition ${
                   active
                     ? tab.id === 'properties'
                       ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-lg'
                       : tab.id === 'vip'
                       ? 'bg-[#ff2a85]/20 border-[#ff5fa2] text-pink-200 shadow-lg'
+                      : tab.id === 'customs'
+                      ? 'bg-amber-400/20 border-[#ffd84d] text-[#ffd84d] shadow-lg'
                       : 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#80ecff] shadow-lg'
                     : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/25'
                 }`}
@@ -478,6 +515,195 @@ export default function ShopModal({
                 </div>
               );
             })}
+
+          {activeTab === 'customs' && (
+            <div className="space-y-3.5">
+              {!activeVehicle ? (
+                <div
+                  className="p-6 rounded-2xl border border-[#ffd84d]/50 text-center space-y-3"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, rgba(255, 42, 133, 0.14) 0%, rgba(20, 14, 34, 0.90) 55%, rgba(0, 240, 255, 0.14) 100%)',
+                  }}
+                >
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-400/20 border border-[#ffd84d]/60 flex items-center justify-center text-[#ffd84d]">
+                    <Wrench className="w-6 h-6" />
+                  </div>
+                  <div className="font-display text-sm font-black uppercase tracking-wider text-[#ffd84d]">
+                    1986 Vice Customs Garage
+                  </div>
+                  <p className="text-xs text-white/80 max-w-md mx-auto leading-relaxed">
+                    Drive any car or motorcycle and press [B] to open Vice Customs Garage &amp; install Resprays, Neon Underglow, Bulletproof Tires, Armor &amp; Twin-Turbo!
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Current Active Vehicle Header & Installed Badges */}
+                  <div
+                    className="p-3.5 rounded-xl border border-[#ffd84d]/50 flex flex-wrap items-center justify-between gap-2.5"
+                    style={{ backgroundColor: 'rgba(18, 10, 32, 0.85)' }}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: 'rgba(10, 6, 20, 0.90)',
+                          borderColor: selectedPaint.neon,
+                          color: selectedPaint.color,
+                        }}
+                      >
+                        <Wrench className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-white/60">
+                          Active Bay Vehicle
+                        </div>
+                        <div className="font-display text-xs font-black uppercase tracking-wider text-white truncate">
+                          {activeVehicle.name}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 font-mono text-[10px] font-bold text-cyan-200">
+                        HP {activeVehicle.maxHp || 100}
+                      </span>
+                      {activeVehicle.turbo && (
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-[#ffd84d]/60 font-display text-[10px] font-bold uppercase text-[#ffd84d]">
+                          TURBO
+                        </span>
+                      )}
+                      {activeVehicle.bulletproofTires && (
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/60 font-display text-[10px] font-bold uppercase text-emerald-300">
+                          KEVLAR TIRES
+                        </span>
+                      )}
+                      {activeVehicle.customUnderglow && (
+                        <span className="px-2 py-0.5 rounded-lg bg-[#ff2a85]/20 border border-[#ff5fa2]/60 font-display text-[10px] font-bold uppercase text-pink-200">
+                          UNDERGLOW
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 8 Iconic 1986 Color Swatches */}
+                  <div
+                    className="p-3.5 rounded-xl border border-white/10 space-y-2.5"
+                    style={{ backgroundColor: 'rgba(5, 3, 14, 0.75)' }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-display text-[11px] font-black uppercase tracking-widest text-[#80ecff]">
+                        1986 Paint &amp; Neon Swatch
+                      </span>
+                      <span className="font-mono text-[11px] text-[#ffd84d]">
+                        {selectedPaint.name}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                      {CUSTOMS_PAINT_SWATCHES.map((swatch) => {
+                        const selected = selectedPaint.id === swatch.id;
+                        return (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            onClick={() => setSelectedPaint(swatch)}
+                            title={`${swatch.name} (Neon: ${swatch.neon})`}
+                            className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition ${
+                              selected
+                                ? 'bg-white/15 border-[#ffd84d] shadow-lg'
+                                : 'bg-black/40 border-white/10 hover:border-white/30'
+                            }`}
+                          >
+                            <span
+                              className="w-6 h-6 rounded-full border-2 transition-transform group-hover:scale-110"
+                              style={{
+                                backgroundColor: swatch.color,
+                                borderColor: swatch.neon,
+                                boxShadow: selected ? `0 0 10px ${swatch.neon}` : 'none',
+                              }}
+                            />
+                            <span className="text-[9px] font-mono text-white/75 truncate w-full text-center">
+                              {swatch.name.split(' ')[1] || swatch.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 5 Vice Customs Upgrade Cards */}
+                  <div className="space-y-2">
+                    {VEHICLE_CUSTOMS_UPGRADES.map((u) => {
+                      const Icon = CUSTOMS_ICONS[u.id] || Wrench;
+                      const isInstalled =
+                        (u.id === 'turbo' && Boolean(activeVehicle.turbo)) ||
+                        (u.id === 'bulletproof_tires' && Boolean(activeVehicle.bulletproofTires)) ||
+                        (u.id === 'armor' && (activeVehicle.maxHp || 100) >= 160);
+                      const canAfford = cash >= u.cost;
+
+                      return (
+                        <div
+                          key={u.id}
+                          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                            isInstalled
+                              ? 'border-emerald-400/60'
+                              : 'border-white/10 hover:border-[#ffd84d]/60'
+                          }`}
+                          style={{
+                            backgroundColor: isInstalled
+                              ? 'rgba(6, 36, 26, 0.75)'
+                              : 'rgba(5, 3, 14, 0.75)',
+                          }}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: 'rgba(20, 12, 34, 0.80)',
+                                borderColor:
+                                  u.id === 'respray' || u.id === 'underglow'
+                                    ? selectedPaint.neon
+                                    : '#ffd84d',
+                                color:
+                                  u.id === 'respray' || u.id === 'underglow'
+                                    ? selectedPaint.color
+                                    : '#ffd84d',
+                              }}
+                            >
+                              <Icon className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                                {u.name}
+                              </div>
+                              <div className="text-xs text-white/65">{u.desc}</div>
+                            </div>
+                          </div>
+
+                          {isInstalled ? (
+                            <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                              <Check className="w-3.5 h-3.5" />
+                              INSTALLED
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!canAfford || busyId === u.id}
+                              onClick={() => handleInstallUpgrade(u)}
+                              className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ffd84d] to-[#ff70b8] hover:from-[#ffe27a] hover:to-[#ff8cc5] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            >
+                              INSTALL ${u.cost.toLocaleString()}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {activeTab === 'jobs' && (
             <div className="space-y-2.5">

@@ -44,6 +44,15 @@ const WEAPON_SHOP_ITEMS = {
 const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
 const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const VEHICLE_CUSTOMS_COSTS = {
+  respray: 150,
+  underglow: 250,
+  bulletproof_tires: 600,
+  armor: 750,
+  turbo: 900,
+};
+
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
   if (model === 'skimmer') return 75;
@@ -1040,6 +1049,9 @@ export class P2PHostSocket {
       vx: Number((v.vx || 0).toFixed(2)),
       vz: Number((v.vz || 0).toFixed(2)),
       submerged: Boolean(v.submerged),
+      turbo: Boolean(v.turbo),
+      bulletproofTires: Boolean(v.bulletproofTires),
+      customUnderglow: Boolean(v.customUnderglow),
       passengerIds: [...(v.passengerIds || [])],
     };
   }
@@ -1647,6 +1659,70 @@ export class P2PHostSocket {
       return ack?.({ ok: true, fee, vehicle: this._serializeVehicle(v), cash: player.cash });
     }
 
+    if (event === 'vehicle:customize') {
+      if (!player.alive) return ack?.({ ok: false, error: 'Cannot customize vehicle while downed.' });
+      if (!player.vehicleId) {
+        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Vice Customs.' });
+      }
+      const v = this.vehicles.get(player.vehicleId);
+      if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
+      if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
+      if (v.driverId !== actorId) {
+        return ack?.({ ok: false, error: 'Only the driver can customize this vehicle.' });
+      }
+
+      const upgradeId = typeof payload?.upgradeId === 'string' ? payload.upgradeId : '';
+      const cost = VEHICLE_CUSTOMS_COSTS[upgradeId];
+      if (!cost) return ack?.({ ok: false, error: 'Unknown vehicle upgrade.' });
+
+      if (upgradeId === 'bulletproof_tires' && v.bulletproofTires) {
+        return ack?.({ ok: false, error: 'Bulletproof tires already installed.' });
+      }
+      if (upgradeId === 'armor' && (v.maxHp || 100) >= 160 && v.hp >= v.maxHp) {
+        return ack?.({ ok: false, error: 'Chassis armor already installed.' });
+      }
+      if (upgradeId === 'turbo' && v.turbo) {
+        return ack?.({ ok: false, error: 'Twin-Turbo already installed.' });
+      }
+      if (player.cash < cost) {
+        return ack?.({ ok: false, error: `Not enough cash! Need $${cost}.` });
+      }
+
+      player.cash -= cost;
+      player.lastActivityAt = now;
+
+      if (upgradeId === 'respray') {
+        v.color =
+          typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+            ? payload.color.trim()
+            : (HEX_COLOR_RE.test(v.color || '') ? v.color : '#ff2a85');
+        v.hp = v.maxHp;
+      } else if (upgradeId === 'underglow') {
+        v.neon =
+          typeof payload?.neon === 'string' && HEX_COLOR_RE.test(payload.neon.trim())
+            ? payload.neon.trim()
+            : (HEX_COLOR_RE.test(v.neon || '') ? v.neon : '#00f0ff');
+        v.customUnderglow = true;
+      } else if (upgradeId === 'bulletproof_tires') {
+        v.bulletproofTires = true;
+      } else if (upgradeId === 'armor') {
+        v.maxHp = Math.max(v.maxHp || 100, 160);
+        v.hp = v.maxHp;
+      } else if (upgradeId === 'turbo') {
+        v.turbo = true;
+      }
+      v.lastUpdate = now;
+
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        upgradeId,
+        cost,
+        vehicle: this._serializeVehicle(v),
+        cash: player.cash,
+      });
+    }
+
     if (event === 'combat:fire') {
       const weaponId = payload?.weapon || player.weapon;
       const stats = WEAPON_STATS[weaponId];
@@ -2168,6 +2244,10 @@ export class P2PHostSocket {
 
   _eliminatePlayer(victim, killerId, killerName, weaponName, busted) {
     const now = Date.now();
+    const currentCash = Math.max(0, victim.cash || 0);
+    const medFee = Math.min(currentCash, 50);
+    victim.cash = Math.max(0, currentCash - medFee);
+
     victim.alive = false;
     victim.deaths += 1;
     victim.wantedStars = 0;
@@ -2183,7 +2263,8 @@ export class P2PHostSocket {
       victimId: victim.id,
       victimName: victim.nickname,
       weapon: weaponName,
-      busted,
+      busted: Boolean(busted),
+      medicalFee: medFee,
       respawnMs: 3000,
     });
 

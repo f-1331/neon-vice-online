@@ -3560,8 +3560,11 @@ export class GameEngine {
       r.x = safe.x;
       r.z = safe.z;
 
-      r.rig.group.position.set(r.x, 0, r.z);
+      const rY = this._getTerrainY(r.x, r.z);
+      const rAheadY = this._getTerrainY(r.x + Math.sin(r.yaw) * 1.8, r.z + Math.cos(r.yaw) * 1.8);
+      r.rig.group.position.set(r.x, rY, r.z);
       r.rig.group.rotation.y = r.yaw;
+      r.rig.group.rotation.x = -THREE.MathUtils.clamp(Math.atan2(rAheadY - rY, 1.8), -0.32, 0.32);
       r.rig.updateVisuals({
         speed: r.speed,
         steer,
@@ -6382,10 +6385,11 @@ export class GameEngine {
     const isBike = entry.meta.model === 'pcj600';
     const isTank = entry.meta.model === 'rhino';
     const isBoat = entry.meta.model === 'squalo';
-    const accel = isTank ? CAR_ACCEL * 0.72 : isBoat ? CAR_ACCEL * 1.15 : isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL;
+    const turboMult = entry.meta.turbo ? 1.18 : 1.0;
+    const accel = (isTank ? CAR_ACCEL * 0.72 : isBoat ? CAR_ACCEL * 1.15 : isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL) * turboMult;
     const brakeRate = isTank ? CAR_BRAKE * 0.9 : isBoat ? CAR_BRAKE * 0.78 : isBike ? CAR_BRAKE * 1.15 : CAR_BRAKE;
-    const baseMaxSpd = isTank ? CAR_MAX_SPEED * 0.72 : isBoat ? 42.0 : isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED;
-    const nitroMaxSpd = isTank ? CAR_NITRO_SPEED * 0.7 : isBoat ? 54.0 : isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED;
+    const baseMaxSpd = (isTank ? CAR_MAX_SPEED * 0.72 : isBoat ? 42.0 : isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED) * turboMult;
+    const nitroMaxSpd = (isTank ? CAR_NITRO_SPEED * 0.7 : isBoat ? 54.0 : isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED) * turboMult;
     const steerRate = isTank ? CAR_STEER_RATE * 0.72 : isBoat ? 2.35 : isBike ? CAR_STEER_RATE * 1.38 : CAR_STEER_RATE;
     const vehicleRadius = isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85;
     const minSepCar = isTank ? 3.8 : isBoat ? 3.8 : isBike ? 2.45 : 3.2;
@@ -6419,6 +6423,8 @@ export class GameEngine {
     this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, maxSpd);
 
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
+    // Speed-sensitive high-speed steering damping so 180+ km/h supercars carve highways crisply without spinning out!
+    const highSpeedDamp = drifting ? 1.0 : Math.max(0.58, 1 - Math.max(0, Math.abs(this.carState.speed) - 24) * 0.014);
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
     const turnMult = drifting ? CAR_DRIFT_STEER_MULT : 1.0;
     const flatWobble =
@@ -6430,7 +6436,7 @@ export class GameEngine {
       steerInput + flatWobble,
       Math.min(1, dt * (isBike ? 15 : 11))
     );
-    this.carState.yaw += this.carState.steer * steerRate * turnMult * speedNorm * reverseSign * dt;
+    this.carState.yaw += this.carState.steer * steerRate * highSpeedDamp * turnMult * speedNorm * reverseSign * dt;
 
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
@@ -6973,6 +6979,7 @@ export class GameEngine {
       braking: isBrakingNow,
       reversing: isReversingNow,
       submerged: Boolean(entry.meta.submerged),
+      customUnderglow: Boolean(entry.meta.customUnderglow),
       dt,
     });
 
@@ -7107,6 +7114,8 @@ export class GameEngine {
         nitro: t.nitro,
         occupied: Boolean(entry.meta.driverId),
         altitude: c.y || 0,
+        submerged: Boolean(entry.meta.submerged),
+        customUnderglow: Boolean(entry.meta.customUnderglow),
         dt,
       });
     }
@@ -7908,10 +7917,14 @@ export class GameEngine {
           : null,
       driving: activeVehicle
         ? {
+            id: activeVehicle.meta.id,
             name: activeVehicle.meta.name,
             model: activeVehicle.meta.model,
             hp: activeVehicle.meta.hp ?? 100,
             maxHp: activeVehicle.meta.maxHp ?? 100,
+            turbo: Boolean(activeVehicle.meta.turbo),
+            bulletproofTires: Boolean(activeVehicle.meta.bulletproofTires),
+            customUnderglow: Boolean(activeVehicle.meta.customUnderglow),
             kmh: Math.round(Math.abs(this.carState.speed) * 3.6),
             altitude: Math.round(this.carState.y),
             agl: this.heliAgl,
@@ -8352,12 +8365,20 @@ export class GameEngine {
         if (fwdDist < 2.2 && latDist < 6.4) {
           st.triggered = true;
           if (latDist < 3.4 && model !== 'rhino') {
-            this.flatTireTimer = 6.5;
-            this.sfx.playTireBlowout?.();
-            this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
-            this.cameraDirector.addShake(0.45);
-            this.onToast?.("🚨 VCPD SPIKE STRIP! TIRES BLOWN — Hit Pay 'n' Spray or wait 6s!");
-            this.lastHudEmit = 0;
+            if (activeVeh?.meta?.bulletproofTires) {
+              this.sfx.playCrash?.(0.75);
+              this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
+              this.cameraDirector.addShake(0.22);
+              this.onToast?.('🛡️ BULLETPROOF KEVLAR TIRES shredded the VCPD Spike Strip!');
+              this._registerCombo('Kevlar Breach');
+            } else {
+              this.flatTireTimer = 6.5;
+              this.sfx.playTireBlowout?.();
+              this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
+              this.cameraDirector.addShake(0.45);
+              this.onToast?.("🚨 VCPD SPIKE STRIP! TIRES BLOWN — Hit Pay 'n' Spray or wait 6s!");
+              this.lastHudEmit = 0;
+            }
           } else {
             this.sfx.playCrash?.(1.0);
             this.effects?.spawnWallSparks?.(this.carState.x, 0.85, this.carState.z);

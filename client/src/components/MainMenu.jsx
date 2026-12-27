@@ -3,15 +3,20 @@ import {
   BookOpen,
   Car,
   Crown,
+  DollarSign,
   Globe,
   Lock,
   Map as MapIcon,
+  Mountain,
   Play,
   Plus,
   RefreshCw,
   Shield,
+  Sparkles,
   Users,
+  Waves,
   Wifi,
+  Wrench,
   Zap,
   X,
 } from 'lucide-react';
@@ -216,34 +221,55 @@ export default function MainMenu({
             <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
               1986 Two-Island Vice City &amp; Starfish Island &bull; 3D Multiplayer Sandbox
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-emerald-300"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+                $0 Hardcore Start
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <Wrench className="w-3.5 h-3.5 text-[#ffd84d]" />
+                Ammu-Nation &amp; Vice Customs [B]
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#ff5fa2]" />
+                1986 Neon Casinos [K]
+              </span>
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#00f0ff]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff]"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <Mountain className="w-3.5 h-3.5 text-[#00f0ff]" />
+                Mt. Vice Highlands &amp; Waterfall
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-cyan-200"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <Waves className="w-3.5 h-3.5 text-cyan-300" />
+                Water Salvage [R]
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/25 text-[11px] font-display font-bold uppercase tracking-wider text-white/80"
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
                 Two-Island + Starfish Map
               </span>
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-purple-400/50 text-[11px] font-display font-bold uppercase tracking-wider text-purple-200"
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
                 7 Canonical Story Missions
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-emerald-300"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                Green &amp; White VCPD
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Car className="w-3.5 h-3.5 text-[#ff5fa2]" />
-                PCJ-600 + 1986 Cars
               </span>
             </div>
           </div>
@@ -389,18 +415,22 @@ export default function MainMenu({
                 </span>
               </div>
 
-              <div className="text-[11px] text-white/60 space-y-1">
-                <div className="flex justify-between">
+              <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 text-[11px] text-white/65 space-y-1">
+                <div className="flex justify-between gap-2">
                   <span>Move / Drive / Nitro</span>
                   <span className="font-mono text-cyan-300">WASD / F / Shift</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Map / Story / Shop / Radio</span>
-                  <span className="font-mono text-cyan-300">M / Q / B / J</span>
+                <div className="flex justify-between gap-2">
+                  <span>Map / Story / Shop &amp; Customs</span>
+                  <span className="font-mono text-[#ffd84d]">M / Q / B</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Weapons / Cam / Rain / Mute</span>
-                  <span className="font-mono text-cyan-300">1-3 / V / K / N</span>
+                <div className="flex justify-between gap-2">
+                  <span>Neon Casinos / Water Salvage / Jobs</span>
+                  <span className="font-mono text-[#ff70b8]">K / R / G</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span>Radio / Weapons / Cam / Mute</span>
+                  <span className="font-mono text-cyan-300">J / 1-6 / V / N</span>
                 </div>
               </div>
             </div>

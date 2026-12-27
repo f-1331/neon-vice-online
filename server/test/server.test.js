@@ -1333,6 +1333,37 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     host.emit('combat:selfDamage', { damage: 90, source: 'RPG Blast', explosive: true });
     await delay(50);
     assert.equal(p.health, 10, 'Explosive selfDamage must apply full 90 HP blast damage on server');
+
+    // Vice Customs authoritative vehicle:customize & $50 hospital/bail fee on elimination
+    p.cash = 3500;
+    p.health = 100;
+    p.x = car.x;
+    p.z = car.z;
+    assert.equal((await emitAck(host, 'vehicle:enter', { vehicleId: car.id })).ok, true);
+    const cTurbo = await emitAck(host, 'vehicle:customize', { upgradeId: 'turbo' });
+    assert.equal(cTurbo.ok, true);
+    assert.equal(car.turbo, true);
+    const cTires = await emitAck(host, 'vehicle:customize', { upgradeId: 'bulletproof_tires' });
+    assert.equal(cTires.ok, true);
+    assert.equal(car.bulletproofTires, true);
+    const cArmor = await emitAck(host, 'vehicle:customize', { upgradeId: 'armor' });
+    assert.equal(cArmor.ok, true);
+    assert.equal(car.maxHp, 160);
+    const cGlow = await emitAck(host, 'vehicle:customize', { upgradeId: 'underglow', neon: '#00f0ff' });
+    assert.equal(cGlow.ok, true);
+    assert.equal(car.customUnderglow, true);
+    assert.equal(p.cash, 3500 - (900 + 600 + 750 + 250));
+
+    // Hospital fee deducts $50 on Wasted
+    const killPromise = new Promise((resolve) => host.once('combat:kill', resolve));
+    const cashBeforeWasted = p.cash;
+    p.health = 30;
+    p.armor = 0;
+    p.spawnShieldUntil = 0;
+    host.emit('combat:selfDamage', { damage: 95, source: 'Car Explosion', explosive: true });
+    const kEv = await killPromise;
+    assert.equal(kEv.medicalFee, 50);
+    assert.equal(p.cash, cashBeforeWasted - 50);
   } finally {
     host.disconnect();
     await server.close();

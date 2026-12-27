@@ -6654,6 +6654,7 @@ export class VehicleRig {
     braking = false,
     reversing = false,
     submerged = false,
+    customUnderglow = false,
     dt = 0.016,
   } = {}) {
     if (typeof headlightsOn === 'boolean' && headlightsOn !== this.headlightsOn) {
@@ -6990,13 +6991,14 @@ export class VehicleRig {
       this.taillightGlowMat.opacity = baseGlow * subDim;
     }
 
-    // Sleek neon underglow illuminates ONLY during Nitro boost; invisible during normal cruising!
+    // Sleek neon underglow illuminates during Nitro boost OR permanently when Vice Customs Neon Underglow Kit is installed!
     const nitroGlow = Boolean(nitro);
+    const permanentGlow = Boolean(customUnderglow) && !isSubmerged;
     if (this.underglowPlane) {
-      this.underglowPlane.visible = nitroGlow;
+      this.underglowPlane.visible = nitroGlow || permanentGlow;
     }
     if (this.underglowMat) {
-      this.underglowMat.opacity = nitroGlow ? 0.5 : 0.0;
+      this.underglowMat.opacity = nitroGlow ? 0.56 : permanentGlow ? 0.38 : 0.0;
     }
 
     if (this.headlightBeams) {

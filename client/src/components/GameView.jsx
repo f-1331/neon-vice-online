@@ -625,6 +625,15 @@ export default function GameView({ session, onExitToMenu }) {
     return res;
   };
 
+  const handleCustomizeVehicle = async (payload) => {
+    const res = await emitRoomAck('vehicle:customize', payload);
+    if (res?.ok) {
+      engineRef.current?.sfx?.playMissionChime?.();
+      showToast(`🔧 Vice Customs upgrade installed! (-$${res.cost || 0})`);
+    }
+    return res;
+  };
+
   const handleOpenMap = () => {
     pausedRef.current = false;
     shopOpenRef.current = false;
@@ -847,9 +856,11 @@ export default function GameView({ session, onExitToMenu }) {
           wantedStars={selfPlayer?.wantedStars ?? 0}
           ownedProperties={ownedProperties}
           ownedWeapons={selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists']}
+          activeVehicle={radarData?.driving || null}
           onBuy={handleBuyItem}
           onBuyProperty={handleBuyProperty}
           onBuyVipVehicle={handleBuyVipVehicle}
+          onCustomizeVehicle={handleCustomizeVehicle}
           onClose={handleCloseShop}
         />
       )}

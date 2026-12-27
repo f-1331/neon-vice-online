@@ -396,6 +396,22 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       });
     });
 
+    socket.on('vehicle:customize', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:customize', 12, 10_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const result = roomManager.customizeVehicle(socket.id, payload);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        upgradeId: result.upgradeId,
+        cost: result.cost,
+        vehicle: roomManager.serializeVehicle(result.vehicle),
+        cash: result.player.cash,
+      });
+    });
+
     // === COMBAT & WEAPONS ===
     socket.on('player:weapon', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'player:weapon', 20, 5_000)) {

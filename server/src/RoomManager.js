@@ -65,6 +65,15 @@ const WEAPON_SHOP_ITEMS = {
 const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
 const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const VEHICLE_CUSTOMS_COSTS = {
+  respray: 150,
+  underglow: 250,
+  bulletproof_tires: 600,
+  armor: 750,
+  turbo: 900,
+};
+
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
   if (model === 'skimmer') return 75;
@@ -1354,6 +1363,67 @@ export class RoomManager {
     return { room, player, vehicle, fee };
   }
 
+  customizeVehicle(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot customize vehicle while downed.' };
+    if (!player.vehicleId) return { error: 'Drive a vehicle to customize it at Vice Customs.' };
+
+    const vehicle = room.vehicles.get(player.vehicleId);
+    if (!vehicle) return { error: 'Vehicle not found.' };
+    if (vehicle.hp <= 0) return { error: 'Vehicle is wrecked and respawning.' };
+    if (vehicle.driverId !== socketId) {
+      return { error: 'Only the driver can customize this vehicle.' };
+    }
+
+    const upgradeId = typeof payload?.upgradeId === 'string' ? payload.upgradeId : '';
+    const cost = VEHICLE_CUSTOMS_COSTS[upgradeId];
+    if (!cost) return { error: 'Unknown vehicle upgrade.' };
+
+    if (upgradeId === 'bulletproof_tires' && vehicle.bulletproofTires) {
+      return { error: 'Bulletproof tires already installed.' };
+    }
+    if (upgradeId === 'armor' && (vehicle.maxHp || 100) >= 160 && vehicle.hp >= vehicle.maxHp) {
+      return { error: 'Chassis armor already installed.' };
+    }
+    if (upgradeId === 'turbo' && vehicle.turbo) {
+      return { error: 'Twin-Turbo already installed.' };
+    }
+
+    if (player.cash < cost) {
+      return { error: `Not enough cash! Need $${cost}.` };
+    }
+
+    const now = Date.now();
+    player.cash -= cost;
+    player.lastActivityAt = now;
+
+    if (upgradeId === 'respray') {
+      vehicle.color =
+        typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+          ? payload.color.trim()
+          : (HEX_COLOR_RE.test(vehicle.color || '') ? vehicle.color : '#ff2a85');
+      vehicle.hp = vehicle.maxHp;
+    } else if (upgradeId === 'underglow') {
+      vehicle.neon =
+        typeof payload?.neon === 'string' && HEX_COLOR_RE.test(payload.neon.trim())
+          ? payload.neon.trim()
+          : (HEX_COLOR_RE.test(vehicle.neon || '') ? vehicle.neon : '#00f0ff');
+      vehicle.customUnderglow = true;
+    } else if (upgradeId === 'bulletproof_tires') {
+      vehicle.bulletproofTires = true;
+    } else if (upgradeId === 'armor') {
+      vehicle.maxHp = Math.max(vehicle.maxHp || 100, 160);
+      vehicle.hp = vehicle.maxHp;
+    } else if (upgradeId === 'turbo') {
+      vehicle.turbo = true;
+    }
+    vehicle.lastUpdate = now;
+
+    return { room, player, vehicle, upgradeId, cost };
+  }
+
   usePayNSpray(socketId) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
@@ -2495,6 +2565,10 @@ export class RoomManager {
       }
     }
 
+    const currentCash = Math.max(0, victim.cash || 0);
+    const medFee = Math.min(currentCash, 50);
+    victim.cash = Math.max(0, currentCash - medFee);
+
     victim.alive = false;
     victim.deaths += 1;
     victim.killstreak = 0;
@@ -2515,6 +2589,7 @@ export class RoomManager {
       weapon: weaponName,
       busted: Boolean(busted),
       bountyClaimed,
+      medicalFee: medFee,
       respawnMs: RESPAWN_DELAY_MS,
       ts: now,
     };
@@ -2674,6 +2749,9 @@ export class RoomManager {
       drifting: v.drifting,
       nitro: Boolean(v.nitro),
       submerged: Boolean(v.submerged),
+      turbo: Boolean(v.turbo),
+      bulletproofTires: Boolean(v.bulletproofTires),
+      customUnderglow: Boolean(v.customUnderglow),
       driverId: v.driverId,
       passengerIds: [...(v.passengerIds || [])],
     };

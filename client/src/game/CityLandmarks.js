@@ -87,6 +87,8 @@ export class CityLandmarks {
     this.billboards = [];
     this.stadiumSearchlights = [];
     this.mooredBoats = [];
+    this.bayBoats = [];
+    this.dolphins = [];
     this.seagulls = [];
     this.skyBlimp = null;
     this.lighthouse = null;
@@ -100,7 +102,9 @@ export class CityLandmarks {
     this._buildRooftopBillboards();
     this._buildStadiumSearchlights();
     this._buildMarinaSouthSlipsAndBoats();
-    this._buildCoastalSeagulls();
+    this._buildSeagulls();
+    this._buildAmbientBayBoats();
+    this._buildOceanDolphins();
     this._buildNeonSkyBlimp();
     this._buildOceanBeachLighthouse();
     this.setNightFactor(this.nightFactor);
@@ -1109,41 +1113,378 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 6. CIRCLING COASTAL SEAGULLS OVER 1KM VICE BEACH, STARFISH ISLAND & VICE BAY
+  // 6. 16 SOARING OCEAN SEAGULLS (Ocean Beach, Marina Pier 2, Starfish & Mt. Vice Waterfall)
   // =========================================================================
-  _buildCoastalSeagulls() {
-    const bodyMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 }));
-    const wingMat = this._track(new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.62 }));
-    const bodyGeo = this._track(new THREE.ConeGeometry(0.16, 0.95, 6));
-    bodyGeo.rotateX(Math.PI / 2);
-    const wingGeo = this._track(new THREE.BoxGeometry(1.15, 0.05, 0.32));
-    wingGeo.translate(0.575, 0, 0);
+  _buildSeagulls() {
+    const bodyMat = this._track(
+      new THREE.MeshLambertMaterial({ color: '#f8fafc', emissive: '#2b1824', emissiveIntensity: 0.2 })
+    );
+    const tipMat = this._track(
+      new THREE.MeshLambertMaterial({ color: '#475569', emissive: '#1e293b', emissiveIntensity: 0.16 })
+    );
+    const beakMat = this._track(
+      new THREE.MeshLambertMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.24 })
+    );
 
+    const bodyGeo = this._track(new THREE.ConeGeometry(0.14, 0.88, 5));
+    bodyGeo.rotateX(Math.PI / 2);
+    const tailGeo = this._track(new THREE.BoxGeometry(0.24, 0.03, 0.24));
+    const beakGeo = this._track(new THREE.ConeGeometry(0.045, 0.24, 4));
+    beakGeo.rotateX(Math.PI / 2);
+    const innerWingGeo = this._track(new THREE.BoxGeometry(0.66, 0.04, 0.24));
+    const outerWingGeo = this._track(new THREE.BoxGeometry(0.56, 0.03, 0.16));
+
+    // 16 gulls distributed across Ocean Beach (355,110), Marina Pier 2 (125,255),
+    // Starfish Island (0,65), and Mt. Vice Waterfall (-285,-1060 east cliff/lagoon) at y = 14..32m
     const flock = [
-      { cx: 382, cz: 148, rx: 42, rz: 68, y: 26, speed: 0.32, phase: 0.0 },
-      { cx: 392, cz: -120, rx: 38, rz: 62, y: 30, speed: 0.28, phase: 1.3 },
-      { cx: 368, cz: -310, rx: 36, rz: 52, y: 25, speed: 0.34, phase: 2.6 },
-      { cx: 356, cz: 355, rx: 34, rz: 48, y: 24, speed: 0.36, phase: 3.8 },
-      { cx: 15, cz: 68, rx: 64, rz: 58, y: 29, speed: 0.26, phase: 4.7 },
-      { cx: 0, cz: -135, rx: 56, rz: 52, y: 27, speed: 0.3, phase: 5.4 },
-      { cx: 95, cz: 255, rx: 40, rz: 44, y: 22, speed: 0.37, phase: 0.8 },
-      { cx: -92, cz: 310, rx: 42, rz: 46, y: 25, speed: 0.31, phase: 2.1 },
-      { cx: -85, cz: -20, rx: 48, rz: 56, y: 28, speed: 0.29, phase: 3.3 },
-      { cx: 92, cz: -240, rx: 44, rz: 50, y: 26, speed: 0.33, phase: 5.9 },
+      // Ocean Beach (355, 110)
+      { cx: 355, cz: 110, rx: 38, rz: 54, baseY: 18.0, ampY: 2.4, fig8: 0.28, speed: 0.30, phase: 0.0, dir: 1, flapRate: 6.4, scale: 1.05 },
+      { cx: 365, cz: 82, rx: 32, rz: 46, baseY: 23.0, ampY: 2.6, fig8: 0.35, speed: 0.27, phase: 1.6, dir: -1, flapRate: 5.9, scale: 0.96 },
+      { cx: 348, cz: 138, rx: 42, rz: 50, baseY: 15.6, ampY: 1.5, fig8: 0.22, speed: 0.33, phase: 3.1, dir: 1, flapRate: 6.7, scale: 1.02 },
+      { cx: 358, cz: 112, rx: 48, rz: 62, baseY: 28.0, ampY: 2.8, fig8: 0.30, speed: 0.24, phase: 4.7, dir: -1, flapRate: 5.6, scale: 0.92 },
+      // Ocean Beach Marina Pier 2 (125, 255)
+      { cx: 125, cz: 255, rx: 28, rz: 36, baseY: 16.0, ampY: 1.8, fig8: 0.25, speed: 0.34, phase: 0.7, dir: 1, flapRate: 6.5, scale: 1.00 },
+      { cx: 118, cz: 268, rx: 34, rz: 42, baseY: 21.0, ampY: 2.2, fig8: 0.32, speed: 0.29, phase: 2.2, dir: -1, flapRate: 6.0, scale: 0.94 },
+      { cx: 132, cz: 242, rx: 26, rz: 34, baseY: 14.9, ampY: 0.8, fig8: 0.20, speed: 0.36, phase: 3.8, dir: 1, flapRate: 6.8, scale: 1.06 },
+      { cx: 122, cz: 255, rx: 40, rz: 48, baseY: 26.5, ampY: 2.5, fig8: 0.28, speed: 0.25, phase: 5.3, dir: -1, flapRate: 5.7, scale: 0.90 },
+      // Starfish Island (0, 65)
+      { cx: 0, cz: 65, rx: 52, rz: 48, baseY: 21.0, ampY: 2.4, fig8: 0.32, speed: 0.26, phase: 1.1, dir: 1, flapRate: 5.8, scale: 1.04 },
+      { cx: -12, cz: 72, rx: 44, rz: 54, baseY: 26.0, ampY: 2.6, fig8: 0.26, speed: 0.24, phase: 2.7, dir: -1, flapRate: 5.5, scale: 0.98 },
+      { cx: 14, cz: 58, rx: 38, rz: 44, baseY: 17.5, ampY: 2.0, fig8: 0.34, speed: 0.31, phase: 4.1, dir: 1, flapRate: 6.3, scale: 1.08 },
+      { cx: 0, cz: 65, rx: 60, rz: 58, baseY: 29.5, ampY: 2.2, fig8: 0.22, speed: 0.22, phase: 5.6, dir: -1, flapRate: 5.4, scale: 0.92 },
+      // Mt. Vice Waterfall (-285, -1060) — soaring along east waterfall face & plunge lagoon
+      { cx: -215, cz: -1055, rx: 20, rz: 40, baseY: 27.0, ampY: 2.2, fig8: 0.28, speed: 0.30, phase: 0.4, dir: 1, flapRate: 6.1, scale: 1.02 },
+      { cx: -208, cz: -1042, rx: 22, rz: 44, baseY: 24.0, ampY: 2.0, fig8: 0.32, speed: 0.33, phase: 1.9, dir: -1, flapRate: 6.4, scale: 0.96 },
+      { cx: -220, cz: -1065, rx: 18, rz: 36, baseY: 29.5, ampY: 2.0, fig8: 0.24, speed: 0.27, phase: 3.4, dir: 1, flapRate: 5.8, scale: 1.06 },
+      { cx: -212, cz: -1050, rx: 24, rz: 48, baseY: 30.2, ampY: 1.6, fig8: 0.26, speed: 0.25, phase: 5.0, dir: -1, flapRate: 5.5, scale: 0.94 },
     ];
 
-    for (const fg of flock) {
+    for (let i = 0; i < flock.length; i++) {
+      const fg = flock[i];
       const bird = new THREE.Group();
+      bird.rotation.order = 'YXZ';
+      bird.scale.setScalar(fg.scale);
+
       const body = new THREE.Mesh(bodyGeo, bodyMat);
+      const tail = new THREE.Mesh(tailGeo, tipMat);
+      tail.position.set(0, 0.02, -0.44);
+      const beak = new THREE.Mesh(beakGeo, beakMat);
+      beak.position.set(0, -0.02, 0.52);
+
       const wingL = new THREE.Group();
-      wingL.add(new THREE.Mesh(wingGeo, wingMat));
+      wingL.position.set(-0.07, 0.04, 0.03);
+      const leftInner = new THREE.Mesh(innerWingGeo, bodyMat);
+      leftInner.position.set(-0.33, 0, -0.02);
+      leftInner.rotation.y = 0.14;
+      const tipPivotL = new THREE.Group();
+      tipPivotL.position.set(-0.64, 0, -0.06);
+      const leftOuter = new THREE.Mesh(outerWingGeo, tipMat);
+      leftOuter.position.set(-0.28, 0, -0.07);
+      leftOuter.rotation.y = 0.28;
+      tipPivotL.add(leftOuter);
+      wingL.add(leftInner, tipPivotL);
+
       const wingR = new THREE.Group();
-      const wMeshR = new THREE.Mesh(wingGeo, wingMat);
-      wMeshR.scale.x = -1;
-      wingR.add(wMeshR);
-      bird.add(body, wingL, wingR);
+      wingR.position.set(0.07, 0.04, 0.03);
+      const rightInner = new THREE.Mesh(innerWingGeo, bodyMat);
+      rightInner.position.set(0.33, 0, -0.02);
+      rightInner.rotation.y = -0.14;
+      const tipPivotR = new THREE.Group();
+      tipPivotR.position.set(0.64, 0, -0.06);
+      const rightOuter = new THREE.Mesh(outerWingGeo, tipMat);
+      rightOuter.position.set(0.28, 0, -0.07);
+      rightOuter.rotation.y = -0.28;
+      tipPivotR.add(rightOuter);
+      wingR.add(rightInner, tipPivotR);
+
+      bird.add(body, tail, beak, wingL, wingR);
       this.group.add(bird);
-      this.seagulls.push({ root: bird, wingL, wingR, ...fg });
+      this.seagulls.push({ root: bird, wingL, wingR, tipPivotL, tipPivotR, ...fg });
+    }
+  }
+
+  // =========================================================================
+  // 6b. AMBIENT 1986 VICE BAY SCENIC CRUISERS & SAILBOATS WITH V-WAKE FOAM
+  // =========================================================================
+  _createBoatWakeTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 128, 256);
+
+    // Dual diverging V-wake froth arms fanning aft (top = bow/stern, bottom = trailing fade)
+    const drawWakeArm = (sign) => {
+      const grad = ctx.createLinearGradient(64, 10, 64 + sign * 58, 248);
+      grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.85)');
+      grad.addColorStop(0.35, 'rgba(224, 248, 255, 0.55)');
+      grad.addColorStop(0.75, 'rgba(186, 240, 255, 0.22)');
+      grad.addColorStop(1.0, 'rgba(186, 240, 255, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(64 + sign * 4, 14);
+      ctx.quadraticCurveTo(64 + sign * 24, 120, 64 + sign * 54, 246);
+      ctx.stroke();
+    };
+    drawWakeArm(-1);
+    drawWakeArm(1);
+
+    // Center prop wash streak
+    const propGrad = ctx.createLinearGradient(64, 14, 64, 220);
+    propGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+    propGrad.addColorStop(0.55, 'rgba(224, 248, 255, 0.24)');
+    propGrad.addColorStop(1.0, 'rgba(224, 248, 255, 0)');
+    ctx.strokeStyle = propGrad;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(64, 16);
+    ctx.lineTo(64, 218);
+    ctx.stroke();
+
+    const tex = this._track(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _buildAmbientBayBoats() {
+    const whiteMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28, metalness: 0.08 })
+    );
+    const woodDeckMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.65 })
+    );
+    const glassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.88 })
+    );
+    const chromeMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.22, metalness: 0.85 })
+    );
+    const sailMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#fffbeb',
+        emissive: '#381e2c',
+        emissiveIntensity: 0.14,
+        roughness: 0.55,
+        side: THREE.DoubleSide,
+      })
+    );
+    const portNavMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff244c', toneMapped: false }));
+    const stbdNavMat = this._track(new THREE.MeshBasicMaterial({ color: '#00ff88', toneMapped: false }));
+    const mastLampMat = this._track(new THREE.MeshBasicMaterial({ color: '#fff3b0', toneMapped: false }));
+    const lampHaloTex = this._createRadialGlowTexture('#ffe599', 'rgba(255, 229, 153, 0)');
+    const lampHaloMat = this._track(
+      new THREE.SpriteMaterial({
+        map: lampHaloTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.85,
+      })
+    );
+
+    const wakeTex = this._createBoatWakeTexture();
+    const wakeGeo = this._track(new THREE.PlaneGeometry(7.2, 16.5));
+    wakeGeo.rotateX(-Math.PI / 2);
+
+    // Shared cruiser & sailboat geometries
+    const hullGeo = this._track(new THREE.BoxGeometry(2.7, 0.92, 7.6));
+    const bowGeo = this._track(new THREE.ConeGeometry(1.65, 3.0, 4));
+    bowGeo.rotateY(Math.PI / 4);
+    bowGeo.rotateX(Math.PI / 2);
+    bowGeo.scale(1.15, 0.55, 1.0);
+    const deckGeo = this._track(new THREE.BoxGeometry(2.42, 0.18, 7.1));
+    const stripeGeo = this._track(new THREE.BoxGeometry(2.78, 0.18, 7.4));
+    const navGeo = this._track(new THREE.SphereGeometry(0.11, 6, 6));
+    const mastGeo = this._track(new THREE.CylinderGeometry(0.05, 0.08, 6.2, 6));
+    const cabinGeo = this._track(new THREE.BoxGeometry(2.05, 0.95, 3.4));
+    const windshieldGeo = this._track(new THREE.BoxGeometry(1.92, 0.58, 0.85));
+    const radarMastGeo = this._track(new THREE.CylinderGeometry(0.04, 0.06, 1.85, 6));
+
+    // Shared triangular mainsail & jib geometries
+    const mainSailGeo = this._track(new THREE.BufferGeometry());
+    mainSailGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0, 5.2, 0.15, 0, 0.4, -3.1]), 3)
+    );
+    mainSailGeo.computeVertexNormals();
+
+    const jibSailGeo = this._track(new THREE.BufferGeometry());
+    jibSailGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([0, 4.9, 0.25, 0, 0.65, 3.3, 0, 0.65, 0.35]), 3)
+    );
+    jibSailGeo.computeVertexNormals();
+
+    // 4 open-water loops verified clear of all islands & bridges
+    const boatSpecs = [
+      { type: 'cruiser', accent: '#2dd4bf', cx: 650, cz: 0, rx: 26, rz: 105, omega: 0.085, phase: 0.2, scale: 1.08 },
+      { type: 'sailboat', accent: '#ff5ca8', cx: -60, cz: -450, rx: 46, rz: 58, omega: -0.075, phase: 1.8, scale: 1.12 },
+      { type: 'cruiser', accent: '#ff5c8a', cx: 108, cz: 360, rx: 16, rz: 38, omega: 0.095, phase: 3.4, scale: 0.96 },
+      { type: 'sailboat', accent: '#ffd166', cx: 580, cz: 420, rx: 48, rz: 105, omega: -0.07, phase: 4.9, scale: 1.1 },
+    ];
+
+    for (let i = 0; i < boatSpecs.length; i++) {
+      const cfg = boatSpecs[i];
+      const boat = new THREE.Group();
+      boat.rotation.order = 'YXZ';
+      boat.scale.setScalar(cfg.scale);
+
+      const accentMat = this._track(
+        new THREE.MeshStandardMaterial({
+          color: cfg.accent,
+          emissive: cfg.accent,
+          emissiveIntensity: 0.45,
+          roughness: 0.3,
+        })
+      );
+
+      const hull = new THREE.Mesh(hullGeo, whiteMat);
+      hull.position.set(0, 0.35, -0.4);
+      const bow = new THREE.Mesh(bowGeo, whiteMat);
+      bow.position.set(0, 0.4, 4.7);
+      const deck = new THREE.Mesh(deckGeo, woodDeckMat);
+      deck.position.set(0, 0.85, -0.35);
+      const stripe = new THREE.Mesh(stripeGeo, accentMat);
+      stripe.position.set(0, 0.62, -0.4);
+      boat.add(hull, bow, deck, stripe);
+
+      // Port (red) and Starboard (green) navigation lamps
+      const portLamp = new THREE.Mesh(navGeo, portNavMat);
+      portLamp.position.set(-1.32, 1.02, 1.8);
+      const stbdLamp = new THREE.Mesh(navGeo, stbdNavMat);
+      stbdLamp.position.set(1.32, 1.02, 1.8);
+      boat.add(portLamp, stbdLamp);
+
+      if (cfg.type === 'sailboat') {
+        const cabin = new THREE.Mesh(cabinGeo, whiteMat);
+        cabin.scale.set(0.88, 0.68, 0.85);
+        cabin.position.set(0, 1.15, -0.2);
+        const mast = new THREE.Mesh(mastGeo, chromeMat);
+        mast.position.set(0, 4.1, 0.35);
+        const mainSail = new THREE.Mesh(mainSailGeo, sailMat);
+        mainSail.position.set(0, 1.6, 0.35);
+        const jibSail = new THREE.Mesh(jibSailGeo, sailMat);
+        jibSail.position.set(0, 1.35, 0.35);
+        const mastBeacon = new THREE.Mesh(navGeo, mastLampMat);
+        mastBeacon.position.set(0, 7.25, 0.35);
+        const halo = new THREE.Sprite(lampHaloMat);
+        halo.scale.set(2.2, 2.2, 1);
+        mastBeacon.add(halo);
+        boat.add(cabin, mast, mainSail, jibSail, mastBeacon);
+      } else {
+        const cabin = new THREE.Mesh(cabinGeo, whiteMat);
+        cabin.position.set(0, 1.34, -0.3);
+        const ws = new THREE.Mesh(windshieldGeo, glassMat);
+        ws.position.set(0, 1.52, 1.55);
+        ws.rotation.x = -0.45;
+        const flyTrim = new THREE.Mesh(
+          this._track(new THREE.BoxGeometry(2.14, 0.14, 3.2)),
+          accentMat
+        );
+        flyTrim.position.set(0, 1.85, -0.3);
+        const radarMast = new THREE.Mesh(radarMastGeo, chromeMat);
+        radarMast.position.set(0, 2.75, -0.65);
+        const mastBeacon = new THREE.Mesh(navGeo, mastLampMat);
+        mastBeacon.position.set(0, 3.72, -0.65);
+        const halo = new THREE.Sprite(lampHaloMat);
+        halo.scale.set(2.0, 2.0, 1);
+        mastBeacon.add(halo);
+        boat.add(cabin, ws, flyTrim, radarMast, mastBeacon);
+      }
+
+      // Translucent trailing white V-wake foam plane
+      const wakeMat = this._track(
+        new THREE.MeshBasicMaterial({
+          map: wakeTex,
+          transparent: true,
+          opacity: 0.6,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      const wake = new THREE.Mesh(wakeGeo, wakeMat);
+      wake.position.set(0, 0.42, -9.8);
+      boat.add(wake);
+
+      this.group.add(boat);
+      this.bayBoats.push({ root: boat, wake, wakeMat, baseY: -0.36, ...cfg });
+    }
+  }
+
+  // =========================================================================
+  // 6c. 6 SURFACING OCEAN DOLPHINS IN VICE BAY & OCEAN BEACH OFFSHORE WATERS
+  // =========================================================================
+  _buildOceanDolphins() {
+    const bodyMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#64748b',
+        roughness: 0.24,
+        metalness: 0.28,
+      })
+    );
+    const bellyMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#cbd5e1',
+        roughness: 0.28,
+        metalness: 0.15,
+      })
+    );
+
+    const torsoGeo = this._track(new THREE.SphereGeometry(0.38, 10, 8));
+    torsoGeo.scale(0.82, 0.9, 2.6);
+    const snoutGeo = this._track(new THREE.ConeGeometry(0.14, 0.65, 6));
+    snoutGeo.rotateX(Math.PI / 2);
+    const tailConeGeo = this._track(new THREE.ConeGeometry(0.24, 0.95, 6));
+    tailConeGeo.rotateX(-Math.PI / 2);
+    const dorsalGeo = this._track(new THREE.ConeGeometry(0.16, 0.48, 4));
+    dorsalGeo.scale(0.32, 1.0, 1.15);
+    const flukeGeo = this._track(new THREE.BoxGeometry(0.76, 0.05, 0.28));
+    const pecGeo = this._track(new THREE.BoxGeometry(0.42, 0.04, 0.2));
+
+    // 3 pods x 2 dolphins = 6 dolphins strictly in open water:
+    // Ocean Beach offshore (555, 130), East Atlantic north channel (560, -215), Vice Bay (96, -50)
+    const podConfigs = [
+      { cx: 555, cz: 130, rx: 14, rz: 16, speed: 0.24, phase: 0.0, leapOffset: 0.0 },
+      { cx: 555, cz: 130, rx: 16, rz: 14, speed: 0.24, phase: 0.35, leapOffset: 0.9 },
+      { cx: 560, cz: -215, rx: 15, rz: 15, speed: 0.22, phase: 2.1, leapOffset: 2.0 },
+      { cx: 560, cz: -215, rx: 13, rz: 17, speed: 0.22, phase: 2.45, leapOffset: 2.9 },
+      { cx: 96, cz: -50, rx: 12, rz: 15, speed: 0.25, phase: 4.2, leapOffset: 3.8 },
+      { cx: 96, cz: -50, rx: 14, rz: 13, speed: 0.25, phase: 4.55, leapOffset: 4.7 },
+    ];
+
+    for (let i = 0; i < podConfigs.length; i++) {
+      const cfg = podConfigs[i];
+      const dolphin = new THREE.Group();
+      dolphin.rotation.order = 'YXZ';
+
+      const torso = new THREE.Mesh(torsoGeo, bodyMat);
+      const belly = new THREE.Mesh(torsoGeo, bellyMat);
+      belly.scale.set(0.84, 0.72, 0.88);
+      belly.position.set(0, -0.09, 0.02);
+
+      const snout = new THREE.Mesh(snoutGeo, bodyMat);
+      snout.position.set(0, -0.04, 1.08);
+      const tailStem = new THREE.Mesh(tailConeGeo, bodyMat);
+      tailStem.position.set(0, -0.02, -1.08);
+      const dorsal = new THREE.Mesh(dorsalGeo, bodyMat);
+      dorsal.position.set(0, 0.42, -0.08);
+      dorsal.rotation.x = -0.35;
+      const fluke = new THREE.Mesh(flukeGeo, bodyMat);
+      fluke.position.set(0, -0.02, -1.48);
+      const pecL = new THREE.Mesh(pecGeo, bodyMat);
+      pecL.position.set(-0.34, -0.14, 0.25);
+      pecL.rotation.set(0, 0.35, -0.4);
+      const pecR = new THREE.Mesh(pecGeo, bodyMat);
+      pecR.position.set(0.34, -0.14, 0.25);
+      pecR.rotation.set(0, -0.35, 0.4);
+
+      dolphin.add(torso, belly, snout, tailStem, dorsal, fluke, pecL, pecR);
+      dolphin.position.set(cfg.cx, -1.6, cfg.cz);
+      dolphin.visible = false;
+      this.group.add(dolphin);
+      this.dolphins.push({ root: dolphin, ...cfg });
     }
   }
 
@@ -1361,28 +1702,134 @@ export class CityLandmarks {
       }
     }
 
-    // 6. Circling Coastal Seagulls with Flapping Wings (distance-culled / throttled)
+    // 6. 16 Soaring Ocean Seagulls (figure-eight/elliptical paths, bank tilt, flap & glide)
     const evenFrame = (this._frameCounter & 1) === 0;
     for (let i = 0; i < this.seagulls.length; i++) {
       const sg = this.seagulls[i];
       if (hasPlayer) {
         const dx = sg.cx - playerX;
         const dz = sg.cz - playerZ;
-        if (dx * dx + dz * dz > 320 * 320) continue;
+        const distSq = dx * dx + dz * dz;
+        if (distSq > 420 * 420) {
+          sg.root.visible = false;
+          continue;
+        }
+        sg.root.visible = true;
+        if (distSq > 260 * 260 && !evenFrame) continue;
       } else if (!evenFrame) {
         continue;
       }
-      const a = elapsedSec * sg.speed + sg.phase;
-      const sx = sg.cx + Math.cos(a) * sg.rx;
-      const sz = sg.cz + Math.sin(a) * sg.rz;
-      const sy = sg.y + Math.sin(elapsedSec * 1.4 + sg.phase) * 1.1;
-      const vx = -Math.sin(a) * sg.rx;
-      const vz = Math.cos(a) * sg.rz;
+
+      const dTheta = sg.speed * sg.dir;
+      const theta = elapsedSec * dTheta + sg.phase;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+
+      const sx = sg.cx + cosT * sg.rx + Math.sin(theta * 2) * sg.rx * sg.fig8;
+      const sz = sg.cz + sinT * sg.rz;
+      const sy = THREE.MathUtils.clamp(
+        sg.baseY + Math.sin(theta * 1.5 + sg.phase) * sg.ampY,
+        14,
+        32
+      );
+
+      const vx = (-sinT * sg.rx + Math.cos(theta * 2) * 2 * sg.rx * sg.fig8) * dTheta;
+      const vz = cosT * sg.rz * dTheta;
+      const vy = Math.cos(theta * 1.5 + sg.phase) * sg.ampY * 1.5 * dTheta;
+
+      const ax = (-cosT * sg.rx - Math.sin(theta * 2) * 4 * sg.rx * sg.fig8) * dTheta * dTheta;
+      const az = -sinT * sg.rz * dTheta * dTheta;
+
       sg.root.position.set(sx, sy, sz);
+      const horizSpeed = Math.hypot(vx, vz) || 1;
       sg.root.rotation.y = Math.atan2(vx, vz);
-      const flap = Math.sin(elapsedSec * 7.5 + sg.phase * 2.0) * 0.42;
-      sg.wingL.rotation.z = flap;
-      sg.wingR.rotation.z = -flap;
+      sg.root.rotation.x = -Math.atan2(vy, horizSpeed) * 0.75;
+      const lateralAcc = (vx * az - vz * ax) / horizSpeed;
+      sg.root.rotation.z = THREE.MathUtils.clamp(lateralAcc * 0.34, -0.58, 0.58);
+
+      // Alternate between lively wing-flapping and serene thermal gliding
+      const glideCycle = Math.sin(elapsedSec * 0.44 + sg.phase * 1.7);
+      const flapBlend = THREE.MathUtils.smoothstep(glideCycle, -0.25, 0.35);
+      const flapWave = Math.sin(elapsedSec * sg.flapRate + sg.phase * 3.1);
+      const tipWave = Math.sin(elapsedSec * sg.flapRate + sg.phase * 3.1 - 0.65);
+
+      const innerAngle = 0.14 * (1 - flapBlend) + flapWave * 0.52 * flapBlend;
+      const outerAngle = -0.18 * (1 - flapBlend) + (tipWave * 0.48 - 0.12) * flapBlend;
+      sg.wingL.rotation.z = -innerAngle;
+      sg.wingR.rotation.z = innerAngle;
+      sg.tipPivotL.rotation.z = -outerAngle;
+      sg.tipPivotR.rotation.z = outerAngle;
+    }
+
+    // 6b. Ambient Vice Bay Scenic Cruisers & Sailboats (wave bob, roll & V-wake)
+    for (let i = 0; i < this.bayBoats.length; i++) {
+      const b = this.bayBoats[i];
+      if (hasPlayer) {
+        const dx = b.cx - playerX;
+        const dz = b.cz - playerZ;
+        if (dx * dx + dz * dz > 620 * 620) {
+          b.root.visible = false;
+          continue;
+        }
+        b.root.visible = true;
+      }
+      const a = elapsedSec * b.omega + b.phase;
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const bx = b.cx + cosA * b.rx;
+      const bz = b.cz + sinA * b.rz;
+      const vx = -sinA * b.rx * b.omega;
+      const vz = cosA * b.rz * b.omega;
+
+      const waveHeave = Math.sin(elapsedSec * 1.55 + b.phase) * 0.12;
+      b.root.position.set(bx, b.baseY + waveHeave, bz);
+      b.root.rotation.y = Math.atan2(vx, vz);
+      b.root.rotation.z = Math.sin(elapsedSec * 1.25 + b.phase) * 0.048;
+      b.root.rotation.x = Math.cos(elapsedSec * 1.1 + b.phase) * 0.028;
+
+      const wakePulse = 0.52 + 0.14 * Math.sin(elapsedSec * 3.4 + b.phase);
+      b.wakeMat.opacity = wakePulse;
+      b.wake.scale.set(1.0 + 0.06 * Math.sin(elapsedSec * 2.8 + b.phase), 1, 1);
+    }
+
+    // 6c. Surfacing Ocean Dolphins arcing gracefully above the waves (y: -1.6 -> +1.4 -> -1.6)
+    const leapPeriod = 5.6;
+    const leapDuration = 1.85;
+    for (let i = 0; i < this.dolphins.length; i++) {
+      const d = this.dolphins[i];
+      if (hasPlayer) {
+        const dx = d.cx - playerX;
+        const dz = d.cz - playerZ;
+        if (dx * dx + dz * dz > 380 * 380) {
+          d.root.visible = false;
+          continue;
+        }
+      }
+      const tMod = (elapsedSec + d.leapOffset) % leapPeriod;
+      if (tMod > leapDuration) {
+        d.root.visible = false;
+        continue;
+      }
+
+      d.root.visible = true;
+      const u = tMod / leapDuration;
+      const angle = elapsedSec * d.speed + d.phase;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const dxPos = d.cx + cosA * d.rx;
+      const dzPos = d.cz + sinA * d.rz;
+      const vx = -sinA * d.rx * d.speed;
+      const vz = cosA * d.rz * d.speed;
+      const horizSpeed = Math.max(3.2, Math.hypot(vx, vz));
+
+      const arcSin = Math.sin(u * Math.PI);
+      const dyPos = -1.6 + arcSin * 3.0;
+      const vy = (Math.cos(u * Math.PI) * Math.PI * 3.0) / leapDuration;
+
+      d.root.position.set(dxPos, dyPos, dzPos);
+      d.root.rotation.y = Math.atan2(vx, vz);
+      d.root.rotation.x = -Math.atan2(vy, horizSpeed);
+      d.root.rotation.z = Math.sin(u * Math.PI * 2) * 0.14;
     }
 
     // 7. 1986 Neon Vice City Sky-Blimp orbiting Ocean Beach & Vice Bay
@@ -1746,7 +2193,7 @@ export class CityLandmarks {
       blimpRoot.add(panel);
     }
 
-    // Subtle navigation marker lights (zero PointLights)
+    // Subtle emissive navigation marker lights
     const beaconGeo = this._track(new THREE.SphereGeometry(0.22, 8, 8));
     const noseBeacon = new THREE.Mesh(
       beaconGeo,
@@ -2064,6 +2511,8 @@ export class CityLandmarks {
     }
     this.disposables.length = 0;
     this.mooredBoats.length = 0;
+    this.bayBoats.length = 0;
+    this.dolphins.length = 0;
     this.billboards.length = 0;
     this.stadiumSearchlights.length = 0;
     this.seagulls.length = 0;

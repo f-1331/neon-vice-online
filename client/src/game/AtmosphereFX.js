@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 
 const SEAGULL_COUNT = 7;
-const MOTE_COUNT = 180;
+const MOTE_COUNT = 140;
+const MOTE_SPAN = 84;
+const MOTE_HALF_SPAN = MOTE_SPAN * 0.5;
+const MIST_COUNT = 28;
+const MIST_SPAN = 96;
+const MIST_HALF_SPAN = MIST_SPAN * 0.5;
+const BOLT_SEGMENTS = 16;
+const BOLT_FLASH_DURATION = 0.14;
 const RAIN_COUNT = 500;
 const RAIN_SPAN = 78;
 const RAIN_HALF_SPAN = RAIN_SPAN * 0.5;
@@ -45,13 +52,19 @@ export class AtmosphereFX {
     this.rainEnabled = false;
     this.rainAlpha = 0;
     this.lightningFlash = 0;
+    this._boltTimer = 0;
+    this._manualNightFactor = null;
     this._nextLightningTimer = 6.5 + Math.random() * 5.5;
     this._atmoResult = { lightningFlash: 0, thunderTriggered: false };
     this._frameCounter = 0;
 
+    this.glowTex = this._trackTex(createGlowSpriteTexture());
+
     this._initSeagulls();
     this._initDustMotes();
+    this._initCoastalMist();
     this._initNeonRain();
+    this._initLightningBolt();
   }
 
   _trackGeo(geo) {
@@ -173,54 +186,53 @@ export class AtmosphereFX {
     const positions = new Float32Array(MOTE_COUNT * 3);
     const colors = new Float32Array(MOTE_COUNT * 3);
 
-    this.moteBaseX = new Float32Array(MOTE_COUNT);
+    this.moteX = new Float32Array(MOTE_COUNT);
     this.moteBaseY = new Float32Array(MOTE_COUNT);
-    this.moteBaseZ = new Float32Array(MOTE_COUNT);
+    this.moteZ = new Float32Array(MOTE_COUNT);
+    this.moteVelX = new Float32Array(MOTE_COUNT);
+    this.moteVelZ = new Float32Array(MOTE_COUNT);
     this.motePhase = new Float32Array(MOTE_COUNT);
     this.moteSpeed = new Float32Array(MOTE_COUNT);
-    this.moteDriftX = new Float32Array(MOTE_COUNT);
     this.moteDriftY = new Float32Array(MOTE_COUNT);
-    this.moteDriftZ = new Float32Array(MOTE_COUNT);
     this.moteBaseRGB = new Float32Array(MOTE_COUNT * 3);
 
     const palette = [
-      new THREE.Color(0xffd166), // Warm sunset gold
-      new THREE.Color(0xffb347), // Amber dusk
-      new THREE.Color(0xff4da6), // Vice neon pink
-      new THREE.Color(0xff85c0), // Soft twilight rose
-      new THREE.Color(0x7ef9ff), // Subtle neon cyan accent
+      new THREE.Color(0xffd27a), // Golden hour sun gold
+      new THREE.Color(0xffb478), // Soft coastal peach
+      new THREE.Color(0xff9a8b), // Warm coral dusk
+      new THREE.Color(0xff4da6), // Vice neon pink firefly
+      new THREE.Color(0xff7eb6), // Twilight rose shimmer
     ];
 
     for (let i = 0; i < MOTE_COUNT; i++) {
-      // Spread along Ocean Drive hotel strip, promenade & palm line (x: 16..64, z: -136..136)
-      const bx = 16 + Math.random() * 48;
-      const by = 0.8 + Math.random() * 10.5;
-      const bz = -136 + Math.random() * 272;
+      // Initial ±42m box around origin; wraps seamlessly around (playerX, playerZ)
+      const bx = (Math.random() - 0.5) * MOTE_SPAN;
+      const by = 0.8 + Math.random() * 10.2;
+      const bz = (Math.random() - 0.5) * MOTE_SPAN;
 
-      this.moteBaseX[i] = bx;
+      this.moteX[i] = bx;
       this.moteBaseY[i] = by;
-      this.moteBaseZ[i] = bz;
+      this.moteZ[i] = bz;
+      this.moteVelX[i] = (Math.random() - 0.5) * 0.75;
+      this.moteVelZ[i] = (Math.random() - 0.5) * 0.75;
       this.motePhase[i] = Math.random() * Math.PI * 2;
-      this.moteSpeed[i] = 0.35 + Math.random() * 0.65;
-      this.moteDriftX[i] = 0.7 + Math.random() * 1.4;
+      this.moteSpeed[i] = 0.4 + Math.random() * 0.7;
       this.moteDriftY[i] = 0.35 + Math.random() * 0.85;
-      this.moteDriftZ[i] = 0.8 + Math.random() * 1.6;
 
       const idx3 = i * 3;
       positions[idx3] = bx;
       positions[idx3 + 1] = by;
       positions[idx3 + 2] = bz;
 
-      // Bias heavily toward warm-gold and pink fireflies, with occasional cyan shimmer
       const roll = Math.random();
       const c =
-        roll < 0.42
+        roll < 0.34
           ? palette[0]
-          : roll < 0.65
+          : roll < 0.58
             ? palette[1]
-            : roll < 0.84
+            : roll < 0.76
               ? palette[2]
-              : roll < 0.94
+              : roll < 0.90
                 ? palette[3]
                 : palette[4];
 
@@ -240,23 +252,125 @@ export class AtmosphereFX {
     geo.setAttribute('position', this.motePosAttr);
     geo.setAttribute('color', this.moteColorAttr);
 
-    const glowTex = this._trackTex(createGlowSpriteTexture());
-    const mat = this._trackMat(
+    this.moteMat = this._trackMat(
       new THREE.PointsMaterial({
-        size: 0.56,
-        map: glowTex,
+        size: 0.58,
+        map: this.glowTex,
         vertexColors: true,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.75,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         sizeAttenuation: true,
       })
     );
 
-    this.motes = new THREE.Points(geo, mat);
+    this.motes = new THREE.Points(geo, this.moteMat);
     this.motes.frustumCulled = false;
     this.root.add(this.motes);
+  }
+
+  _initCoastalMist() {
+    const positions = new Float32Array(MIST_COUNT * 3);
+    const colors = new Float32Array(MIST_COUNT * 3);
+
+    this.mistX = new Float32Array(MIST_COUNT);
+    this.mistY = new Float32Array(MIST_COUNT);
+    this.mistZ = new Float32Array(MIST_COUNT);
+    this.mistDrift = new Float32Array(MIST_COUNT);
+
+    const mistPalette = [
+      new THREE.Color(0xdbeafe),
+      new THREE.Color(0xe9d5ff),
+      new THREE.Color(0xfce7f3),
+    ];
+
+    for (let i = 0; i < MIST_COUNT; i++) {
+      const mx = (Math.random() - 0.5) * MIST_SPAN;
+      const my = 1.6 + Math.random() * 5.2;
+      const mz = (Math.random() - 0.5) * MIST_SPAN;
+      this.mistX[i] = mx;
+      this.mistY[i] = my;
+      this.mistZ[i] = mz;
+      this.mistDrift[i] = 0.8 + Math.random() * 1.1;
+
+      const idx3 = i * 3;
+      positions[idx3] = mx;
+      positions[idx3 + 1] = my;
+      positions[idx3 + 2] = mz;
+
+      const c = mistPalette[i % mistPalette.length];
+      colors[idx3] = c.r;
+      colors[idx3 + 1] = c.g;
+      colors[idx3 + 2] = c.b;
+    }
+
+    const geo = this._trackGeo(new THREE.BufferGeometry());
+    this.mistPosAttr = new THREE.BufferAttribute(positions, 3);
+    this.mistPosAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.mistPosAttr);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    this.mistMat = this._trackMat(
+      new THREE.PointsMaterial({
+        size: 16.0,
+        map: this.glowTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        sizeAttenuation: true,
+      })
+    );
+
+    this.coastalMist = new THREE.Points(geo, this.mistMat);
+    this.coastalMist.visible = false;
+    this.coastalMist.frustumCulled = false;
+    this.root.add(this.coastalMist);
+  }
+
+  _initLightningBolt() {
+    this.lightningBoltGroup = new THREE.Group();
+    this.lightningBoltGroup.visible = false;
+    this.root.add(this.lightningBoltGroup);
+
+    const positions = new Float32Array(BOLT_SEGMENTS * 2 * 3);
+    const geo = this._trackGeo(new THREE.BufferGeometry());
+    this.boltPosAttr = new THREE.BufferAttribute(positions, 3);
+    this.boltPosAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.boltPosAttr);
+
+    this.lightningBoltMat = this._trackMat(
+      new THREE.LineBasicMaterial({
+        color: 0xece4ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      })
+    );
+
+    const boltLines = new THREE.LineSegments(geo, this.lightningBoltMat);
+    boltLines.frustumCulled = false;
+    this.lightningBoltGroup.add(boltLines);
+
+    this.lightningCloudGlowMat = this._trackMat(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xd8b4fe,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    this.lightningCloudGlow = new THREE.Sprite(this.lightningCloudGlowMat);
+    this.lightningCloudGlow.position.set(0, 152, 0);
+    this.lightningCloudGlow.scale.set(92, 54, 1);
+    this.lightningBoltGroup.add(this.lightningCloudGlow);
   }
 
   _initNeonRain() {
@@ -399,7 +513,119 @@ export class AtmosphereFX {
     }
   }
 
-  _updateDustMotes(elapsedSec) {
+  setNightFactor(factor) {
+    this._manualNightFactor = Number.isFinite(factor) ? THREE.MathUtils.clamp(factor, 0, 1) : null;
+  }
+
+  _computeTimeVisibility() {
+    let baseVis = 0.72;
+    const fogCol = this.scene?.fog?.color;
+    if (fogCol) {
+      const lum = 0.299 * fogCol.r + 0.587 * fogCol.g + 0.114 * fogCol.b;
+      const goldenWarmth = THREE.MathUtils.clamp((fogCol.r - fogCol.b) * 3.0, 0, 1);
+      const twilightDark = THREE.MathUtils.clamp((0.58 - lum) * 2.2, 0, 1);
+      baseVis = Math.max(goldenWarmth * 0.9, twilightDark);
+    }
+    if (this._manualNightFactor !== null) {
+      baseVis = Math.max(baseVis, this._manualNightFactor);
+    }
+    return THREE.MathUtils.clamp(baseVis, 0.05, 1.0);
+  }
+
+  _triggerLightningBolt(focusX, focusZ) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 155 + Math.random() * 50; // Distant sky bolt at ±180m
+    const bx = focusX + Math.cos(ang) * dist;
+    const bz = focusZ + Math.sin(ang) * dist;
+
+    this.lightningBoltGroup.position.set(bx, 0, bz);
+    this.lightningBoltGroup.rotation.y = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+
+    const pos = this.boltPosAttr.array;
+    const mainSegs = 10;
+    let curX = (Math.random() - 0.5) * 14;
+    let curY = 160;
+    let curZ = 0;
+
+    let branch1OriginX = 0;
+    let branch1OriginY = 0;
+    let branch2OriginX = 0;
+    let branch2OriginY = 0;
+
+    for (let s = 0; s < mainSegs; s++) {
+      const nextY = 160 - ((s + 1) / mainSegs) * 138;
+      const nextX = curX + (Math.random() - 0.5) * 16;
+      const nextZ = curZ + (Math.random() - 0.5) * 5;
+      const idx6 = s * 6;
+      pos[idx6] = curX;
+      pos[idx6 + 1] = curY;
+      pos[idx6 + 2] = curZ;
+      pos[idx6 + 3] = nextX;
+      pos[idx6 + 4] = nextY;
+      pos[idx6 + 5] = nextZ;
+
+      if (s === 2) {
+        branch1OriginX = nextX;
+        branch1OriginY = nextY;
+      } else if (s === 5) {
+        branch2OriginX = nextX;
+        branch2OriginY = nextY;
+      }
+      curX = nextX;
+      curY = nextY;
+      curZ = nextZ;
+    }
+
+    // Two jagged side fork branches (3 segments each)
+    let fx1 = branch1OriginX;
+    let fy1 = branch1OriginY;
+    const dir1 = Math.random() < 0.5 ? -1 : 1;
+    for (let b = 0; b < 3; b++) {
+      const nx = fx1 + dir1 * (6 + Math.random() * 8);
+      const ny = fy1 - (10 + Math.random() * 6);
+      const idx6 = (mainSegs + b) * 6;
+      pos[idx6] = fx1;
+      pos[idx6 + 1] = fy1;
+      pos[idx6 + 2] = 0;
+      pos[idx6 + 3] = nx;
+      pos[idx6 + 4] = ny;
+      pos[idx6 + 5] = (Math.random() - 0.5) * 4;
+      fx1 = nx;
+      fy1 = ny;
+    }
+
+    let fx2 = branch2OriginX;
+    let fy2 = branch2OriginY;
+    const dir2 = -dir1;
+    for (let b = 0; b < 3; b++) {
+      const nx = fx2 + dir2 * (5 + Math.random() * 7);
+      const ny = fy2 - (9 + Math.random() * 5);
+      const idx6 = (mainSegs + 3 + b) * 6;
+      pos[idx6] = fx2;
+      pos[idx6 + 1] = fy2;
+      pos[idx6 + 2] = 0;
+      pos[idx6 + 3] = nx;
+      pos[idx6 + 4] = ny;
+      pos[idx6 + 5] = (Math.random() - 0.5) * 4;
+      fx2 = nx;
+      fy2 = ny;
+    }
+
+    this.boltPosAttr.needsUpdate = true;
+    this.lightningCloudGlow.position.set(pos[0], 154, 0);
+    this._boltTimer = BOLT_FLASH_DURATION;
+    this.lightningBoltGroup.visible = true;
+  }
+
+  _updateDustMotes(elapsedSec, dt, focusX, focusZ, timeVis, rainNorm) {
+    const targetOpacity = 0.78 * timeVis * (1.0 - rainNorm * 0.82);
+    if (targetOpacity <= 0.015) {
+      this.motes.visible = false;
+      return;
+    }
+    this.motes.visible = true;
+    this.moteMat.opacity = targetOpacity;
+
     const pos = this.motePosAttr.array;
     const col = this.moteColorAttr.array;
 
@@ -407,11 +633,26 @@ export class AtmosphereFX {
       const t = elapsedSec * this.moteSpeed[i] + this.motePhase[i];
       const idx3 = i * 3;
 
-      pos[idx3] = this.moteBaseX[i] + Math.sin(t * 0.9) * this.moteDriftX[i];
-      pos[idx3 + 1] = this.moteBaseY[i] + Math.sin(t * 1.35 + 1.1) * this.moteDriftY[i];
-      pos[idx3 + 2] = this.moteBaseZ[i] + Math.cos(t * 0.75) * this.moteDriftZ[i];
+      let mx = this.moteX[i] + this.moteVelX[i] * dt;
+      let mz = this.moteZ[i] + this.moteVelZ[i] * dt;
 
-      // Warm twilight firefly twinkle pulse
+      // Seamless ±42m box wrap around (focusX, focusZ)
+      const relX =
+        ((((mx - focusX + MOTE_HALF_SPAN) % MOTE_SPAN) + MOTE_SPAN) % MOTE_SPAN) -
+        MOTE_HALF_SPAN;
+      const relZ =
+        ((((mz - focusZ + MOTE_HALF_SPAN) % MOTE_SPAN) + MOTE_SPAN) % MOTE_SPAN) -
+        MOTE_HALF_SPAN;
+
+      mx = focusX + relX;
+      mz = focusZ + relZ;
+      this.moteX[i] = mx;
+      this.moteZ[i] = mz;
+
+      pos[idx3] = mx + Math.sin(t * 0.9) * 0.9;
+      pos[idx3 + 1] = this.moteBaseY[i] + Math.sin(t * 1.35 + 1.1) * this.moteDriftY[i];
+      pos[idx3 + 2] = mz + Math.cos(t * 0.75) * 0.9;
+
       const pulse = 0.52 + 0.48 * Math.sin(t * 2.4 + i * 0.37);
       col[idx3] = this.moteBaseRGB[idx3] * pulse;
       col[idx3 + 1] = this.moteBaseRGB[idx3 + 1] * pulse;
@@ -420,6 +661,40 @@ export class AtmosphereFX {
 
     this.motePosAttr.needsUpdate = true;
     this.moteColorAttr.needsUpdate = true;
+  }
+
+  _updateCoastalMist(elapsedSec, dt, focusX, focusZ, timeVis, rainNorm) {
+    const mistOpacity = 0.045 * timeVis + 0.11 * rainNorm;
+    if (mistOpacity <= 0.012) {
+      this.coastalMist.visible = false;
+      return;
+    }
+    this.coastalMist.visible = true;
+    this.mistMat.opacity = mistOpacity;
+
+    const pos = this.mistPosAttr.array;
+    for (let i = 0; i < MIST_COUNT; i++) {
+      let mx = this.mistX[i] + (this.rainWindX * 0.35 - 0.3) * this.mistDrift[i] * dt;
+      let mz = this.mistZ[i] + (this.rainWindZ * 0.35 + 0.2) * this.mistDrift[i] * dt;
+
+      const relX =
+        ((((mx - focusX + MIST_HALF_SPAN) % MIST_SPAN) + MIST_SPAN) % MIST_SPAN) -
+        MIST_HALF_SPAN;
+      const relZ =
+        ((((mz - focusZ + MIST_HALF_SPAN) % MIST_SPAN) + MIST_SPAN) % MIST_SPAN) -
+        MIST_HALF_SPAN;
+
+      mx = focusX + relX;
+      mz = focusZ + relZ;
+      this.mistX[i] = mx;
+      this.mistZ[i] = mz;
+
+      const idx3 = i * 3;
+      pos[idx3] = mx;
+      pos[idx3 + 1] = this.mistY[i] + Math.sin(elapsedSec * 0.4 + i) * 0.45;
+      pos[idx3 + 2] = mz;
+    }
+    this.mistPosAttr.needsUpdate = true;
   }
 
   _updateNeonRain(dt, focusX, focusZ) {
@@ -505,20 +780,14 @@ export class AtmosphereFX {
       this.seagullGroup.visible = false;
     }
 
-    // Distance-cull & throttle twilight dust motes (x: 16..64, z: -136..136)
-    const nearMotes = fx >= -144 && fx <= 224 && fz >= -296 && fz <= 296;
-    if (nearMotes) {
-      this.motes.visible = true;
-      if ((this._frameCounter & 1) === 0) {
-        this._updateDustMotes(safeElapsed);
-      }
-    } else {
-      this.motes.visible = false;
-    }
-
+    const timeVis = this._computeTimeVisibility();
     this._updateNeonRain(safeDt, fx, fz);
+    const rainNorm = THREE.MathUtils.clamp(this.rainAlpha / 0.58, 0, 1);
 
-    // Tropical Miami storm lightning flashes & rolling thunder cues
+    this._updateDustMotes(safeElapsed, safeDt, fx, fz, timeVis, rainNorm);
+    this._updateCoastalMist(safeElapsed, safeDt, fx, fz, timeVis, rainNorm);
+
+    // Tropical Miami storm lightning flashes, 0.14s vertical sky bolt & rolling thunder cues
     this.lightningFlash = Math.max(0, this.lightningFlash - safeDt * 3.1);
     let thunderTriggered = false;
     if (this.rainEnabled) {
@@ -527,8 +796,21 @@ export class AtmosphereFX {
         this.lightningFlash = 0.88;
         thunderTriggered = true;
         this._nextLightningTimer = 8.5 + Math.random() * 7.0;
+        this._triggerLightningBolt(fx, fz);
       }
     }
+
+    if (this._boltTimer > 0) {
+      this._boltTimer = Math.max(0, this._boltTimer - safeDt);
+      const u = this._boltTimer / BOLT_FLASH_DURATION;
+      const flicker = u > 0.65 ? 1.0 : u > 0.45 ? 0.35 : u / 0.45;
+      this.lightningBoltMat.opacity = flicker;
+      this.lightningCloudGlowMat.opacity = flicker * 0.55;
+      this.lightningBoltGroup.visible = this._boltTimer > 0;
+    } else if (this.lightningBoltGroup.visible) {
+      this.lightningBoltGroup.visible = false;
+    }
+
     this._atmoResult.lightningFlash = this.lightningFlash;
     this._atmoResult.thunderTriggered = thunderTriggered;
     return this._atmoResult;

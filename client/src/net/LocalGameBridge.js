@@ -42,6 +42,15 @@ const WEAPON_SHOP_ITEMS = {
 const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
 const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const VEHICLE_CUSTOMS_COSTS = {
+  respray: 150,
+  underglow: 250,
+  bulletproof_tires: 600,
+  armor: 750,
+  turbo: 900,
+};
+
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
   if (model === 'skimmer') return 75;
@@ -785,6 +794,9 @@ export class LocalSoloSocket {
     return {
       ...v,
       submerged: Boolean(v.submerged),
+      turbo: Boolean(v.turbo),
+      bulletproofTires: Boolean(v.bulletproofTires),
+      customUnderglow: Boolean(v.customUnderglow),
       passengerIds: [...(v.passengerIds || [])],
     };
   }
@@ -834,6 +846,63 @@ export class LocalSoloSocket {
     const minStars = Math.max(1, Math.min(5, Math.round(Number(payload?.minStars) || 1)));
     this.player.wantedStars = Math.max(this.player.wantedStars, Math.min(5, Math.max(minStars, heatStars)));
     this.player.lastCrimeAt = now;
+  }
+
+  _eliminatePlayer({ idPrefix = 'ko', killerId, killerName, weaponName, busted = false }) {
+    const now = Date.now();
+    const victim = this.player;
+    const currentCash = Math.max(0, victim.cash || 0);
+    const medFee = Math.min(currentCash, 50);
+    victim.cash = Math.max(0, currentCash - medFee);
+    writeSaveData({ cash: victim.cash });
+
+    victim.alive = false;
+    victim.deaths += 1;
+    victim.wantedStars = 0;
+    victim.crimeHeat = 0;
+    if (victim.vehicleId) {
+      const v = this.vehicles.get(victim.vehicleId);
+      if (v) {
+        v.driverId = null;
+        v.passengerIds = [];
+        v.speed = 0;
+      }
+      victim.vehicleId = null;
+      victim.seatRole = null;
+      victim.inRhino = false;
+    }
+
+    const killInfo = {
+      id: `${idPrefix}-${now}`,
+      killerId,
+      killerName,
+      victimId: this.id,
+      victimName: victim.nickname,
+      weapon: weaponName,
+      busted: Boolean(busted),
+      medicalFee: medFee,
+      respawnMs: 3000,
+    };
+    this._dispatch('combat:kill', killInfo);
+
+    clearTimeout(this.respawnTimer);
+    this.respawnTimer = setTimeout(() => {
+      const spawn = SAFE_SPAWNS[0];
+      victim.x = spawn.x;
+      victim.y = spawn.y;
+      victim.z = spawn.z;
+      victim.yaw = spawn.yaw;
+      victim.health = 100;
+      victim.armor = 0;
+      victim.alive = true;
+      victim.wantedStars = 0;
+      victim.crimeHeat = 0;
+      victim.seatRole = null;
+      victim.spawnShieldUntil = Date.now() + 2000;
+      this._dispatch('player:respawned', { player: this._serializePlayer() });
+    }, 3000);
+
+    return killInfo;
   }
 
   _placePlayerAtVehicleExit(v) {
@@ -1140,6 +1209,70 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'vehicle:customize') {
+      if (!this.player.alive) {
+        return ack?.({ ok: false, error: 'Cannot customize vehicle while downed.' });
+      }
+      if (!this.player.vehicleId) {
+        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Vice Customs.' });
+      }
+      const v = this.vehicles.get(this.player.vehicleId);
+      if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
+      if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
+
+      const upgradeId = typeof payload?.upgradeId === 'string' ? payload.upgradeId : '';
+      const cost = VEHICLE_CUSTOMS_COSTS[upgradeId];
+      if (!cost) return ack?.({ ok: false, error: 'Unknown vehicle upgrade.' });
+
+      if (upgradeId === 'bulletproof_tires' && v.bulletproofTires) {
+        return ack?.({ ok: false, error: 'Bulletproof tires already installed.' });
+      }
+      if (upgradeId === 'armor' && (v.maxHp || 100) >= 160 && v.hp >= v.maxHp) {
+        return ack?.({ ok: false, error: 'Chassis armor already installed.' });
+      }
+      if (upgradeId === 'turbo' && v.turbo) {
+        return ack?.({ ok: false, error: 'Twin-Turbo already installed.' });
+      }
+      if (this.player.cash < cost) {
+        return ack?.({ ok: false, error: `Not enough cash! Need $${cost}.` });
+      }
+
+      this.player.cash -= cost;
+      this.player.lastActivityAt = now;
+
+      if (upgradeId === 'respray') {
+        v.color =
+          typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+            ? payload.color.trim()
+            : (HEX_COLOR_RE.test(v.color || '') ? v.color : '#ff2a85');
+        v.hp = v.maxHp;
+      } else if (upgradeId === 'underglow') {
+        v.neon =
+          typeof payload?.neon === 'string' && HEX_COLOR_RE.test(payload.neon.trim())
+            ? payload.neon.trim()
+            : (HEX_COLOR_RE.test(v.neon || '') ? v.neon : '#00f0ff');
+        v.customUnderglow = true;
+      } else if (upgradeId === 'bulletproof_tires') {
+        v.bulletproofTires = true;
+      } else if (upgradeId === 'armor') {
+        v.maxHp = Math.max(v.maxHp || 100, 160);
+        v.hp = v.maxHp;
+      } else if (upgradeId === 'turbo') {
+        v.turbo = true;
+      }
+
+      writeSaveData({ cash: this.player.cash });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({
+        ok: true,
+        upgradeId,
+        cost,
+        vehicle: this._serializeVehicle(v),
+        cash: this.player.cash,
+      });
+      return;
+    }
+
     if (event === 'combat:fire') {
       const weaponId = payload?.weapon || this.player.weapon;
       const stats = WEAPON_STATS[weaponId];
@@ -1257,47 +1390,13 @@ export class LocalSoloSocket {
       this._dispatch('combat:hit', { victimId: this.id, damage: rawDmg });
 
       if (this.player.health <= 0) {
-        this.player.alive = false;
-        this.player.deaths += 1;
-        this.player.wantedStars = 0;
-        this.player.crimeHeat = 0;
-        if (this.player.vehicleId) {
-          const v = this.vehicles.get(this.player.vehicleId);
-          if (v) {
-            v.driverId = null;
-            v.passengerIds = [];
-            v.speed = 0;
-          }
-          this.player.vehicleId = null;
-          this.player.seatRole = null;
-          this.player.inRhino = false;
-        }
-        this._dispatch('combat:kill', {
-          id: `ko-${now}`,
+        this._eliminatePlayer({
+          idPrefix: 'ko',
           killerId: 'npc-hostile',
           killerName: String(payload?.source || 'Angry Driver').slice(0, 32),
-          victimId: this.id,
-          victimName: this.player.nickname,
-          weapon: 'Fists',
+          weaponName: 'Fists',
           busted: false,
-          respawnMs: 3000,
         });
-        clearTimeout(this.respawnTimer);
-        this.respawnTimer = setTimeout(() => {
-          const spawn = SAFE_SPAWNS[0];
-          this.player.x = spawn.x;
-          this.player.y = spawn.y;
-          this.player.z = spawn.z;
-          this.player.yaw = spawn.yaw;
-          this.player.health = 100;
-          this.player.armor = 0;
-          this.player.alive = true;
-          this.player.wantedStars = 0;
-          this.player.crimeHeat = 0;
-          this.player.seatRole = null;
-          this.player.spawnShieldUntil = Date.now() + 2000;
-          this._dispatch('player:respawned', { player: this._serializePlayer() });
-        }, 3000);
       }
 
       this._dispatch('room:state', this.getSnapshot());
@@ -1751,47 +1850,13 @@ export class LocalSoloSocket {
                 this._dispatch('combat:hit', { victimId: this.id, damage: rem });
 
                 if (this.player.health <= 0) {
-                  this.player.alive = false;
-                  this.player.deaths += 1;
-                  this.player.wantedStars = 0;
-                  this.player.crimeHeat = 0;
-                  if (this.player.vehicleId) {
-                    const v = this.vehicles.get(this.player.vehicleId);
-                    if (v) {
-                      v.driverId = null;
-                      v.passengerIds = [];
-                      v.speed = 0;
-                    }
-                    this.player.vehicleId = null;
-                    this.player.seatRole = null;
-                    this.player.inRhino = false;
-                  }
-                  this._dispatch('combat:kill', {
-                    id: `busted-${now}`,
+                  this._eliminatePlayer({
+                    idPrefix: 'busted',
                     killerId: cop.id,
                     killerName: 'VCPD Predator Boat',
-                    victimId: this.id,
-                    victimName: this.player.nickname,
-                    weapon: 'Busted',
+                    weaponName: 'Busted',
                     busted: true,
-                    respawnMs: 3000,
                   });
-                  clearTimeout(this.respawnTimer);
-                  this.respawnTimer = setTimeout(() => {
-                    const spawn = SAFE_SPAWNS[0];
-                    this.player.x = spawn.x;
-                    this.player.y = spawn.y;
-                    this.player.z = spawn.z;
-                    this.player.yaw = spawn.yaw;
-                    this.player.health = 100;
-                    this.player.armor = 0;
-                    this.player.alive = true;
-                    this.player.wantedStars = 0;
-                    this.player.crimeHeat = 0;
-                    this.player.seatRole = null;
-                    this.player.spawnShieldUntil = Date.now() + 2000;
-                    this._dispatch('player:respawned', { player: this._serializePlayer() });
-                  }, 3000);
                 }
               } else {
                 this._dispatch('combat:shot', {
@@ -1876,47 +1941,13 @@ export class LocalSoloSocket {
               this._dispatch('combat:hit', { victimId: this.id, damage: rem });
 
               if (this.player.health <= 0) {
-                this.player.alive = false;
-                this.player.deaths += 1;
-                this.player.wantedStars = 0;
-                this.player.crimeHeat = 0;
-                if (this.player.vehicleId) {
-                  const v = this.vehicles.get(this.player.vehicleId);
-                  if (v) {
-                    v.driverId = null;
-                    v.passengerIds = [];
-                    v.speed = 0;
-                  }
-                  this.player.vehicleId = null;
-                  this.player.seatRole = null;
-                  this.player.inRhino = false;
-                }
-                this._dispatch('combat:kill', {
-                  id: `busted-${now}`,
+                this._eliminatePlayer({
+                  idPrefix: 'busted',
                   killerId: cop.id,
                   killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
-                  victimId: this.id,
-                  victimName: this.player.nickname,
-                  weapon: 'Busted',
+                  weaponName: 'Busted',
                   busted: true,
-                  respawnMs: 3000,
                 });
-                clearTimeout(this.respawnTimer);
-                this.respawnTimer = setTimeout(() => {
-                  const spawn = SAFE_SPAWNS[0];
-                  this.player.x = spawn.x;
-                  this.player.y = spawn.y;
-                  this.player.z = spawn.z;
-                  this.player.yaw = spawn.yaw;
-                  this.player.health = 100;
-                  this.player.armor = 0;
-                  this.player.alive = true;
-                  this.player.wantedStars = 0;
-                  this.player.crimeHeat = 0;
-                  this.player.seatRole = null;
-                  this.player.spawnShieldUntil = Date.now() + 2000;
-                  this._dispatch('player:respawned', { player: this._serializePlayer() });
-                }, 3000);
               }
             } else {
               this._dispatch('combat:shot', {

@@ -232,3 +232,48 @@ export const MISSION_START_MARKERS = [
   { id: 'mk-diaz', letter: 'D', chapterIndex: 3, label: 'Starfish Island Mansion', x: 0, z: 68, color: '#ffb347' },
   { id: 'mk-vercetti', letter: 'V', chapterIndex: 4, label: 'Vercetti Estate Takeover', x: -16, z: 68, color: '#ffd84d' },
 ];
+
+// 1986 Vice Customs Vehicle Tuning & Respray Catalog
+export const VEHICLE_CUSTOMS_UPGRADES = [
+  {
+    id: 'respray',
+    name: '1986 Metallic Respray',
+    cost: 150,
+    desc: 'Fresh gloss paint job & dent repair in your chosen Miami color.',
+  },
+  {
+    id: 'underglow',
+    name: 'Neon Underglow Kit',
+    cost: 250,
+    desc: 'Permanent glowing 1986 synthwave underbody neon strip.',
+  },
+  {
+    id: 'bulletproof_tires',
+    name: 'Bulletproof Kevlar Tires',
+    cost: 600,
+    desc: '100% immune to VCPD 3+ Star Spike Strips & tire blowouts.',
+  },
+  {
+    id: 'armor',
+    name: 'Reinforced Chassis Armor',
+    cost: 750,
+    desc: 'Upgrades vehicle durability to 160 Max HP & repairs engine.',
+  },
+  {
+    id: 'turbo',
+    name: 'Twin-Turbo V12 Tune',
+    cost: 900,
+    desc: '+18% top speed & acceleration boost with louder exhaust pops.',
+  },
+];
+
+export const CUSTOMS_PAINT_SWATCHES = [
+  { id: 'vice-pink', name: 'Vice Pink', color: '#ff2a85', neon: '#ff5fa2' },
+  { id: 'miami-cyan', name: 'Miami Cyan', color: '#00d9ff', neon: '#00f0ff' },
+  { id: 'testarossa-red', name: 'Crimson Red', color: '#dc2626', neon: '#ff5555' },
+  { id: 'sunset-gold', name: 'Sunset Gold', color: '#f59e0b', neon: '#ffd84d' },
+  { id: 'pearl-white', name: 'Cocaine White', color: '#f8fafc', neon: '#38bdf8' },
+  { id: 'emerald-gt', name: 'Emerald GT', color: '#10b981', neon: '#34d399' },
+  { id: 'sunset-orange', name: 'Miami Orange', color: '#f97316', neon: '#fb923c' },
+  { id: 'midnight-black', name: 'Midnight Stealth', color: '#18181b', neon: '#c084fc' },
+];

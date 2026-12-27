@@ -40,7 +40,15 @@ import {
 } from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
-import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES, WEAPON_SHOP_ITEMS } from '../src/config/economy.js';
+import {
+  CASINO_LOCATIONS,
+  CUSTOMS_PAINT_SWATCHES,
+  MISSION_START_MARKERS,
+  PROPERTIES,
+  VEHICLE_CUSTOMS_UPGRADES,
+  VIP_DELIVERIES,
+  WEAPON_SHOP_ITEMS,
+} from '../src/config/economy.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
@@ -1232,6 +1240,73 @@ test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RN
     solo.player.spawnShieldUntil = 0;
     solo.emit('combat:selfDamage', { damage: 95, source: 'Vehicle Explosion', explosive: true });
     assert.equal(solo.player.health, 5, 'Explosive selfDamage must deal full 95 HP blast damage');
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('Vice Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 HP, Twin-Turbo) & $50 Hospital/Bail Fee on Wasted', () => {
+  assert.equal(VEHICLE_CUSTOMS_UPGRADES.length, 5);
+  assert.equal(CUSTOMS_PAINT_SWATCHES.length, 8);
+
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'CustomsTommy', outfit: 'tommy-hawaiian' });
+  try {
+    const car = solo.vehicles.get(INITIAL_VEHICLES[0].id);
+    solo.player.x = car.x;
+    solo.player.z = car.z;
+    solo.emit('vehicle:enter', { vehicleId: car.id }, (r) => assert.equal(r.ok, true));
+
+    // Rejects when broke ($0)
+    let brokeRes = null;
+    solo.emit('vehicle:customize', { upgradeId: 'respray', color: '#ff2a85' }, (r) => { brokeRes = r; });
+    assert.equal(brokeRes?.ok, false);
+
+    // Give cash and install all 5 upgrades
+    solo.player.cash = 4000;
+    let res1 = null;
+    solo.emit('vehicle:customize', { upgradeId: 'respray', color: '#ff2a85' }, (r) => { res1 = r; });
+    assert.equal(res1?.ok, true);
+    assert.equal(car.color, '#ff2a85');
+
+    let res2 = null;
+    solo.emit('vehicle:customize', { upgradeId: 'underglow', neon: '#00f0ff' }, (r) => { res2 = r; });
+    assert.equal(res2?.ok, true);
+    assert.equal(car.customUnderglow, true);
+    assert.equal(car.neon, '#00f0ff');
+
+    let res3 = null;
+    solo.emit('vehicle:customize', { upgradeId: 'bulletproof_tires' }, (r) => { res3 = r; });
+    assert.equal(res3?.ok, true);
+    assert.equal(car.bulletproofTires, true);
+
+    let res4 = null;
+    solo.emit('vehicle:customize', { upgradeId: 'armor' }, (r) => { res4 = r; });
+    assert.equal(res4?.ok, true);
+    assert.equal(car.maxHp, 160);
+    assert.equal(car.hp, 160);
+
+    let res5 = null;
+    solo.emit('vehicle:customize', { upgradeId: 'turbo' }, (r) => { res5 = r; });
+    assert.equal(res5?.ok, true);
+    assert.equal(car.turbo, true);
+    assert.equal(solo.player.cash, 4000 - (150 + 250 + 600 + 750 + 900));
+
+    // Duplicate turbo install is rejected cleanly
+    let dupTurbo = null;
+    solo.emit('vehicle:customize', { upgradeId: 'turbo' }, (r) => { dupTurbo = r; });
+    assert.equal(dupTurbo?.ok, false);
+
+    // Classic $50 Hospital/Bail fee deducted on elimination (never negative)
+    const cashBeforeDeath = solo.player.cash;
+    const killEvents = [];
+    solo.on('combat:kill', (ev) => killEvents.push(ev));
+    solo.player.health = 20;
+    solo.player.armor = 0;
+    solo.player.spawnShieldUntil = 0;
+    solo.emit('combat:selfDamage', { damage: 95, source: 'Explosion', explosive: true });
+    assert.equal(solo.player.cash, cashBeforeDeath - 50, 'Wasted must deduct $50 hospital fee');
+    assert.equal(killEvents[killEvents.length - 1]?.medicalFee, 50);
   } finally {
     solo.destroy();
   }
