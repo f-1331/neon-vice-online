@@ -478,9 +478,9 @@ function getMaxPassengers(model) {
   return model === 'pcj600' || model === 'squalo' || model === 'skimmer' ? 1 : 3;
 }
 
-// === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 25Hz) ===
+// === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 30Hz) ===
 export class P2PHostSocket {
-  constructor({ nickname, outfit, roomName, isPrivate, password, maxPlayers }) {
+  constructor({ nickname, outfit, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
     this.isP2P = true;
     this.roomCode = generateRoomCode();
     this.hostToken = generateHostToken();
@@ -489,6 +489,17 @@ export class P2PHostSocket {
     this.listeners = new Map();
     this.connections = new Map(); // playerId -> DataConnection
     this.password = isPrivate ? String(password || '').trim() : '';
+    this.afkTimeoutMs = 10 * 60 * 1000;
+    this._lastAfkCheckAt = 0;
+    this._tickCount = 0;
+    this._pickupsDirty = false;
+    this.completedCoopChapters = new Set();
+
+    const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
+    const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
+    const initialStoryIndex = Number.isFinite(rawStoryIdx)
+      ? Math.max(0, Math.min(7, Math.round(rawStoryIdx)))
+      : 0;
 
     this.roomMeta = {
       id: this.roomCode,
@@ -497,6 +508,8 @@ export class P2PHostSocket {
       hostName: this.hostName,
       isPrivate: Boolean(isPrivate),
       maxPlayers: Math.max(2, Math.min(20, Number(maxPlayers) || 12)),
+      missionMode: normalizedMissionMode,
+      sharedStoryIndex: initialStoryIndex,
       hostId: this.id,
       playerCount: 1,
       source: 'p2p',
@@ -518,12 +531,15 @@ export class P2PHostSocket {
         respawnAt: 0,
         speed: 0,
         steer: 0,
+        vx: 0,
+        vz: 0,
         drifting: false,
         nitro: false,
         driverId: null,
         passengerIds: [],
         hijackProgress: 0,
         lastHijackAttemptAt: 0,
+        lastUpdate: Date.now(),
       });
     }
 
@@ -578,6 +594,8 @@ export class P2PHostSocket {
           isPrivate: Boolean(this.roomMeta.isPrivate),
           playerCount: Math.max(1, this.players.size),
           maxPlayers: this.roomMeta.maxPlayers,
+          missionMode: this.roomMeta.missionMode,
+          sharedStoryIndex: this.roomMeta.sharedStoryIndex,
           hostToken: this.hostToken,
         }),
       });
@@ -625,7 +643,7 @@ export class P2PHostSocket {
 
       peer.on('open', async () => {
         clearTimeout(timer);
-        this.tickHandle = setInterval(() => this._tick(), 40);
+        this.tickHandle = setInterval(() => this._tick(), 33);
 
         // Immediately publish room to /api/rooms so it shows up live in the Server Browser
         await Promise.race([
@@ -649,6 +667,56 @@ export class P2PHostSocket {
     });
   }
 
+  _handleGuestJoin(conn, msg) {
+    if (this.players.size >= this.roomMeta.maxPlayers) {
+      conn.send({ type: 'p2p:welcome', ok: false, error: 'This room is full.' });
+      setTimeout(() => conn.close(), 200);
+      return null;
+    }
+    if (this.roomMeta.isPrivate && String(msg.password || '').trim() !== this.password) {
+      conn.send({ type: 'p2p:welcome', ok: false, error: 'Incorrect room password.', code: 'BAD_PASSWORD' });
+      setTimeout(() => conn.close(), 200);
+      return null;
+    }
+
+    const cleanNick = String(msg.nickname || 'Guest').trim().slice(0, 18) || 'Guest';
+    const lowerNick = cleanNick.toLowerCase();
+    for (const existing of this.players.values()) {
+      if (existing.nickname.trim().toLowerCase() === lowerNick) {
+        conn.send({
+          type: 'p2p:welcome',
+          ok: false,
+          error: 'A player with this nickname is already in this server! Please choose a different nickname.',
+          code: 'DUPLICATE_NICKNAME',
+        });
+        setTimeout(() => conn.close(), 200);
+        return null;
+      }
+    }
+
+    const guestId = conn.peer;
+    const player = this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white');
+    this.players.set(guestId, player);
+    this.connections.set(guestId, conn);
+    this.roomMeta.playerCount = this.players.size;
+    this._registerDirectory();
+
+    conn.send({
+      type: 'p2p:welcome',
+      ok: true,
+      selfId: guestId,
+      snapshot: this.getSnapshot(true),
+    });
+
+    this._broadcastAll('chat:system', {
+      id: `sys-${Date.now()}`,
+      text: `${player.nickname} joined online!`,
+      ts: Date.now(),
+    });
+    this._broadcastAll('room:state', this.getSnapshot(true));
+    return guestId;
+  }
+
   _handleIncomingConnection(conn) {
     let guestId = null;
 
@@ -656,37 +724,7 @@ export class P2PHostSocket {
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'p2p:hello') {
-        if (this.players.size >= this.roomMeta.maxPlayers) {
-          conn.send({ type: 'p2p:welcome', ok: false, error: 'This room is full.' });
-          setTimeout(() => conn.close(), 200);
-          return;
-        }
-        if (this.roomMeta.isPrivate && String(msg.password || '').trim() !== this.password) {
-          conn.send({ type: 'p2p:welcome', ok: false, error: 'Incorrect room password.', code: 'BAD_PASSWORD' });
-          setTimeout(() => conn.close(), 200);
-          return;
-        }
-
-        guestId = conn.peer;
-        const player = this._makePlayer(guestId, msg.nickname || 'Guest', msg.outfit || 'vice-white');
-        this.players.set(guestId, player);
-        this.connections.set(guestId, conn);
-        this.roomMeta.playerCount = this.players.size;
-        this._registerDirectory();
-
-        conn.send({
-          type: 'p2p:welcome',
-          ok: true,
-          selfId: guestId,
-          snapshot: this.getSnapshot(),
-        });
-
-        this._broadcastAll('chat:system', {
-          id: `sys-${Date.now()}`,
-          text: `${player.nickname} joined online!`,
-          ts: Date.now(),
-        });
-        this._broadcastAll('room:state', this.getSnapshot());
+        guestId = this._handleGuestJoin(conn, msg);
         return;
       }
 
@@ -724,6 +762,7 @@ export class P2PHostSocket {
 
   _makePlayer(id, nickname, outfit) {
     const sp = SAFE_SPAWNS[this.players.size % SAFE_SPAWNS.length];
+    const now = Date.now();
     return {
       id,
       nickname: String(nickname || 'Player').slice(0, 18),
@@ -732,6 +771,8 @@ export class P2PHostSocket {
       y: sp.y,
       z: sp.z,
       yaw: sp.yaw,
+      vx: 0,
+      vz: 0,
       anim: 'idle',
       health: 100,
       armor: 25,
@@ -739,7 +780,7 @@ export class P2PHostSocket {
       wantedStars: 0,
       crimeHeat: 0,
       lastCrimeAt: 0,
-      storyChapter: 0,
+      storyChapter: this.roomMeta?.missionMode === 'coop' ? (this.roomMeta?.sharedStoryIndex || 0) : 0,
       completedChapters: new Set(),
       ownedProperties: new Set(),
       alive: true,
@@ -750,7 +791,9 @@ export class P2PHostSocket {
       seatRole: null,
       lastHijackAt: 0,
       inRhino: false,
-      spawnShieldUntil: Date.now() + 2000,
+      spawnShieldUntil: now + 2000,
+      lastUpdate: now,
+      lastActivityAt: now,
     };
   }
 
@@ -831,6 +874,8 @@ export class P2PHostSocket {
         v.driverId = null;
         v.speed = 0;
         v.steer = 0;
+        v.vx = 0;
+        v.vz = 0;
         v.drifting = false;
         v.nitro = false;
         v.hijackProgress = 0;
@@ -843,6 +888,8 @@ export class P2PHostSocket {
     player.vehicleId = null;
     player.seatRole = null;
     player.inRhino = false;
+    player.vx = 0;
+    player.vz = 0;
   }
 
   on(event, fn) {
@@ -868,28 +915,45 @@ export class P2PHostSocket {
     }
   }
 
-  getSnapshot() {
-    return {
+  getSnapshot(includePickups = true) {
+    const snap = {
       t: Date.now(),
       room: { ...this.roomMeta, playerCount: this.players.size },
       players: [...this.players.values()].map((p) => ({
         ...p,
+        x: Number((p.x || 0).toFixed(3)),
+        y: Number((p.y || 0).toFixed(3)),
+        z: Number((p.z || 0).toFixed(3)),
+        yaw: Number((p.yaw || 0).toFixed(3)),
+        vx: Number((p.vx || 0).toFixed(2)),
+        vz: Number((p.vz || 0).toFixed(2)),
         completedChapters: undefined,
         ownedProperties: [...(p.ownedProperties || [])],
       })),
       vehicles: [...this.vehicles.values()].map((v) => ({
         ...v,
+        x: Number((v.x || 0).toFixed(3)),
+        y: Number((v.y || 0).toFixed(3)),
+        z: Number((v.z || 0).toFixed(3)),
+        yaw: Number((v.yaw || 0).toFixed(3)),
+        speed: Number((v.speed || 0).toFixed(2)),
+        steer: Number((v.steer || 0).toFixed(2)),
+        vx: Number((v.vx || 0).toFixed(2)),
+        vz: Number((v.vz || 0).toFixed(2)),
         passengerIds: [...(v.passengerIds || [])],
       })),
       police: [...this.police.values()].map((c) => ({ ...c })),
-      pickups: [...this.pickups.values()].map((pk) => ({
+    };
+    if (includePickups) {
+      snap.pickups = [...this.pickups.values()].map((pk) => ({
         id: pk.id,
         type: pk.type,
         x: pk.x,
         z: pk.z,
         active: pk.active,
-      })),
-    };
+      }));
+    }
+    return snap;
   }
 
   emit(event, payload, ack) {
@@ -913,27 +977,48 @@ export class P2PHostSocket {
 
     if (event === 'player:move') {
       if (!player.alive || player.vehicleId) return;
+      const rawX = Number(payload?.x);
+      const rawZ = Number(payload?.z);
+      const rawYaw = Number(payload?.yaw);
+      if (![rawX, rawZ, rawYaw].every(Number.isFinite)) return;
+      const prevX = player.x;
+      const prevZ = player.z;
+      const prevYaw = player.yaw;
+      const dt = Math.max(0.016, Math.min(0.5, (now - (player.lastUpdate || now)) / 1000));
       const inRhino = Boolean(payload?.inRhino);
       const rawY = Number(payload?.y);
       const nextY = Number.isFinite(rawY) ? Math.max(-1.0, Math.min(72, rawY)) : 0;
       const safe = inRhino
         ? Boolean(payload?.seaways)
-          ? resolveOpenWorldCollision(payload.x, payload.z, 2.5, nextY)
-          : resolveCircleWorldCollision(payload.x, payload.z, 2.5)
-        : resolveSwimmableWorldCollision(payload.x, payload.z, 0.55);
+          ? resolveOpenWorldCollision(rawX, rawZ, 2.5, nextY)
+          : resolveCircleWorldCollision(rawX, rawZ, 2.5)
+        : resolveSwimmableWorldCollision(rawX, rawZ, 0.55);
+      const rawVx = Number(payload?.vx);
+      const rawVz = Number(payload?.vz);
+      const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (safe.x - prevX) / dt;
+      const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (safe.z - prevZ) / dt;
       player.x = safe.x;
       player.y = nextY;
       player.z = safe.z;
-      player.yaw = payload.yaw;
+      player.yaw = rawYaw;
+      player.vx = Number(Math.max(-80, Math.min(80, vx)).toFixed(2));
+      player.vz = Number(Math.max(-80, Math.min(80, vz)).toFixed(2));
       player.anim = payload.anim || 'idle';
       player.inRhino = inRhino;
+      player.lastUpdate = now;
+      if (Math.hypot(safe.x - prevX, safe.z - prevZ) > 0.08 || Math.abs(rawYaw - prevYaw) > 0.06) {
+        player.lastActivityAt = now;
+      }
       if (payload.weapon && WEAPON_STATS[payload.weapon]) player.weapon = payload.weapon;
       this._checkPickups(player, now);
       return;
     }
 
     if (event === 'player:weapon') {
-      if (payload?.weapon && WEAPON_STATS[payload.weapon]) player.weapon = payload.weapon;
+      if (payload?.weapon && WEAPON_STATS[payload.weapon]) {
+        player.weapon = payload.weapon;
+        player.lastActivityAt = now;
+      }
       return;
     }
 
@@ -941,6 +1026,7 @@ export class P2PHostSocket {
       const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
       if (typeof payload?.outfit === 'string' && validOutfits.includes(payload.outfit)) {
         player.outfit = payload.outfit;
+        player.lastActivityAt = now;
         this._broadcastAll('room:state', this.getSnapshot());
       }
       return;
@@ -962,7 +1048,11 @@ export class P2PHostSocket {
         player.y = v.y || 0;
         player.z = v.z;
         player.yaw = v.yaw;
+        player.vx = v.vx || 0;
+        player.vz = v.vz || 0;
         player.inRhino = isRhino;
+        player.lastUpdate = now;
+        player.lastActivityAt = now;
         const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
         let stolenHeat = 0;
         if (isRhino) {
@@ -1006,7 +1096,11 @@ export class P2PHostSocket {
       player.y = v.y || 0;
       player.z = v.z;
       player.yaw = v.yaw;
+      player.vx = v.vx || 0;
+      player.vz = v.vz || 0;
       player.inRhino = isRhino;
+      player.lastUpdate = now;
+      player.lastActivityAt = now;
       ack?.({
         ok: true,
         role: 'passenger',
@@ -1027,6 +1121,8 @@ export class P2PHostSocket {
           v.driverId = null;
           v.speed = 0;
           v.steer = 0;
+          v.vx = 0;
+          v.vz = 0;
           v.drifting = false;
           v.nitro = false;
           v.hijackProgress = 0;
@@ -1038,6 +1134,10 @@ export class P2PHostSocket {
       player.vehicleId = null;
       player.seatRole = null;
       player.inRhino = false;
+      player.vx = 0;
+      player.vz = 0;
+      player.lastUpdate = now;
+      player.lastActivityAt = now;
       ack?.({ ok: true, player: { ...player, completedChapters: undefined } });
       this._broadcastAll('room:state', this.getSnapshot());
       return;
@@ -1067,6 +1167,7 @@ export class P2PHostSocket {
         return ack?.({ ok: false, error: 'Recovering from hijack attempt! Wait a moment.' });
       }
       player.lastHijackAt = now;
+      player.lastActivityAt = now;
 
       if (now - (v.lastHijackAttemptAt || 0) > 8000) {
         v.hijackProgress = 0;
@@ -1097,6 +1198,9 @@ export class P2PHostSocket {
         oldDriver.vehicleId = null;
         oldDriver.seatRole = null;
         oldDriver.inRhino = false;
+        oldDriver.vx = 0;
+        oldDriver.vz = 0;
+        oldDriver.lastUpdate = now;
         this._sendSystemToPlayer(oldDriver.id, `🚗 ${player.nickname} pulled you out and hijacked your vehicle!`);
       }
 
@@ -1108,15 +1212,22 @@ export class P2PHostSocket {
       const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
       v.driverId = actorId;
       v.speed = 0;
+      v.vx = 0;
+      v.vz = 0;
       v.drifting = false;
       v.nitro = false;
+      v.lastUpdate = now;
       player.vehicleId = v.id;
       player.seatRole = 'driver';
       player.x = v.x;
       player.y = v.y || 0;
       player.z = v.z;
       player.yaw = v.yaw;
+      player.vx = 0;
+      player.vz = 0;
       player.inRhino = isRhino;
+      player.lastUpdate = now;
+      player.lastActivityAt = now;
       player.wantedStars = Math.min(5, (player.wantedStars || 0) + 1);
       player.crimeHeat = (player.crimeHeat || 0) + 2;
       player.lastCrimeAt = now;
@@ -1148,6 +1259,8 @@ export class P2PHostSocket {
             drv.vehicleId = null;
             drv.seatRole = null;
             drv.inRhino = false;
+            drv.vx = 0;
+            drv.vz = 0;
             ejectedPlayerId = drv.id;
           }
           v.driverId = null;
@@ -1160,6 +1273,8 @@ export class P2PHostSocket {
               pass.vehicleId = null;
               pass.seatRole = null;
               pass.inRhino = false;
+              pass.vx = 0;
+              pass.vz = 0;
             }
           }
           v.passengerIds = [];
@@ -1167,6 +1282,8 @@ export class P2PHostSocket {
         v.y = 0;
         v.speed = 0;
         v.steer = 0;
+        v.vx = 0;
+        v.vz = 0;
         v.drifting = false;
         v.nitro = false;
         v.hijackProgress = 0;
@@ -1187,6 +1304,14 @@ export class P2PHostSocket {
     if (event === 'vehicle:update') {
       const v = this.vehicles.get(player.vehicleId);
       if (!v || v.driverId !== actorId) return;
+      const rawX = Number(payload?.x);
+      const rawZ = Number(payload?.z);
+      const rawYaw = Number(payload?.yaw);
+      if (![rawX, rawZ, rawYaw].every(Number.isFinite)) return;
+      const prevX = v.x;
+      const prevZ = v.z;
+      const prevYaw = v.yaw;
+      const dt = Math.max(0.016, Math.min(0.5, (now - (v.lastUpdate || now)) / 1000));
       const isHeli = v.model === 'maverick';
       const isBoat = v.model === 'squalo';
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
@@ -1195,23 +1320,41 @@ export class P2PHostSocket {
       const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
       const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload?.seaways);
       const safe = isBoat
-        ? clampToNearestWater(payload.x, payload.z, 2.6)
+        ? clampToNearestWater(rawX, rawZ, 2.6)
         : bypassLand
-          ? resolveOpenWorldCollision(payload.x, payload.z, radius, nextY)
-          : resolveCircleWorldCollision(payload.x, payload.z, radius);
+          ? resolveOpenWorldCollision(rawX, rawZ, radius, nextY)
+          : resolveCircleWorldCollision(rawX, rawZ, radius);
+      const rawVx = Number(payload?.vx);
+      const rawVz = Number(payload?.vz);
+      const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (safe.x - prevX) / dt;
+      const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (safe.z - prevZ) / dt;
       v.x = safe.x;
       v.y = nextY;
       v.z = safe.z;
-      v.yaw = payload.yaw;
-      v.speed = payload.speed;
-      v.steer = payload.steer;
+      v.yaw = rawYaw;
+      v.speed = Number.isFinite(Number(payload?.speed)) ? Number(payload.speed) : 0;
+      v.steer = Number.isFinite(Number(payload?.steer)) ? Number(payload.steer) : 0;
+      v.vx = Number(Math.max(-80, Math.min(80, vx)).toFixed(2));
+      v.vz = Number(Math.max(-80, Math.min(80, vz)).toFixed(2));
       v.drifting = Boolean(payload.drifting);
       v.nitro = Boolean(payload.nitro);
+      v.lastUpdate = now;
       player.x = v.x;
       player.y = v.y;
       player.z = v.z;
       player.yaw = v.yaw;
+      player.vx = v.vx;
+      player.vz = v.vz;
       player.inRhino = isRhino;
+      player.lastUpdate = now;
+      if (
+        Math.hypot(safe.x - prevX, safe.z - prevZ) > 0.08 ||
+        Math.abs(rawYaw - prevYaw) > 0.06 ||
+        Math.abs(v.speed) > 0.3 ||
+        Math.abs(v.steer) > 0.05
+      ) {
+        player.lastActivityAt = now;
+      }
       if (Array.isArray(v.passengerIds)) {
         for (const pid of v.passengerIds) {
           const pass = this.players.get(pid);
@@ -1220,7 +1363,10 @@ export class P2PHostSocket {
             pass.y = v.y;
             pass.z = v.z;
             pass.yaw = v.yaw;
+            pass.vx = v.vx;
+            pass.vz = v.vz;
             pass.inRhino = isRhino;
+            pass.lastUpdate = now;
           }
         }
       }
@@ -1231,6 +1377,7 @@ export class P2PHostSocket {
     if (event === 'combat:fire') {
       const stats = WEAPON_STATS[payload?.weapon || player.weapon];
       if (!stats || !player.alive) return ack?.({ ok: false });
+      player.lastActivityAt = now;
       this._broadcastAll('combat:shot', {
         shooterId: actorId,
         weapon: stats.id,
@@ -1368,6 +1515,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'world:payNSpray') {
+      player.lastActivityAt = now;
       const hadHeat = player.wantedStars > 0;
       player.cash = Math.max(0, player.cash - (hadHeat ? PAY_N_SPRAY.cost : 50));
       player.wantedStars = 0;
@@ -1411,6 +1559,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'story:reward') {
+      player.lastActivityAt = now;
       const id = String(payload?.chapterId || '').slice(0, 48);
       const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
       const isSide = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
@@ -1435,12 +1584,83 @@ export class P2PHostSocket {
     }
 
     if (event === 'story:heat') {
+      player.lastActivityAt = now;
       this._applyCrimeHeat(player, payload);
       this._broadcastAll('room:state', this.getSnapshot());
       return;
     }
 
+    if (event === 'story:sync') {
+      player.lastActivityAt = now;
+      if (this.roomMeta.missionMode !== 'coop') {
+        return ack?.({ ok: false, error: 'Co-Op story sync is only active in Co-Op mission mode.' });
+      }
+      const rawIdx = Number(payload?.storyIndex);
+      const clampedIdx = Number.isFinite(rawIdx)
+        ? Math.max(0, Math.min(7, Math.round(rawIdx)))
+        : (this.roomMeta.sharedStoryIndex || 0);
+      this.roomMeta.sharedStoryIndex = Math.max(this.roomMeta.sharedStoryIndex || 0, clampedIdx);
+
+      const chapterId = String(payload?.chapterId || '').slice(0, 48);
+      const chapterTitle = String(payload?.chapterTitle || '')
+        .replace(/[\u0000-\u001F\u007F<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 64);
+      const completed = Boolean(payload?.completed);
+
+      const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
+      const isSide = chapterId.startsWith('sidejob-') || chapterId.startsWith('rampage-') || chapterId.startsWith('race-');
+      const maxCap = chapterId.startsWith('pkg-')
+        ? 250
+        : chapterId.startsWith('stunt-')
+          ? 400
+          : isBonus
+            ? 1500
+            : chapterId.startsWith('empire-income-')
+              ? 4500
+              : isSide
+                ? 5000
+                : 40000;
+      const requestedCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
+
+      let awardedCash = 0;
+      if (!this.completedCoopChapters) this.completedCoopChapters = new Set();
+
+      if (completed && chapterId && !this.completedCoopChapters.has(chapterId)) {
+        this.completedCoopChapters.add(chapterId);
+        if (requestedCash > 0) {
+          awardedCash = requestedCash;
+        }
+        for (const p of this.players.values()) {
+          if (awardedCash > 0 && !p.completedChapters.has(chapterId)) {
+            p.completedChapters.add(chapterId);
+            p.cash += awardedCash;
+          }
+          p.storyChapter = Math.max(p.storyChapter || 0, this.roomMeta.sharedStoryIndex);
+        }
+      } else {
+        for (const p of this.players.values()) {
+          p.storyChapter = Math.max(p.storyChapter || 0, this.roomMeta.sharedStoryIndex);
+        }
+      }
+
+      const syncEvent = {
+        storyIndex: this.roomMeta.sharedStoryIndex,
+        chapterId,
+        chapterTitle,
+        byNickname: player.nickname,
+        rewardCash: awardedCash,
+        completed,
+      };
+      this._registerDirectory();
+      this._broadcastAll('story:synced', syncEvent);
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, ...syncEvent });
+    }
+
     if (event === 'shop:buy') {
+      player.lastActivityAt = now;
       const itemId = payload?.itemId;
       const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
@@ -1463,6 +1683,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'shop:buyProperty') {
+      player.lastActivityAt = now;
       const prop = PROPERTIES.find((p) => p.id === payload?.propId);
       if (!prop) return ack?.({ ok: false, error: 'Unknown property.' });
       if (!player.ownedProperties) player.ownedProperties = new Set();
@@ -1478,6 +1699,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'shop:buyVipVehicle') {
+      player.lastActivityAt = now;
       const vip = VIP_DELIVERIES.find((v) => v.id === payload?.vipId);
       if (!vip) return ack?.({ ok: false, error: 'Unknown VIP vehicle.' });
       if (player.cash < vip.cost) return ack?.({ ok: false, error: `Need $${vip.cost}.` });
@@ -1510,12 +1732,15 @@ export class P2PHostSocket {
         respawnAt: 0,
         speed: 0,
         steer: 0,
+        vx: 0,
+        vz: 0,
         drifting: false,
         nitro: false,
         driverId: null,
         passengerIds: [],
         hijackProgress: 0,
         lastHijackAttemptAt: 0,
+        lastUpdate: now,
       };
       this.vehicles.set(veh.id, veh);
       this._broadcastAll('room:state', this.getSnapshot());
@@ -1523,6 +1748,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'chat:send') {
+      player.lastActivityAt = now;
       const text = String(payload?.text || '').trim().slice(0, 160);
       if (!text) return ack?.({ ok: false });
       if (text.startsWith('/')) {
@@ -1562,6 +1788,9 @@ export class P2PHostSocket {
           player.y = nearest.y;
           player.z = nearest.z;
           player.yaw = nearest.yaw;
+          player.vx = 0;
+          player.vz = 0;
+          player.lastUpdate = now;
           this._broadcastAll('player:respawned', { player: { ...player, completedChapters: undefined } });
           this._broadcastAll('room:state', this.getSnapshot());
           sendSys(`Teleported to nearest safe spawn (${nearest.x}, ${nearest.z}).`);
@@ -1590,6 +1819,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'room:kick' && actorId === this.id) {
+      player.lastActivityAt = now;
       const targetId = payload?.targetId;
       const conn = this.connections.get(targetId);
       if (conn) {
@@ -1600,6 +1830,7 @@ export class P2PHostSocket {
     }
 
     if (event === 'room:updateSettings' && actorId === this.id) {
+      player.lastActivityAt = now;
       if (payload?.roomName) this.roomMeta.name = String(payload.roomName).slice(0, 32);
       if (payload?.maxPlayers) this.roomMeta.maxPlayers = Math.max(2, Math.min(20, Number(payload.maxPlayers)));
       if (payload?.isPrivate !== undefined) this.roomMeta.isPrivate = Boolean(payload.isPrivate);
@@ -1640,6 +1871,8 @@ export class P2PHostSocket {
         victim.y = 0;
         victim.z = sp.z;
         victim.yaw = sp.yaw;
+        victim.vx = 0;
+        victim.vz = 0;
         victim.health = 100;
         victim.armor = 0;
         victim.alive = true;
@@ -1647,6 +1880,7 @@ export class P2PHostSocket {
         victim.crimeHeat = 0;
         victim.seatRole = null;
         victim.spawnShieldUntil = Date.now() + 2000;
+        victim.lastUpdate = Date.now();
         this._broadcastAll('player:respawned', { player: { ...victim, completedChapters: undefined } });
       }, 3000)
     );
@@ -1660,36 +1894,107 @@ export class P2PHostSocket {
         player.health = Math.min(100, player.health + pk.value);
         pk.active = false;
         pk.respawnAt = now + 22000;
+        this._pickupsDirty = true;
       } else if (pk.type === 'armor' && player.armor < 100) {
         player.armor = Math.min(100, player.armor + pk.value);
         pk.active = false;
         pk.respawnAt = now + 22000;
+        this._pickupsDirty = true;
       } else if (pk.type === 'cash') {
         player.cash += pk.value;
         pk.active = false;
         pk.respawnAt = now + 22000;
+        this._pickupsDirty = true;
       } else if (pk.type === 'bribe' && player.wantedStars > 0) {
         player.wantedStars = Math.max(0, player.wantedStars - 1);
         if (player.wantedStars === 0) player.crimeHeat = 0;
         pk.active = false;
         pk.respawnAt = now + 35000;
+        this._pickupsDirty = true;
       } else if (pk.type === 'outfit') {
         const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
         const curIdx = validOutfits.indexOf(player.outfit);
         player.outfit = validOutfits[(curIdx + 1) % validOutfits.length];
         pk.active = false;
         pk.respawnAt = now + 12000;
+        this._pickupsDirty = true;
       }
     }
   }
 
   _tick() {
+    if (this._destroyed) return;
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.12, (now - this.lastTick) / 1000));
     this.lastTick = now;
 
+    if (now - (this._lastAfkCheckAt || 0) >= 1000) {
+      this._lastAfkCheckAt = now;
+      const allPlayers = [...this.players.values()];
+      const afkPlayers = allPlayers.filter(
+        (p) => now - (p.lastActivityAt ?? this.lastTick ?? now) >= this.afkTimeoutMs
+      );
+      if (allPlayers.length > 0 && afkPlayers.length === allPlayers.length) {
+        const reason = 'Server closed: all players were inactive (AFK) for 10 minutes.';
+        for (const conn of this.connections.values()) {
+          try {
+            if (conn.open) {
+              conn.send({
+                type: 'p2p:push',
+                event: 'room:kicked',
+                payload: { roomName: this.roomMeta.name, reason, code: 'AFK_KICK' },
+              });
+            }
+          } catch {
+            // Ignore send errors while closing
+          }
+        }
+        this._dispatchLocal('room:kicked', { roomName: this.roomMeta.name, reason, code: 'AFK_KICK' });
+        this.destroy();
+        return;
+      }
+      const idleGuests = afkPlayers.filter((p) => p.id !== this.id);
+      if (idleGuests.length > 0) {
+        for (const p of idleGuests) {
+          if (p.vehicleId) this._vacateVehicle(p);
+          this.players.delete(p.id);
+          const conn = this.connections.get(p.id);
+          this.connections.delete(p.id);
+          if (conn) {
+            try {
+              if (conn.open) {
+                conn.send({
+                  type: 'p2p:push',
+                  event: 'room:kicked',
+                  payload: {
+                    roomName: this.roomMeta.name,
+                    reason: 'You were removed for being inactive (AFK) for 10 minutes.',
+                    code: 'AFK_KICK',
+                  },
+                });
+              }
+              setTimeout(() => conn.close(), 100);
+            } catch {
+              // Ignore close errors
+            }
+          }
+          this.roomMeta.playerCount = this.players.size;
+          this._broadcastAll('room:playerLeft', { playerId: p.id, room: { ...this.roomMeta } });
+          this._broadcastAll('chat:system', {
+            id: `sys-${now}-${Math.random().toString(36).slice(2, 5)}`,
+            text: `${p.nickname} was removed for being inactive (AFK).`,
+            ts: now,
+          });
+        }
+        this._registerDirectory();
+      }
+    }
+
     for (const pk of this.pickups.values()) {
-      if (!pk.active && now >= pk.respawnAt) pk.active = true;
+      if (!pk.active && now >= pk.respawnAt) {
+        pk.active = true;
+        this._pickupsDirty = true;
+      }
     }
     for (const v of this.vehicles.values()) {
       if (v.hp <= 0 && v.respawnAt > 0 && now >= v.respawnAt) {
@@ -1699,6 +2004,9 @@ export class P2PHostSocket {
         v.yaw = v.homeYaw;
         v.hp = v.maxHp;
         v.speed = 0;
+        v.steer = 0;
+        v.vx = 0;
+        v.vz = 0;
         v.driverId = null;
         v.passengerIds = [];
         v.hijackProgress = 0;
@@ -1909,7 +2217,10 @@ export class P2PHostSocket {
       }
     }
 
-    this._broadcastAll('room:state', this.getSnapshot());
+    this._tickCount = ((this._tickCount || 0) + 1) % 6;
+    const includePickups = Boolean(this._pickupsDirty) || this._tickCount === 0;
+    this._pickupsDirty = false;
+    this._broadcastAll('room:state', this.getSnapshot(includePickups));
   }
 
   destroy() {

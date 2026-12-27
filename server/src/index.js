@@ -77,7 +77,7 @@ export function createGameServer({ clientUrl = process.env.CLIENT_URL, tickRateM
 
   registerSocketHandlers(io, roomManager, rateLimiter);
 
-  // 25Hz server-authoritative simulation (Police AI, Pickups, Wanted Decay) + state broadcast
+  // 30Hz server-authoritative simulation (Police AI, Pickups, Wanted Decay, 10-min AFK Guard) + state broadcast
   const tickTimer = setInterval(() => {
     roomManager.tickSimulation(
       (room, shotEvent) => io.to(`room:${room.id}`).emit('combat:shot', shotEvent),
@@ -87,6 +87,30 @@ export function createGameServer({ clientUrl = process.env.CLIENT_URL, tickRateM
         io.to(`room:${room.id}`).emit('player:respawned', {
           player: roomManager.serializePlayer(respawnedPlayer),
         });
+      },
+      (room, afkPlayer, roomClosed, reason) => {
+        const targetSock = io.sockets.sockets.get(afkPlayer.id);
+        if (targetSock) {
+          targetSock.leave(`room:${room.id}`);
+          targetSock.join('lobby');
+          targetSock.emit('room:kicked', {
+            roomName: room.name,
+            reason: reason || afkPlayer._afkReason || 'Removed for 10 minutes of inactivity (AFK).',
+          });
+        }
+        if (!roomClosed) {
+          io.to(`room:${room.id}`).emit('room:playerLeft', {
+            playerId: afkPlayer.id,
+            room: roomManager.serializeRoomMeta(room),
+            newHostId: room.hostId,
+          });
+          io.to(`room:${room.id}`).emit('chat:system', {
+            id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            text: `${afkPlayer.nickname} was kicked for 10 minutes of inactivity (AFK).`,
+            ts: Date.now(),
+          });
+        }
+        io.to('lobby').emit('rooms:list', roomManager.getPublicRoomList());
       }
     );
 

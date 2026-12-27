@@ -5,6 +5,47 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
     io.to('lobby').emit('rooms:list', roomManager.getPublicRoomList());
   };
 
+  roomManager._onAfkKick = (room, player, roomClosed) => {
+    const targetSocket = io.sockets.sockets.get(player.id);
+    const reason =
+      player._afkReason ||
+      (roomClosed
+        ? 'Server closed: all players were inactive (AFK) for 10 minutes.'
+        : 'You were removed for being inactive (AFK) for 10 minutes.');
+    if (targetSocket) {
+      targetSocket.leave(`room:${room.id}`);
+      targetSocket.join('lobby');
+      targetSocket.emit('room:kicked', {
+        roomName: room.name,
+        reason,
+        code: 'AFK_KICK',
+      });
+    }
+    if (!roomClosed && room.players.size > 0) {
+      io.to(`room:${room.id}`).emit('room:playerLeft', {
+        playerId: player.id,
+        room: roomManager.serializeRoomMeta(room),
+        newHostId: player._promotedHostId || null,
+      });
+      io.to(`room:${room.id}`).emit('chat:system', {
+        id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text: `${player.nickname} was removed for being inactive (AFK).`,
+        ts: Date.now(),
+      });
+      if (player._promotedHostId) {
+        const newHost = room.players.get(player._promotedHostId);
+        if (newHost) {
+          io.to(`room:${room.id}`).emit('chat:system', {
+            id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            text: `${newHost.nickname} is now the Host.`,
+            ts: Date.now(),
+          });
+        }
+      }
+    }
+    broadcastRoomList();
+  };
+
   io.on('connection', (socket) => {
     socket.join('lobby');
     socket.emit('rooms:list', roomManager.getPublicRoomList());
@@ -28,10 +69,12 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         isPrivate: payload?.isPrivate,
         password: payload?.password,
         maxPlayers: payload?.maxPlayers,
+        missionMode: payload?.missionMode,
+        savedStoryIndex: payload?.savedStoryIndex,
       });
 
       if (result.error) {
-        return ack?.({ ok: false, error: result.error });
+        return ack?.({ ok: false, error: result.error, code: result.code });
       }
 
       const { room, player } = result;
@@ -102,7 +145,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         outfit: payload?.outfit,
       });
       if (result.error) {
-        return ack?.({ ok: false, error: result.error });
+        return ack?.({ ok: false, error: result.error, code: result.code });
       }
 
       const { room, player } = result;
@@ -172,7 +215,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         targetSocketId: targetId,
       });
       if (result.error) {
-        return ack?.({ ok: false, error: result.error });
+        return ack?.({ ok: false, error: result.error, code: result.code });
       }
 
       const { room, kickedPlayer } = result;
@@ -211,7 +254,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         maxPlayers: payload?.maxPlayers,
       });
       if (result.error) {
-        return ack?.({ ok: false, error: result.error });
+        return ack?.({ ok: false, error: result.error, code: result.code });
       }
       const meta = roomManager.serializeRoomMeta(result.room);
       io.to(`room:${result.room.id}`).emit('room:metaUpdated', { room: meta });
@@ -420,6 +463,18 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       }
     });
 
+    socket.on('story:sync', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'story:sync', 10, 15_000)) {
+        return ack?.({ ok: false, error: 'Rate limit exceeded.' });
+      }
+      const result = roomManager.syncStoryProgress(socket.id, payload || {});
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('story:synced', result.syncEvent);
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      broadcastRoomList();
+      ack?.({ ok: true, ...result.syncEvent });
+    });
+
     socket.on('shop:buy', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'shop:buy', 10, 10_000)) {
         return ack?.({ ok: false, error: 'Too many purchases.' });
@@ -483,6 +538,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       if (!room) return ack?.({ ok: false, error: 'Not in a room.' });
       const player = room.players.get(socket.id);
       if (!player) return ack?.({ ok: false, error: 'Player not found.' });
+      player.lastActivityAt = Date.now();
 
       const text = sanitizeText(payload?.text, 160, '');
       if (!text) return ack?.({ ok: false, error: 'Empty message.' });

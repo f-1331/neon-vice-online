@@ -1873,13 +1873,29 @@ export default function HUD({
       {/* 1986 VICE CITY 3D STORY MISSION CUTSCENE LETTERBOX OVERLAY */}
       {!introActive && !paused && radarData?.cutscene && (
         <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
-          <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ffd84d]/50 flex items-center justify-between px-6">
-            <span className="font-display text-xs uppercase tracking-[0.25em] text-[#ffd84d]">
-              {radarData.cutscene.title}
-            </span>
-            <span className="font-mono text-[11px] uppercase tracking-widest text-[#80ecff]">
-              3D MISSION CUTSCENE
-            </span>
+          <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ffd84d]/50 flex flex-col justify-between">
+            <div className="flex-1 flex items-center justify-between px-6">
+              <span className="font-display text-xs uppercase tracking-[0.25em] text-[#ffd84d]">
+                {radarData.cutscene.title}
+              </span>
+              <div className="flex items-center gap-3">
+                <span
+                  className="px-2.5 py-0.5 rounded-full border border-[#ffd84d]/60 font-mono text-[10px] font-bold uppercase tracking-widest text-[#ffd84d]"
+                  style={{ backgroundColor: 'rgba(255, 216, 77, 0.14)' }}
+                >
+                  SHOT {radarData.cutscene.shot || 1}/3
+                </span>
+                <span className="font-mono text-[11px] uppercase tracking-widest text-[#80ecff]">
+                  3D MISSION CUTSCENE
+                </span>
+              </div>
+            </div>
+            <div className="h-1 w-full bg-white/10 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#ffd84d] via-[#ff5fa2] to-[#00f0ff] transition-all duration-150"
+                style={{ width: `${Math.min(100, Math.max(4, Math.round((radarData.cutscene.progress || 0) * 100)))}%` }}
+              />
+            </div>
           </div>
 
           <div className="flex-1 flex flex-col items-center justify-end pb-6 px-6 text-center">

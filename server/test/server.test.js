@@ -1123,3 +1123,131 @@ test('Multiplayer Co-Op Passenger Seats, Hard Resistible Driver Hijack (2-step s
     await server.close();
   }
 });
+
+test('Duplicate Nickname blocking, 30Hz vx/vz velocity snapshots, Co-Op story:sync squad progression & 10-min AFK auto-kick/room-close', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 33 });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+      sock.once('connect', () => resolve(sock));
+      sock.once('connect_error', reject);
+    });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+
+  const host = await connectClient();
+  const dupGuest = await connectClient();
+  const guest = await connectClient();
+
+  try {
+    // 1. Create Co-Op room with savedStoryIndex = 2
+    const created = await emitAck(host, 'room:create', {
+      nickname: 'TommyV86',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Vice Squad Co-Op',
+      isPrivate: false,
+      maxPlayers: 6,
+      missionMode: 'coop',
+      savedStoryIndex: 2,
+    });
+    assert.equal(created.ok, true);
+    assert.equal(created.snapshot.room.missionMode, 'coop');
+    assert.equal(created.snapshot.room.sharedStoryIndex, 2);
+    const roomId = created.snapshot.room.id;
+
+    // 2. Duplicate nickname (case-insensitive) is rejected with DUPLICATE_NICKNAME
+    const dupRes = await emitAck(dupGuest, 'room:join', {
+      roomId,
+      nickname: '  tommyv86 ',
+      outfit: 'vice-white',
+    });
+    assert.equal(dupRes.ok, false);
+    assert.equal(dupRes.code, 'DUPLICATE_NICKNAME');
+
+    // 3. Unique nickname joins cleanly
+    const goodRes = await emitAck(guest, 'room:join', {
+      roomId,
+      nickname: 'LanceV86',
+      outfit: 'vice-white',
+    });
+    assert.equal(goodRes.ok, true);
+    assert.equal(goodRes.snapshot.room.missionMode, 'coop');
+    assert.equal(goodRes.snapshot.room.sharedStoryIndex, 2);
+
+    // 4. Velocity vx/vz fields are accepted and serialized in snapshots
+    host.emit('player:move', {
+      x: 290,
+      y: 0,
+      z: 150,
+      yaw: 0.4,
+      vx: 6.5,
+      vz: -3.2,
+      anim: 'sprint',
+    });
+    await delay(55);
+    const room = server.roomManager.rooms.get(roomId);
+    const snap = server.roomManager.serializeRoomSnapshot(room);
+    const serHost = snap.players.find((p) => p.id === host.id);
+    assert.ok(serHost, 'Serialized host player must exist');
+    assert.equal(typeof serHost.vx, 'number');
+    assert.equal(typeof serHost.vz, 'number');
+    assert.ok(Math.abs(serHost.vx - 6.5) < 0.2, `Expected vx near 6.5, got ${serHost.vx}`);
+
+    // 5. Co-Op story:sync advances sharedStoryIndex and rewards BOTH teammates once
+    const syncedPromise = new Promise((resolve) => guest.once('story:synced', resolve));
+    const hostCashBefore = room.players.get(host.id).cash;
+    const guestCashBefore = room.players.get(guest.id).cash;
+    const syncAck = await emitAck(host, 'story:sync', {
+      chapterId: 'ch-3-shakedown',
+      chapterTitle: 'Shakedown',
+      storyIndex: 3,
+      rewardCash: 1200,
+      completed: true,
+    });
+    assert.equal(syncAck.ok, true);
+    assert.equal(syncAck.storyIndex, 3);
+    const syncedEv = await syncedPromise;
+    assert.equal(syncedEv.storyIndex, 3);
+    assert.equal(room.sharedStoryIndex, 3);
+    assert.equal(room.players.get(host.id).cash, hostCashBefore + 1200);
+    assert.equal(room.players.get(guest.id).cash, guestCashBefore + 1200);
+
+    // Re-sending same chapterId does NOT double-pay cash
+    await emitAck(guest, 'story:sync', {
+      chapterId: 'ch-3-shakedown',
+      chapterTitle: 'Shakedown',
+      storyIndex: 3,
+      rewardCash: 1200,
+      completed: true,
+    });
+    assert.equal(room.players.get(guest.id).cash, guestCashBefore + 1200);
+
+    // 6. 10-minute AFK auto-kick & all-AFK room auto-close (using shortened timeout for test)
+    server.roomManager.afkTimeoutMs = 50;
+    room._lastAfkCheckAt = 0;
+    const guestKickPromise = new Promise((resolve) => guest.once('room:kicked', resolve));
+    room.players.get(guest.id).lastActivityAt = Date.now() - 500;
+    room.players.get(host.id).lastActivityAt = Date.now() + 60_000;
+    await delay(120);
+    const guestKickEv = await guestKickPromise;
+    assert.ok(String(guestKickEv?.reason || '').toLowerCase().includes('inactive') || String(guestKickEv?.reason || '').toLowerCase().includes('afk'));
+    assert.equal(room.players.has(guest.id), false, 'AFK guest must be kicked from room');
+    assert.equal(server.roomManager.rooms.has(roomId), true, 'Active host keeps room alive');
+
+    // Now host also becomes AFK -> entire room auto-closes!
+    room._lastAfkCheckAt = 0;
+    const hostKickPromise = new Promise((resolve) => host.once('room:kicked', resolve));
+    room.players.get(host.id).lastActivityAt = Date.now() - 500;
+    await delay(120);
+    await hostKickPromise;
+    assert.equal(server.roomManager.rooms.has(roomId), false, 'All-AFK room must automatically close and delete');
+  } finally {
+    host.disconnect();
+    dupGuest.disconnect();
+    guest.disconnect();
+    await server.close();
+  }
+});

@@ -46,7 +46,15 @@ import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
-import { importSaveJson, loadSaveData, resetSaveData, writeSaveData } from '../src/net/SaveManager.js';
+import {
+  deleteSavedServer,
+  importSaveJson,
+  loadSaveData,
+  loadSavedServers,
+  resetSaveData,
+  saveServerProfile,
+  writeSaveData,
+} from '../src/net/SaveManager.js';
 
 function overlapsBuilding(x, z, pad = 0.6) {
   for (const b of BUILDING_AABBS) {
@@ -1093,4 +1101,52 @@ test('Vice Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/M
   } finally {
     solo.destroy();
   }
+});
+
+test('SaveManager saves, loads, updates, and deletes custom Server Profiles with missionMode and storyIndex', () => {
+  localStorage.clear();
+  assert.deepEqual(loadSavedServers(), []);
+
+  const saved1 = saveServerProfile({
+    roomName: 'Ocean Drive Co-Op',
+    isPrivate: true,
+    maxPlayers: 8,
+    missionMode: 'coop',
+    storyIndex: 3,
+  });
+  assert.equal(saved1.length, 1);
+  assert.equal(saved1[0].roomName, 'Ocean Drive Co-Op');
+  assert.equal(saved1[0].missionMode, 'coop');
+  assert.equal(saved1[0].storyIndex, 3);
+  assert.equal(saved1[0].maxPlayers, 8);
+  assert.equal(saved1[0].isPrivate, true);
+
+  // Updating the same roomName replaces in-place instead of duplicating
+  const updated = saveServerProfile({
+    roomName: 'Ocean Drive Co-Op',
+    isPrivate: false,
+    maxPlayers: 12,
+    missionMode: 'individual',
+    storyIndex: 5,
+  });
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].missionMode, 'individual');
+  assert.equal(updated[0].storyIndex, 5);
+  assert.equal(updated[0].maxPlayers, 12);
+
+  // Saving a second distinct server profile
+  const two = saveServerProfile({
+    roomName: 'Starfish Squad',
+    isPrivate: false,
+    maxPlayers: 6,
+    missionMode: 'coop',
+    storyIndex: 2,
+  });
+  assert.equal(two.length, 2);
+  assert.equal(loadSavedServers().length, 2);
+
+  // Deleting one profile removes it cleanly
+  const remaining = deleteSavedServer(two[0].id);
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].roomName, 'Ocean Drive Co-Op');
 });

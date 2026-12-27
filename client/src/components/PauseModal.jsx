@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen, Crown, Download, Globe, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
-import { exportSaveJson, importSaveJson, resetSaveData } from '../net/SaveManager';
+import { exportSaveJson, importSaveJson, resetSaveData, saveServerProfile } from '../net/SaveManager';
 
 export default function PauseModal({
   roomMeta,
   players,
   selfId,
+  storyIndex = 0,
   graphics = 'balanced',
   onChangeGraphics,
   onOpenMap,
@@ -357,6 +358,25 @@ export default function PauseModal({
                 >
                   <Save className="w-3.5 h-3.5" />
                   {saving ? 'Saving...' : 'Apply Changes'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveServerProfile({
+                      roomName: roomName.trim() || roomMeta?.name || 'Ocean Drive Cruisers',
+                      isPrivate,
+                      maxPlayers,
+                      missionMode: roomMeta?.missionMode || 'coop',
+                      storyIndex,
+                    });
+                    setStatusMsg(
+                      `Server saved at Chapter ${Math.min(7, (storyIndex || 0) + 1)}! Resume anytime from Main Menu.`
+                    );
+                  }}
+                  className="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Save Server &amp; Mission Progress
                 </button>
               </form>
             ) : (

@@ -96,6 +96,10 @@ function toPublicRoom(room) {
     isPrivate: Boolean(room.isPrivate),
     playerCount: room.playerCount,
     maxPlayers: room.maxPlayers,
+    missionMode: room.missionMode === 'individual' ? 'individual' : 'coop',
+    sharedStoryIndex: Number.isFinite(Number(room.sharedStoryIndex))
+      ? Math.max(0, Math.min(7, Math.round(Number(room.sharedStoryIndex))))
+      : 0,
     source: 'p2p',
     updatedAt: room.lastSeen,
   };
@@ -200,6 +204,12 @@ export default function handler(req, res) {
       ? Math.max(1, Math.min(maxPlayers, Math.round(rawCount)))
       : 1;
 
+    const missionMode = body.missionMode === 'individual' ? 'individual' : 'coop';
+    const rawStory = Number(body.sharedStoryIndex ?? body.savedStoryIndex);
+    const sharedStoryIndex = Number.isFinite(rawStory)
+      ? Math.max(0, Math.min(7, Math.round(rawStory)))
+      : 0;
+
     const existing = rooms.get(id);
     if (existing && !tokensEqual(existing.hostToken, hostToken)) {
       return res.status(403).json({ ok: false, error: 'Room id is already owned by another host.' });
@@ -216,6 +226,8 @@ export default function handler(req, res) {
       isPrivate: Boolean(body.isPrivate),
       playerCount,
       maxPlayers,
+      missionMode,
+      sharedStoryIndex,
       hostToken,
       createdAt: existing?.createdAt || now,
       lastSeen: now,

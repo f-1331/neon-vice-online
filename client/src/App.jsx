@@ -140,7 +140,7 @@ export default function App() {
   }, [socketRooms]);
 
   const handleCreateRoom = useCallback(
-    async ({ roomName, isPrivate, password, maxPlayers }) => {
+    async ({ roomName, isPrivate, password, maxPlayers, missionMode = 'coop', savedStoryIndex = 0 }) => {
       setBusy(true);
       const cleanNick = nickname.trim();
 
@@ -153,6 +153,8 @@ export default function App() {
           isPrivate,
           password,
           maxPlayers,
+          missionMode,
+          savedStoryIndex,
         });
         setBusy(false);
         if (res?.ok) {
@@ -175,6 +177,8 @@ export default function App() {
           isPrivate,
           password,
           maxPlayers,
+          missionMode,
+          savedStoryIndex,
         });
         await hostSocket.start();
         setBusy(false);

@@ -56,7 +56,7 @@ const WALK_SPEED = 7.2;
 const SPRINT_SPEED = 12.6;
 const JUMP_VELOCITY = 8.4;
 const GRAVITY = 22.0;
-const SEND_INTERVAL_MS = 40; // 25Hz network sync
+const SEND_INTERVAL_MS = 33; // Silky 30Hz velocity-synced multiplayer updates
 
 const CAR_MAX_SPEED = 35.0;
 const CAR_NITRO_SPEED = 47.0; // ~169 km/h with Turbo Nitro!
@@ -231,6 +231,12 @@ export class GameEngine {
     this.nearHealKiosk = null;
     this.nearAmmuNation = null;
     this.activeCutscene = null;
+    this._cutsceneActorRig = null;
+    this.missionMode = initialSnapshot?.room?.missionMode === 'individual' ? 'individual' : 'coop';
+    this._lastLocalX = 288;
+    this._lastLocalZ = 148;
+    this._localVelX = 0;
+    this._localVelZ = 0;
     this._lastPayphoneRingAt = 0;
     this._hitContractCount = 0;
     this.stuntSlowMo = false;
@@ -407,12 +413,19 @@ export class GameEngine {
     }
 
     this._bindEvents();
-    const startChapter = Math.min(STORY_CHAPTERS.length - 1, saved.storyIndex || 0);
+    const roomSharedIdx = Number.isFinite(Number(initialSnapshot?.room?.sharedStoryIndex))
+      ? Number(initialSnapshot.room.sharedStoryIndex)
+      : null;
+    const initialStory =
+      this.missionMode === 'coop' && roomSharedIdx !== null
+        ? roomSharedIdx
+        : saved.storyIndex || 0;
+    const startChapter = Math.min(STORY_CHAPTERS.length - 1, Math.max(0, initialStory));
     this._startStoryChapter(startChapter);
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
-    this.timeOfDay = 18.25;
+    this.timeOfDay = 18.85;
     this._timeSyncAccum = 0;
     this._lastTrafficNight = null;
     this.lastSendTime = 0;
@@ -723,17 +736,62 @@ export class GameEngine {
     this._emitHudSnapshot(performance.now());
   }
 
-  _startMissionCutscene({ title, speaker, speakerColor = '#ff5fa2', text, focusX, focusZ, duration = 4.6 }) {
+  _cleanupCutsceneActor() {
+    if (this._cutsceneActorRig) {
+      this.scene.remove(this._cutsceneActorRig.group);
+      this._cutsceneActorRig.dispose();
+      this._cutsceneActorRig = null;
+    }
+  }
+
+  _startMissionCutscene({ title, speaker, speakerColor = '#ff5fa2', text, focusX, focusZ, duration = 7.2 }) {
     if (this.introActive) return;
+    this._cleanupCutsceneActor();
+
+    // Spawn a live 3D Mission Giver NPC right in front of Tommy talking & gesturing!
+    const spLower = String(speaker || '').toLowerCase();
+    const giverOutfit = spLower.includes('lance')
+      ? 'vice-white'
+      : spLower.includes('sonny') || spLower.includes('diaz')
+        ? 'midnight-purple'
+        : spLower.includes('cortez')
+          ? 'miami-cyan'
+          : 'sunset-gold';
+    const fwdX = Math.sin(this.localState.yaw);
+    const fwdZ = Math.cos(this.localState.yaw);
+    const actorRawX = this.localState.x + fwdX * 2.25;
+    const actorRawZ = this.localState.z + fwdZ * 2.25;
+    const actorPos = this.collision.resolvePlayerCircle(actorRawX, actorRawZ, 0.55);
+    const actorRig = new CharacterRig({
+      nickname: speaker || 'Contact',
+      outfitId: giverOutfit,
+      isLocal: false,
+      role: 'contact',
+    });
+    actorRig.group.position.set(actorPos.x, this.localState.y || 0, actorPos.z);
+    actorRig.group.rotation.y = Math.atan2(this.localState.x - actorPos.x, this.localState.z - actorPos.z);
+    this.scene.add(actorRig.group);
+    this._cutsceneActorRig = actorRig;
+
+    const cleanText = String(text || '');
+    const sentences = cleanText.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const beat1 = sentences[0] || cleanText;
+    const beat2 = sentences[1] || `Head to the target zone in ${title}. Stay sharp — Vice City never sleeps.`;
+    const beat3 = sentences.slice(2).join(' ') || `Tommy Vercetti: "Consider it done. Nobody messes with our money in 1986."`;
+
     this.activeCutscene = {
       title: title || 'VICE CITY 1986',
       speaker: speaker || 'TOMMY VERCETTI',
       speakerColor,
-      text: text || '',
+      text: beat1,
+      beats: [beat1, beat2, beat3],
+      actorX: actorPos.x,
+      actorZ: actorPos.z,
       focusX: Number.isFinite(focusX) ? focusX : this.localState.x,
       focusZ: Number.isFinite(focusZ) ? focusZ : this.localState.z,
       elapsed: 0,
       duration,
+      lastShot: -1,
     };
     this.keys.clear();
     this.mouseDown = false;
@@ -744,10 +802,26 @@ export class GameEngine {
   skipCutscene() {
     if (!this.activeCutscene) return;
     this.activeCutscene = null;
+    this._cleanupCutsceneActor();
     this.keys.clear();
     this.mouseDown = false;
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
+  }
+
+  syncCoopStoryIndex(ev) {
+    if (!ev || this.missionMode !== 'coop') return;
+    const nextIdx = Math.max(0, Math.min(STORY_CHAPTERS.length, Number(ev.storyIndex) || 0));
+    if (nextIdx > this.storyIndex) {
+      this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
+      this.onToast?.(
+        `🤝 CO-OP SQUAD: ${ev.byNickname || 'Teammate'} completed ${ev.chapterTitle || 'Chapter'}!${
+          ev.rewardCash ? ` +$${ev.rewardCash.toLocaleString()}` : ''
+        }`
+      );
+      writeSaveData({ storyIndex: nextIdx });
+      this._startStoryChapter(nextIdx);
+    }
   }
 
   replayIntro() {
@@ -2913,6 +2987,15 @@ export class GameEngine {
     });
 
     const nextIdx = this.storyIndex + 1;
+    if (this.missionMode === 'coop') {
+      this.socket.emit('story:sync', {
+        storyIndex: nextIdx,
+        chapterId: chapter.id,
+        chapterTitle: chapter.title,
+        rewardCash: totalReward,
+        completed: true,
+      });
+    }
     writeSaveData({ storyIndex: Math.min(STORY_CHAPTERS.length, nextIdx) });
 
     this.onStoryEvent?.({
@@ -5488,7 +5571,16 @@ export class GameEngine {
         entry = {
           rig,
           current: { x: p.x, y: p.y, z: p.z, yaw: p.yaw },
-          target: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, anim: p.anim || 'idle' },
+          target: {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            vx: Number(p.vx) || 0,
+            vz: Number(p.vz) || 0,
+            yaw: p.yaw,
+            anim: p.anim || 'idle',
+            receivedAt: performance.now(),
+          },
           meta: p,
         };
         this.remotePlayers.set(p.id, entry);
@@ -5507,11 +5599,18 @@ export class GameEngine {
           this.scene.add(newRig.group);
           entry.rig = newRig;
         }
+        const nowMs = performance.now();
+        const segDt = Math.max(0.02, Math.min(0.25, (nowMs - (entry.target.receivedAt || nowMs - 33)) / 1000));
+        const estVx = Number.isFinite(Number(p.vx)) ? Number(p.vx) : (p.x - entry.target.x) / segDt;
+        const estVz = Number.isFinite(Number(p.vz)) ? Number(p.vz) : (p.z - entry.target.z) / segDt;
         entry.target.x = p.x;
         entry.target.y = p.y;
         entry.target.z = p.z;
+        entry.target.vx = THREE.MathUtils.clamp(estVx, -25, 25);
+        entry.target.vz = THREE.MathUtils.clamp(estVz, -25, 25);
         entry.target.yaw = p.yaw;
         entry.target.anim = p.anim || 'idle';
+        entry.target.receivedAt = nowMs;
         entry.meta = p;
         entry.rig.setHost(p.id === this.hostId);
         entry.rig.setWeapon(p.weapon || 'fists');
@@ -5551,11 +5650,14 @@ export class GameEngine {
             x: vx,
             y: vy,
             z: vz,
+            vx: Number(v.vx) || 0,
+            vz: Number(v.vz) || 0,
             yaw: v.yaw,
             speed: v.speed || 0,
             steer: v.steer || 0,
             drifting: Boolean(v.drifting),
             nitro: Boolean(v.nitro),
+            receivedAt: performance.now(),
           },
           meta: { ...v, x: vx, z: vz },
         };
@@ -5564,14 +5666,21 @@ export class GameEngine {
         entry.meta = { ...v, x: vx, z: vz };
         entry.rig.setColors(v.color, v.neon);
         if (v.id !== this.localState.vehicleId) {
+          const nowMs = performance.now();
+          const segDt = Math.max(0.02, Math.min(0.25, (nowMs - (entry.target.receivedAt || nowMs - 33)) / 1000));
+          const estVx = Number.isFinite(Number(v.vx)) ? Number(v.vx) : (vx - entry.target.x) / segDt;
+          const estVz = Number.isFinite(Number(v.vz)) ? Number(v.vz) : (vz - entry.target.z) / segDt;
           entry.target.x = vx;
           entry.target.y = vy;
           entry.target.z = vz;
+          entry.target.vx = THREE.MathUtils.clamp(estVx, -75, 75);
+          entry.target.vz = THREE.MathUtils.clamp(estVz, -75, 75);
           entry.target.yaw = v.yaw;
           entry.target.speed = v.speed || 0;
           entry.target.steer = v.steer || 0;
           entry.target.drifting = Boolean(v.drifting);
           entry.target.nitro = Boolean(v.nitro);
+          entry.target.receivedAt = nowMs;
         }
       }
     }
@@ -6657,44 +6766,53 @@ export class GameEngine {
   }
 
   _updateRemoteEntities(dt, now) {
-    const alpha = 1 - Math.exp(-15 * dt);
+    // Silky 60 FPS anti-stutter dead-reckoning + spring interpolation for multiplayer friends & cars!
+    const alphaPos = 1 - Math.exp(-12.5 * dt);
+    const alphaRot = 1 - Math.exp(-14.0 * dt);
 
     for (const entry of this.remotePlayers.values()) {
       const c = entry.current;
       const t = entry.target;
-      if (Math.hypot(t.x - c.x, t.z - c.z) > 12) {
+      const ageSec = Math.min(0.18, Math.max(0, (now - (t.receivedAt || now)) / 1000));
+      const predX = t.x + (t.vx || 0) * ageSec;
+      const predZ = t.z + (t.vz || 0) * ageSec;
+      if (Math.hypot(predX - c.x, predZ - c.z) > 22) {
         c.x = t.x;
         c.y = t.y;
         c.z = t.z;
       } else {
-        c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
-        c.y = THREE.MathUtils.lerp(c.y, t.y, alpha);
-        c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
+        c.x = THREE.MathUtils.lerp(c.x, predX, alphaPos);
+        c.y = THREE.MathUtils.lerp(c.y, t.y, alphaPos);
+        c.z = THREE.MathUtils.lerp(c.z, predZ, alphaPos);
       }
-      c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
+      c.yaw = lerpAngle(c.yaw, t.yaw, alphaRot);
       entry.rig.group.position.set(c.x, c.y, c.z);
       entry.rig.group.rotation.y = c.yaw;
-      entry.rig.updateAnimation(t.anim, dt);
+      const moveSpeed = Math.hypot(t.vx || 0, t.vz || 0);
+      entry.rig.updateAnimation(t.anim, dt, moveSpeed);
     }
 
     for (const [id, entry] of this.vehicles.entries()) {
-      if (id === this.localState.vehicleId) continue;
+      if (id === this.localState.vehicleId && this.localSeatRole === 'driver') continue;
       const c = entry.current;
       const t = entry.target;
       const ty = Number.isFinite(Number(t.y)) ? Number(t.y) : 0;
       const cy = Number.isFinite(Number(c.y)) ? Number(c.y) : 0;
-      if (Math.hypot(t.x - c.x, t.z - c.z) > 18) {
+      const ageSec = Math.min(0.18, Math.max(0, (now - (t.receivedAt || now)) / 1000));
+      const predX = t.x + (t.vx || 0) * ageSec;
+      const predZ = t.z + (t.vz || 0) * ageSec;
+      if (Math.hypot(predX - c.x, predZ - c.z) > 28) {
         c.x = t.x;
         c.y = ty;
         c.z = t.z;
       } else {
-        c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
-        c.y = THREE.MathUtils.lerp(cy, ty, alpha);
-        c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
+        c.x = THREE.MathUtils.lerp(c.x, predX, alphaPos);
+        c.y = THREE.MathUtils.lerp(cy, ty, alphaPos);
+        c.z = THREE.MathUtils.lerp(c.z, predZ, alphaPos);
       }
-      c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
-      c.speed = THREE.MathUtils.lerp(c.speed, t.speed, alpha);
-      c.steer = THREE.MathUtils.lerp(c.steer, t.steer, alpha);
+      c.yaw = lerpAngle(c.yaw, t.yaw, alphaRot);
+      c.speed = THREE.MathUtils.lerp(c.speed, t.speed, alphaPos);
+      c.steer = THREE.MathUtils.lerp(c.steer, t.steer, alphaRot);
 
       entry.rig.group.position.set(c.x, c.y || 0, c.z);
       entry.rig.group.rotation.y = c.yaw;
@@ -7008,25 +7126,55 @@ export class GameEngine {
       cs.elapsed += dt;
       if (cs.elapsed >= cs.duration) {
         this.activeCutscene = null;
+        this._cleanupCutsceneActor();
         this.lastHudEmit = 0;
         return;
       }
       const p = THREE.MathUtils.clamp(cs.elapsed / cs.duration, 0, 1);
-      const orbitAngle = this.localState.yaw + 0.9 + p * 1.45;
-      const dist = THREE.MathUtils.lerp(5.8, 9.4, p);
-      const camX = this.localState.x + Math.sin(orbitAngle) * dist;
-      const camY = (this.localState.y || 0) + THREE.MathUtils.lerp(2.1, 4.4, p);
-      const camZ = this.localState.z + Math.cos(orbitAngle) * dist;
-      const clamped = this.collision?.clampCameraPosition
-        ? this.collision.clampCameraPosition(
-            { x: this.localState.x, y: (this.localState.y || 0) + 1.4, z: this.localState.z },
-            { x: camX, y: camY, z: camZ }
-          )
-        : { x: camX, y: camY, z: camZ };
-      this.camera.position.lerp(new THREE.Vector3(clamped.x, Math.max(1.4, clamped.y), clamped.z), 1 - Math.exp(-5.0 * dt));
-      const lookX = THREE.MathUtils.lerp(this.localState.x, cs.focusX, Math.min(0.28, p * 0.35));
-      const lookZ = THREE.MathUtils.lerp(this.localState.z, cs.focusZ, Math.min(0.28, p * 0.35));
-      this.camera.lookAt(lookX, (this.localState.y || 0) + 1.5, lookZ);
+      const shotIdx = p < 0.38 ? 0 : p < 0.74 ? 1 : 2;
+      if (shotIdx !== cs.lastShot) {
+        cs.lastShot = shotIdx;
+        cs.text = cs.beats?.[shotIdx] || cs.text;
+        this.sfx.playSwitchClick?.();
+        this.lastHudEmit = 0;
+      }
+
+      // Animate spawned 3D Mission Giver NPC & Tommy during the cutscene
+      if (this._cutsceneActorRig) {
+        this._cutsceneActorRig.updateAnimation(shotIdx === 0 ? 'idle' : 'idle', dt, 0);
+        this._cutsceneActorRig.headGroup.rotation.y = Math.sin(cs.elapsed * 3.2) * 0.14;
+      }
+
+      const py = this.localState.y || 0;
+      if (shotIdx === 0) {
+        // Shot 1: Dramatic over-the-shoulder close-up of Tommy & 3D Mission Giver talking
+        const midX = (this.localState.x + cs.actorX) * 0.5;
+        const midZ = (this.localState.z + cs.actorZ) * 0.5;
+        const sideYaw = this.localState.yaw + 1.15 + p * 0.55;
+        const camX = midX + Math.sin(sideYaw) * 3.6;
+        const camZ = midZ + Math.cos(sideYaw) * 3.6;
+        this.camera.position.set(camX, py + 1.68, camZ);
+        this.camera.lookAt(cs.actorX, py + 1.52, cs.actorZ);
+      } else if (shotIdx === 1) {
+        // Shot 2: Sweeping aerial establishing shot panning over the actual mission target landmark!
+        const s2 = (p - 0.38) / 0.36;
+        const panAng = 0.6 + s2 * 0.9;
+        const camX = cs.focusX + Math.sin(panAng) * 34;
+        const camZ = cs.focusZ + Math.cos(panAng) * 34;
+        this.camera.position.set(camX, 24 + Math.sin(s2 * Math.PI) * 5, camZ);
+        this.camera.lookAt(cs.focusX, 5.5, cs.focusZ);
+      } else {
+        // Shot 3: Low-angle 1986 hero push-in on Tommy ready for action
+        const s3 = (p - 0.74) / 0.26;
+        const heroYaw = this.localState.yaw + 0.35 - s3 * 0.55;
+        const dist = THREE.MathUtils.lerp(4.4, 2.9, s3);
+        this.camera.position.set(
+          this.localState.x + Math.sin(heroYaw) * dist,
+          py + THREE.MathUtils.lerp(1.25, 1.62, s3),
+          this.localState.z + Math.cos(heroYaw) * dist
+        );
+        this.camera.lookAt(this.localState.x, py + 1.52, this.localState.z);
+      }
       return;
     }
 
@@ -7097,14 +7245,21 @@ export class GameEngine {
 
   _emitNetworkState(now) {
     if (now - this.lastSendTime < SEND_INTERVAL_MS) return;
+    const stepSec = Math.max(0.02, (now - this.lastSendTime) / 1000);
     this.lastSendTime = now;
     if (!this.localState.alive) return;
 
-    if (this.localState.vehicleId && !this._isLocalOnlyVehicle(this.localState.vehicleId)) {
+    if (
+      this.localState.vehicleId &&
+      this.localSeatRole === 'driver' &&
+      !this._isLocalOnlyVehicle(this.localState.vehicleId)
+    ) {
       this.socket.emit('vehicle:update', {
         x: Number(this.carState.x.toFixed(3)),
         y: Number(this.carState.y.toFixed(3)),
         z: Number(this.carState.z.toFixed(3)),
+        vx: Number((this.carState.vx || 0).toFixed(2)),
+        vz: Number((this.carState.vz || 0).toFixed(2)),
         yaw: Number(this.carState.yaw.toFixed(3)),
         speed: Number(this.carState.speed.toFixed(2)),
         steer: Number(this.carState.steer.toFixed(2)),
@@ -7112,13 +7267,19 @@ export class GameEngine {
         nitro: this.carState.nitroActive,
         seaways: this.cheats.seaways,
       });
-    } else {
+    } else if (!this.localState.vehicleId) {
+      const vx = (this.localState.x - this._lastLocalX) / stepSec;
+      const vz = (this.localState.z - this._lastLocalZ) / stepSec;
+      this._lastLocalX = this.localState.x;
+      this._lastLocalZ = this.localState.z;
       this.socket.emit('player:move', {
         x: Number(this.localState.x.toFixed(3)),
         y: Number(this.localState.y.toFixed(3)),
         z: Number(this.localState.z.toFixed(3)),
+        vx: Number(THREE.MathUtils.clamp(vx, -20, 20).toFixed(2)),
+        vz: Number(THREE.MathUtils.clamp(vz, -20, 20).toFixed(2)),
         yaw: Number(this.localState.yaw.toFixed(3)),
-        anim: this.localState.vehicleId ? 'idle' : this.localState.anim,
+        anim: this.localState.anim,
         weapon: this.localState.weapon,
         inRhino: this._isDrivingRhino(),
         seaways: this.cheats.seaways,
@@ -7387,6 +7548,8 @@ export class GameEngine {
             speaker: this.activeCutscene.speaker,
             speakerColor: this.activeCutscene.speakerColor,
             text: this.activeCutscene.text,
+            shot: Math.min(3, (this.activeCutscene.lastShot ?? 0) + 1),
+            progress: Math.min(1, this.activeCutscene.elapsed / this.activeCutscene.duration),
           }
         : null,
       stuntSlowMo: Boolean(this.stuntSlowMo),
@@ -8156,6 +8319,7 @@ export class GameEngine {
 
     this._clearMissionEntities(true);
     this._clearSpikeStrips();
+    this._cleanupCutsceneActor();
     this._cancelSideJob(false);
     if (this.sideJobMarker) {
       this.scene.remove(this.sideJobMarker.group);

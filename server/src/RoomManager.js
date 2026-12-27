@@ -27,6 +27,7 @@ import {
   sanitizeNickname,
   sanitizeOutfit,
   sanitizeRoomName,
+  sanitizeText,
   verifyPassword,
 } from './security.js';
 
@@ -426,9 +427,11 @@ export class RoomManager {
   constructor() {
     this.rooms = new Map();       // roomId -> Room
     this.socketRoom = new Map();  // socketId -> roomId
+    this.afkTimeoutMs = 10 * 60 * 1000;
+    this._onAfkKick = null;
   }
 
-  createRoom({ hostSocketId, nickname, outfit, roomName, isPrivate, password, maxPlayers }) {
+  createRoom({ hostSocketId, nickname, outfit, roomName, isPrivate, password, maxPlayers, missionMode, savedStoryIndex, sharedStoryIndex }) {
     if (this.rooms.size >= MAX_ROOMS) {
       return { error: 'Server room capacity reached. Try joining an existing room.' };
     }
@@ -463,6 +466,8 @@ export class RoomManager {
         respawnAt: 0,
         speed: 0,
         steer: 0,
+        vx: 0,
+        vz: 0,
         drifting: false,
         nitro: false,
         driverId: null,
@@ -498,12 +503,21 @@ export class RoomManager {
       pickups.set(pk.id, { ...pk, active: true, respawnAt: 0 });
     }
 
+    const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
+    const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
+    const initialStoryIndex = Number.isFinite(rawStoryIdx)
+      ? Math.max(0, Math.min(7, Math.round(rawStoryIdx)))
+      : 0;
+
     const room = {
       id,
       name: cleanRoomName,
       isPrivate: privateFlag,
       passwordHash,
       maxPlayers: clampMaxPlayers(maxPlayers),
+      missionMode: normalizedMissionMode,
+      sharedStoryIndex: initialStoryIndex,
+      completedCoopChapters: new Set(),
       hostId: hostSocketId,
       createdAt: Date.now(),
       players: new Map(),
@@ -513,6 +527,7 @@ export class RoomManager {
       chatHistory: [],
       respawnTimers: new Map(),
       lastTickAt: Date.now(),
+      _lastAfkCheckAt: 0,
     };
 
     this.rooms.set(id, room);
@@ -537,6 +552,16 @@ export class RoomManager {
     if (room.isPrivate) {
       if (!password || !verifyPassword(String(password).trim(), room.passwordHash)) {
         return { error: 'Incorrect room password.', code: 'BAD_PASSWORD' };
+      }
+    }
+
+    const lowerNick = cleanNick.toLowerCase();
+    for (const existing of room.players.values()) {
+      if (existing.nickname.trim().toLowerCase() === lowerNick) {
+        return {
+          error: 'A player with this nickname is already in this server! Please choose a different nickname.',
+          code: 'DUPLICATE_NICKNAME',
+        };
       }
     }
 
@@ -675,29 +700,43 @@ export class RoomManager {
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.5, (now - player.lastUpdate) / 1000));
 
+    const prevX = player.x;
+    const prevZ = player.z;
+    const prevYaw = player.yaw;
+
     const maxStep = 26 * dt + 2.5;
-    const dx = x - player.x;
-    const dz = z - player.z;
+    const dx = x - prevX;
+    const dz = z - prevZ;
     const horizDist = Math.hypot(dx, dz);
 
     let nextX = x;
     let nextZ = z;
     if (horizDist > maxStep) {
       const ratio = maxStep / horizDist;
-      nextX = player.x + dx * ratio;
-      nextZ = player.z + dz * ratio;
+      nextX = prevX + dx * ratio;
+      nextZ = prevZ + dz * ratio;
     }
 
     const resolved = resolveSwimmableWorldCollision(nextX, nextZ, 0.55);
+    const rawVx = Number(payload.vx);
+    const rawVz = Number(payload.vz);
+    const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
+    const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (resolved.z - prevZ) / dt;
+
     player.x = resolved.x;
     player.z = resolved.z;
     player.y = Math.max(-1.0, Math.min(18, y));
     player.yaw = yaw;
+    player.vx = Math.max(-80, Math.min(80, vx));
+    player.vz = Math.max(-80, Math.min(80, vz));
     player.anim = ALLOWED_ANIM_STATES.has(payload.anim) ? payload.anim : 'idle';
     if (typeof payload.weapon === 'string' && WEAPON_IDS.includes(payload.weapon)) {
       player.weapon = payload.weapon;
     }
     player.lastUpdate = now;
+    if (Math.hypot(resolved.x - prevX, resolved.z - prevZ) > 0.08 || Math.abs(yaw - prevYaw) > 0.06) {
+      player.lastActivityAt = now;
+    }
 
     this._checkPickups(room, player, now);
 
@@ -710,6 +749,7 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player || typeof outfit !== 'string' || !OUTFIT_IDS.includes(outfit)) return null;
     player.outfit = outfit;
+    player.lastActivityAt = Date.now();
     return { room, player };
   }
 
@@ -773,7 +813,10 @@ export class RoomManager {
       player.y = vehicle.y || 0;
       player.z = vehicle.z;
       player.yaw = vehicle.yaw;
+      player.vx = vehicle.vx || 0;
+      player.vz = vehicle.vz || 0;
       player.anim = 'drive';
+      player.lastActivityAt = now;
 
       const modelLower = String(vehicle.model || '').toLowerCase();
       const isRhino = modelLower === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
@@ -814,8 +857,11 @@ export class RoomManager {
     player.y = vehicle.y || 0;
     player.z = vehicle.z;
     player.yaw = vehicle.yaw;
+    player.vx = vehicle.vx || 0;
+    player.vz = vehicle.vz || 0;
     player.anim = 'drive';
     player.lastUpdate = now;
+    player.lastActivityAt = now;
 
     return { room, vehicle, player, role: 'passenger', seatIndex, stolenHeat: 0 };
   }
@@ -834,6 +880,8 @@ export class RoomManager {
         vehicle.driverId = null;
         vehicle.speed = 0;
         vehicle.steer = 0;
+        vehicle.vx = 0;
+        vehicle.vz = 0;
         vehicle.drifting = false;
         vehicle.nitro = false;
         vehicle.hijackProgress = 0;
@@ -844,7 +892,10 @@ export class RoomManager {
     }
     player.vehicleId = null;
     player.seatRole = null;
+    player.vx = 0;
+    player.vz = 0;
     player.lastUpdate = Date.now();
+    player.lastActivityAt = player.lastUpdate;
 
     return { room, vehicle, player };
   }
@@ -878,6 +929,7 @@ export class RoomManager {
       return { error: 'Recovering from hijack attempt! Wait a moment.' };
     }
     player.lastHijackAt = now;
+    player.lastActivityAt = now;
 
     if (now - (vehicle.lastHijackAttemptAt || 0) > 8000) {
       vehicle.hijackProgress = 0;
@@ -905,6 +957,8 @@ export class RoomManager {
       this._placeOccupantAtExit(oldDriver, vehicle, false);
       oldDriver.vehicleId = null;
       oldDriver.seatRole = null;
+      oldDriver.vx = 0;
+      oldDriver.vz = 0;
       oldDriver.lastUpdate = now;
     }
 
@@ -916,6 +970,8 @@ export class RoomManager {
     vehicle.driverId = socketId;
     vehicle.speed = 0;
     vehicle.steer = 0;
+    vehicle.vx = 0;
+    vehicle.vz = 0;
     vehicle.drifting = false;
     vehicle.nitro = false;
     vehicle.lastUpdate = now;
@@ -926,11 +982,14 @@ export class RoomManager {
     player.y = vehicle.y || 0;
     player.z = vehicle.z;
     player.yaw = vehicle.yaw;
+    player.vx = 0;
+    player.vz = 0;
     player.anim = 'drive';
     player.wantedStars = Math.min(5, (player.wantedStars || 0) + 1);
     player.crimeHeat = (player.crimeHeat || 0) + 2;
     player.lastCrimeAt = now;
     player.lastUpdate = now;
+    player.lastActivityAt = now;
 
     return {
       ok: true,
@@ -978,17 +1037,20 @@ export class RoomManager {
 
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.5, (now - vehicle.lastUpdate) / 1000));
+    const prevX = vehicle.x;
+    const prevZ = vehicle.z;
+    const prevYaw = vehicle.yaw;
     const maxStep = 58 * dt + 5.0; // allows turbo nitro burst cleanly
-    const dx = x - vehicle.x;
-    const dz = z - vehicle.z;
+    const dx = x - prevX;
+    const dz = z - prevZ;
     const dist = Math.hypot(dx, dz);
 
     let nextX = x;
     let nextZ = z;
     if (dist > maxStep) {
       const ratio = maxStep / dist;
-      nextX = vehicle.x + dx * ratio;
-      nextZ = vehicle.z + dz * ratio;
+      nextX = prevX + dx * ratio;
+      nextZ = prevZ + dz * ratio;
     }
 
     const isHeli = vehicle.model === 'maverick';
@@ -1005,12 +1067,19 @@ export class RoomManager {
       : bypassLand
         ? resolveOpenWorldCollision(nextX, nextZ, radius, nextY)
         : resolveCircleWorldCollision(nextX, nextZ, radius);
+    const rawVx = Number(payload.vx);
+    const rawVz = Number(payload.vz);
+    const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
+    const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (resolved.z - prevZ) / dt;
+
     vehicle.x = resolved.x;
     vehicle.y = nextY;
     vehicle.z = resolved.z;
     vehicle.yaw = yaw;
     vehicle.speed = Math.max(-16, Math.min(52, speed));
     vehicle.steer = Math.max(-1, Math.min(1, steer));
+    vehicle.vx = Math.max(-80, Math.min(80, vx));
+    vehicle.vz = Math.max(-80, Math.min(80, vz));
     vehicle.drifting = Boolean(payload.drifting);
     vehicle.nitro = Boolean(payload.nitro);
     vehicle.lastUpdate = now;
@@ -1019,8 +1088,18 @@ export class RoomManager {
     player.y = vehicle.y;
     player.z = vehicle.z;
     player.yaw = vehicle.yaw;
+    player.vx = vehicle.vx;
+    player.vz = vehicle.vz;
     player.anim = 'drive';
     player.lastUpdate = now;
+    if (
+      Math.hypot(resolved.x - prevX, resolved.z - prevZ) > 0.08 ||
+      Math.abs(yaw - prevYaw) > 0.06 ||
+      Math.abs(vehicle.speed) > 0.3 ||
+      Math.abs(vehicle.steer) > 0.05
+    ) {
+      player.lastActivityAt = now;
+    }
 
     if (Array.isArray(vehicle.passengerIds)) {
       for (const pid of vehicle.passengerIds) {
@@ -1030,6 +1109,8 @@ export class RoomManager {
           pass.y = vehicle.y;
           pass.z = vehicle.z;
           pass.yaw = vehicle.yaw;
+          pass.vx = vehicle.vx;
+          pass.vz = vehicle.vz;
           pass.anim = 'drive';
           pass.lastUpdate = now;
         }
@@ -1066,6 +1147,7 @@ export class RoomManager {
     player.crimeHeat = 0;
     player.lastCrimeAt = 0;
     player.health = Math.min(100, player.health + 35);
+    player.lastActivityAt = Date.now();
 
     let vehicle = null;
     if (player.vehicleId) {
@@ -1101,6 +1183,8 @@ export class RoomManager {
           this._placeOccupantAtExit(driver, vehicle, false);
           driver.vehicleId = null;
           driver.seatRole = null;
+          driver.vx = 0;
+          driver.vz = 0;
           driver.lastUpdate = now;
           ejectedPlayerId = driver.id;
         }
@@ -1113,6 +1197,8 @@ export class RoomManager {
             this._placeOccupantAtExit(pass, vehicle, false);
             pass.vehicleId = null;
             pass.seatRole = null;
+            pass.vx = 0;
+            pass.vz = 0;
             pass.lastUpdate = now;
           }
         }
@@ -1121,6 +1207,8 @@ export class RoomManager {
       vehicle.y = 0;
       vehicle.speed = 0;
       vehicle.steer = 0;
+      vehicle.vx = 0;
+      vehicle.vz = 0;
       vehicle.drifting = false;
       vehicle.nitro = false;
       vehicle.hijackProgress = 0;
@@ -1161,6 +1249,8 @@ export class RoomManager {
     vehicle.hp = vehicle.maxHp;
     vehicle.speed = 0;
     vehicle.steer = 0;
+    vehicle.vx = 0;
+    vehicle.vz = 0;
     vehicle.drifting = false;
     vehicle.nitro = false;
     vehicle.driverId = null;
@@ -1193,8 +1283,11 @@ export class RoomManager {
     player.y = nearest.y;
     player.z = nearest.z;
     player.yaw = nearest.yaw;
+    player.vx = 0;
+    player.vz = 0;
     player.anim = 'idle';
     player.lastUpdate = Date.now();
+    player.lastActivityAt = player.lastUpdate;
 
     return { room, player, spawn: nearest };
   }
@@ -1253,8 +1346,81 @@ export class RoomManager {
     if (Number.isFinite(addWanted) && addWanted > 0) {
       this._raiseWanted(player, Math.min(5, Math.round(addWanted)));
     }
+    player.lastActivityAt = Date.now();
 
     return { room, player };
+  }
+
+  syncStoryProgress(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player) return { error: 'Player not found.' };
+
+    player.lastActivityAt = Date.now();
+    if (room.missionMode !== 'coop') {
+      return { error: 'Co-Op story sync is only active in Co-Op mission mode.' };
+    }
+
+    const rawIdx = Number(payload.storyIndex);
+    const clampedIdx = Number.isFinite(rawIdx)
+      ? Math.max(0, Math.min(7, Math.round(rawIdx)))
+      : (room.sharedStoryIndex || 0);
+    room.sharedStoryIndex = Math.max(room.sharedStoryIndex || 0, clampedIdx);
+
+    const chapterId = String(payload.chapterId || '').slice(0, 48);
+    const chapterTitle = sanitizeText(payload.chapterTitle, 64, '');
+    const completed = Boolean(payload.completed);
+
+    const isStunt = chapterId.startsWith('stunt-');
+    const isPackage = chapterId.startsWith('pkg-');
+    const isSideJob = chapterId.startsWith('sidejob-') || chapterId.startsWith('rampage-') || chapterId.startsWith('race-');
+    const isEmpire = chapterId.startsWith('empire-income-');
+    const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
+    const maxCap = isPackage
+      ? 250
+      : isStunt
+        ? 400
+        : isBonus
+          ? 1500
+          : isEmpire
+            ? 4500
+            : isSideJob
+              ? 5000
+              : 40000;
+    const requestedCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload.rewardCash) || 0)));
+
+    let awardedCash = 0;
+    if (!room.completedCoopChapters) room.completedCoopChapters = new Set();
+
+    if (completed && chapterId && !room.completedCoopChapters.has(chapterId)) {
+      room.completedCoopChapters.add(chapterId);
+      if (requestedCash > 0) {
+        awardedCash = requestedCash;
+      }
+      for (const p of room.players.values()) {
+        if (awardedCash > 0 && !p.completedChapters.has(chapterId)) {
+          p.completedChapters.add(chapterId);
+          p.cash += awardedCash;
+        }
+        p.storyChapter = Math.max(p.storyChapter || 0, room.sharedStoryIndex);
+      }
+    } else {
+      for (const p of room.players.values()) {
+        p.storyChapter = Math.max(p.storyChapter || 0, room.sharedStoryIndex);
+      }
+    }
+
+    const syncEvent = {
+      storyIndex: room.sharedStoryIndex,
+      chapterId,
+      chapterTitle,
+      byNickname: player.nickname,
+      rewardCash: awardedCash,
+      completed,
+    };
+
+    return { room, player, syncEvent };
   }
 
   triggerMissionHeat(socketId, payloadOrStars) {
@@ -1267,6 +1433,7 @@ export class RoomManager {
         ? payloadOrStars
         : { stars: payloadOrStars, force: true };
     this._applyCrimeHeat(player, payload);
+    player.lastActivityAt = Date.now();
     return { room, player };
   }
 
@@ -1285,6 +1452,7 @@ export class RoomManager {
     if (itemId === 'bribe' && player.wantedStars <= 0) return { error: 'You have no Wanted Stars.' };
 
     player.cash -= item.cost;
+    player.lastActivityAt = Date.now();
     if (itemId === 'armor') player.armor = 100;
     else if (itemId === 'medkit') player.health = 100;
     else if (itemId === 'bribe') {
@@ -1312,6 +1480,7 @@ export class RoomManager {
 
     player.cash -= prop.cost;
     player.ownedProperties.add(prop.id);
+    player.lastActivityAt = Date.now();
 
     return { room, player, property: prop, ownedProperties: [...player.ownedProperties] };
   }
@@ -1327,6 +1496,7 @@ export class RoomManager {
     if (player.cash < vip.cost) return { error: `Need $${vip.cost} (you have $${player.cash}).` };
 
     player.cash -= vip.cost;
+    player.lastActivityAt = Date.now();
 
     const now = Date.now();
     const yaw = Number.isFinite(player.yaw) ? player.yaw : 0;
@@ -1357,6 +1527,8 @@ export class RoomManager {
       respawnAt: 0,
       speed: 0,
       steer: 0,
+      vx: 0,
+      vz: 0,
       drifting: false,
       nitro: false,
       driverId: null,
@@ -1412,6 +1584,7 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player || !WEAPON_IDS.includes(weaponId)) return null;
     player.weapon = weaponId;
+    player.lastActivityAt = Date.now();
     return { room, player };
   }
 
@@ -1432,6 +1605,7 @@ export class RoomManager {
       return { error: 'Cooldown active.' };
     }
     shooter.lastShotAt = now;
+    shooter.lastActivityAt = now;
     shooter.weapon = weaponId;
 
     const origin = {
@@ -1575,10 +1749,62 @@ export class RoomManager {
     return { room, shotEvent, hitInfo, killInfo, policeHitInfo, vehicleHitInfo };
   }
 
-  // === 25Hz SERVER SIMULATION TICK (Police AI, Wanted Decay, Pickups) ===
-  tickSimulation(onPoliceShot, onPlayerHit, onPlayerKill, onRespawn) {
+  // === 25Hz SERVER SIMULATION TICK (Police AI, Wanted Decay, Pickups, AFK Auto-Kick) ===
+  tickSimulation(onPoliceShot, onPlayerHit, onPlayerKill, onRespawn, onAfkKick) {
     const now = Date.now();
-    for (const room of this.rooms.values()) {
+    const afkCallback = typeof onAfkKick === 'function' ? onAfkKick : this._onAfkKick;
+    for (const room of [...this.rooms.values()]) {
+      if (now - (room._lastAfkCheckAt || 0) >= 1000) {
+        room._lastAfkCheckAt = now;
+        if (room.players.size === 0) {
+          for (const timer of room.respawnTimers.values()) clearTimeout(timer);
+          room.respawnTimers.clear();
+          this.rooms.delete(room.id);
+          continue;
+        }
+        const allPlayers = [...room.players.values()];
+        const afkPlayers = allPlayers.filter(
+          (p) => now - (p.lastActivityAt ?? p.lastUpdate ?? room.createdAt) >= this.afkTimeoutMs
+        );
+        if (afkPlayers.length === allPlayers.length) {
+          for (const timer of room.respawnTimers.values()) clearTimeout(timer);
+          room.respawnTimers.clear();
+          for (const p of allPlayers) {
+            if (p.vehicleId) this._vacateVehicle(room, p);
+            room.players.delete(p.id);
+            this.socketRoom.delete(p.id);
+            p._afkReason = 'Server closed: all players were inactive (AFK) for 10 minutes.';
+          }
+          this.rooms.delete(room.id);
+          for (const p of allPlayers) {
+            afkCallback?.(room, p, true);
+          }
+          continue;
+        }
+        if (afkPlayers.length > 0) {
+          for (const p of afkPlayers) {
+            this._clearRespawnTimer(room, p.id);
+            if (p.vehicleId) this._vacateVehicle(room, p);
+            room.players.delete(p.id);
+            this.socketRoom.delete(p.id);
+            let promotedHostId = null;
+            if (room.hostId === p.id && room.players.size > 0) {
+              promotedHostId = room.players.keys().next().value;
+              room.hostId = promotedHostId;
+            }
+            p._promotedHostId = promotedHostId;
+            p._afkReason = 'You were removed for being inactive (AFK) for 10 minutes.';
+            afkCallback?.(room, p, false);
+          }
+          if (room.players.size === 0) {
+            for (const timer of room.respawnTimers.values()) clearTimeout(timer);
+            room.respawnTimers.clear();
+            this.rooms.delete(room.id);
+            continue;
+          }
+        }
+      }
+
       if (room.players.size === 0) continue;
       const dt = Math.max(0.016, Math.min(0.12, (now - room.lastTickAt) / 1000));
       room.lastTickAt = now;
@@ -1971,6 +2197,8 @@ export class RoomManager {
       p.y = spawn.y;
       p.z = spawn.z;
       p.yaw = spawn.yaw;
+      p.vx = 0;
+      p.vz = 0;
       p.health = 100;
       p.armor = 0;
       p.alive = true;
@@ -1996,6 +2224,8 @@ export class RoomManager {
         v.driverId = null;
         v.speed = 0;
         v.steer = 0;
+        v.vx = 0;
+        v.vz = 0;
         v.drifting = false;
         v.nitro = false;
         v.hijackProgress = 0;
@@ -2007,6 +2237,8 @@ export class RoomManager {
     }
     player.vehicleId = null;
     player.seatRole = null;
+    player.vx = 0;
+    player.vz = 0;
   }
 
   _clearRespawnTimer(room, socketId) {
@@ -2033,6 +2265,8 @@ export class RoomManager {
         isPrivate: room.isPrivate,
         playerCount: room.players.size,
         maxPlayers: room.maxPlayers,
+        missionMode: room.missionMode || 'coop',
+        sharedStoryIndex: room.sharedStoryIndex || 0,
         hostName: host ? host.nickname : 'Unknown',
         createdAt: room.createdAt,
       });
@@ -2047,6 +2281,8 @@ export class RoomManager {
       name: room.name,
       isPrivate: room.isPrivate,
       maxPlayers: room.maxPlayers,
+      missionMode: room.missionMode || 'coop',
+      sharedStoryIndex: room.sharedStoryIndex || 0,
       hostId: room.hostId,
       playerCount: room.players.size,
     };
@@ -2061,6 +2297,8 @@ export class RoomManager {
       y: Number(p.y.toFixed(3)),
       z: Number(p.z.toFixed(3)),
       yaw: Number(p.yaw.toFixed(3)),
+      vx: Number((p.vx || 0).toFixed(2)),
+      vz: Number((p.vz || 0).toFixed(2)),
       anim: p.anim,
       health: p.health,
       armor: p.armor,
@@ -2095,6 +2333,8 @@ export class RoomManager {
       yaw: Number(v.yaw.toFixed(3)),
       speed: Number(v.speed.toFixed(2)),
       steer: Number(v.steer.toFixed(2)),
+      vx: Number((v.vx || 0).toFixed(2)),
+      vz: Number((v.vz || 0).toFixed(2)),
       drifting: v.drifting,
       nitro: Boolean(v.nitro),
       driverId: v.driverId,
@@ -2171,6 +2411,8 @@ export class RoomManager {
       y: chosen.y,
       z: chosen.z,
       yaw: chosen.yaw,
+      vx: 0,
+      vz: 0,
       anim: 'idle',
       health: 100,
       armor: 25,
@@ -2178,7 +2420,7 @@ export class RoomManager {
       wantedStars: 0,
       crimeHeat: 0,
       lastCrimeAt: 0,
-      storyChapter: 0,
+      storyChapter: room.missionMode === 'coop' ? (room.sharedStoryIndex || 0) : 0,
       completedChapters: new Set(),
       ownedProperties: new Set(),
       alive: true,
@@ -2193,6 +2435,7 @@ export class RoomManager {
       lastShotAt: 0,
       spawnShieldUntil: Date.now() + 2000,
       lastUpdate: Date.now(),
+      lastActivityAt: Date.now(),
     };
   }
 }

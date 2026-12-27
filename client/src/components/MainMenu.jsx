@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { OUTFITS, getOutfitById } from '../config/outfits';
 import { STORY_CHAPTERS } from '../config/storyMissions';
-import { loadSaveData } from '../net/SaveManager';
+import { deleteSavedServer, loadSaveData, loadSavedServers } from '../net/SaveManager';
 import { SERVER_URL } from '../net/socketClient';
 import CharacterPreview3D from './CharacterPreview3D';
 
@@ -43,6 +43,9 @@ export default function MainMenu({
   const [isPrivate, setIsPrivate] = useState(false);
   const [password, setPassword] = useState('');
   const [maxPlayers, setMaxPlayers] = useState(12);
+  const [missionMode, setMissionMode] = useState('coop');
+  const [savedStoryIndex, setSavedStoryIndex] = useState(0);
+  const [savedServers, setSavedServers] = useState(() => loadSavedServers());
   const [refreshing, setRefreshing] = useState(false);
   const [passwordModalRoom, setPasswordModalRoom] = useState(null);
   const [joinPassword, setJoinPassword] = useState('');
@@ -98,6 +101,8 @@ export default function MainMenu({
       isPrivate,
       password: isPrivate ? password.trim() : '',
       maxPlayers,
+      missionMode,
+      savedStoryIndex,
     });
     if (res && !res.ok) setLocalError(res.error || 'Could not create server.');
   };
@@ -499,6 +504,83 @@ export default function MainMenu({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs uppercase tracking-wider text-white/70 mb-1.5">
+                  Mission Mode (Before Launch)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMissionMode('coop')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold transition ${
+                      missionMode === 'coop'
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                        : 'bg-black/35 border-white/10 text-white/65 hover:border-white/25'
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5 shrink-0" />
+                    Co-Op Shared
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMissionMode('individual')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold transition ${
+                      missionMode === 'individual'
+                        ? 'bg-[#ffd84d]/20 border-[#ffd84d] text-[#ffd84d]'
+                        : 'bg-black/35 border-white/10 text-white/65 hover:border-white/25'
+                    }`}
+                  >
+                    <Crown className="w-3.5 h-3.5 shrink-0" />
+                    Separate Solo
+                  </button>
+                </div>
+              </div>
+
+              {savedServers.length > 0 && (
+                <div className="rounded-xl bg-black/40 border border-[#00f0ff]/35 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#80ecff]">
+                    Resume Saved Server
+                  </div>
+                  <div className="space-y-1 max-h-24 overflow-y-auto">
+                    {savedServers.map((sv) => (
+                      <div
+                        key={sv.id}
+                        className="flex items-center justify-between gap-1.5 text-[11px] bg-black/45 rounded-lg px-2 py-1 border border-white/10"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoomName(sv.roomName);
+                            setIsPrivate(Boolean(sv.isPrivate));
+                            setMaxPlayers(sv.maxPlayers || 12);
+                            setMissionMode(sv.missionMode || 'coop');
+                            setSavedStoryIndex(sv.storyIndex || 0);
+                          }}
+                          className="text-left truncate flex-1 text-white hover:text-[#00f0ff] transition"
+                          title="Load saved server settings & mission chapter"
+                        >
+                          <span className="font-semibold">{sv.roomName}</span>{' '}
+                          <span className="text-[#ffd84d] font-mono">
+                            Ch.{Math.min(7, (sv.storyIndex || 0) + 1)}
+                          </span>{' '}
+                          <span className="text-emerald-300 text-[10px]">
+                            ({sv.missionMode === 'individual' ? 'Solo' : 'Co-Op'})
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSavedServers(deleteSavedServer(sv.id))}
+                          className="text-white/40 hover:text-rose-400 px-1 font-mono"
+                          title="Delete saved server"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 text-xs text-white/65 flex items-start gap-2.5">
                 <Shield className="w-4 h-4 text-[#ffb347] shrink-0 mt-0.5" />
                 <span>
@@ -594,9 +676,18 @@ export default function MainMenu({
                               {room.name}
                             </h3>
                           </div>
-                          <div className="text-[11px] text-white/55 mt-0.5 flex items-center gap-1.5">
+                          <div className="text-[11px] text-white/55 mt-0.5 flex flex-wrap items-center gap-1.5">
                             <Crown className="w-3 h-3 text-[#ffb347]" />
                             <span className="truncate">Host: {room.hostName || 'Host'}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-display font-bold uppercase ${
+                                room.missionMode === 'individual'
+                                  ? 'bg-amber-400/20 text-[#ffd84d] border border-[#ffd84d]/40'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                              }`}
+                            >
+                              {room.missionMode === 'individual' ? 'Separate' : 'Co-Op'}
+                            </span>
                           </div>
                         </div>
 

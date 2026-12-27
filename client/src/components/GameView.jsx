@@ -366,6 +366,10 @@ export default function GameView({ session, onExitToMenu }) {
 
     const onKicked = ({ reason }) => onExitToMenu(reason || 'You were kicked from the server.');
 
+    const onStorySynced = (ev) => {
+      engineRef.current?.syncCoopStoryIndex?.(ev);
+    };
+
     activeSocket.on('room:state', onState);
     activeSocket.on('room:playerJoined', onPlayerJoined);
     activeSocket.on('room:playerLeft', onPlayerLeft);
@@ -378,6 +382,7 @@ export default function GameView({ session, onExitToMenu }) {
     activeSocket.on('vehicle:damaged', onVehicleDamaged);
     activeSocket.on('player:respawned', onPlayerRespawned);
     activeSocket.on('room:kicked', onKicked);
+    activeSocket.on('story:synced', onStorySynced);
 
     const pingInterval = setInterval(() => {
       const start = performance.now();
@@ -404,6 +409,7 @@ export default function GameView({ session, onExitToMenu }) {
       activeSocket.off('vehicle:damaged', onVehicleDamaged);
       activeSocket.off('player:respawned', onPlayerRespawned);
       activeSocket.off('room:kicked', onKicked);
+      activeSocket.off('story:synced', onStorySynced);
     };
   }, [activeSocket, onExitToMenu, session.selfId]);
 
@@ -812,6 +818,7 @@ export default function GameView({ session, onExitToMenu }) {
           roomMeta={roomMeta}
           players={players}
           selfId={session.selfId}
+          storyIndex={radarData?.storyIndex ?? 0}
           graphics={graphics}
           onChangeGraphics={setGraphics}
           onOpenMap={handleOpenMap}

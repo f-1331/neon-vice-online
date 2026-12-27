@@ -5,6 +5,7 @@ import { STORY_CHAPTERS } from '../config/storyMissions.js';
 import { PROPERTIES } from '../config/economy.js';
 
 const SAVE_KEY = 'neon_vice_online_save_v2';
+const SAVED_SERVERS_KEY = 'neon_vice_saved_servers_v1';
 const MAX_STORY_INDEX = STORY_CHAPTERS.length;
 const VALID_PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
 
@@ -117,6 +118,57 @@ export function resetSaveData() {
     // ignore
   }
   return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
+}
+
+export function loadSavedServers() {
+  try {
+    const raw = localStorage.getItem(SAVED_SERVERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((s) => s && typeof s.roomName === 'string' && s.roomName.trim().length >= 2)
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+export function saveServerProfile({
+  roomName,
+  isPrivate = false,
+  maxPlayers = 12,
+  missionMode = 'coop',
+  storyIndex = 0,
+}) {
+  const cleanName = String(roomName || 'Ocean Drive Cruisers').trim().slice(0, 32);
+  const entry = {
+    id: `srv-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    roomName: cleanName,
+    isPrivate: Boolean(isPrivate),
+    maxPlayers: Math.max(2, Math.min(20, Number(maxPlayers) || 12)),
+    missionMode: missionMode === 'individual' ? 'individual' : 'coop',
+    storyIndex: Math.max(0, Math.min(MAX_STORY_INDEX, Number(storyIndex) || 0)),
+    savedAt: Date.now(),
+  };
+  const existing = loadSavedServers().filter((s) => s.id !== entry.id);
+  const next = [entry, ...existing].slice(0, 6);
+  try {
+    localStorage.setItem(SAVED_SERVERS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function deleteSavedServer(id) {
+  const next = loadSavedServers().filter((s) => s.id !== id);
+  try {
+    localStorage.setItem(SAVED_SERVERS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
 }
 
 export function exportSaveJson() {
