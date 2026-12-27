@@ -55,6 +55,8 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-17', axis: 'x', laneZ: 562.5, min: -620, max: 405, pos: 60, dir: -1, speed: 13.5, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
   // North Ocean Drive (x = 305, z = -580) — North Vice Point Cruiser
   { id: 'ai-18', axis: 'z', laneX: 302.5, min: -700, max: -240, pos: -580, dir: 1, speed: 13.8, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
+  // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,000 in road cash bundles!
+  { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Vice Securicar', color: '#1e293b', neon: '#facc15', customHp: 140 },
 ];
 
 export const PEDESTRIAN_ROUTES = [
@@ -188,11 +190,26 @@ export class TrafficSystem {
       rig.group.position.set(x, 0, z);
       rig.group.rotation.y = yaw;
       rig.setHeadlights?.(this.nightMode);
+      let securicarBeaconMat = null;
+      if (cfg.isSecuricar) {
+        const vaultMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.65, roughness: 0.35 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.45, roughness: 0.3 });
+        securicarBeaconMat = new THREE.MeshBasicMaterial({ color: '#facc15', toneMapped: false });
+        const vaultBox = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.05, 2.55), vaultMat);
+        vaultBox.position.set(0, 1.48, -0.58);
+        const goldBand = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.16, 2.58), stripeMat);
+        goldBand.position.set(0, 1.42, -0.58);
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 8), securicarBeaconMat);
+        beacon.position.set(0, 2.08, 0.18);
+        rig.group.add(vaultBox, goldBand, beacon);
+      }
       this.scene.add(rig.group);
 
+      const maxHp = cfg.customHp || 100;
       this.cars.push({
         ...cfg,
         rig,
+        securicarBeaconMat,
         startPos: cfg.pos,
         baseColor: cfg.color,
         baseNeon: cfg.neon,
@@ -201,8 +218,8 @@ export class TrafficSystem {
         x,
         z,
         yaw,
-        hp: 100,
-        maxHp: 100,
+        hp: maxHp,
+        maxHp,
         knockVx: 0,
         knockVz: 0,
         spinVel: 0,
@@ -261,7 +278,7 @@ export class TrafficSystem {
     }
   }
 
-  _spawnCashDrop(x, z) {
+  _spawnCashDrop(x, z, customValue = null) {
     // Cap active cash stacks cleanly at 24
     if (this.droppedCash.length >= MAX_CASH_DROPS) {
       const oldest = this.droppedCash.shift();
@@ -289,7 +306,7 @@ export class TrafficSystem {
     group.position.set(clearPos.x, 0, clearPos.z);
     this.scene.add(group);
 
-    const value = 40 + Math.floor(Math.random() * 81); // $40 - $120
+    const value = Number.isFinite(customValue) ? customValue : 40 + Math.floor(Math.random() * 81); // $40-$120 or $250 Securicar
     this.droppedCash.push({
       group,
       stackPivot,
@@ -330,14 +347,22 @@ export class TrafficSystem {
   _wreckTrafficCar(c, explodedList) {
     c.hp = 0;
     c.burning = false;
-    c.wreckedTimer = 14.0;
+    c.wreckedTimer = c.isSecuricar ? 45.0 : 14.0;
     c.curSpeed = 0;
     c.rig.setColors('#1c1917', '#ff4500');
     c.rig.setDamageState(1.0);
     c.rig.setDriverVisual(false);
     this.notifyPanic(c.x, c.z, 32);
+    if (c.isSecuricar) {
+      // Scatter 8 glowing $250 cash stacks ($2,000 total heist payout!) across the street
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2;
+        const rad = 2.6 + (k % 2) * 1.6;
+        this._spawnCashDrop(c.x + Math.cos(ang) * rad, c.z + Math.sin(ang) * rad, 250);
+      }
+    }
     if (explodedList) {
-      explodedList.push({ x: c.x, z: c.z });
+      explodedList.push({ x: c.x, z: c.z, isSecuricar: Boolean(c.isSecuricar) });
     }
   }
 
@@ -949,7 +974,24 @@ export class TrafficSystem {
       hit: true,
       point: bestPoint,
       exploded,
+      isSecuricar: Boolean(bestCar.isSecuricar),
     };
+  }
+
+  getSecuricarState() {
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (!c.isSecuricar) continue;
+      return {
+        id: c.id,
+        x: c.x,
+        z: c.z,
+        hp: c.hp,
+        maxHp: c.maxHp,
+        alive: c.wreckedTimer <= 0 && c.hijackedTimer <= 0 && c.hp > 0,
+      };
+    }
+    return null;
   }
 
   findNearestHijackableTrafficCar(px, pz, maxDist = 4.8) {

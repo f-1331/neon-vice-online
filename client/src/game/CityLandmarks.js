@@ -66,7 +66,18 @@ export class CityLandmarks {
     this._tmpVecA = new THREE.Vector3();
     this._tmpVecB = new THREE.Vector3();
     this._tmpQuat = new THREE.Quaternion();
-    this._heliResult = { helicopter: { x: 260, z: 0, yaw: 0 } };
+    this._heliResult = {
+      helicopter: { x: 260, y: 58, z: 0, yaw: 0, alive: true, hp: 220, maxHp: 220, hostile: false },
+    };
+    this.heliHp = 220;
+    this.heliMaxHp = 220;
+    this.heliRespawnTimer = 0;
+    this.heliHostile = false;
+    this._heliX = 260;
+    this._heliY = 58;
+    this._heliZ = 0;
+    this._heliYaw = 0;
+    this._heliHitMeshes = [];
 
     // Animated landmark handles
     this.helicopter = null;
@@ -94,6 +105,37 @@ export class CityLandmarks {
 
   getHelicopterState() {
     return this._heliResult.helicopter;
+  }
+
+  getHelicopterHitMeshes() {
+    if (!this.helicopter || this.heliHp <= 0) return [];
+    return this._heliHitMeshes;
+  }
+
+  damageHelicopter(amount = 25) {
+    if (!this.helicopter || this.heliHp <= 0) return null;
+    const dmg = Math.max(1, Number(amount) || 25);
+    this.heliHp = Math.max(0, this.heliHp - dmg);
+    const destroyed = this.heliHp <= 0;
+    if (destroyed) {
+      this.heliRespawnTimer = 26;
+      this.heliHostile = false;
+      this.helicopter.root.visible = false;
+      this.helicopter.groundPool.visible = false;
+      this._heliResult.helicopter.alive = false;
+      this._heliResult.helicopter.hp = 0;
+      this._heliResult.helicopter.hostile = false;
+    } else {
+      this._heliResult.helicopter.hp = this.heliHp;
+    }
+    return {
+      destroyed,
+      x: this._heliX,
+      y: this._heliY,
+      z: this._heliZ,
+      hp: this.heliHp,
+      maxHp: this.heliMaxHp,
+    };
   }
 
   setNightFactor(factor = 0) {
@@ -656,6 +698,13 @@ export class CityLandmarks {
     this.group.add(groundPool);
 
     this.group.add(root);
+    // Collect raycast hit meshes (excluding volumetric searchlight cone & halos)
+    this._heliHitMeshes = [];
+    root.traverse((obj) => {
+      if (obj.isMesh && obj !== searchCone) {
+        this._heliHitMeshes.push(obj);
+      }
+    });
     // Grand scenic 1km patrol orbit over Vice Bay, Starfish Island, Ocean Beach & Downtown (altitude 58)
     this.helicopter = {
       root,
@@ -1089,69 +1138,125 @@ export class CityLandmarks {
   // PER-FRAME ANIMATION (Zero allocations, 60 FPS)
   // Returns { helicopter: { x, z, yaw } } for radar tracking!
   // =========================================================================
-  update(elapsedSec, dt = 0.016, playerX = null, playerZ = null) {
+  update(elapsedSec, dt = 0.016, playerX = null, playerZ = null, wantedStars = 0) {
     this._frameCounter = (this._frameCounter + 1) | 0;
     const hasPlayer = Number.isFinite(playerX) && Number.isFinite(playerZ);
 
-    // 1. VCPD Green & White Helicopter patrol loop + rotors + strobes + searchlight
+    // 1. VCPD Green & White Helicopter (Routine patrol OR 3★+ Hostile Pursuit!)
     if (this.helicopter) {
       const h = this.helicopter;
-      const angle = elapsedSec * h.omega;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-
-      const hx = h.cx + cosA * h.rx;
-      const hz = h.cz + sinA * h.rz;
-      const hy = h.altitude + Math.sin(elapsedSec * 1.15) * 0.6;
-
-      const vx = -sinA * h.rx * h.omega;
-      const vz = cosA * h.rz * h.omega;
-      const yaw = Math.atan2(vx, vz);
-
-      h.root.position.set(hx, hy, hz);
-      h.root.rotation.y = yaw;
-      h.root.rotation.x = 0.08 + Math.sin(elapsedSec * 0.9) * 0.025;
-      h.root.rotation.z = 0.16 + Math.sin(angle * 2.0) * 0.04;
-
-      h.mainRotor.rotation.y += dt * 24.0;
-      h.tailRotor.rotation.x += dt * 36.0;
-
-      const redPulse = Math.sin(elapsedSec * 10.5) > 0.35;
-      if (redPulse !== h._lastRedPulse) {
-        h._lastRedPulse = redPulse;
-        h.redStrobeMat.color.setHex(redPulse ? 0xff1e42 : 0x3a0a14);
-        h.redHaloMat.opacity = redPulse ? 0.92 : 0.12;
-      }
-      const bluePulse = Math.sin(elapsedSec * 10.5 + Math.PI) > 0.35;
-      if (bluePulse !== h._lastBluePulse) {
-        h._lastBluePulse = bluePulse;
-        h.blueStrobeMat.color.setHex(bluePulse ? 0x00b4ff : 0x082038);
-        h.blueHaloMat.opacity = bluePulse ? 0.92 : 0.12;
-      }
-
-      const scanPitch = 0.24 + Math.sin(elapsedSec * 0.85) * 0.16;
-      const scanRoll = Math.sin(elapsedSec * 1.18) * 0.26;
-      h.searchlightPivot.rotation.set(scanPitch, 0, scanRoll);
-
-      h.root.updateMatrixWorld(false);
-      h.searchlightPivot.getWorldPosition(this._tmpVecA);
-      h.searchlightPivot.getWorldQuaternion(this._tmpQuat);
-      this._tmpVecB.set(0, -1, 0).applyQuaternion(this._tmpQuat).normalize();
-      if (this._tmpVecB.y < -0.1) {
-        const tGround = (0.08 - this._tmpVecA.y) / this._tmpVecB.y;
-        h.groundPool.visible = true;
-        h.groundPool.position.set(
-          this._tmpVecA.x + this._tmpVecB.x * tGround,
-          0.08,
-          this._tmpVecA.z + this._tmpVecB.z * tGround
-        );
+      if (this.heliHp <= 0) {
+        this.heliRespawnTimer -= dt;
+        if (this.heliRespawnTimer <= 0) {
+          this.heliHp = this.heliMaxHp;
+          h.root.visible = true;
+        }
+        this._heliResult.helicopter.alive = this.heliHp > 0;
+        this._heliResult.helicopter.hp = this.heliHp;
+        this._heliResult.helicopter.hostile = false;
       } else {
-        h.groundPool.visible = false;
-      }
+        const hostile = hasPlayer && Number(wantedStars) >= 3;
+        this.heliHostile = hostile;
+        let hx = this._heliX;
+        let hy = this._heliY;
+        let hz = this._heliZ;
+        let yaw = this._heliYaw;
 
-      this._heliResult.helicopter.x = hx;
-      this._heliResult.helicopter.z = hz;
-      this._heliResult.helicopter.yaw = yaw;
+        if (hostile) {
+          const orbitAng = elapsedSec * 0.55;
+          const goalX = playerX + Math.cos(orbitAng) * 28;
+          const goalZ = playerZ + Math.sin(orbitAng) * 28;
+          const goalY = 29 + Math.sin(elapsedSec * 1.4) * 1.6;
+          const dx = goalX - hx;
+          const dz = goalZ - hz;
+          const dist = Math.hypot(dx, dz) || 1;
+          const maxStep = Math.min(dist, 36 * dt);
+          hx += (dx / dist) * maxStep;
+          hz += (dz / dist) * maxStep;
+          hy += (goalY - hy) * Math.min(1, dt * 2.2);
+          yaw = Math.atan2(playerX - hx, playerZ - hz);
+          h.root.rotation.x = 0.14;
+          h.root.rotation.z = Math.sin(orbitAng) * 0.12;
+        } else {
+          const angle = elapsedSec * h.omega;
+          const cosA = Math.cos(angle);
+          const sinA = Math.sin(angle);
+          const targetX = h.cx + cosA * h.rx;
+          const targetZ = h.cz + sinA * h.rz;
+          const targetY = h.altitude + Math.sin(elapsedSec * 1.15) * 0.6;
+          const lerpT = Math.min(1, dt * 2.4);
+          hx += (targetX - hx) * lerpT;
+          hz += (targetZ - hz) * lerpT;
+          hy += (targetY - hy) * lerpT;
+          const vx = -sinA * h.rx * h.omega;
+          const vz = cosA * h.rz * h.omega;
+          yaw = Math.atan2(vx, vz);
+          h.root.rotation.x = 0.08 + Math.sin(elapsedSec * 0.9) * 0.025;
+          h.root.rotation.z = 0.16 + Math.sin(angle * 2.0) * 0.04;
+        }
+
+        this._heliX = hx;
+        this._heliY = hy;
+        this._heliZ = hz;
+        this._heliYaw = yaw;
+
+        h.root.position.set(hx, hy, hz);
+        h.root.rotation.y = yaw;
+        h.mainRotor.rotation.y += dt * 24.0;
+        h.tailRotor.rotation.x += dt * 36.0;
+
+        const strobeFreq = hostile ? 15.0 : 10.5;
+        const redPulse = Math.sin(elapsedSec * strobeFreq) > 0.35;
+        if (redPulse !== h._lastRedPulse) {
+          h._lastRedPulse = redPulse;
+          h.redStrobeMat.color.setHex(redPulse ? 0xff1e42 : 0x3a0a14);
+          h.redHaloMat.opacity = redPulse ? 0.92 : 0.12;
+        }
+        const bluePulse = Math.sin(elapsedSec * strobeFreq + Math.PI) > 0.35;
+        if (bluePulse !== h._lastBluePulse) {
+          h._lastBluePulse = bluePulse;
+          h.blueStrobeMat.color.setHex(bluePulse ? 0x00b4ff : 0x082038);
+          h.blueHaloMat.opacity = bluePulse ? 0.92 : 0.12;
+        }
+
+        if (hostile) {
+          // Lock searchlight directly onto Tommy!
+          const toDist = Math.hypot(playerX - hx, playerZ - hz);
+          const aimPitch = Math.atan2(toDist, Math.max(8, hy - 1));
+          h.searchlightPivot.rotation.set(Math.min(1.05, aimPitch), 0, 0);
+          h.groundPool.visible = true;
+          h.groundPool.position.set(playerX, 0.08, playerZ);
+        } else {
+          const scanPitch = 0.24 + Math.sin(elapsedSec * 0.85) * 0.16;
+          const scanRoll = Math.sin(elapsedSec * 1.18) * 0.26;
+          h.searchlightPivot.rotation.set(scanPitch, 0, scanRoll);
+
+          h.root.updateMatrixWorld(false);
+          h.searchlightPivot.getWorldPosition(this._tmpVecA);
+          h.searchlightPivot.getWorldQuaternion(this._tmpQuat);
+          this._tmpVecB.set(0, -1, 0).applyQuaternion(this._tmpQuat).normalize();
+          if (this._tmpVecB.y < -0.1) {
+            const tGround = (0.08 - this._tmpVecA.y) / this._tmpVecB.y;
+            h.groundPool.visible = true;
+            h.groundPool.position.set(
+              this._tmpVecA.x + this._tmpVecB.x * tGround,
+              0.08,
+              this._tmpVecA.z + this._tmpVecB.z * tGround
+            );
+          } else {
+            h.groundPool.visible = false;
+          }
+        }
+
+        this._heliResult.helicopter.x = hx;
+        this._heliResult.helicopter.y = hy;
+        this._heliResult.helicopter.z = hz;
+        this._heliResult.helicopter.yaw = yaw;
+        this._heliResult.helicopter.alive = true;
+        this._heliResult.helicopter.hp = this.heliHp;
+        this._heliResult.helicopter.maxHp = this.heliMaxHp;
+        this._heliResult.helicopter.hostile = hostile;
+      }
     }
 
     // 2. Malibu Club Outdoor Neon Dancefloor pulsing checkerboard + skyward lasers

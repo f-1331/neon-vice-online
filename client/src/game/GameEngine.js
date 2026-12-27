@@ -232,6 +232,10 @@ export class GameEngine {
     this.lastSirenPulseAt = 0;
     this.localWantedStars = 0;
     this.lastHelicopter = null;
+    this._heliFireCooldown = 2.4;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.lightningFlash = 0;
     this.lastTankShotTime = 0;
     this.lastDriveByShotTime = 0;
     this.lastCrimeReportAt = 0;
@@ -3871,8 +3875,14 @@ export class GameEngine {
         this.sfx.playExplosion();
         this.cameraDirector?.addShake(0.55);
         this._reportCrime(2);
+        if (tcShot.isSecuricar || ex.isSecuricar) {
+          this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
+          this._registerCombo('Securicar Heist');
+        }
       }
     }
+
+    this._tryHitVcpdHelicopter(camPos, aimDir, stats.range, stats.damage);
 
     if (guardHit) {
       this._damageMissionGuard(guardHit, stats.damage, hitPoint.x, hitPoint.y, hitPoint.z);
@@ -4297,6 +4307,18 @@ export class GameEngine {
         }
       }
 
+      // Splash damage (140) to hostile VCPD Helicopter within 20m of RPG blast
+      if (this.lastHelicopter?.alive) {
+        const hDist = Math.hypot(
+          this.lastHelicopter.x - hx,
+          (this.lastHelicopter.y || 30) - hy,
+          this.lastHelicopter.z - hz
+        );
+        if (hDist <= 20) {
+          this._applyHelicopterDamage(140);
+        }
+      }
+
       // Splash damage (95) to nearby VCPD Police units within 13m
       const splashPoliceIds = [];
       for (const [copId, cop] of this.policeUnits.entries()) {
@@ -4396,8 +4418,14 @@ export class GameEngine {
           this.sfx.playExplosion();
           this.cameraDirector.addShake(0.55);
           this._reportCrime(2);
+          if (tcShot.isSecuricar || ex.isSecuricar) {
+            this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
+            this._registerCombo('Securicar Heist');
+          }
         }
       }
+
+      this._tryHitVcpdHelicopter(camPos, aimDir, stats.range, stats.damage);
     }
 
     if (guardHit) {
@@ -5203,6 +5231,10 @@ export class GameEngine {
               const ex = carRes.exploded[i];
               if (this.effects?.spawnExplosion) this.effects.spawnExplosion(ex.x, 0.8, ex.z);
               else this.effects?.spawnWallSparks?.(ex.x, 0.8, ex.z);
+              if (ex.isSecuricar) {
+                this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
+                this._registerCombo('Securicar Heist');
+              }
             }
             this.sfx.playExplosion();
             this.cameraDirector.addShake(0.62);
@@ -5662,6 +5694,7 @@ export class GameEngine {
     this.stuntCount += 1;
     writeSaveData({ stuntsCompleted: this.stuntCount });
     this.sfx.playMissionChime();
+    this._registerCombo('Unique Stunt');
     this.effects.spawnFloatingText(x, 2.6, z, `+$${STUNT_REWARD} STUNT!`, '#ffb347');
     this.onToast?.(rampName ? `${STUNT_BONUS_TEXT} (${rampName})` : STUNT_BONUS_TEXT);
     this.socket.emit('story:reward', {
@@ -6196,6 +6229,9 @@ export class GameEngine {
       graphicsQuality: this.graphicsQuality,
       wantedStars: this.localWantedStars,
       helicopter: this.lastHelicopter,
+      securicar: this.traffic?.getSecuricarState?.() || null,
+      lightningFlash: this.lightningFlash,
+      combo: this.comboCount >= 2 ? { count: this.comboCount, timeLeft: this.comboTimer } : null,
       packages: {
         collected: this.collectedPackages.size,
         total: HIDDEN_PACKAGES.length,
@@ -6429,9 +6465,24 @@ export class GameEngine {
     if (this.renderer.shadowMap.enabled) {
       this.world.updateShadowTarget?.(this.localState.x, this.localState.z);
     }
-    const landmarkState = this.landmarks.update(this.elapsedSec, dt);
+    const landmarkState = this.landmarks.update(
+      this.elapsedSec,
+      dt,
+      this.localState.x,
+      this.localState.z,
+      this.localWantedStars
+    );
     this.lastHelicopter = landmarkState?.helicopter || null;
-    this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
+    this._updateHostileHelicopterFire(dt);
+    const atmoState = this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
+    this.lightningFlash = atmoState?.lightningFlash || 0;
+    if (atmoState?.thunderTriggered) {
+      this.sfx.playThunder?.();
+    }
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) this.comboCount = 0;
+    }
     this.stunts.update(this.elapsedSec);
     this.damageSmokeTimer -= dt;
     if (this.damageSmokeTimer <= 0) {
@@ -6459,6 +6510,81 @@ export class GameEngine {
       this.renderer.render(this.scene, this.camera);
     }
   };
+
+  _registerCombo(label = 'Action') {
+    this.comboCount = Math.min(20, (this.comboCount || 0) + 1);
+    this.comboTimer = 9.0;
+    if (this.comboCount >= 2) {
+      const bonus = Math.min(1000, this.comboCount * 100);
+      this.sfx.playComboChime?.(this.comboCount);
+      this.socket.emit('story:reward', {
+        chapterId: `combo-${this.comboCount}-${Date.now()}`,
+        rewardCash: bonus,
+      });
+      this.onToast?.(`🔥 ${this.comboCount}x VICE COMBO (${label})! +$${bonus}`);
+    }
+  }
+
+  _applyHelicopterDamage(amount) {
+    const res = this.landmarks?.damageHelicopter?.(amount);
+    if (!res) return false;
+    this.sfx.playHitmarker();
+    this.onHitmarker?.(res.destroyed);
+    this.effects?.spawnSparks?.(res.x, res.y, res.z, 8);
+    if (res.destroyed) {
+      this.effects?.spawnExplosion?.(res.x, res.y, res.z, 2.0);
+      this.sfx.playExplosion();
+      this.cameraDirector?.addShake?.(0.65);
+      this.socket.emit('story:reward', {
+        chapterId: `vcpd-air1-${Date.now()}`,
+        rewardCash: 1000,
+      });
+      this.onToast?.('🚁 VCPD AIR 1 SHOT DOWN! +$1,000!');
+      this._registerCombo('VCPD Air 1');
+    }
+    return true;
+  }
+
+  _tryHitVcpdHelicopter(origin, dir, range, damage) {
+    const meshes = this.landmarks?.getHelicopterHitMeshes?.();
+    if (!meshes || meshes.length === 0) return false;
+    const rc = new THREE.Raycaster(origin, dir, 0.5, Math.max(range, 130));
+    const hits = rc.intersectObjects(meshes, false);
+    if (hits.length > 0) {
+      return this._applyHelicopterDamage(damage);
+    }
+    return false;
+  }
+
+  _updateHostileHelicopterFire(dt) {
+    const h = this.lastHelicopter;
+    if (!h?.hostile || !h.alive || !this.localState.alive) {
+      this._heliFireCooldown = 2.0;
+      return;
+    }
+    const tx = this.localState.vehicleId ? this.carState.x : this.localState.x;
+    const ty = this.localState.vehicleId ? this.carState.y : this.localState.y;
+    const tz = this.localState.vehicleId ? this.carState.z : this.localState.z;
+    const dist = Math.hypot(h.x - tx, h.z - tz);
+    if (dist > 68) return;
+    this._heliFireCooldown -= dt;
+    if (this._heliFireCooldown > 0) return;
+    this._heliFireCooldown = 2.6;
+    this.effects?.spawnShot?.(
+      { x: h.x, y: (h.y || 30) - 1.4, z: h.z },
+      { x: tx + (Math.random() - 0.5) * 1.6, y: ty + 0.9, z: tz + (Math.random() - 0.5) * 1.6 },
+      'smg'
+    );
+    this.effects?.spawnSparks?.(tx, ty + 0.5, tz, 5);
+    const inRhino = Boolean(
+      this.localState.vehicleId &&
+        (this.vehicles.get(this.localState.vehicleId)?.meta?.model === 'rhino' ||
+          String(this.localState.vehicleId).startsWith('panzer-'))
+    );
+    if (!inRhino && typeof this._applyHostileDamageToPlayer === 'function') {
+      this._applyHostileDamageToPlayer(6, 'VCPD Air 1');
+    }
+  }
 
   destroy() {
     this.destroyed = true;

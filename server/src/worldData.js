@@ -930,6 +930,8 @@ function generateCityFillerBuildings() {
     const col = columns[c];
     for (let r = 0; r < zRows.length; r++) {
       const z = zRows[r];
+      // Preserve iconic unobstructed 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista!
+      if (col.x > 315 && z > -375 && z < 395) continue;
       const h1 = hash(col.x + 17, z + 31);
       const h2 = hash(col.x + 97, z + 53);
       const h3 = hash(col.x + 193, z + 79);

@@ -44,6 +44,9 @@ export class AtmosphereFX {
 
     this.rainEnabled = false;
     this.rainAlpha = 0;
+    this.lightningFlash = 0;
+    this._nextLightningTimer = 6.5 + Math.random() * 5.5;
+    this._atmoResult = { lightningFlash: 0, thunderTriggered: false };
     this._frameCounter = 0;
 
     this._initSeagulls();
@@ -514,6 +517,21 @@ export class AtmosphereFX {
     }
 
     this._updateNeonRain(safeDt, fx, fz);
+
+    // Tropical Miami storm lightning flashes & rolling thunder cues
+    this.lightningFlash = Math.max(0, this.lightningFlash - safeDt * 3.1);
+    let thunderTriggered = false;
+    if (this.rainEnabled) {
+      this._nextLightningTimer -= safeDt;
+      if (this._nextLightningTimer <= 0) {
+        this.lightningFlash = 0.88;
+        thunderTriggered = true;
+        this._nextLightningTimer = 8.5 + Math.random() * 7.0;
+      }
+    }
+    this._atmoResult.lightningFlash = this.lightningFlash;
+    this._atmoResult.thunderTriggered = thunderTriggered;
+    return this._atmoResult;
   }
 
   dispose() {

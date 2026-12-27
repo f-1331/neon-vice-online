@@ -920,6 +920,33 @@ export default function Minimap({ radarData }) {
         ctx.restore();
       }
 
+      // Patrolling Armored Vice Securicar Cash Van (glowing emerald $ diamond blip!)
+      const securicar = data?.securicar;
+      if (securicar?.alive && Number.isFinite(securicar.x) && Number.isFinite(securicar.z)) {
+        const sp = project(securicar.x, securicar.z);
+        if (Math.hypot(sp.rx, sp.ry) <= RADIUS - 8) {
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.beginPath();
+          ctx.moveTo(0, -6.5);
+          ctx.lineTo(6.5, 0);
+          ctx.lineTo(0, 6.5);
+          ctx.lineTo(-6.5, 0);
+          ctx.closePath();
+          ctx.fillStyle = '#10b981';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#fde047';
+          ctx.stroke();
+          ctx.fillStyle = '#052e16';
+          ctx.font = '900 8px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('$', 0, 0.5);
+          ctx.restore();
+        }
+      }
+
       // VCPD Helicopter (rotating white/cyan heli icon, rim-clamped if outside radar range)
       if (
         helicopter &&

@@ -68,8 +68,15 @@ test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers =
   );
   assert.equal(namedIslands.size, 6, 'Expected 6 distinct islands in Mega-Archipelago');
   assert.equal(BUILDINGS.length, 40, 'Expected 40 iconic landmark buildings');
-  assert.equal(CITY_FILLER_BUILDINGS.length, 125, 'Expected 125 city filler buildings');
-  assert.equal(BUILDING_AABBS.length, 165, 'Expected 40 landmarks + 125 fillers = 165 AABBs');
+  assert.ok(CITY_FILLER_BUILDINGS.length >= 100, `Expected >= 100 city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`);
+  assert.equal(
+    BUILDING_AABBS.length,
+    BUILDINGS.length + CITY_FILLER_BUILDINGS.length,
+    'Expected BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
+  );
+  // Iconic 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista must remain completely open
+  const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.z > -375 && b.z < 395);
+  assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must have zero filler buildings blocking the ocean view');
 
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);

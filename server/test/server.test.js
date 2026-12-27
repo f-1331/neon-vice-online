@@ -77,8 +77,14 @@ test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers =
   );
   assert.equal(namedIslands.size, 6, 'Expected 6 distinct islands on server');
   assert.equal(BUILDINGS.length, 40, 'Expected 40 iconic landmark buildings on server');
-  assert.equal(CITY_FILLER_BUILDINGS.length, 125, 'Expected 125 city filler buildings on server');
-  assert.equal(BUILDING_AABBS.length, 165, 'Expected 40 landmarks + 125 fillers = 165 AABBs on server');
+  assert.ok(CITY_FILLER_BUILDINGS.length >= 100, `Expected >= 100 city filler buildings on server, got ${CITY_FILLER_BUILDINGS.length}`);
+  assert.equal(
+    BUILDING_AABBS.length,
+    BUILDINGS.length + CITY_FILLER_BUILDINGS.length,
+    'Expected server BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
+  );
+  const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.z > -375 && b.z < 395);
+  assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must stay open on server');
   assert.equal(getLandZone(0, 560), 'key-vice');
 
   assert.equal(INITIAL_VEHICLES.length, 26);

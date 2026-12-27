@@ -1130,6 +1130,34 @@ export default function MapModal({
         ctx.restore();
       }
 
+      // 11c. Patrolling Armored Vice Securicar Cash Van ($2,000 Heist Blip!)
+      if (
+        radarData?.securicar?.alive &&
+        Number.isFinite(radarData.securicar.x) &&
+        Number.isFinite(radarData.securicar.z)
+      ) {
+        const sc = worldToCanvas(radarData.securicar.x, radarData.securicar.z);
+        ctx.save();
+        ctx.translate(sc.x, sc.y);
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(8, 0);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(-8, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#10b981';
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.fillStyle = '#052e16';
+        ctx.font = '900 9px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 0.5);
+        ctx.restore();
+      }
+
       // 12. Custom Pink GPS Waypoint Pin (works on land OR open ocean water!)
       if (customWaypoint) {
         const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
@@ -1391,6 +1419,12 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 rotate-45 bg-[#0284c7] border border-white" /> VCPD Boat
               </span>
               <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rotate-45 bg-emerald-500 border border-[#fde047] text-[8px] font-black text-emerald-950 inline-flex items-center justify-center">
+                  <span className="-rotate-45">$</span>
+                </span>{' '}
+                Securicar ($2k)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps (8)
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -1448,6 +1482,43 @@ export default function MapModal({
                 ))}
               </div>
             </div>
+
+            {/* Owned Empire & Home Safehouse 1-Click Fast Travel */}
+            {onTeleportLandmark && (
+              <div
+                className="rounded-xl border border-emerald-400/40 p-2.5 space-y-1.5"
+                style={{ backgroundColor: 'rgba(6, 26, 20, 0.70)' }}
+              >
+                <div className="font-display font-bold uppercase text-[10px] tracking-wider text-emerald-300">
+                  Empire Fast Travel (1-Click)
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTeleportLandmark({ x: 288, z: 148, label: 'Ocean View Hotel' });
+                      onClose?.();
+                    }}
+                    className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-[10px] font-semibold text-emerald-100 transition"
+                  >
+                    Ocean View
+                  </button>
+                  {PROPERTIES.filter((p) => (ownedProperties || []).includes(p.id)).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        onTeleportLandmark({ x: p.x, z: p.z, label: p.name });
+                        onClose?.();
+                      }}
+                      className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-[10px] font-semibold text-emerald-100 transition"
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {radarData?.mission && (
               <div

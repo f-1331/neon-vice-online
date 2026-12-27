@@ -328,6 +328,16 @@ export default function HUD({
         style={{ boxShadow: 'inset 0 0 110px 35px rgba(255, 25, 85, 0.75)' }}
       />
 
+      {/* TROPICAL MIAMI STORM LIGHTNING FLASH */}
+      {(radarData?.lightningFlash || 0) > 0.02 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-30"
+          style={{
+            backgroundColor: `rgba(224, 242, 254, ${Math.min(0.42, (radarData?.lightningFlash || 0) * 0.48).toFixed(3)})`,
+          }}
+        />
+      )}
+
       {/* NITRO HIGH-SPEED RADIAL CYAN/PINK EDGE VIGNETTE */}
       <div
         className={`fixed inset-0 pointer-events-none transition-opacity duration-300 ${
@@ -1172,6 +1182,34 @@ export default function HUD({
             </div>
           </div>
         </div>
+
+        {/* Kill / Stunt Combo Multiplier Badge + Hostile VCPD Air 1 Warning */}
+        {radarData?.combo?.count >= 2 && (
+          <div
+            className="mt-1 px-3 py-1 rounded-xl border border-[#ffd84d]/80 backdrop-blur-md shadow-lg"
+            style={{ backgroundColor: 'rgba(34, 8, 28, 0.90)' }}
+          >
+            <div className="font-display text-xs font-black uppercase tracking-wider text-[#ffd84d]">
+              🔥 {radarData.combo.count}x VICE COMBO!
+            </div>
+            <div className="mt-1 w-full h-1 rounded-full bg-black/70 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#ff2a85] to-[#ffd84d]"
+                style={{
+                  width: `${Math.max(0, Math.min(100, ((radarData.combo.timeLeft || 0) / 9) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+        {radarData?.helicopter?.hostile && radarData.helicopter.alive && !bossHud && (
+          <div
+            className="mt-1 px-3 py-1 rounded-xl border border-rose-500/80 backdrop-blur-md shadow-lg font-display text-[10px] font-black uppercase tracking-wider text-rose-200"
+            style={{ backgroundColor: 'rgba(30, 6, 18, 0.90)' }}
+          >
+            🚁 VCPD AIR 1 LOCKED ON &bull; {Math.round(radarData.helicopter.hp || 0)}/{radarData.helicopter.maxHp || 220} HP
+          </div>
+        )}
       </div>
       )}
 
