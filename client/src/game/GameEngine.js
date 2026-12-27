@@ -240,9 +240,9 @@ export class GameEngine {
     this.ownedOutfits = new Set(['tommy-hawaiian']);
     this.ownedHairStyles = new Set(['pompadour']);
     this.ownedAccessories = new Set(['aviators', 'none']);
-    this.localHairStyle = saved.hairStyle || 'pompadour';
-    this.localHairColor = saved.hairColor || null;
-    this.localAccessory = saved.accessory || 'aviators';
+    this.localHairStyle = 'pompadour';
+    this.localHairColor = null;
+    this.localAccessory = 'aviators';
     this.ownedPerks = new Set();
     this.swimOxygen = 100;
     this._drownDmgTimer = 0;
@@ -372,6 +372,13 @@ export class GameEngine {
     );
 
     const saved = loadSaveData();
+    this.localHairStyle = saved.hairStyle || 'pompadour';
+    this.localHairColor = saved.hairColor || null;
+    this.localAccessory = saved.accessory || 'aviators';
+    this.ownedOutfits = new Set(['tommy-hawaiian', ...(Array.isArray(saved.ownedOutfits) ? saved.ownedOutfits : [])]);
+    this.ownedHairStyles = new Set(['pompadour', ...(Array.isArray(saved.ownedHairStyles) ? saved.ownedHairStyles : [])]);
+    this.ownedAccessories = new Set(['aviators', 'none', ...(Array.isArray(saved.ownedAccessories) ? saved.ownedAccessories : [])]);
+    this.ownedPerks = new Set(Array.isArray(saved.ownedPerks) ? saved.ownedPerks : []);
     this.graphicsQuality =
       saved.graphics === 'low' || saved.graphics === 'balanced' || saved.graphics === 'high'
         ? saved.graphics
