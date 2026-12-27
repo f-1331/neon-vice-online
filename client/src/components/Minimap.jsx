@@ -2,10 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import {
   BRIDGES,
   BUILDINGS,
+  CITY_FILLER_BUILDINGS,
   ISLAND_POLYGONS,
   PAY_N_SPRAY,
   ROADS,
 } from '../config/worldData';
+import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
 
 const SIZE = 176;
 const RADIUS = SIZE / 2;
@@ -104,6 +106,69 @@ function drawPayNSprayBadge(ctx, x, y) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('P', -1.8, 0.7);
+
+  ctx.restore();
+}
+
+function drawRampageSkullBadge(ctx, x, y, pulse = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Subtle neon hot-pink outer glow diamond
+  const r = 7.4 + pulse * 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r, 0);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-r, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#24071e';
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#ff2a85';
+  ctx.stroke();
+
+  // Crisp white skull silhouette inside diamond
+  ctx.fillStyle = '#fff5fa';
+  ctx.beginPath();
+  ctx.arc(0, -1.0, 3.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-1.8, 1.0, 3.6, 2.2);
+
+  // Crimson skull eyes
+  ctx.fillStyle = '#e11d48';
+  ctx.fillRect(-1.9, -1.8, 1.2, 1.3);
+  ctx.fillRect(0.7, -1.8, 1.2, 1.3);
+
+  ctx.restore();
+}
+
+function drawRaceFlagBadge(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Bright yellow/dark-navy circular race gate badge
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = '#fde047';
+  ctx.stroke();
+
+  // Crisp 4x2 checkered flag grid
+  const sq = 2.1;
+  const startX = -sq * 2;
+  const startY = -sq * 1.1;
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 4; col++) {
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#ffffff' : '#1e293b';
+      ctx.fillRect(startX + col * sq, startY + row * sq, sq, sq);
+    }
+  }
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 0.7;
+  ctx.strokeRect(startX, startY, sq * 4, sq * 2);
 
   ctx.restore();
 }
@@ -313,14 +378,15 @@ export default function Minimap({ radarData }) {
           ctx.fillStyle = '#cbbba3';
           ctx.fill();
 
-          // Clip Emerald Lummus Park (x: 315..327) & Curved Golden Vice Beach Sand (x >= 327)
+          // Clip Emerald Lummus Park (x: 315..327) & Curved Golden Vice Beach Sand along full 1.8km East Coast
           ctx.save();
           traceWorldPolygon(ctx, poly.points);
           ctx.clip();
           ctx.fillStyle = '#4ca649';
-          ctx.fillRect(315, -450, 12, 900);
+          ctx.fillRect(315, -795, 12, 1520);
           ctx.fillStyle = '#edd29b';
-          ctx.fillRect(327, -450, 115, 900);
+          ctx.fillRect(327, -395, 84, 810);
+          ctx.fillRect(422, -795, 95, 1520);
           ctx.restore();
 
           traceWorldPolygon(ctx, poly.points);
@@ -333,7 +399,7 @@ export default function Minimap({ radarData }) {
           ctx.fillStyle = '#c5b59d';
           ctx.fill();
 
-          // Clip Escobar Int'l Airport apron & Diagonal X-Runways cleanly inside West Mainland
+          // Clip Escobar Int'l Airport apron, X-Runways & Fort Baxter Air Base tarmac inside West Mainland
           ctx.save();
           traceWorldPolygon(ctx, poly.points);
           ctx.clip();
@@ -345,6 +411,17 @@ export default function Minimap({ radarData }) {
             const rw = ESCOBAR_RUNWAYS[r];
             drawWorldRunway(ctx, rw.x0, rw.z0, rw.x1, rw.z1, scale);
           }
+          // Fort Baxter Air Base olive tarmac apron & yellow military heli-pad rings
+          ctx.fillStyle = '#46513d';
+          ctx.fillRect(-608, 339, 136, 212);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.0 / scale;
+          ctx.beginPath();
+          ctx.arc(-540, 425, 11, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-598, 510, 11, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.restore();
 
           traceWorldPolygon(ctx, poly.points);
@@ -406,6 +483,25 @@ export default function Minimap({ radarData }) {
           ctx.lineWidth = shorelineW;
           ctx.lineJoin = 'round';
           ctx.stroke();
+        } else if (poly.id === 'key-vice-island') {
+          traceWorldPolygon(ctx, poly.points);
+          ctx.fillStyle = '#4ea654';
+          ctx.fill();
+
+          ctx.save();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.clip();
+          ctx.fillStyle = '#f3e3ce';
+          ctx.fillRect(-29, 537, 58, 14);
+          ctx.fillStyle = '#00f0ff';
+          ctx.fillRect(-23, 619, 46, 6);
+          ctx.restore();
+
+          traceWorldPolygon(ctx, poly.points);
+          ctx.strokeStyle = '#2c6a32';
+          ctx.lineWidth = shorelineW;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
         } else if (poly.id === 'cortez-pier') {
           traceWorldPolygon(ctx, poly.points);
           ctx.fillStyle = '#9b7250';
@@ -452,7 +548,7 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
       }
 
-      // 4 Iconic Vice Bay Causeway Bridges over turquoise water
+      // All 6 Iconic Vice Bay Causeway Bridges over turquoise water
       for (let i = 0; i < BRIDGES.length; i++) {
         const br = BRIDGES[i];
         const span = br.maxX - br.minX;
@@ -489,14 +585,22 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
       }
 
-      // All 28 Art Deco Buildings & Landmark Footprints
+      // Lightweight muted silhouettes of all 125 city filler blocks
+      ctx.fillStyle = 'rgba(218, 206, 190, 0.72)';
+      for (let i = 0; i < CITY_FILLER_BUILDINGS.length; i++) {
+        const fb = CITY_FILLER_BUILDINGS[i];
+        ctx.fillRect(fb.x - fb.w / 2, fb.z - fb.d / 2, fb.w, fb.d);
+      }
+
+      // All 40 Art Deco Buildings & Landmark Footprints
       ctx.strokeStyle = '#2d2638';
       ctx.lineWidth = 1.4 / scale;
       for (let i = 0; i < BUILDINGS.length; i++) {
         const b = BUILDINGS[i];
-        if (b.id === 'si-vercetti') ctx.fillStyle = '#ffe8b8';
+        if (b.id === 'si-vercetti' || b.id === 'kv-resort') ctx.fillStyle = '#ffe8b8';
         else if (b.id === 'ei-oceanview') ctx.fillStyle = '#ffd4e5';
         else if (b.id === 'ei-malibu') ctx.fillStyle = '#f3d0ff';
+        else if (b.id === 'wi-baxter-hq' || b.id === 'wi-baxter-hangar') ctx.fillStyle = '#6b7a5e';
         else if (b.deco === 'vcpd') ctx.fillStyle = '#dcfce7';
         else if (b.id === 'wi-stadium') ctx.fillStyle = '#bae6fd';
         else if (b.deco === 'skyscraper') ctx.fillStyle = '#5a6c85';
@@ -647,6 +751,25 @@ export default function Minimap({ radarData }) {
       const pns = project(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
       if (Math.hypot(pns.rx, pns.ry) <= RADIUS + 8) {
         drawPayNSprayBadge(ctx, pns.x, pns.y);
+      }
+
+      // 3 Rampage Skull Missions (neon pink/crimson diamond skull icons when on radar)
+      const rampagePulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+      for (let i = 0; i < RAMPAGE_MISSIONS.length; i++) {
+        const rm = RAMPAGE_MISSIONS[i];
+        const rp = project(rm.x, rm.z);
+        if (Math.hypot(rp.rx, rp.ry) <= RADIUS + 8) {
+          drawRampageSkullBadge(ctx, rp.x, rp.y, rampagePulse);
+        }
+      }
+
+      // 2 Street Race Start Gates (bright yellow/white checkered flag icons when on radar)
+      for (let i = 0; i < STREET_RACES.length; i++) {
+        const sr = STREET_RACES[i];
+        const sp = project(sr.startX, sr.startZ);
+        if (Math.hypot(sp.rx, sp.ry) <= RADIUS + 8) {
+          drawRaceFlagBadge(ctx, sp.x, sp.y);
+        }
       }
 
       // Golden Story Mission Waypoint (pulsing ring + rim clamping when off-radar)

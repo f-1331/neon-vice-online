@@ -4,6 +4,16 @@ import { STORY_CHAPTERS } from '../config/storyMissions';
 import { CHEAT_CODES, EASTER_EGGS } from '../config/easterEggs';
 import { loadSaveData } from '../net/SaveManager';
 
+const ACTION_TAG_BADGE = {
+  AMBUSH: 'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200',
+  'AI RACE': 'bg-[#00f0ff]/20 border-[#00f0ff]/80 text-[#80ecff]',
+  GUNFIGHT: 'bg-rose-500/20 border-rose-400/80 text-rose-200',
+  'CONVOY CHASE': 'bg-orange-500/20 border-orange-400/80 text-orange-200',
+  ASSAULT: 'bg-fuchsia-500/20 border-fuchsia-400/80 text-fuchsia-200',
+  'BANK HEIST': 'bg-amber-400/20 border-[#ffd84d]/80 text-[#ffd84d]',
+  'BOSS FIGHT': 'bg-red-500/30 border-red-400/80 text-red-200',
+};
+
 export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
   const dim = size === 'sm' ? 'w-12 h-12' : 'w-14 h-14';
   const styles = {
@@ -296,6 +306,19 @@ export default function StoryModal({
                       <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-[#ffd84d] font-bold">
                         CHAPTER {ch.number}/{STORY_CHAPTERS.length}
                       </span>
+                      {ch.actionTag && (
+                        <span
+                          className={`px-2 py-0.5 rounded border font-display text-[10px] font-black uppercase tracking-wider ${
+                            ACTION_TAG_BADGE[ch.actionTag] ||
+                            'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200'
+                          }`}
+                        >
+                          {ch.actionTag}
+                        </span>
+                      )}
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-[#00f0ff]/50 bg-[#00f0ff]/10 text-[#80ecff] font-bold uppercase">
+                        {ch.stages?.length || 1} STAGES
+                      </span>
                       <h3 className="font-display text-sm font-black text-white uppercase tracking-wide">
                         {ch.title}
                       </h3>
@@ -318,7 +341,7 @@ export default function StoryModal({
 
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
                     <div className="font-mono text-sm font-black text-[#52e685]">
-                      +${ch.rewardCash}
+                      +${Number(ch.rewardCash || 0).toLocaleString()}
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button

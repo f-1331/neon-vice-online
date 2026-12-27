@@ -1,4 +1,4 @@
-// 1986 GTA Vice City Real Economy: Ownable Empire Properties, VIP Rides & 5 Pink Mission Start Markers (1km Map)
+// 1986 GTA Vice City Real Economy: Ownable Empire Properties, VIP Rides & 5 Pink Mission Start Markers (1.8km Mega-Archipelago)
 
 export const PROPERTIES = [
   {

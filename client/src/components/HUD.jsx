@@ -42,6 +42,36 @@ const WEAPON_SLOTS = [
   { id: 'rpg', key: '5', label: 'RPG' },
 ];
 
+function getOrdinalSuffix(n) {
+  const num = Math.abs(Math.floor(Number(n) || 1));
+  const mod100 = num % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  if (num % 10 === 1) return 'st';
+  if (num % 10 === 2) return 'nd';
+  if (num % 10 === 3) return 'rd';
+  return 'th';
+}
+
+function getActionTagBadgeClass(tag) {
+  switch (tag) {
+    case 'BOSS FIGHT':
+      return 'bg-red-500/30 border-red-400/80 text-red-200';
+    case 'BANK HEIST':
+      return 'bg-amber-400/20 border-[#ffd84d]/80 text-[#ffd84d]';
+    case 'AI RACE':
+      return 'bg-[#00f0ff]/20 border-[#00f0ff]/80 text-[#80ecff]';
+    case 'CONVOY CHASE':
+      return 'bg-orange-500/20 border-orange-400/80 text-orange-200';
+    case 'ASSAULT':
+      return 'bg-fuchsia-500/20 border-fuchsia-400/80 text-fuchsia-200';
+    case 'GUNFIGHT':
+      return 'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200';
+    case 'AMBUSH':
+    default:
+      return 'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200';
+  }
+}
+
 function ViceWeaponIcon({ weaponId, driving }) {
   if (driving) {
     return (
@@ -153,6 +183,7 @@ export default function HUD({
   roomMeta,
   selfPlayer,
   ping,
+  hud,
   radarData,
   customWaypoint,
   messages,
@@ -237,10 +268,25 @@ export default function HUD({
   const weapon = radarData?.weapon || { id: 'fists', name: 'Fists', slot: 1, ammo: Infinity, magSize: 0 };
   const driving = radarData?.driving;
   const nearbyVehicle = radarData?.nearbyVehicle;
-  const mission = radarData?.mission;
-  const sideJob = radarData?.sideJob;
-  const introActive = Boolean(radarData?.introActive);
-  const activeGps = customWaypoint || radarData?.customWaypoint || null;
+  const frame = hud || radarData;
+  const mission = frame?.mission;
+  const missionHud = frame?.missionHud || null;
+  const sideJob = frame?.sideJob;
+  const introActive = Boolean(frame?.introActive);
+  const activeGps = customWaypoint || frame?.customWaypoint || null;
+  const missionActionTag = missionHud?.actionTag || mission?.actionTag || null;
+  const missionStageNum = (missionHud?.stageIndex ?? mission?.stageIndex ?? 0) + 1;
+  const missionTotalStages = missionHud?.totalStages ?? mission?.totalStages ?? 1;
+  const missionStageObjective = missionHud?.stageObjective || mission?.objective || '';
+  const bossHud =
+    missionHud?.boss && Number(missionHud.boss.maxHp) > 0 ? missionHud.boss : null;
+  const holdProgress =
+    missionHud?.holdProgress != null && Number(missionHud.holdProgress) > 0
+      ? Math.max(0, Math.min(100, Number(missionHud.holdProgress)))
+      : null;
+  const rampageHud = missionHud?.rampage || null;
+  const raceHud = missionHud?.race || null;
+  const hasTopCenterAction = Boolean(bossHud || holdProgress !== null || rampageHud);
   const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
   const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
   const altitudeMeters = driving
@@ -389,26 +435,44 @@ export default function HUD({
           )}
         </div>
 
-        {/* Active Story Mission Tracker Card */}
+        {/* Active Story Mission Tracker Card (Multi-Stage + Action Tag) */}
         {mission && (
           <div
-            className="rounded-xl border border-[#ffb347]/60 backdrop-blur-md p-2.5 shadow-lg"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.86)' }}
+            className="rounded-xl border border-[#ffb347]/70 backdrop-blur-md p-2.5 shadow-lg"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
           >
-            <div className="flex items-center justify-between text-[10px] font-display font-bold uppercase tracking-wider text-[#ffb347]">
-              <span className="flex items-center gap-1">
-                <Compass className="w-3.5 h-3.5" />
-                Story Ch.{mission.number}/{mission.total}: {mission.title}
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#ffb347]">
+              <span className="flex items-center gap-1 min-w-0 truncate">
+                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Ch.{mission.number}/{mission.total}: {mission.title}
+                </span>
               </span>
               {mission.timeLeft !== null && (
-                <span className="font-mono px-1.5 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200">
+                <span className="font-mono px-1.5 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200 shrink-0">
                   {mission.timeLeft}s
                 </span>
               )}
             </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-white/90">
-              <span className="truncate pr-2">{mission.objective}</span>
-              <span className="font-mono text-[11px] text-[#00f0ff] shrink-0">
+            {(missionActionTag || missionTotalStages > 1) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {missionActionTag && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded border text-[9px] font-display font-black uppercase tracking-wider leading-none ${getActionTagBadgeClass(
+                      missionActionTag
+                    )}`}
+                  >
+                    {missionActionTag}
+                  </span>
+                )}
+                <span className="px-1.5 py-0.5 rounded border border-[#00f0ff]/60 bg-[#00f0ff]/10 font-mono text-[9px] font-bold uppercase tracking-wider text-[#80ecff] leading-none">
+                  STAGE {missionStageNum}/{missionTotalStages}
+                </span>
+              </div>
+            )}
+            <div className="mt-1.5 flex items-start justify-between gap-2 text-xs text-white/95 leading-snug">
+              <span className="line-clamp-2 pr-1">{missionStageObjective}</span>
+              <span className="font-mono text-[11px] font-bold text-[#00f0ff] shrink-0">
                 {mission.distMeters}m
               </span>
             </div>
@@ -549,6 +613,130 @@ export default function HUD({
           >
             {toastText}
           </div>
+        </div>
+      )}
+
+      {/* TOP-CENTER ACTION MISSION WIDGETS: Boss Health Bar, Bank Vault Crack Meter & Rampage Frenzy */}
+      {hasTopCenterAction && !introActive && !anyModalOpen && wastedState.seconds === 0 && (
+        <div
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[380px] max-w-[calc(100vw-2rem)] transition-all duration-200 ${
+            radioBanner
+              ? 'top-44'
+              : missionBannerTitle || cinematicBanner?.type === 'mission_passed'
+              ? 'top-48'
+              : toastText
+              ? 'top-24'
+              : 'top-4'
+          }`}
+        >
+          {/* Boss / Convoy Target Health Bar */}
+          {bossHud && (
+            <div
+              className="w-full rounded-xl border-2 border-[#ffd84d]/80 px-3.5 py-2.5 backdrop-blur-md"
+              style={{
+                backgroundColor: 'rgba(26, 6, 16, 0.92)',
+                boxShadow:
+                  '0 0 24px rgba(239, 68, 68, 0.50), inset 0 0 14px rgba(255, 216, 77, 0.16)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="inline-flex items-center gap-1.5 font-display text-xs font-black uppercase tracking-widest text-[#ffd84d] truncate">
+                  <Skull className="w-4 h-4 text-red-400 shrink-0" />
+                  <span className="truncate">{bossHud.name}</span>
+                </span>
+                <span className="font-mono text-xs font-black tabular-nums text-red-200 shrink-0">
+                  {Math.max(0, Math.round(bossHud.hp))} / {bossHud.maxHp} HP
+                </span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-black/80 border border-[#ffd84d]/50 overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full transition-all duration-150"
+                  style={{
+                    width: `${Math.max(
+                      0,
+                      Math.min(100, (bossHud.hp / bossHud.maxHp) * 100)
+                    )}%`,
+                    background:
+                      'linear-gradient(90deg, #dc2626 0%, #ef4444 55%, #f59e0b 85%, #ffd84d 100%)',
+                    boxShadow: '0 0 12px rgba(239, 68, 68, 0.85)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Bank Vault Hold Progress Bar */}
+          {holdProgress !== null && (
+            <div
+              className="w-full rounded-xl border-2 border-[#ffd84d]/90 px-3.5 py-2.5 backdrop-blur-md"
+              style={{
+                backgroundColor: 'rgba(28, 18, 6, 0.92)',
+                boxShadow:
+                  '0 0 26px rgba(255, 216, 77, 0.45), inset 0 0 14px rgba(255, 216, 77, 0.18)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="font-display text-xs font-black uppercase tracking-wider text-[#ffd84d]">
+                  🔓 CRACKING BANK VAULT &mdash; {Math.round(holdProgress)}%
+                </span>
+              </div>
+              <div className="w-full h-3 rounded-full bg-black/80 border border-[#ffd84d]/50 overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full transition-all duration-150"
+                  style={{
+                    width: `${Math.round(holdProgress)}%`,
+                    background:
+                      'linear-gradient(90deg, #f59e0b 0%, #ffd84d 60%, #fef08a 100%)',
+                    boxShadow: '0 0 14px rgba(255, 216, 77, 0.85)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Rampage Frenzy HUD */}
+          {rampageHud && (
+            <div
+              className="w-full rounded-xl border-2 border-[#ff2a85]/90 px-3.5 py-2.5 backdrop-blur-md"
+              style={{
+                backgroundColor: 'rgba(34, 6, 22, 0.92)',
+                boxShadow:
+                  '0 0 26px rgba(255, 42, 133, 0.55), inset 0 0 14px rgba(255, 42, 133, 0.20)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-xs sm:text-sm font-black uppercase tracking-wider text-[#ff70b8] animate-pulse">
+                  💀 RAMPAGE: {rampageHud.kills} / {rampageHud.target} KILLS &bull;{' '}
+                  {Math.max(0, Math.ceil(rampageHud.timeLeft))}s
+                </span>
+              </div>
+              {rampageHud.name && (
+                <div className="mt-1 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-pink-200/80">
+                  <span className="truncate">{rampageHud.name}</span>
+                  <span>
+                    {Math.min(
+                      100,
+                      Math.round((rampageHud.kills / Math.max(1, rampageHud.target)) * 100)
+                    )}
+                    %
+                  </span>
+                </div>
+              )}
+              <div className="mt-1.5 w-full h-2 rounded-full bg-black/80 border border-[#ff2a85]/50 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-150"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round((rampageHud.kills / Math.max(1, rampageHud.target)) * 100)
+                    )}%`,
+                    background: 'linear-gradient(90deg, #dc2626 0%, #ff2a85 60%, #ff70b8 100%)',
+                    boxShadow: '0 0 10px rgba(255, 42, 133, 0.85)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1051,9 +1239,36 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) & Real Vice City District Tag */}
+      {/* BOTTOM-RIGHT: Live AI Street Race Pill + Speedometer + Nitro Bar (Driving) & Real Vice City District Tag */}
       {!introActive && (
       <div className="absolute bottom-5 right-5 flex flex-col items-end gap-2">
+        {/* AI Street Race Live Position Pill */}
+        {raceHud && !anyModalOpen && wastedState.seconds === 0 && (
+          <div
+            className="pointer-events-none px-3.5 py-2 rounded-xl border-2 border-[#00f0ff]/80 backdrop-blur-md text-right"
+            style={{
+              backgroundColor: 'rgba(8, 14, 34, 0.90)',
+              boxShadow:
+                '0 0 20px rgba(0, 240, 255, 0.38), inset 0 0 10px rgba(255, 42, 133, 0.16)',
+            }}
+          >
+            {raceHud.name && (
+              <div className="text-[9px] font-display font-extrabold uppercase tracking-[0.2em] text-[#80ecff]">
+                {raceHud.name}
+              </div>
+            )}
+            <div className="mt-0.5 font-display text-sm font-black uppercase tracking-wider tabular-nums">
+              <span className={raceHud.place === 1 ? 'text-[#ffd84d]' : 'text-white'}>
+                🏁 {raceHud.place}
+                {getOrdinalSuffix(raceHud.place)} / {raceHud.total}
+              </span>
+              <span className="mx-1.5 text-white/40">&bull;</span>
+              <span className="font-mono text-xs text-[#ff70b8]">
+                CP {raceHud.cp}/{raceHud.totalCp}
+              </span>
+            </div>
+          </div>
+        )}
         {driving ? (
           <>
             {radarData?.self && (

@@ -8,6 +8,7 @@ import { createLicensePlateTexture, createOutfitFabricTexture } from './Procedur
 //   - 'oceanic' : Classic Ocean View Hotel 1950s Two-Tone Turquoise & White Cruiser with chrome tailfins & whitewalls
 //   - 'admiral' : Tommy's iconic 1986 4-door Mercedes W123 executive sedan (upright slatted chrome grille, hood star, formal C-pillar)
 //   - 'taxi'    : Kaufman Cab 1980s yellow 4-door box sedan (black & white checkered side stripe, illuminated TAXI roof sign)
+//   - 'vcpd'    : Playable classic 1986 Vice City Police Cruiser (gloss white, Vice City Police green #1c7c54 stripe, pushbar & flashing red/blue lightbar)
 //   - 'pcj600'  : Iconic 1986 PCJ-600 Japanese sportbike motorcycle (2 spoked tires, twin forks, fairing, lean-into-turns, Tommy riding)
 //   - 'rhino'   : Heavy military olive-drab armored Rhino Panzer tank (dual treads, rotating turret & main cannon)
 //   - 'maverick': Iconic 1986 Bell 206 JetRanger / Vice City Maverick helicopter (bubble canopy, twin skids, spinning main & tail rotors)
@@ -227,6 +228,65 @@ function createTaxiSignTexture() {
     sharedTaxiSignCanvas = c;
   }
   const tex = new THREE.CanvasTexture(sharedTaxiSignCanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Iconic 1986 Vice City Police Department (VCPD) White & Mint-Green (#1c7c54) Side Stripe Texture
+let sharedVcpdStripeCanvas = null;
+function createVcpdStripeTexture() {
+  if (!sharedVcpdStripeCanvas) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+
+    // Crisp gloss white upper & lower cruiser body
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 512, 128);
+
+    // Classic 1986 Vice City Police mint-green (#1c7c54) full-length side band
+    ctx.fillStyle = '#1c7c54';
+    ctx.fillRect(0, 20, 512, 74);
+
+    // Crisp gold-accent & dark-green pinstripes framing the band
+    ctx.fillStyle = '#0f4c35';
+    ctx.fillRect(0, 14, 512, 6);
+    ctx.fillRect(0, 94, 512, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 24, 512, 4);
+    ctx.fillRect(0, 86, 512, 4);
+
+    // Gold VCPD Police Shield emblem on front door
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(106, 36);
+    ctx.lineTo(132, 42);
+    ctx.lineTo(128, 70);
+    ctx.lineTo(106, 82);
+    ctx.lineTo(84, 70);
+    ctx.lineTo(80, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#0f4c35';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Bold crisp white "V.C.P.D." & "VICE CITY POLICE" lettering
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 34px Impact, "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('V.C.P.D.  •  POLICE', 298, 56);
+
+    ctx.fillStyle = '#0f4c35';
+    ctx.font = '800 15px Inter, system-ui, sans-serif';
+    ctx.fillText('VICE CITY METROPOLITAN POLICE DEPT • 911', 256, 114);
+
+    sharedVcpdStripeCanvas = c;
+  }
+  const tex = new THREE.CanvasTexture(sharedVcpdStripeCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
@@ -477,7 +537,7 @@ function createFlushSidePair(shape, xInner, xOuter, deformCfg, bevel = 0.008) {
 // fender-crown and front/rear plan-view rounding.
 function createLowerBodyGeometry(model) {
   const s = new THREE.Shape();
-  const isSedan = model === 'admiral' || model === 'taxi';
+  const isSedan = model === 'admiral' || model === 'taxi' || model === 'vcpd';
   const isOceanic = model === 'oceanic';
   const rearArchZ = isOceanic || isSedan ? -1.38 : -1.34;
   const frontArchZ = isOceanic || isSedan ? 1.42 : 1.38;
@@ -1125,6 +1185,8 @@ function getDefaultModelColor(model) {
       return '#4b5b3c';
     case 'taxi':
       return '#facc15';
+    case 'vcpd':
+      return '#f8fafc';
     case 'admiral':
       return '#c8c2b4';
     case 'oceanic':
@@ -1163,6 +1225,9 @@ export class VehicleRig {
     this.rotorBlurMat = null;
     this.boatProps = [];
     this.waterJetFoam = null;
+    this.policeBeaconLMat = null;
+    this.policeBeaconRMat = null;
+    this._sirenFlashTime = 0;
     this._waveTime = Math.random() * Math.PI * 2;
     this.wheelSpin = 0;
     this.headlightsOn = true;
@@ -1179,7 +1244,8 @@ export class VehicleRig {
     const isOceanic = model === 'oceanic';
     const isAdmiral = model === 'admiral';
     const isTaxi = model === 'taxi';
-    const isSedan = isAdmiral || isTaxi;
+    const isVcpd = model === 'vcpd';
+    const isSedan = isAdmiral || isTaxi || isVcpd;
     const isStinger = model === 'stinger';
     const isCheetah = model === 'cheetah';
     const isBike = model === 'pcj600';
@@ -1774,8 +1840,8 @@ export class VehicleRig {
         starPlinth,
         starRing
       );
-    } else if (isTaxi) {
-      // KAUFMAN CAB 1980s BOXY SEDAN FRONT END: Chrome bumper, slatted grille, twin rectangular headlights!
+    } else if (isTaxi || isVcpd) {
+      // KAUFMAN CAB & 1986 VCPD CRUISER BOXY SEDAN FRONT END: Chrome bumper, slatted grille, twin rectangular headlights!
       const bumperBar = new THREE.Mesh(track(new THREE.BoxGeometry(2.06, 0.15, 0.22)), chromeMat);
       bumperBar.position.set(0, 0.44, 2.34);
       const bwGeo = track(new THREE.BoxGeometry(0.12, 0.14, 0.42));
@@ -1813,6 +1879,19 @@ export class VehicleRig {
       turnR.position.set(0.96, 0.73, 2.29);
 
       this.chassisGroup.add(bumperBar, bwL, bwR, bmL, bmR, grilleBack, gTop, gBot, headL, headR, turnL, turnR);
+      if (isVcpd) {
+        // Heavy-duty black steel VCPD patrol ram pushbar
+        const pbPostGeo = track(new THREE.BoxGeometry(0.065, 0.44, 0.10));
+        const pbL = new THREE.Mesh(pbPostGeo, darkTrimMat);
+        pbL.position.set(-0.46, 0.62, 2.48);
+        const pbR = new THREE.Mesh(pbPostGeo, darkTrimMat);
+        pbR.position.set(0.46, 0.62, 2.48);
+        const pbBarTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.98, 0.055, 0.07)), darkTrimMat);
+        pbBarTop.position.set(0, 0.78, 2.48);
+        const pbBarMid = new THREE.Mesh(track(new THREE.BoxGeometry(0.98, 0.055, 0.07)), darkTrimMat);
+        pbBarMid.position.set(0, 0.58, 2.48);
+        this.chassisGroup.add(pbL, pbR, pbBarTop, pbBarMid);
+      }
     } else {
       // 1986 SPORTS CAR POP-UP HEADLIGHTS + INTEGRATED WRAPAROUND FRONT BUMPER (Infernus, Cheetah, Stinger)
       const buildPopupLight = (px) => {
@@ -2664,11 +2743,93 @@ export class VehicleRig {
         signBox.position.set(0, 1.625, -0.18);
 
         this.chassisGroup.add(stR, stL, signBase, signBox);
+      } else if (isVcpd) {
+        // CLASSIC 1986 VICE CITY POLICE CRUISER: Mint-green (#1c7c54) side band + roof red/blue lightbar (ZERO PointLights!)
+        const vcpdStripeTex = track(createVcpdStripeTexture());
+        const vcpdStripeMat = track(
+          new THREE.MeshPhysicalMaterial({
+            map: vcpdStripeTex,
+            roughness: 0.2,
+            metalness: 0.16,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.1,
+          })
+        );
+        const sideStripeGeo = track(new THREE.PlaneGeometry(3.45, 0.44));
+        const stR = new THREE.Mesh(sideStripeGeo, vcpdStripeMat);
+        stR.rotation.y = Math.PI / 2;
+        stR.position.set(1.008, 0.66, -0.06);
+        const stL = new THREE.Mesh(sideStripeGeo, vcpdStripeMat);
+        stL.rotation.y = -Math.PI / 2;
+        stL.position.set(-1.008, 0.66, -0.06);
+
+        // Vice City Police Green (#1c7c54) hood & trunk accent stripes
+        const vcpdGreenMat = track(
+          new THREE.MeshPhysicalMaterial({
+            color: '#1c7c54',
+            roughness: 0.22,
+            metalness: 0.22,
+            clearcoat: 0.9,
+          })
+        );
+        const hoodBand = new THREE.Mesh(track(new THREE.BoxGeometry(0.92, 0.022, 1.05)), vcpdGreenMat);
+        hoodBand.position.set(0, 0.952, 1.56);
+        const trunkBand = new THREE.Mesh(track(new THREE.BoxGeometry(1.12, 0.022, 0.56)), vcpdGreenMat);
+        trunkBand.position.set(0, 0.922, -1.78);
+
+        // 1986 Aerodynic Roof Lightbar with Flashing Red & Blue Beacons (emissive meshes only — ZERO PointLights!)
+        const barRack = new THREE.Mesh(track(new THREE.BoxGeometry(1.24, 0.045, 0.24)), darkTrimMat);
+        barRack.position.set(0, 1.505, -0.18);
+        const barFootGeo = track(new THREE.BoxGeometry(0.08, 0.07, 0.18));
+        const footL = new THREE.Mesh(barFootGeo, chromeMat);
+        footL.position.set(-0.56, 1.48, -0.18);
+        const footR = new THREE.Mesh(barFootGeo, chromeMat);
+        footR.position.set(0.56, 1.48, -0.18);
+
+        const speakerPod = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.15, 0.22)), chromeMat);
+        speakerPod.position.set(0, 1.59, -0.18);
+
+        this.policeBeaconLMat = track(
+          new THREE.MeshStandardMaterial({
+            color: '#ff1e3c',
+            emissive: '#ff1e3c',
+            emissiveIntensity: 0.85,
+            roughness: 0.15,
+            metalness: 0.1,
+          })
+        );
+        this.policeBeaconRMat = track(
+          new THREE.MeshStandardMaterial({
+            color: '#00a8ff',
+            emissive: '#00a8ff',
+            emissiveIntensity: 0.85,
+            roughness: 0.15,
+            metalness: 0.1,
+          })
+        );
+        const beaconGeo = track(new THREE.BoxGeometry(0.46, 0.155, 0.21));
+        const beaconL = new THREE.Mesh(beaconGeo, this.policeBeaconLMat);
+        beaconL.position.set(-0.36, 1.595, -0.18);
+        const beaconR = new THREE.Mesh(beaconGeo, this.policeBeaconRMat);
+        beaconR.position.set(0.36, 1.595, -0.18);
+
+        this.chassisGroup.add(
+          stR,
+          stL,
+          hoodBand,
+          trunkBand,
+          barRack,
+          footL,
+          footR,
+          speakerPod,
+          beaconL,
+          beaconR
+        );
       }
     }
 
     // === 6. REAR BUMPERS, TAILLIGHTS, LICENSE PLATE & EXHAUSTS ===
-    const plateTex = track(createLicensePlateTexture(isTaxi ? 'TAXI 86' : 'VICE 86'));
+    const plateTex = track(createLicensePlateTexture(isTaxi ? 'TAXI 86' : isVcpd ? 'VCPD 86' : 'VICE 86'));
     const plateMat = track(
       new THREE.MeshStandardMaterial({
         map: plateTex,
@@ -3063,7 +3224,7 @@ export class VehicleRig {
     rotorGeo.rotateZ(Math.PI / 2);
     const caliperGeo = track(new THREE.BoxGeometry(0.07, 0.13, 0.082));
 
-    const usesHubcap = isOceanic || isAdmiral || isTaxi;
+    const usesHubcap = isOceanic || isAdmiral || isTaxi || isVcpd;
     const whitewallGeo = isOceanic ? track(new THREE.RingGeometry(0.238, 0.302, 24)) : null;
     if (whitewallGeo) whitewallGeo.rotateY(Math.PI / 2);
     const whitewallMat = isOceanic
@@ -3113,7 +3274,7 @@ export class VehicleRig {
         cap.position.x = wp.side * (wp.w * 0.41);
         if (wp.side < 0) cap.rotation.y = Math.PI;
         wheelGroup.add(ww, trimRing, cap);
-      } else if (isAdmiral || isTaxi) {
+      } else if (isAdmiral || isTaxi || isVcpd) {
         // Mercedes W123 alloy hubcaps ('admiral') or classic Kaufman Cab chrome dog-dish hubcaps ('taxi')
         const trimRing = new THREE.Mesh(rimTrimRingGeo, isAdmiral ? alloyMat : chromeMat);
         trimRing.position.x = wp.side * (wp.w * 0.45);
@@ -5499,6 +5660,19 @@ export class VehicleRig {
     if (this.nitroFlames.visible) {
       const flicker = 0.8 + Math.random() * 0.55;
       this.nitroFlames.scale.set(0.92 + Math.random() * 0.16, 0.92 + Math.random() * 0.16, flicker);
+    }
+
+    // Playable VCPD Police Cruiser alternating flashing red & blue roof beacons when occupied!
+    if (this.policeBeaconLMat && this.policeBeaconRMat) {
+      if (occupied) {
+        this._sirenFlashTime += dt * 10.5;
+        const redOn = Math.sin(this._sirenFlashTime) >= 0;
+        this.policeBeaconLMat.emissiveIntensity = redOn ? 4.2 : 0.35;
+        this.policeBeaconRMat.emissiveIntensity = redOn ? 0.35 : 4.2;
+      } else {
+        this.policeBeaconLMat.emissiveIntensity = 0.55;
+        this.policeBeaconRMat.emissiveIntensity = 0.55;
+      }
     }
   }
 

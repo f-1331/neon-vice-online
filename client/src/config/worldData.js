@@ -1,44 +1,50 @@
-// MASSIVE 1km x 1km Authentic 1986 GTA Vice City Organic Archipelago Geometry
-// Exact East Island (Vice Beach / Vice Point / Washington / Ocean Beach),
-// Central Vice Bay (Prawn Island, 3 Leaf Links Golf Islets, Oval Starfish Island),
-// West Island Mainland (Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l Airport)
+// MASSIVE 1.8km x 1.8km Authentic 1986 GTA Vice City 6-Island, 6-Bridge Mega-Archipelago Geometry
+// Exact East Island (North Vice Point / Vice Beach / Vice Point / Washington / Ocean Beach / South Marina),
+// Central Vice Bay (Prawn Island, Leaf Links Golf Islets, Starfish Island, Key Vice Island),
+// West Island Mainland (Financial District, Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l Airport, Fort Baxter Air Base)
 // + Huge Open Ocean (OCEAN_BOUNDS) for Water-Only Boats, Helicopters & Swimming!
 // Mirrors server/src/worldData.js 1:1
 
 export const WORLD_BOUNDS = {
-  minX: -455,
-  maxX: 455,
-  minZ: -455,
-  maxZ: 455,
+  minX: -860,
+  maxX: 860,
+  minZ: -860,
+  maxZ: 860,
   groundY: 0,
 };
 
 // Wide open Atlantic Ocean & Vice Bay bounds for Boats, Helicopters & Swimming!
 export const OCEAN_BOUNDS = {
-  minX: -660,
-  maxX: 660,
-  minZ: -660,
-  maxZ: 660,
+  minX: -1250,
+  maxX: 1250,
+  minZ: -1250,
+  maxZ: 1250,
 };
 
-// Authentic organic 1986 GTA Vice City Island Polygons (clockwise [x, z] points)
+// Authentic organic 1986 GTA Vice City 6-Island Polygons (clockwise [x, z] points)
 export const ISLAND_POLYGONS = [
   {
     id: 'east-island',
     name: 'Vice City Beach Island',
     kind: 'city',
     points: [
-      [158, -425],
-      [285, -432],
-      [372, -395],
-      [405, -280],
-      [415, -120],
-      [412, 40],
-      [402, 200],
-      [388, 335],
-      [352, 422],
-      [268, 435],
-      [172, 412],
+      [158, -775],
+      [285, -790],
+      [420, -778],
+      [482, -715],
+      [500, -560],
+      [505, -340],
+      [505, -120],
+      [502, 40],
+      [498, 200],
+      [492, 360],
+      [486, 520],
+      [468, 655],
+      [385, 712],
+      [268, 720],
+      [172, 692],
+      [148, 595],
+      [144, 480],
       [148, 320],
       [142, 232], // Ocean Beach Marina bay notch
       [158, 195],
@@ -46,6 +52,8 @@ export const ISLAND_POLYGONS = [
       [142, -90],
       [146, -245],
       [138, -360],
+      [142, -520],
+      [146, -660],
     ],
   },
   {
@@ -64,8 +72,11 @@ export const ISLAND_POLYGONS = [
     name: 'Vice City Mainland',
     kind: 'city',
     points: [
-      [-410, -425],
-      [-235, -435],
+      [-695, -768],
+      [-450, -790],
+      [-225, -782],
+      [-148, -730],
+      [-144, -560],
       [-148, -385],
       [-142, -265],
       [-146, -110],
@@ -73,14 +84,18 @@ export const ISLAND_POLYGONS = [
       [-145, 195],
       [-122, 285], // Viceport shipping dock headland
       [-132, 368],
-      [-196, 392],
-      [-248, 432], // Escobar Int'l Airport southwest peninsula
-      [-398, 435],
-      [-435, 365],
-      [-438, 195],
-      [-418, 60],
-      [-416, -125],
-      [-424, -295],
+      [-144, 480],
+      [-146, 590],
+      [-175, 695],
+      [-285, 735],
+      [-520, 740], // Escobar Mega-Runway & Fort Baxter South
+      [-688, 712],
+      [-740, 620],
+      [-745, 360], // Fort Baxter Air Base West Coast
+      [-742, 80],
+      [-745, -240],
+      [-740, -560],
+      [-732, -700],
     ],
   },
   {
@@ -144,14 +159,35 @@ export const ISLAND_POLYGONS = [
       [-68, -295],
     ],
   },
+  {
+    id: 'key-vice-island',
+    name: 'Key Vice Island',
+    kind: 'estate',
+    points: [
+      [-58, 504],
+      [0, 495],
+      [58, 504],
+      [88, 532],
+      [92, 560],
+      [86, 592],
+      [54, 618],
+      [0, 625],
+      [-54, 618],
+      [-86, 592],
+      [-92, 560],
+      [-88, 532],
+    ],
+  },
 ];
 
-// 4 Sweeping Causeway Bridges spanning turquoise Vice Bay (plus Leaf Links fairway link)
+// 6 Sweeping Causeway Bridges spanning turquoise Vice Bay (plus Leaf Links fairway link)
 export const BRIDGES = [
+  { id: 'bridge-far-north', name: 'North Bay Expressway', z: -560, width: 18, minX: -165, maxX: 165 },
   { id: 'bridge-north', name: 'North Prawn Causeway', z: -295, width: 18, minX: -158, maxX: 158 },
   { id: 'bridge-links', name: 'Leaf Links Bridge', z: -165, width: 18, minX: -158, maxX: 158 },
   { id: 'bridge-starfish', name: 'Starfish Island Bridge', z: 78, width: 20, minX: -158, maxX: 158 },
   { id: 'bridge-south', name: 'Viceport Ocean Bridge', z: 222, width: 18, minX: -158, maxX: 158 },
+  { id: 'bridge-far-south', name: 'Key Vice Causeway', z: 560, width: 18, minX: -165, maxX: 165 },
 ];
 
 // Fast bounding-box pre-check + polygon ray-casting for 60 FPS land/water detection
@@ -166,7 +202,7 @@ const LAND_POLY_CACHE = [
     }
     return { id: p.id, points: p.points, minX, maxX, minZ, maxZ };
   }),
-  // 4 Bridges + Leaf Links connector footbridge as land rectangles
+  // 6 Bridges + Leaf Links connector footbridge as land rectangles
   ...BRIDGES.map((b) => ({
     id: b.id,
     minX: b.minX,
@@ -237,14 +273,17 @@ const POLY_ID_TO_ZONE = {
   'cortez-pier': 'east',
   'west-island': 'west',
   'starfish-island': 'starfish',
+  'key-vice-island': 'key-vice',
   'leaf-links-north': 'leaf',
   'leaf-links-south': 'leaf',
   'leaf-links-connector': 'leaf',
   'prawn-island': 'prawn',
+  'bridge-far-north': 'bridge',
   'bridge-north': 'bridge',
   'bridge-links': 'bridge',
   'bridge-starfish': 'bridge',
   'bridge-south': 'bridge',
+  'bridge-far-south': 'bridge',
 };
 
 export function getLandZone(x, z) {
@@ -449,24 +488,30 @@ export function clampToNearestWater(x, z, margin = 2.6) {
 
 export function getDistrictAt(x, z) {
   if (!isRawPointOnLand(x, z)) {
-    if (x > 400) return 'Atlantic Ocean';
-    if (x < -420) return 'West Sea';
+    if (x > 495) return 'Atlantic Ocean';
+    if (x < -730) return 'West Sea';
     return 'Vice Bay';
   }
-  if (x >= 325) return 'Vice Beach';
   if (x >= 135) {
+    if (x >= 428) return 'Vice Beach';
+    if (z < -410) return 'North Vice Point';
     if (z < -310) return 'North Point';
     if (z < -70) return 'Vice Point';
     if (z < 110) return 'Washington Beach';
     if (x < 165 && z >= 230 && z <= 285) return 'Ocean Beach Marina';
+    if (z >= 435) return 'South Marina';
     return 'Ocean Beach';
   }
   if (x >= -105 && x <= 105) {
+    if (z >= 485 && z <= 635) return 'Key Vice Island';
     if (z >= 0 && z <= 155) return 'Starfish Island';
     if (z >= -215 && z <= -35) return 'Leaf Links';
-    if (z <= -245) return 'Prawn Island';
+    if (z <= -245 && z >= -360) return 'Prawn Island';
     return 'Vice Bay Causeway';
   }
+  if (z < -410) return 'Financial District';
+  if (x < -465 && z >= 230) return 'Fort Baxter Air Base';
+  if (x < -465 && z >= -260 && z < -45) return 'Little Haiti';
   if (z < -215) return 'Downtown';
   if (z < -45) return 'Little Haiti';
   if (z < 175) return 'Little Havana';
@@ -549,32 +594,41 @@ export const SHOP_ITEMS = [
   { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill', desc: 'Refills 100% Vehicle Nitro boost' },
 ];
 
-// Expansive Multi-Avenue Vice City Road Network across East Island, Starfish/Bay Bridges & West Island!
+// Expansive Multi-Avenue 1.8km Vice City Road Network across East Island, 6 Causeways & West Island!
 export const ROADS = {
   vertical: [
-    // East Island (Vice Beach / Ocean Drive / Washington Ave)
-    { x: 305, width: 16, minZ: -380, maxZ: 385, name: 'Ocean Drive' },
-    { x: 195, width: 16, minZ: -380, maxZ: 385, name: 'Washington Ave' },
-    // West Island Mainland (Bayshore Blvd / Mainland Highway / Airport Blvd)
-    { x: -195, width: 16, minZ: -380, maxZ: 350, name: 'Bayshore Blvd' },
-    { x: -305, width: 16, minZ: -380, maxZ: 380, name: 'Mainland Ave' },
+    // East Island (Collins Beach Blvd / Ocean Drive / Washington Ave)
+    { x: 415, width: 14, minZ: -720, maxZ: 640, name: 'Collins Beach Blvd' },
+    { x: 305, width: 16, minZ: -740, maxZ: 660, name: 'Ocean Drive' },
+    { x: 195, width: 16, minZ: -740, maxZ: 660, name: 'Washington Ave' },
+    // West Island Mainland (Bayshore Blvd / Mainland Ave / Westside Ave / Fort Baxter Hwy)
+    { x: -195, width: 16, minZ: -740, maxZ: 660, name: 'Bayshore Blvd' },
+    { x: -305, width: 16, minZ: -740, maxZ: 660, name: 'Mainland Ave' },
+    { x: -460, width: 16, minZ: -740, maxZ: 660, name: 'Westside Ave' },
+    { x: -620, width: 16, minZ: -720, maxZ: 660, name: 'Fort Baxter Hwy' },
   ],
   horizontal: [
-    // 4 Sweeping Causeway Crossings & Crosstown Boulevards
-    { z: -295, width: 16, minX: -390, maxX: 315, name: 'North Prawn Causeway' },
-    { z: -165, width: 16, minX: -390, maxX: 315, name: 'Leaf Links Bridge Blvd' },
-    { z: 78, width: 18, minX: -390, maxX: 315, name: 'Starfish Island Causeway' },
-    { z: 222, width: 16, minX: -390, maxX: 315, name: 'Viceport Ocean Causeway' },
-    // Extra Crosstown Streets on East & West Islands
+    // 6 Sweeping Causeway Crossings & Crosstown Expressways
+    { z: -560, width: 18, minX: -660, maxX: 425, name: 'North Bay Expressway' },
+    { z: -295, width: 16, minX: -660, maxX: 425, name: 'North Prawn Causeway' },
+    { z: -165, width: 16, minX: -660, maxX: 425, name: 'Leaf Links Bridge Blvd' },
+    { z: 78, width: 18, minX: -660, maxX: 425, name: 'Starfish Island Causeway' },
+    { z: 222, width: 16, minX: -660, maxX: 425, name: 'Viceport Ocean Causeway' },
+    { z: 560, width: 18, minX: -660, maxX: 425, name: 'South Bay Causeway' },
+    // Extra Crosstown Boulevards & Rim Loops on East & West Islands
+    { z: -700, width: 14, minX: -660, maxX: -187, name: 'North Rim Blvd' },
+    { z: -700, width: 14, minX: 187, maxX: 425, name: 'North Point Loop' },
     { z: -38, width: 14, minX: 187, maxX: 313, name: 'Malibu Crosstown St' },
     { z: 330, width: 14, minX: 187, maxX: 313, name: 'Ocean Beach South Loop' },
-    { z: -38, width: 14, minX: -390, maxX: -187, name: 'Haiti / Havana Blvd' },
+    { z: 450, width: 14, minX: 187, maxX: 425, name: 'Ocean South Blvd' },
+    { z: -38, width: 14, minX: -660, maxX: -187, name: 'Haiti / Havana Blvd' },
+    { z: 450, width: 14, minX: -660, maxX: -187, name: 'Airport / Marina Blvd' },
   ],
 };
 
-// 28 Iconic 1986 GTA Vice City Landmarks across the massive 1km Archipelago (strictly clear of roads!)
+// 40 Iconic 1986 GTA Vice City Landmarks across the massive 1.8km 6-Island Mega-Archipelago (strictly clear of roads!)
 export const BUILDINGS = [
-  // === EAST ISLAND: NORTH POINT, VICE POINT, WASHINGTON BEACH & OCEAN BEACH (X: 220..280) ===
+  // === EAST ISLAND CORE (28 EXISTING LANDMARKS PRESERVED 100%!) ===
   { id: 'ei-northpoint', x: 250, z: -355, w: 58, d: 44, h: 24, color: '#ffe6d8', trim: '#00e5ff', neon: '#ff4d94', sign: 'NORTH POINT MALL', deco: 'mall', district: 'North Point' },
   { id: 'ei-vp-hotel', x: 250, z: -230, w: 44, d: 38, h: 28, color: '#d4f3ea', trim: '#ff6b9e', neon: '#00e5ff', sign: 'CORAL BAY RESORT', deco: 'tower', district: 'Vice Point' },
   { id: 'ei-malibu', x: 250, z: -102, w: 46, d: 36, h: 20, color: '#ffe0ea', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'malibu', district: 'Vice Point' },
@@ -583,11 +637,10 @@ export const BUILDINGS = [
   { id: 'ei-kenoffice', x: 250, z: 274, w: 42, d: 32, h: 18, color: '#ffe9c6', trim: '#22d3ee', neon: '#ffb347', sign: 'K. ROSENBERG & CO', deco: 'stepped', district: 'Ocean Beach' },
   { id: 'ei-polepos', x: 225, z: 376, w: 36, d: 26, h: 15, color: '#f8d2eb', trim: '#ff2a85', neon: '#ff2a85', sign: 'POLE POSITION', deco: 'club', district: 'Ocean Beach' },
   { id: 'ei-ammunation', x: 278, z: 376, w: 34, d: 24, h: 13, color: '#e6dcc8', trim: '#ef4444', neon: '#ffd84d', sign: 'AMMU-NATION', deco: 'commercial', district: 'Ocean Beach' },
-  // Extra Ocean Drive Pastel Art Deco Hotels (West of Washington Ave / Coastal Bayfront)
   { id: 'ei-bayhotel-n', x: 168, z: -230, w: 26, d: 34, h: 22, color: '#fce2ef', trim: '#00e5ff', neon: '#ff5fa2', sign: 'PALM PLAZA', deco: 'stepped', district: 'Vice Point' },
   { id: 'ei-washpd', x: 168, z: 20, w: 28, d: 32, h: 20, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'VCPD BEACH', deco: 'vcpd', district: 'Washington Beach' },
 
-  // === STARFISH ISLAND: VERCETTI ESTATE (DIAZ'S MANSION) & 4 WATERFRONT VILLAS ===
+  // === STARFISH ISLAND: VERCETTI ESTATE & 4 WATERFRONT VILLAS ===
   { id: 'si-vercetti', x: 0, z: 38, w: 48, d: 30, h: 24, color: '#fff4eb', trim: '#ff94b8', neon: '#ffd84d', sign: 'VERCETTI ESTATE', deco: 'mansion', district: 'Starfish Island' },
   { id: 'si-villa-nw', x: -58, z: 42, w: 24, d: 20, h: 12, color: '#ffdfd0', trim: '#d97757', neon: '#00f0ff', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
   { id: 'si-villa-ne', x: 58, z: 42, w: 24, d: 20, h: 12, color: '#d7f4ec', trim: '#d97757', neon: '#ff5fa2', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
@@ -598,7 +651,7 @@ export const BUILDINGS = [
   { id: 'pi-studio', x: 0, z: -268, w: 42, d: 18, h: 14, color: '#f5d6c6', trim: '#ff4d94', neon: '#ffd84d', sign: 'INTERGLOBAL FILMS', deco: 'commercial', district: 'Prawn Island' },
   { id: 'pi-mansion', x: -24, z: -324, w: 26, d: 18, h: 14, color: '#d9ccb8', trim: '#94a3b8', neon: '#c084fc', sign: 'MENDEZ MANSION', deco: 'villa', district: 'Prawn Island' },
 
-  // === WEST ISLAND — BAYSHORE STRIP: DOWNTOWN, LITTLE HAITI, LITTLE HAVANA, VICEPORT (X: -250) ===
+  // === WEST ISLAND — BAYSHORE STRIP: DOWNTOWN, LITTLE HAITI, LITTLE HAVANA, VICEPORT ===
   { id: 'wi-vcpd', x: -250, z: -355, w: 44, d: 34, h: 28, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'VCPD HQ', deco: 'vcpd', district: 'Downtown' },
   { id: 'wi-vcn', x: -250, z: -230, w: 40, d: 38, h: 66, color: '#45546a', trim: '#ff4d94', neon: '#ff4d94', sign: 'VCN TOWER', deco: 'skyscraper', district: 'Downtown' },
   { id: 'wi-banco', x: -250, z: -102, w: 42, d: 38, h: 56, color: '#4c5f76', trim: '#ffb347', neon: '#00e5ff', sign: 'EL BANCO', deco: 'skyscraper', district: 'Little Haiti' },
@@ -612,18 +665,23 @@ export const BUILDINGS = [
   { id: 'wi-printworks', x: -362, z: 20, w: 46, d: 34, h: 20, color: '#d8b4a0', trim: '#38bdf8', neon: '#ff4d94', sign: 'PRINT WORKS', deco: 'warehouse', district: 'Little Havana' },
   { id: 'wi-sunshine', x: -362, z: 148, w: 50, d: 38, h: 18, color: '#fce7f3', trim: '#00f0ff', neon: '#ff2a85', sign: 'SUNSHINE AUTOS', deco: 'showroom', district: 'Little Havana' },
   { id: 'wi-airport', x: -362, z: 278, w: 58, d: 32, h: 22, color: '#e2e8f0', trim: '#0ea5e9', neon: '#00f0ff', sign: 'ESCOBAR INTL', deco: 'airport', district: "Escobar Int'l Airport" },
+
+  // === 12 NEW ICONIC MEGA-ARCHIPELAGO DISTRICT LANDMARKS ===
+  { id: 'ei-bayshore-tower', x: 250, z: -490, w: 46, d: 38, h: 42, color: '#dff5ff', trim: '#ff4d94', neon: '#00f0ff', sign: 'BAYSHORE TOWER', deco: 'skyscraper', district: 'North Vice Point' },
+  { id: 'ei-north-resort', x: 250, z: -630, w: 52, d: 40, h: 32, color: '#ffe8d8', trim: '#ffb347', neon: '#ff2a85', sign: 'SUNSET PALMS RESORT', deco: 'tower', district: 'North Vice Point' },
+  { id: 'ei-collins-hotel', x: 360, z: -490, w: 38, d: 36, h: 30, color: '#fce2ef', trim: '#00e5ff', neon: '#ff6ec7', sign: 'COLLINS GRAND', deco: 'stepped', district: 'North Vice Point' },
+  { id: 'ei-south-marina', x: 250, z: 505, w: 46, d: 34, h: 22, color: '#d8f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'SOUTH MARINA CLUB', deco: 'club', district: 'South Marina' },
+  { id: 'ei-cape-hotel', x: 250, z: 625, w: 44, d: 34, h: 26, color: '#fff3e4', trim: '#ff70a6', neon: '#ffb347', sign: 'CAPE VICE HOTEL', deco: 'oceanview', district: 'South Marina' },
+  { id: 'kv-resort', x: 0, z: 525, w: 44, d: 26, h: 18, color: '#fff4eb', trim: '#00e5ff', neon: '#ffd84d', sign: 'KEY VICE RESORT', deco: 'mansion', district: 'Key Vice Island' },
+  { id: 'wi-fin-tower1', x: -250, z: -490, w: 44, d: 40, h: 78, color: '#3b4d63', trim: '#00f0ff', neon: '#00f0ff', sign: 'VICE FINANCIAL', deco: 'skyscraper', district: 'Financial District' },
+  { id: 'wi-fin-tower2', x: -250, z: -630, w: 44, d: 40, h: 88, color: '#334155', trim: '#ff2a85', neon: '#ff4d94', sign: 'MIAMI APEX TOWER', deco: 'skyscraper', district: 'Financial District' },
+  { id: 'wi-west-mall', x: -382, z: -490, w: 52, d: 40, h: 28, color: '#f1e4dc', trim: '#ff2a85', neon: '#00f0ff', sign: 'DOWNTOWN PLAZA', deco: 'mall', district: 'Financial District' },
+  { id: 'wi-baxter-hq', x: -540, z: 365, w: 56, d: 36, h: 20, color: '#55624e', trim: '#facc15', neon: '#facc15', sign: 'FORT BAXTER HQ', deco: 'vcpd', district: 'Fort Baxter Air Base' },
+  { id: 'wi-baxter-hangar', x: -540, z: 505, w: 62, d: 42, h: 22, color: '#64748b', trim: '#f59e0b', neon: '#38bdf8', sign: 'BAXTER HANGAR 86', deco: 'warehouse', district: 'Fort Baxter Air Base' },
+  { id: 'wi-west-tower', x: -540, z: -230, w: 46, d: 38, h: 52, color: '#4c5f76', trim: '#ffb347', neon: '#ff2a85', sign: 'HAVANA SKY TOWER', deco: 'skyscraper', district: 'Little Haiti' },
 ];
 
-export const BUILDING_AABBS = BUILDINGS.map((b) => ({
-  id: b.id,
-  minX: b.x - b.w / 2,
-  maxX: b.x + b.w / 2,
-  minZ: b.z - b.d / 2,
-  maxZ: b.z + b.d / 2,
-  maxY: b.h,
-}));
-
-// 20 Iconic 1986 GTA Vice City Vehicles (Cars, PCJ-600 Bikes, 3 Flyable Mavericks, AND 3 WATER-SPAWNED Boats!)
+// 26 Iconic 1986 GTA Vice City Vehicles (Cars, PCJ-600 Bikes, VCPD Cruiser, Fort Baxter Rhino Tank, 4 Flyable Mavericks, AND 4 WATER-SPAWNED Boats!)
 export const INITIAL_VEHICLES = [
   // Ocean View Hotel Curb Spawns (Oceanic, White Admiral, PCJ-600!)
   { id: 'car-1', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 298.5, z: 142, yaw: 0 },
@@ -644,14 +702,21 @@ export const INITIAL_VEHICLES = [
   { id: 'car-12', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15', x: -311, z: -102, yaw: 0 },
   { id: 'car-13', model: 'stinger', name: 'Stinger', color: '#00d9ff', neon: '#ff2a85', x: -311, z: 148, yaw: 0 },
   { id: 'car-14', model: 'cheetah', name: 'Cheetah', color: '#a855f7', neon: '#00f0ff', x: -311, z: 278, yaw: Math.PI },
-  // 3 Flyable Vice City Maverick Helicopters!
+  // 3 Flyable Core Maverick Helicopters!
   { id: 'heli-1', model: 'maverick', name: 'Vercetti Maverick', color: '#f8fafc', neon: '#ff2a85', x: 34, z: 18, yaw: Math.PI },
   { id: 'heli-2', model: 'maverick', name: 'Vice News Maverick', color: '#0ea5e9', neon: '#00f0ff', x: -340, z: 332, yaw: Math.PI / 2 },
   { id: 'heli-3', model: 'maverick', name: 'Downtown Maverick', color: '#ff2a85', neon: '#ffd84d', x: -305, z: -355, yaw: 0 },
-  // 3 WATER-SPAWNED Offshore Speedboats floating in Turquoise Vice Bay (NEVER on land!)
+  // 3 Core WATER-SPAWNED Offshore Speedboats floating in Turquoise Vice Bay (NEVER on land!)
   { id: 'boat-1', model: 'squalo', name: 'Squalo Speedboat', color: '#ff2a85', neon: '#00f0ff', x: 96, z: 256, yaw: -Math.PI / 2 },
   { id: 'boat-2', model: 'squalo', name: 'Starfish Squalo', color: '#00e5ff', neon: '#ff2a85', x: 0, z: 158, yaw: Math.PI },
   { id: 'boat-3', model: 'squalo', name: 'Viceport Speeder', color: '#fde047', neon: '#00f0ff', x: -102, z: 285, yaw: Math.PI / 2 },
+  // 6 NEW Mega-Archipelago Vehicles (VCPD Cruiser, North Vice Point Infernus, Financial Cheetah, Fort Baxter Rhino Tank + Chopper, Key Vice Squalo!)
+  { id: 'car-15', model: 'vcpd', name: 'VCPD Cruiser', color: '#f8fafc', neon: '#00f0ff', x: 186, z: 20, yaw: 0 },
+  { id: 'car-16', model: 'infernus', name: 'Infernus', color: '#ff2a85', neon: '#00f0ff', x: 298.5, z: -490, yaw: 0 },
+  { id: 'car-17', model: 'cheetah', name: 'Cheetah', color: '#facc15', neon: '#ff2a85', x: -311, z: -490, yaw: 0 },
+  { id: 'tank-baxter', model: 'rhino', name: 'Fort Baxter Rhino', color: '#4b5a36', neon: '#facc15', x: -540, z: 425, yaw: Math.PI / 2 },
+  { id: 'heli-4', model: 'maverick', name: 'Baxter Military Chopper', color: '#3f4f2f', neon: '#facc15', x: -600, z: 510, yaw: 0 },
+  { id: 'boat-4', model: 'squalo', name: 'Key Vice Squalo', color: '#00f0ff', neon: '#ff2a85', x: 0, z: 645, yaw: Math.PI },
 ];
 
 export const INITIAL_PICKUPS = [
@@ -734,3 +799,250 @@ export const SAFE_SPAWNS = [
   { x: -322, y: 0, z: 148, yaw: Math.PI / 2 }, // Sunshine Autos
   { x: 355, y: 0, z: 78, yaw: -Math.PI / 2 }, // Vice Beach
 ];
+
+// Deterministic 1986 Art Deco Block Filler Generator (115+ Dense Miami Condos, Hotels, Towers & Storefronts)
+// Synchronized 1:1 between client & server; strictly filtered against water, roads, landmarks, spawns, ramps & missions!
+function generateCityFillerBuildings() {
+  const results = [];
+
+  // Stunt ramps, hidden packages, rampages, races, story markers & easter eggs kept 100% clear
+  const protectedPoints = [
+    // Pay 'n' Spray
+    { x: PAY_N_SPRAY.x, z: PAY_N_SPRAY.z, r: 14 },
+    // Safe spawns
+    ...SAFE_SPAWNS.map((p) => ({ x: p.x, z: p.z, r: 12 })),
+    // Initial vehicles
+    ...INITIAL_VEHICLES.map((v) => ({ x: v.x, z: v.z, r: 10 })),
+    // Initial pickups
+    ...INITIAL_PICKUPS.map((p) => ({ x: p.x, z: p.z, r: 8 })),
+    // Police patrol spawns
+    ...POLICE_PATROL_SPAWNS.map((p) => ({ x: p.x, z: p.z, r: 10 })),
+    // Stunt ramps (8)
+    { x: 322, z: 78, r: 14 },
+    { x: 362, z: -95, r: 14 },
+    { x: 48, z: 78, r: 14 },
+    { x: 0, z: -92, r: 14 },
+    { x: -195, z: -180, r: 14 },
+    { x: -348, z: 378, r: 14 },
+    { x: 195, z: -60, r: 14 },
+    { x: -305, z: 78, r: 14 },
+    // Hidden packages (20)
+    { x: 332, z: 396, r: 10 },
+    { x: 366, z: -315, r: 10 },
+    { x: 374, z: -102, r: 10 },
+    { x: 372, z: 148, r: 10 },
+    { x: 360, z: 280, r: 10 },
+    { x: 114, z: 256, r: 10 },
+    { x: 286, z: -355, r: 10 },
+    { x: 284, z: -102, r: 10 },
+    { x: 284, z: 180, r: 10 },
+    { x: 278, z: 356, r: 10 },
+    { x: 0, z: 62, r: 10 },
+    { x: 0, z: 132, r: 10 },
+    { x: 28, z: -85, r: 10 },
+    { x: 0, z: -338, r: 10 },
+    { x: -322, z: -355, r: 10 },
+    { x: -216, z: -355, r: 10 },
+    { x: -216, z: -102, r: 10 },
+    { x: -324, z: -102, r: 10 },
+    { x: -324, z: 148, r: 10 },
+    { x: -395, z: 392, r: 12 },
+    // Rampage icons (3)
+    { x: 326, z: 18, r: 12 },
+    { x: -216, z: -490, r: 12 },
+    { x: 288, z: -490, r: 12 },
+    // Street race start gates & checkpoints
+    { x: 305, z: 48, r: 12 },
+    { x: 305, z: 315, r: 12 },
+    // Story waypoints, guards, mission markers & Easter eggs
+    { x: 282, z: 274, r: 10 },
+    { x: 132, z: 256, r: 10 },
+    { x: 282, z: -102, r: 10 },
+    { x: 0, z: 68, r: 10 },
+    { x: -16, z: 68, r: 10 },
+    { x: 286, z: -116, r: 10 },
+    { x: 286, z: -88, r: 10 },
+    { x: 214, z: -102, r: 10 },
+    { x: -224, z: -230, r: 10 },
+    { x: 24, z: -325, r: 10 },
+    { x: 356, z: 148, r: 12 },
+    { x: 282, z: 200, r: 10 },
+    { x: 0, z: 14, r: 10 },
+  ];
+
+  const hash = (a, b) => {
+    let n = Math.imul(a * 73856093 ^ b * 19349663, 2654435761) >>> 0;
+    n ^= n >>> 16;
+    return (n >>> 0) / 4294967295;
+  };
+
+  const eastColors = ['#fff1e6', '#ffe0ec', '#d6f5ec', '#fff6cc', '#e4dcff', '#ffdcc8', '#d8f0ff', '#fce4f1'];
+  const eastNeons = ['#ff2a85', '#00f0ff', '#ffb347', '#ff6ec7', '#38bdf8', '#c084fc'];
+  const finColors = ['#3b4d63', '#475569', '#52657c', '#64748b', '#5b6d82', '#94a3b8'];
+  const finNeons = ['#00f0ff', '#ff2a85', '#ffb347', '#38bdf8', '#a855f7'];
+  const havanaColors = ['#ffe4b5', '#fed7aa', '#fef08a', '#fbcfe8', '#bae6fd', '#d8b4a0', '#f5e1d0'];
+  const havanaNeons = ['#ffb347', '#ff4d94', '#00e5ff', '#facc15', '#22c55e'];
+  const portColors = ['#64748b', '#57606a', '#6b7280', '#78716c', '#55624e', '#94a3b8'];
+  const portNeons = ['#facc15', '#38bdf8', '#f59e0b', '#22c55e'];
+
+  function overlapsRoad(minX, maxX, minZ, maxZ, pad = 6) {
+    for (const r of ROADS.vertical) {
+      const rMinX = r.x - r.width / 2 - pad;
+      const rMaxX = r.x + r.width / 2 + pad;
+      const rMinZ = r.minZ - pad;
+      const rMaxZ = r.maxZ + pad;
+      if (maxX > rMinX && minX < rMaxX && maxZ > rMinZ && minZ < rMaxZ) return true;
+    }
+    for (const r of ROADS.horizontal) {
+      const rMinX = r.minX - pad;
+      const rMaxX = r.maxX + pad;
+      const rMinZ = r.z - r.width / 2 - pad;
+      const rMaxZ = r.z + r.width / 2 + pad;
+      if (maxX > rMinX && minX < rMaxX && maxZ > rMinZ && minZ < rMaxZ) return true;
+    }
+    return false;
+  }
+
+  function overlapsBoxList(minX, maxX, minZ, maxZ, list, pad) {
+    for (const b of list) {
+      const bMinX = b.x - b.w / 2 - pad;
+      const bMaxX = b.x + b.w / 2 + pad;
+      const bMinZ = b.z - b.d / 2 - pad;
+      const bMaxZ = b.z + b.d / 2 + pad;
+      if (maxX > bMinX && minX < bMaxX && maxZ > bMinZ && minZ < bMaxZ) return true;
+    }
+    return false;
+  }
+
+  function overlapsProtectedPoint(minX, maxX, minZ, maxZ) {
+    for (const p of protectedPoints) {
+      const cx = Math.max(minX, Math.min(p.x, maxX));
+      const cz = Math.max(minZ, Math.min(p.z, maxZ));
+      const dx = p.x - cx;
+      const dz = p.z - cz;
+      if (dx * dx + dz * dz < p.r * p.r) return true;
+    }
+    return false;
+  }
+
+  function fitsStrictlyOnLand(x, z, w, d, margin = 5) {
+    const hw = w / 2;
+    const hd = d / 2;
+    const checks = [
+      [x, z],
+      [x - hw, z - hd],
+      [x + hw, z - hd],
+      [x - hw, z + hd],
+      [x + hw, z + hd],
+      [x, z - hd],
+      [x, z + hd],
+      [x - hw, z],
+      [x + hw, z],
+    ];
+    for (const [cx, cz] of checks) {
+      if (!isPointOnLand(cx, cz, margin)) return false;
+    }
+    return true;
+  }
+
+  // City block columns across East Island (168, 250, 342/384) and West Island (-250, -354/-414, -508/-572, -680)
+  const columns = [
+    { x: 168, minW: 16, maxW: 20, island: 'east' },
+    { x: 250, minW: 34, maxW: 44, island: 'east' },
+    { x: 342, minW: 26, maxW: 32, island: 'east' },
+    { x: 384, minW: 24, maxW: 30, island: 'east' },
+    { x: -250, minW: 34, maxW: 44, island: 'west' },
+    { x: -354, minW: 32, maxW: 40, island: 'west' },
+    { x: -414, minW: 32, maxW: 40, island: 'west' },
+    { x: -508, minW: 32, maxW: 42, island: 'west' },
+    { x: -572, minW: 32, maxW: 42, island: 'west' },
+    { x: -680, minW: 32, maxW: 44, island: 'west' },
+  ];
+
+  // Clean Z row centers spanning -740..+645 between every horizontal boulevard
+  const zRows = [
+    -738, -662, -604, -518, -460, -404, -348,
+    -254, -206, -124, -76, 18, 122, 178,
+    276, 370, 412, 504, 602, 646,
+  ];
+
+  let idx = 1;
+  for (let c = 0; c < columns.length; c++) {
+    const col = columns[c];
+    for (let r = 0; r < zRows.length; r++) {
+      const z = zRows[r];
+      const h1 = hash(col.x + 17, z + 31);
+      const h2 = hash(col.x + 97, z + 53);
+      const h3 = hash(col.x + 193, z + 79);
+
+      const w = Math.round(col.minW + h1 * (col.maxW - col.minW));
+      const d = Math.round(24 + h2 * 10);
+      const minX = col.x - w / 2;
+      const maxX = col.x + w / 2;
+      const minZ = z - d / 2;
+      const maxZ = z + d / 2;
+
+      if (!fitsStrictlyOnLand(col.x, z, w, d, 5)) continue;
+      if (overlapsRoad(minX, maxX, minZ, maxZ, 6)) continue;
+      if (overlapsBoxList(minX, maxX, minZ, maxZ, BUILDINGS, 6)) continue;
+      if (overlapsProtectedPoint(minX, maxX, minZ, maxZ)) continue;
+      if (overlapsBoxList(minX, maxX, minZ, maxZ, results, 4)) continue;
+
+      let color, neon, style, h;
+      if (col.island === 'east') {
+        color = eastColors[Math.floor(h1 * eastColors.length)];
+        neon = eastNeons[Math.floor(h2 * eastNeons.length)];
+        const eastStyles = ['deco-hotel', 'pastel-condo', 'art-deco-tower', 'stepped-hotel'];
+        style = eastStyles[Math.floor(h3 * eastStyles.length)];
+        h = z < -410 ? Math.round(22 + h3 * 22) : Math.round(14 + h3 * 20);
+      } else if (z < -410) {
+        color = finColors[Math.floor(h1 * finColors.length)];
+        neon = finNeons[Math.floor(h2 * finNeons.length)];
+        const finStyles = ['glass-tower', 'deco-skyscraper', 'office-midrise'];
+        style = finStyles[Math.floor(h3 * finStyles.length)];
+        h = Math.round(38 + h3 * 42);
+      } else if (z < -215) {
+        color = finColors[Math.floor(h1 * finColors.length)];
+        neon = finNeons[Math.floor(h2 * finNeons.length)];
+        style = h3 > 0.45 ? 'glass-tower' : 'office-midrise';
+        h = Math.round(26 + h3 * 30);
+      } else if (z < 175) {
+        color = havanaColors[Math.floor(h1 * havanaColors.length)];
+        neon = havanaNeons[Math.floor(h2 * havanaNeons.length)];
+        const havStyles = ['havana-storefront', 'pastel-condo', 'commercial-block'];
+        style = havStyles[Math.floor(h3 * havStyles.length)];
+        h = Math.round(12 + h3 * 14);
+      } else {
+        color = portColors[Math.floor(h1 * portColors.length)];
+        neon = portNeons[Math.floor(h2 * portNeons.length)];
+        style = col.x < -465 ? 'military-barracks' : 'warehouse';
+        h = Math.round(12 + h3 * 12);
+      }
+
+      results.push({
+        id: `filler-${String(idx++).padStart(3, '0')}`,
+        x: col.x,
+        z,
+        w,
+        d,
+        h,
+        color,
+        neon,
+        style,
+      });
+    }
+  }
+
+  return results;
+}
+
+export const CITY_FILLER_BUILDINGS = generateCityFillerBuildings();
+
+export const BUILDING_AABBS = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].map((b) => ({
+  id: b.id,
+  minX: b.x - b.w / 2,
+  maxX: b.x + b.w / 2,
+  minZ: b.z - b.d / 2,
+  maxZ: b.z + b.d / 2,
+  maxY: b.h,
+}));

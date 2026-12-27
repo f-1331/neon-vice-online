@@ -3,22 +3,29 @@ import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react'
 import {
   BRIDGES,
   BUILDINGS,
+  CITY_FILLER_BUILDINGS,
   ISLAND_POLYGONS,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
   ROADS,
   getDistrictAt,
 } from '../config/worldData';
-import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../config/sideActivities';
+import {
+  HIDDEN_PACKAGES,
+  RAMPAGE_MISSIONS,
+  STREET_RACES,
+  STUNT_RAMPS,
+} from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
 import { MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
 
-// Square 1:1 world projection bounds framing the entire 1km organic 1986 GTA Vice City archipelago + wide turquoise ocean
-const MAP_MIN_X = -465;
-const MAP_MAX_X = 465;
-const MAP_MIN_Z = -465;
-const MAP_MAX_Z = 465;
+// Square 1:1 world projection bounds framing the entire 1.8km (±860) organic 1986 GTA Vice City 6-island mega-archipelago + ocean
+const MAP_EXTENT = 880;
+const MAP_MIN_X = -MAP_EXTENT;
+const MAP_MAX_X = MAP_EXTENT;
+const MAP_MIN_Z = -MAP_EXTENT;
+const MAP_MAX_Z = MAP_EXTENT;
 const CANVAS_W = 860;
 const CANVAS_H = 640;
 
@@ -35,10 +42,12 @@ const QUICK_LANDMARKS = [
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
   { id: 'cortez-pier', label: "Cortez's Yacht & Squalo", x: 124, z: 256, color: '#00f0ff' },
+  { id: 'key-vice', label: 'Key Vice Island', x: 0, z: 548, color: '#22d3ee' },
   { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 170, z: 185, color: '#f59e0b' },
   { id: 'hyman-stadium', label: 'Hyman Stadium', x: -322, z: -355, color: '#38bdf8' },
   { id: 'sunshine-autos', label: 'Sunshine Autos', x: -322, z: 148, color: '#52e685' },
   { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
+  { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 425, color: '#a3e635' },
 ];
 
 const LEAF_LINKS_CONNECTOR = [
@@ -183,10 +192,10 @@ export default function MapModal({
       ctx.fillStyle = bayGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Faint nautical chart coordinate grid
+      // Faint nautical chart coordinate grid across the expanded 1.8km archipelago
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
       ctx.lineWidth = 1;
-      for (let wx = -600; wx <= 600; wx += 100) {
+      for (let wx = -1000; wx <= 1000; wx += 200) {
         const pt = worldToCanvas(wx, 0);
         if (pt.x < 0 || pt.x > CANVAS_W) continue;
         ctx.beginPath();
@@ -194,7 +203,7 @@ export default function MapModal({
         ctx.lineTo(pt.x, CANVAS_H);
         ctx.stroke();
       }
-      for (let wz = -500; wz <= 500; wz += 100) {
+      for (let wz = -1000; wz <= 1000; wz += 200) {
         const pt = worldToCanvas(0, wz);
         if (pt.y < 0 || pt.y > CANVAS_H) continue;
         ctx.beginPath();
@@ -245,15 +254,16 @@ export default function MapModal({
           ctx.clip();
 
           // Sweeping Emerald Lummus Park strip (x: 315..327)
-          rectWorld(315, -450, 327, 450, '#4ca649');
-          rectWorld(318, -450, 323, 450, '#5ec25a');
+          rectWorld(315, -795, 327, 725, '#4ca649');
+          rectWorld(318, -795, 323, 725, '#5ec25a');
 
-          // Wide Curved Golden Vice Beach Sand (x >= 327) along the entire eastern shore
-          rectWorld(327, -450, 440, 450, '#edd29b');
+          // Wide Curved Golden Vice Beach Sand along core strip & full 1.8km Atlantic shore
+          rectWorld(327, -395, 412, 420, '#edd29b');
+          rectWorld(422, -795, 515, 725, '#edd29b');
 
           // Soft beach sand berm contour line
-          const bermTop = worldToCanvas(327, -445);
-          const bermBot = worldToCanvas(327, 445);
+          const bermTop = worldToCanvas(422, -775);
+          const bermBot = worldToCanvas(422, 700);
           ctx.strokeStyle = 'rgba(166, 141, 91, 0.55)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
@@ -262,14 +272,14 @@ export default function MapModal({
           ctx.stroke();
           ctx.restore();
 
-          // Crisp Atlantic ocean surf foam highlight hugging the curved eastern shoreline
+          // Crisp Atlantic ocean surf foam highlight hugging the full curved eastern shoreline
           ctx.save();
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
           ctx.lineWidth = 2.0;
           ctx.lineJoin = 'round';
           ctx.beginPath();
-          for (let i = 2; i <= 8; i++) {
-            const pt = worldToCanvas(poly.points[i][0] + 2.5, poly.points[i][1]);
+          for (let i = 2; i <= 11; i++) {
+            const pt = worldToCanvas(poly.points[i][0] + 3.0, poly.points[i][1]);
             if (i === 2) ctx.moveTo(pt.x, pt.y);
             else ctx.lineTo(pt.x, pt.y);
           }
@@ -305,8 +315,19 @@ export default function MapModal({
           const xMid = worldToCanvas(-343, 376);
           ctx.fillStyle = '#1f242e';
           ctx.beginPath();
-          ctx.arc(xMid.x, xMid.y, 4.8, 0, Math.PI * 2);
+          ctx.arc(xMid.x, xMid.y, 4.2, 0, Math.PI * 2);
           ctx.fill();
+
+          // Fort Baxter Air Base olive military tarmac apron & yellow heli-pad rings
+          rectWorld(-608, 339, -472, 551, '#46513d');
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.4;
+          for (const [hx, hz] of [[-540, 425], [-598, 510]]) {
+            const hp = worldToCanvas(hx, hz);
+            ctx.beginPath();
+            ctx.arc(hp.x, hp.y, Math.max(4.5, 11 * PX_PER_UNIT), 0, Math.PI * 2);
+            ctx.stroke();
+          }
           ctx.restore();
 
           tracePolygon(poly.points);
@@ -394,6 +415,28 @@ export default function MapModal({
           ctx.lineWidth = 1.5;
           ctx.lineJoin = 'round';
           ctx.stroke();
+        } else if (poly.id === 'key-vice-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#4ea654';
+          ctx.fill();
+
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
+          rectWorld(-29, 537, 29, 551, '#f3e3ce');
+          const poolPt = worldToCanvas(0, 544);
+          ctx.beginPath();
+          ctx.arc(poolPt.x, poolPt.y, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fill();
+          rectWorld(-23, 618, 23, 626, '#00f0ff');
+          ctx.restore();
+
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#2c6a32';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
         } else if (poly.id === 'cortez-pier') {
           tracePolygon(poly.points);
           ctx.fillStyle = '#9b7250';
@@ -450,7 +493,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 4. All 4 Sweeping Vice Bay Causeway Bridges
+      // 4. All 6 Sweeping Vice Bay Causeway Bridges
       for (const br of BRIDGES) {
         // Concrete outer bridge guardrails
         rectWorld(
@@ -494,7 +537,19 @@ export default function MapModal({
         ctx.stroke();
       }
 
-      // 6. All 28 Iconic 1986 GTA Vice City Buildings & Landmarks
+      // 5b. Lightweight Muted Silhouettes of all 125 Instanced City Filler Blocks
+      ctx.fillStyle = 'rgba(218, 206, 190, 0.72)';
+      ctx.strokeStyle = 'rgba(45, 38, 56, 0.38)';
+      ctx.lineWidth = 0.6;
+      for (let i = 0; i < CITY_FILLER_BUILDINGS.length; i++) {
+        const fb = CITY_FILLER_BUILDINGS[i];
+        const fa = worldToCanvas(fb.x - fb.w / 2, fb.z - fb.d / 2);
+        const fc = worldToCanvas(fb.x + fb.w / 2, fb.z + fb.d / 2);
+        ctx.fillRect(fa.x, fa.y, fc.x - fa.x, fc.y - fa.y);
+        ctx.strokeRect(fa.x, fa.y, fc.x - fa.x, fc.y - fa.y);
+      }
+
+      // 6. All 40 Iconic 1986 GTA Vice City Buildings & Landmarks
       for (const b of BUILDINGS) {
         const a = worldToCanvas(b.x - b.w / 2, b.z - b.d / 2);
         const c = worldToCanvas(b.x + b.w / 2, b.z + b.d / 2);
@@ -505,7 +560,7 @@ export default function MapModal({
         let border = '#1e1b2e';
         let textColor = '#150d26';
 
-        if (b.id === 'si-vercetti') {
+        if (b.id === 'si-vercetti' || b.id === 'kv-resort') {
           fill = '#ffe8b8';
           border = '#d97706';
         } else if (b.id === 'ei-oceanview') {
@@ -514,6 +569,10 @@ export default function MapModal({
         } else if (b.id === 'ei-malibu') {
           fill = '#f3d0ff';
           border = '#9333ea';
+        } else if (b.id === 'wi-baxter-hq' || b.id === 'wi-baxter-hangar') {
+          fill = '#6b7a5e';
+          border = '#facc15';
+          textColor = '#fef9c3';
         } else if (b.id === 'wi-stadium') {
           fill = '#bae6fd';
           border = '#0369a1';
@@ -541,7 +600,7 @@ export default function MapModal({
         ctx.fillStyle = fill;
         ctx.fillRect(a.x, a.y, w, h);
         ctx.strokeStyle = border;
-        ctx.lineWidth = 1.35;
+        ctx.lineWidth = 1.25;
         ctx.strokeRect(a.x, a.y, w, h);
 
         // Hyman Memorial Stadium inner arena oval detail
@@ -551,14 +610,14 @@ export default function MapModal({
           ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(3, 105, 161, 0.7)';
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.1;
           ctx.stroke();
         }
 
-        // Crisp building label for major buildings (skip tiny Starfish villas to avoid clutter)
-        if (b.sign && w >= 24) {
+        // Crisp building label for major buildings (skip tiny villas to avoid clutter)
+        if (b.sign && w >= 18) {
           ctx.fillStyle = textColor;
-          ctx.font = '700 6px Inter, sans-serif';
+          ctx.font = '700 5.4px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(b.sign, a.x + w / 2, a.y + h / 2);
@@ -609,29 +668,34 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks
+      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks (1.8km 6-Island Mega-Archipelago)
       const landDistricts = [
+        { label: 'NORTH VICE POINT', x: 318, z: -685 },
         { label: 'NORTH POINT', x: 250, z: -404 },
         { label: 'VICE POINT', x: 250, z: -165 },
         { label: 'WASHINGTON BEACH', x: 250, z: 86 },
         { label: 'OCEAN BEACH', x: 250, z: 325 },
-        { label: 'VICE BEACH', x: 372, z: -15 },
+        { label: 'SOUTH MARINA', x: 315, z: 675 },
+        { label: 'VICE BEACH', x: 462, z: -15 },
         { label: 'STARFISH ISLAND', x: 0, z: 128 },
+        { label: 'KEY VICE ISLAND', x: 0, z: 602 },
         { label: 'LEAF LINKS', x: 0, z: -134 },
         { label: 'PRAWN ISLAND', x: 0, z: -302 },
-        { label: 'DOWNTOWN', x: -272, z: -294 },
-        { label: 'LITTLE HAITI', x: -306, z: -165 },
-        { label: 'LITTLE HAVANA', x: -306, z: 86 },
+        { label: 'FINANCIAL DISTRICT', x: -430, z: -670 },
+        { label: 'DOWNTOWN', x: -320, z: -294 },
+        { label: 'LITTLE HAITI', x: -420, z: -165 },
+        { label: 'LITTLE HAVANA', x: -420, z: 86 },
         { label: 'VICEPORT', x: -206, z: 356 },
-        { label: "ESCOBAR INT'L", x: -346, z: 422 },
+        { label: "ESCOBAR INT'L", x: -346, z: 432 },
+        { label: 'FORT BAXTER AIR BASE', x: -570, z: 625 },
       ];
       ctx.save();
-      ctx.font = '900 9.6px Orbitron, sans-serif';
+      ctx.font = '900 8.5px Orbitron, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const d of landDistricts) {
         const pt = worldToCanvas(d.x, d.z);
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.8;
         ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
         ctx.strokeText(d.label, pt.x, pt.y);
         ctx.fillStyle = '#ffe8f5';
@@ -640,8 +704,8 @@ export default function MapModal({
 
       // Oceanic Watermarks: VICE BAY & ATLANTIC OCEAN
       const waterLabels = [
-        { label: 'VICE BAY', x: -4, z: 300, angle: 0 },
-        { label: 'ATLANTIC OCEAN', x: 520, z: 0, angle: -Math.PI / 2 },
+        { label: 'VICE BAY', x: -4, z: 365, angle: 0 },
+        { label: 'ATLANTIC OCEAN', x: 675, z: 0, angle: -Math.PI / 2 },
       ];
       ctx.font = 'italic 900 11.5px Orbitron, sans-serif';
       for (const wl of waterLabels) {
@@ -745,6 +809,75 @@ export default function MapModal({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(mk.letter, mp.x, mp.y + 0.5);
+        ctx.restore();
+      }
+
+      // 9b-ii. 3 Rampage Skull Missions (Neon Hot-Pink / Crimson Skull Diamond Icons)
+      for (const rm of RAMPAGE_MISSIONS) {
+        const rp = worldToCanvas(rm.x, rm.z);
+        ctx.save();
+        ctx.translate(rp.x, rp.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 12.0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 42, 133, 0.28)';
+        ctx.fill();
+
+        const r = 8.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#24071e';
+        ctx.fill();
+        ctx.lineWidth = 1.9;
+        ctx.strokeStyle = '#ff2a85';
+        ctx.stroke();
+
+        // Crisp white vector skull silhouette + crimson eyes
+        ctx.fillStyle = '#fff5fa';
+        ctx.beginPath();
+        ctx.arc(0, -1.1, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-1.9, 1.0, 3.8, 2.4);
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(-2.0, -1.9, 1.3, 1.4);
+        ctx.fillRect(0.7, -1.9, 1.3, 1.4);
+        ctx.restore();
+      }
+
+      // 9b-iii. 2 Street Race Start Gates (Bright Yellow/White Checkered Flag Icons)
+      for (const sr of STREET_RACES) {
+        const sp = worldToCanvas(sr.startX, sr.startZ);
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 11.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = '#fde047';
+        ctx.stroke();
+
+        // Crisp 4x2 checkered flag grid
+        const sq = 2.3;
+        const gx = -sq * 2;
+        const gy = -sq * 1.1;
+        for (let row = 0; row < 2; row++) {
+          for (let col = 0; col < 4; col++) {
+            ctx.fillStyle = (row + col) % 2 === 0 ? '#ffffff' : '#1e293b';
+            ctx.fillRect(gx + col * sq, gy + row * sq, sq, sq);
+          }
+        }
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(gx, gy, sq * 4, sq * 2);
         ctx.restore();
       }
 
@@ -1100,7 +1233,7 @@ export default function MapModal({
                 Vice City — 1986 Archipelago Map
               </h2>
               <p className="text-[11px] text-cyan-200 mt-0.5">
-                East Beach Island, Starfish Island, Leaf Links, Prawn Island &amp; Mainland &bull; Click land or water for pink GPS &bull;{' '}
+                1.8 km 6-Island Mega-Archipelago &bull; East Beach, Starfish, Key Vice, Leaf Links, Prawn, Mainland &amp; Fort Baxter &bull; Click for pink GPS &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
@@ -1190,6 +1323,23 @@ export default function MapModal({
                   L
                 </span>{' '}
                 Mission Givers
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rotate-45 bg-[#24071e] border border-[#ff2a85] inline-flex items-center justify-center">
+                  <span className="-rotate-45 w-1.5 h-1.5 rounded-full bg-white" />
+                </span>{' '}
+                Rampage (3)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-[#fde047] inline-block"
+                  style={{
+                    backgroundImage:
+                      'repeating-conic-gradient(#ffffff 0% 25%, #0f172a 0% 50%)',
+                    backgroundSize: '6px 6px',
+                  }}
+                />{' '}
+                Street Races (2)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-[9px] font-black text-emerald-300 inline-flex items-center justify-center">

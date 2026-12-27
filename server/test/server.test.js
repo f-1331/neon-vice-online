@@ -5,8 +5,12 @@ import { createGameServer } from '../src/index.js';
 import { hashPassword, verifyPassword, clampMaxPlayers } from '../src/security.js';
 import {
   resolveCircleWorldCollision,
+  BRIDGES,
+  BUILDINGS,
   BUILDING_AABBS,
+  CITY_FILLER_BUILDINGS,
   INITIAL_VEHICLES,
+  ISLAND_POLYGONS,
   LAND_ZONES,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
@@ -15,6 +19,7 @@ import {
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestWater,
+  getLandZone,
   isPointInWater,
   isPointOnLand,
 } from '../src/worldData.js';
@@ -60,9 +65,23 @@ test('World collision pushes player out of Ocean View Hotel (250, 148), Vercetti
   assert.ok(waterRes.x >= 135 || waterRes.x <= 96, `Expected seawall X clamp, got ${waterRes.x}`);
 });
 
-test('All 20 initial vehicles (17 on-land cars/bikes/Mavericks + 3 in-water Squalo boats), 5 weapons, Pay n Spray (170, 185), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are valid', () => {
-  assert.ok(LAND_ZONES.length >= 10);
-  assert.equal(INITIAL_VEHICLES.length, 20);
+test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers = 165 AABBs), all 26 initial vehicles (22 land/heli + 4 Squalo boats), 5 weapons, Pay n Spray (170, 185), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are valid', () => {
+  assert.ok(LAND_ZONES.length >= 15);
+  assert.equal(BRIDGES.length, 6, 'Expected 6 causeway bridges on server');
+  const namedIslands = new Set(
+    ISLAND_POLYGONS.map((p) => {
+      if (p.id === 'cortez-pier') return 'east-island';
+      if (p.id.startsWith('leaf-links')) return 'leaf-links';
+      return p.id;
+    })
+  );
+  assert.equal(namedIslands.size, 6, 'Expected 6 distinct islands on server');
+  assert.equal(BUILDINGS.length, 40, 'Expected 40 iconic landmark buildings on server');
+  assert.equal(CITY_FILLER_BUILDINGS.length, 125, 'Expected 125 city filler buildings on server');
+  assert.equal(BUILDING_AABBS.length, 165, 'Expected 40 landmarks + 125 fillers = 165 AABBs on server');
+  assert.equal(getLandZone(0, 560), 'key-vice');
+
+  assert.equal(INITIAL_VEHICLES.length, 26);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
   assert.equal(SAFE_SPAWNS[0].x, 288);
@@ -74,13 +93,17 @@ test('All 20 initial vehicles (17 on-land cars/bikes/Mavericks + 3 in-water Squa
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
 
-  // Verify 3 Mavericks (on land) & 3 Squalo boats (strictly in water)
+  // Verify 4 Mavericks, 1 Fort Baxter Rhino, 1 VCPD Cruiser (22 land/heli total) & 4 Squalo boats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
+  const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
+  const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
   const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
-  assert.equal(mavericks.length, 3, 'Expected 3 Maverick helicopters in server INITIAL_VEHICLES');
-  assert.equal(squalos.length, 3, 'Expected 3 Squalo speedboats in server INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 17, 'Expected 17 land/heli vehicles in server INITIAL_VEHICLES');
+  assert.equal(mavericks.length, 4, 'Expected 4 Maverick helicopters in server INITIAL_VEHICLES');
+  assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in server INITIAL_VEHICLES');
+  assert.equal(vcpdCruisers.length, 1, 'Expected 1 VCPD Cruiser in server INITIAL_VEHICLES');
+  assert.equal(squalos.length, 4, 'Expected 4 Squalo speedboats in server INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 22, 'Expected 22 land/heli vehicles in server INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);

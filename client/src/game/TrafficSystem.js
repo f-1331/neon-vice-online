@@ -22,26 +22,39 @@ const DRIVER_OUTFITS = [
 ];
 
 export const TRAFFIC_ROUTES = [
-  // East Island — Ocean Drive (x = 305) — lively traffic right past Ocean View Hotel!
-  { id: 'ai-1', axis: 'z', laneX: 302.5, min: -350, max: 350, pos: 132, dir: 1, speed: 13.4, model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85' },
-  { id: 'ai-2', axis: 'z', laneX: 307.5, min: -350, max: 350, pos: 210, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#ff5f8d', neon: '#00f0ff' },
+  // East Island — Ocean Drive (x = 305) — lively traffic right past Ocean View Hotel across 1.8km!
+  { id: 'ai-1', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: 132, dir: 1, speed: 13.4, model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85' },
+  { id: 'ai-2', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 210, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#ff5f8d', neon: '#00f0ff' },
   // East Island — Washington Ave (x = 195)
-  { id: 'ai-3', axis: 'z', laneX: 192.5, min: -350, max: 350, pos: -120, dir: 1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
-  { id: 'ai-4', axis: 'z', laneX: 197.5, min: -350, max: 350, pos: 165, dir: -1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
-  // West Island — Bayshore Blvd (x = -195)
-  { id: 'ai-5', axis: 'z', laneX: -197.5, min: -350, max: 260, pos: -140, dir: 1, speed: 13.2, model: 'stinger', name: 'Stinger', color: '#38bdf8', neon: '#ff2a85' },
-  { id: 'ai-6', axis: 'z', laneX: -192.5, min: -350, max: 260, pos: 140, dir: -1, speed: 12.4, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15' },
+  { id: 'ai-3', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: -120, dir: 1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-4', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: 165, dir: -1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
+  // West Island — Bayshore Blvd (x = -195) (stops cleanly at z = 260 north of Viceport Warehouse)
+  { id: 'ai-5', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: -140, dir: 1, speed: 13.2, model: 'stinger', name: 'Stinger', color: '#38bdf8', neon: '#ff2a85' },
+  { id: 'ai-6', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: 140, dir: -1, speed: 12.4, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15' },
   // West Island — Mainland Ave (x = -305)
-  { id: 'ai-7', axis: 'z', laneX: -307.5, min: -350, max: 350, pos: -80, dir: 1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#fb923c', neon: '#00f0ff' },
-  { id: 'ai-8', axis: 'z', laneX: -302.5, min: -350, max: 350, pos: 190, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#a855f7', neon: '#ff2a85' },
+  { id: 'ai-7', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: -80, dir: 1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#fb923c', neon: '#00f0ff' },
+  { id: 'ai-8', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: 190, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#a855f7', neon: '#ff2a85' },
   // North Prawn Causeway (z = -295) — East <-> West Causeway
-  { id: 'ai-9', axis: 'x', laneZ: -292.5, min: -315, max: 315, pos: -60, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#2dd4bf', neon: '#ff2a85' },
+  { id: 'ai-9', axis: 'x', laneZ: -292.5, min: -620, max: 405, pos: -60, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#2dd4bf', neon: '#ff2a85' },
   // Leaf Links Bridge (z = -165) — East <-> West Causeway
-  { id: 'ai-10', axis: 'x', laneZ: -162.5, min: -315, max: 315, pos: 75, dir: -1, speed: 12.8, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
+  { id: 'ai-10', axis: 'x', laneZ: -162.5, min: -620, max: 405, pos: 75, dir: -1, speed: 12.8, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
   // Starfish Island Bridge (z = 78) — East <-> West Causeway
-  { id: 'ai-11', axis: 'x', laneZ: 80.6, min: -315, max: 315, pos: -85, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#f43f5e', neon: '#00f0ff' },
+  { id: 'ai-11', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: -85, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#f43f5e', neon: '#00f0ff' },
   // Viceport Ocean Bridge (z = 222) — East <-> West Causeway
-  { id: 'ai-12', axis: 'x', laneZ: 224.5, min: -315, max: 315, pos: 90, dir: -1, speed: 12.6, model: 'admiral', name: 'Admiral', color: '#34d399', neon: '#ffb347' },
+  { id: 'ai-12', axis: 'x', laneZ: 224.5, min: -620, max: 405, pos: 90, dir: -1, speed: 12.6, model: 'admiral', name: 'Admiral', color: '#34d399', neon: '#ffb347' },
+  // === 6 NEW MEGA-ARCHIPELAGO TRAFFIC ROUTES (250m distance-culled for zero extra GPU cost!) ===
+  // Collins Beach Blvd (x = 415) — East Island Atlantic Coastline
+  { id: 'ai-13', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: -220, dir: 1, speed: 13.6, model: 'stinger', name: 'Stinger', color: '#ff2a85', neon: '#00f0ff' },
+  // Westside Ave (x = -460) — Financial District, Little Haiti & Airport West
+  { id: 'ai-14', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: -260, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#38bdf8', neon: '#ffb347' },
+  // Fort Baxter Hwy (x = -620) — Far West Mainland & Fort Baxter Air Base
+  { id: 'ai-15', axis: 'z', laneX: -617.5, min: -660, max: 600, pos: 380, dir: -1, speed: 12.8, model: 'admiral', name: 'Admiral', color: '#a3e635', neon: '#facc15' },
+  // North Bay Expressway (z = -560) — Far North East <-> West Causeway
+  { id: 'ai-16', axis: 'x', laneZ: -557.5, min: -620, max: 405, pos: -80, dir: 1, speed: 14.4, model: 'infernus', name: 'Infernus', color: '#fde047', neon: '#ff2a85' },
+  // Key Vice Causeway (z = 560) — Far South Key Vice Island Causeway
+  { id: 'ai-17', axis: 'x', laneZ: 562.5, min: -620, max: 405, pos: 60, dir: -1, speed: 13.5, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
+  // North Ocean Drive (x = 305, z = -580) — North Vice Point Cruiser
+  { id: 'ai-18', axis: 'z', laneX: 302.5, min: -700, max: -240, pos: -580, dir: 1, speed: 13.8, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
 ];
 
 export const PEDESTRIAN_ROUTES = [

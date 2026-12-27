@@ -12,8 +12,12 @@ globalThis.localStorage = {
 };
 
 import {
+  BRIDGES,
+  BUILDINGS,
   BUILDING_AABBS,
+  CITY_FILLER_BUILDINGS,
   INITIAL_VEHICLES,
+  ISLAND_POLYGONS,
   LAND_ZONES,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
@@ -26,7 +30,12 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../src/config/worldData.js';
-import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
+import {
+  HIDDEN_PACKAGES,
+  RAMPAGE_MISSIONS,
+  STREET_RACES,
+  STUNT_RAMPS,
+} from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../src/config/economy.js';
@@ -47,11 +56,24 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('All 20 Hidden Packages, 8 Stunt Ramps, 20 Vehicles (17 on-land cars/bikes/Mavericks + 3 in-water Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
-  assert.ok(LAND_ZONES.length >= 10);
+test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers = 165 AABBs), 20 Packages, 8 Ramps, 26 Vehicles (22 land/heli + 4 Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
+  assert.ok(LAND_ZONES.length >= 15);
+  assert.equal(BRIDGES.length, 6, 'Expected 6 causeway bridges in Mega-Archipelago');
+  const namedIslands = new Set(
+    ISLAND_POLYGONS.map((p) => {
+      if (p.id === 'cortez-pier') return 'east-island';
+      if (p.id.startsWith('leaf-links')) return 'leaf-links';
+      return p.id;
+    })
+  );
+  assert.equal(namedIslands.size, 6, 'Expected 6 distinct islands in Mega-Archipelago');
+  assert.equal(BUILDINGS.length, 40, 'Expected 40 iconic landmark buildings');
+  assert.equal(CITY_FILLER_BUILDINGS.length, 125, 'Expected 125 city filler buildings');
+  assert.equal(BUILDING_AABBS.length, 165, 'Expected 40 landmarks + 125 fillers = 165 AABBs');
+
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);
-  assert.equal(INITIAL_VEHICLES.length, 20);
+  assert.equal(INITIAL_VEHICLES.length, 26);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -61,16 +83,21 @@ test('All 20 Hidden Packages, 8 Stunt Ramps, 20 Vehicles (17 on-land cars/bikes/
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
 
-  // Verify Downtown district lookup at VCN Tower (-224, -230)
+  // Verify Downtown district lookup at VCN Tower (-224, -230) & Key Vice Island zone
   assert.equal(getDistrictAt(-224, -230), 'Downtown');
+  assert.equal(getLandZone(0, 560), 'key-vice');
 
-  // Verify 3 flyable Maverick helicopters (on land) & 3 Squalo speedboats (strictly in water)
+  // Verify 4 flyable Maverick helicopters, 1 Fort Baxter Rhino, 1 VCPD Cruiser (22 land/heli total) & 4 Squalo boats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
+  const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
+  const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
   const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
-  assert.equal(mavericks.length, 3, 'Expected 3 Maverick helicopters in INITIAL_VEHICLES');
-  assert.equal(squalos.length, 3, 'Expected 3 Squalo speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 17, 'Expected 17 land/heli vehicles in INITIAL_VEHICLES');
+  assert.equal(mavericks.length, 4, 'Expected 4 Maverick helicopters in INITIAL_VEHICLES');
+  assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
+  assert.equal(vcpdCruisers.length, 1, 'Expected 1 VCPD Cruiser in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 4, 'Expected 4 Squalo speedboats in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 22, 'Expected 22 land/heli vehicles in INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -110,19 +137,39 @@ test('All 20 Hidden Packages, 8 Stunt Ramps, 20 Vehicles (17 on-land cars/bikes/
   }
 });
 
-test('All 7 Canonical Story Chapters have portrait, giverRole & valid on-land non-colliding waypoints, checkpoints, packages & guards', () => {
+test('All 7 Multi-Stage Action Story Chapters have actionTag, 2-3 valid stages, Boss Sonny Forelli (360 HP), El Banco vault hold_zone & valid on-land non-colliding coords', () => {
   assert.equal(STORY_CHAPTERS.length, 7);
-  for (const ch of STORY_CHAPTERS) {
+  const expectedTags = [
+    'AMBUSH',
+    'AI RACE',
+    'GUNFIGHT',
+    'CONVOY CHASE',
+    'ASSAULT',
+    'BANK HEIST',
+    'BOSS FIGHT',
+  ];
+
+  let foundSonnyBoss = false;
+  let foundElBancoVault = false;
+  let foundArmoredConvoy = false;
+
+  for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+    const ch = STORY_CHAPTERS[i];
     assert.ok(typeof ch.portrait === 'string' && ch.portrait.length > 0, `Chapter ${ch.id} missing portrait`);
     assert.ok(typeof ch.giverRole === 'string' && ch.giverRole.length > 0, `Chapter ${ch.id} missing giverRole`);
+    assert.equal(ch.actionTag, expectedTags[i], `Chapter ${ch.id} actionTag mismatch`);
+    assert.ok(
+      Array.isArray(ch.stages) && ch.stages.length >= 2 && ch.stages.length <= 3,
+      `Chapter ${ch.id} must have 2-3 stages, got ${ch.stages?.length}`
+    );
 
-    const points = [
+    const topPoints = [
       ...(ch.waypoint ? [{ ...ch.waypoint, label: ch.title }] : []),
       ...(ch.checkpoints || []),
       ...(ch.packages || []),
       ...(ch.waypoints || []),
     ];
-    for (const pt of points) {
+    for (const pt of topPoints) {
       assert.ok(pt.x > WORLD_BOUNDS.minX && pt.x < WORLD_BOUNDS.maxX, `Point ${pt.label} X`);
       assert.ok(pt.z > WORLD_BOUNDS.minZ && pt.z < WORLD_BOUNDS.maxZ, `Point ${pt.label} Z`);
       assert.equal(isPointOnLand(pt.x, pt.z), true, `Point ${pt.label} must be on LAND_ZONES`);
@@ -131,6 +178,119 @@ test('All 7 Canonical Story Chapters have portrait, giverRole & valid on-land no
     for (const g of ch.guards || []) {
       assert.equal(isPointOnLand(g.x, g.z), true, `Guard ${g.id} must be on LAND_ZONES`);
       assert.equal(overlapsBuilding(g.x, g.z, 0.4), null, `Guard ${g.id} inside building`);
+    }
+
+    for (let sIdx = 0; sIdx < ch.stages.length; sIdx++) {
+      const stage = ch.stages[sIdx];
+      assert.ok(typeof stage.kind === 'string' && stage.kind.length > 0, `${ch.id} stage ${sIdx} missing kind`);
+      assert.ok(
+        typeof stage.objective === 'string' && stage.objective.length > 0,
+        `${ch.id} stage ${sIdx} missing objective`
+      );
+
+      if (stage.waypoint) {
+        assert.ok(
+          stage.waypoint.x > WORLD_BOUNDS.minX && stage.waypoint.x < WORLD_BOUNDS.maxX,
+          `${ch.id} stage ${sIdx} waypoint X`
+        );
+        assert.ok(
+          stage.waypoint.z > WORLD_BOUNDS.minZ && stage.waypoint.z < WORLD_BOUNDS.maxZ,
+          `${ch.id} stage ${sIdx} waypoint Z`
+        );
+        assert.equal(
+          isPointOnLand(stage.waypoint.x, stage.waypoint.z),
+          true,
+          `${ch.id} stage ${sIdx} waypoint must be on land`
+        );
+        assert.equal(
+          overlapsBuilding(stage.waypoint.x, stage.waypoint.z, 0.3),
+          null,
+          `${ch.id} stage ${sIdx} waypoint overlaps building`
+        );
+      }
+
+      for (const cp of stage.checkpoints || []) {
+        assert.equal(isPointOnLand(cp.x, cp.z), true, `${ch.id} stage ${sIdx} checkpoint ${cp.label} must be on land`);
+        assert.equal(overlapsBuilding(cp.x, cp.z, 0.3), null, `${ch.id} stage ${sIdx} checkpoint ${cp.label} inside building`);
+      }
+
+      for (const g of stage.guards || []) {
+        assert.equal(isPointOnLand(g.x, g.z), true, `${ch.id} stage ${sIdx} guard ${g.id} must be on land`);
+        assert.equal(overlapsBuilding(g.x, g.z, 0.4), null, `${ch.id} stage ${sIdx} guard ${g.id} inside building`);
+        if (g.id === 'boss-sonny' && g.isBoss && g.hp === 360) {
+          foundSonnyBoss = true;
+        }
+      }
+
+      for (const t of stage.targets || []) {
+        assert.equal(isPointOnLand(t.x, t.z), true, `${ch.id} stage ${sIdx} target ${t.id} must be on land`);
+        assert.equal(overlapsBuilding(t.x, t.z, 0.4), null, `${ch.id} stage ${sIdx} target ${t.id} inside building`);
+      }
+
+      if (stage.convoy) {
+        assert.ok(stage.convoy.hp >= 200, `${ch.id} convoy must have >= 200 HP`);
+        assert.ok(Array.isArray(stage.convoy.route) && stage.convoy.route.length >= 4, `${ch.id} convoy needs route`);
+        for (const rpt of stage.convoy.route) {
+          assert.equal(isPointOnLand(rpt.x, rpt.z), true, `${ch.id} convoy route (${rpt.x}, ${rpt.z}) must be on land`);
+          assert.equal(overlapsBuilding(rpt.x, rpt.z, 0.3), null, `${ch.id} convoy route (${rpt.x}, ${rpt.z}) overlaps building`);
+        }
+        if (stage.kind === 'convoy_destroy' && stage.convoy.hp === 220) {
+          foundArmoredConvoy = true;
+        }
+      }
+
+      if (stage.kind === 'hold_zone' && ch.id === 'ch-6-the-job') {
+        assert.equal(stage.holdSec, 8, 'El Banco vault hold_zone must be 8s');
+        assert.equal(stage.grantStars, 3, 'El Banco vault hold_zone must trigger 3-star SWAT');
+        foundElBancoVault = true;
+      }
+    }
+  }
+
+  assert.equal(STORY_CHAPTERS[0].rewardCash, 800, 'Chapter 1 reward must be $800');
+  assert.equal(STORY_CHAPTERS[6].rewardCash, 25000, 'Chapter 7 finale reward must be $25,000');
+  assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Stinger (220 HP) convoy must exist');
+  assert.equal(foundElBancoVault, true, 'Chapter 6 El Banco vault hold_zone stage must exist');
+  assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Sonny Forelli (hp: 360) must exist');
+});
+
+test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding coordinates', () => {
+  assert.equal(RAMPAGE_MISSIONS.length, 3, 'Expected 3 RAMPAGE_MISSIONS');
+  const rampageIds = new Set();
+  for (const r of RAMPAGE_MISSIONS) {
+    assert.ok(typeof r.id === 'string' && r.id.length > 0, 'Rampage missing id');
+    assert.ok(!rampageIds.has(r.id), `Duplicate rampage id: ${r.id}`);
+    rampageIds.add(r.id);
+    assert.ok(typeof r.name === 'string' && r.name.length > 0, `Rampage ${r.id} missing name`);
+    assert.ok(WEAPON_STATS[r.weapon], `Rampage ${r.id} uses unknown weapon ${r.weapon}`);
+    assert.ok(r.targetKills >= 5, `Rampage ${r.id} targetKills must be >= 5`);
+    assert.ok(r.timeLimitSec >= 30, `Rampage ${r.id} timeLimitSec must be >= 30`);
+    assert.ok(r.reward > 0, `Rampage ${r.id} reward must be > 0`);
+    assert.ok(r.x > WORLD_BOUNDS.minX && r.x < WORLD_BOUNDS.maxX, `Rampage ${r.id} X bounds`);
+    assert.ok(r.z > WORLD_BOUNDS.minZ && r.z < WORLD_BOUNDS.maxZ, `Rampage ${r.id} Z bounds`);
+    assert.equal(isPointOnLand(r.x, r.z), true, `Rampage ${r.id} must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(r.x, r.z, 0.8), null, `Rampage ${r.id} overlaps building`);
+  }
+
+  assert.equal(STREET_RACES.length, 2, 'Expected 2 STREET_RACES');
+  const raceIds = new Set();
+  for (const race of STREET_RACES) {
+    assert.ok(typeof race.id === 'string' && race.id.length > 0, 'Street race missing id');
+    assert.ok(!raceIds.has(race.id), `Duplicate street race id: ${race.id}`);
+    raceIds.add(race.id);
+    assert.ok(typeof race.name === 'string' && race.name.length > 0, `Race ${race.id} missing name`);
+    assert.ok(race.reward > 0, `Race ${race.id} reward must be > 0`);
+    assert.ok(race.startX > WORLD_BOUNDS.minX && race.startX < WORLD_BOUNDS.maxX, `Race ${race.id} startX bounds`);
+    assert.ok(race.startZ > WORLD_BOUNDS.minZ && race.startZ < WORLD_BOUNDS.maxZ, `Race ${race.id} startZ bounds`);
+    assert.equal(isPointOnLand(race.startX, race.startZ), true, `Race ${race.id} start must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(race.startX, race.startZ, 0.8), null, `Race ${race.id} start overlaps building`);
+    assert.ok(Array.isArray(race.checkpoints) && race.checkpoints.length >= 5, `Race ${race.id} needs >= 5 checkpoints`);
+    for (let idx = 0; idx < race.checkpoints.length; idx++) {
+      const cp = race.checkpoints[idx];
+      assert.ok(cp.x > WORLD_BOUNDS.minX && cp.x < WORLD_BOUNDS.maxX, `Race ${race.id} CP ${idx} X bounds`);
+      assert.ok(cp.z > WORLD_BOUNDS.minZ && cp.z < WORLD_BOUNDS.maxZ, `Race ${race.id} CP ${idx} Z bounds`);
+      assert.equal(isPointOnLand(cp.x, cp.z), true, `Race ${race.id} CP ${idx} must be on LAND_ZONES`);
+      assert.equal(overlapsBuilding(cp.x, cp.z, 0.8), null, `Race ${race.id} CP ${idx} overlaps building`);
     }
   }
 });
