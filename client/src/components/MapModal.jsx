@@ -47,7 +47,7 @@ const QUICK_LANDMARKS = [
   { id: 'hyman-stadium', label: 'Hyman Stadium', x: -322, z: -355, color: '#38bdf8' },
   { id: 'sunshine-autos', label: 'Sunshine Autos', x: -322, z: 148, color: '#52e685' },
   { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
-  { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 412, color: '#a3e635' },
+  { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 324, color: '#a3e635' },
 ];
 
 const LEAF_LINKS_CONNECTOR = [

@@ -768,10 +768,10 @@ export class GameEngine {
       this.camYaw = 0;
       if (isDriving) this.carState.yaw = Math.PI;
     } else if (point.label && String(point.label).toLowerCase().includes('baxter')) {
-      // Face directly North toward the "FORT BAXTER AIR BASE" entrance gate arch & military skyline
-      this.localState.yaw = Math.PI;
-      this.camYaw = 0;
-      if (isDriving) this.carState.yaw = Math.PI;
+      // Face South from just outside z=324 straight through the "FORT BAXTER AIR BASE" entrance gate arch (z=341)!
+      this.localState.yaw = 0;
+      this.camYaw = Math.PI;
+      if (isDriving) this.carState.yaw = 0;
     }
 
     this._updateCamera(0.016);
