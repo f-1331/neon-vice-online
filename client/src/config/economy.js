@@ -78,6 +78,28 @@ export const PROPERTIES = [
     z: 38,
     color: '#ffd84d',
   },
+  {
+    id: 'prop-grand-casino',
+    name: 'Vice Grand Casino',
+    district: 'Paradise Casino Strip',
+    cost: 14000,
+    incomePerCycle: 1750,
+    perk: '+$1,750 every 30s • Paradise Island High-Roller Fast Travel',
+    x: 938,
+    z: -275,
+    color: '#ff2a85',
+  },
+  {
+    id: 'prop-royal-casino',
+    name: 'Royal Vice Casino',
+    district: 'North Bay Resort Keys',
+    cost: 16500,
+    incomePerCycle: 2100,
+    perk: '+$2,100 every 30s • North Bay Resort Keys VIP Empire HQ',
+    x: 305,
+    z: -1004,
+    color: '#00f0ff',
+  },
 ];
 
 export const VIP_DELIVERIES = [

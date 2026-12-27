@@ -78,8 +78,8 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.x < 680 && b.z > -375 && b.z < 395);
   assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must have zero filler buildings blocking the ocean view');
 
-  assert.equal(STUNT_RAMPS.length, 8);
-  assert.equal(HIDDEN_PACKAGES.length, 20);
+  assert.equal(STUNT_RAMPS.length, 12);
+  assert.equal(HIDDEN_PACKAGES.length, 30);
   assert.equal(INITIAL_VEHICLES.length, 37);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
@@ -266,7 +266,7 @@ test('All 7 Multi-Stage Action Story Chapters have actionTag, 2-3 valid stages, 
 });
 
 test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding coordinates', () => {
-  assert.equal(RAMPAGE_MISSIONS.length, 3, 'Expected 3 RAMPAGE_MISSIONS');
+  assert.equal(RAMPAGE_MISSIONS.length, 5, 'Expected 5 RAMPAGE_MISSIONS');
   const rampageIds = new Set();
   for (const r of RAMPAGE_MISSIONS) {
     assert.ok(typeof r.id === 'string' && r.id.length > 0, 'Rampage missing id');
@@ -283,7 +283,7 @@ test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding c
     assert.equal(overlapsBuilding(r.x, r.z, 0.8), null, `Rampage ${r.id} overlaps building`);
   }
 
-  assert.equal(STREET_RACES.length, 2, 'Expected 2 STREET_RACES');
+  assert.equal(STREET_RACES.length, 4, 'Expected 4 STREET_RACES');
   const raceIds = new Set();
   for (const race of STREET_RACES) {
     assert.ok(typeof race.id === 'string' && race.id.length > 0, 'Street race missing id');
@@ -502,7 +502,7 @@ test('All 7 Vice City Easter Eggs, 8 Classic Cheat Codes & SaveManager discovere
 });
 
 test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager ownedProperties persistence are valid', () => {
-  assert.equal(PROPERTIES.length, 7);
+  assert.equal(PROPERTIES.length, 9);
   const propIds = new Set();
   for (const prop of PROPERTIES) {
     assert.ok(typeof prop.id === 'string' && prop.id.length > 0, 'Property must have id');

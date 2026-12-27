@@ -55,6 +55,20 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-17', axis: 'x', laneZ: 562.5, min: -620, max: 405, pos: 60, dir: -1, speed: 13.5, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
   // North Ocean Drive (x = 305, z = -580) — North Vice Point Cruiser
   { id: 'ai-18', axis: 'z', laneX: 302.5, min: -700, max: -240, pos: -580, dir: 1, speed: 13.8, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
+  // === 8 NEW 3.2KM EXPANSION ISLAND TRAFFIC ROUTES (250m distance-culled -> 0 extra FPS cost!) ===
+  // Paradise Island — Paradise Lagoon Blvd (x = 785) & Casino Strip Ave (x = 950)
+  { id: 'ai-19', axis: 'z', laneX: 782.5, min: -380, max: 380, pos: -120, dir: 1, speed: 14.2, model: 'infernus', name: 'Infernus', color: '#ff2a85', neon: '#00f0ff' },
+  { id: 'ai-20', axis: 'z', laneX: 952.5, min: -380, max: 380, pos: 140, dir: -1, speed: 14.6, model: 'cheetah', name: 'Cheetah', color: '#00f0ff', neon: '#ff2a85' },
+  // Grand Trans-Vice Mega-Causeway (z = 222) — East <-> Paradise Island Connector
+  { id: 'ai-21', axis: 'x', laneZ: 219.5, min: 305, max: 1110, pos: 640, dir: 1, speed: 14.8, model: 'stinger', name: 'Stinger', color: '#ffd84d', neon: '#ff2a85' },
+  // West Industrial Peninsula — Industrial Wharf Rd (x = -980) & Sunshine Motorway (x = -1210)
+  { id: 'ai-22', axis: 'z', laneX: -982.5, min: -460, max: 460, pos: -180, dir: 1, speed: 13.4, model: 'admiral', name: 'Admiral', color: '#94a3b8', neon: '#facc15' },
+  { id: 'ai-23', axis: 'z', laneX: -1207.5, min: -460, max: 460, pos: 160, dir: -1, speed: 15.2, model: 'cheetah', name: 'Cheetah', color: '#facc15', neon: '#ff2a85' },
+  // North Bay Resort Keys — North Bay Promenade (z = -1010) & Ocean Drive Skyway
+  { id: 'ai-24', axis: 'x', laneZ: -1007.5, min: -400, max: 400, pos: -120, dir: 1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#ffd84d' },
+  { id: 'ai-25', axis: 'z', laneX: 307.5, min: -1200, max: -560, pos: -880, dir: -1, speed: 14.5, model: 'oceanic', name: 'Oceanic', color: '#c084fc', neon: '#00f0ff' },
+  // South Vice Keys — Overseas Keys Promenade (z = 1020)
+  { id: 'ai-26', axis: 'x', laneZ: 1022.5, min: -390, max: 390, pos: 110, dir: -1, speed: 13.8, model: 'stinger', name: 'Stinger', color: '#22d3ee', neon: '#ff2a85' },
   // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,000 in road cash bundles!
   { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Vice Securicar', color: '#1e293b', neon: '#facc15', customHp: 140 },
 ];
@@ -93,6 +107,20 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-dt-3', axis: 'z', laneX: -322.0, min: -370, max: -200, pos: -310, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
   { id: 'ped-lh-1', axis: 'z', laneX: -214.0, min: -140, max: 60, pos: -40, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
   { id: 'ped-lh-2', axis: 'z', laneX: -322.0, min: -135, max: 200, pos: 45, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
+
+  // === 6. PARADISE ISLAND, WEST INDUSTRIAL, NORTH BAY KEYS & SOUTH VICE KEYS (12 — 175m culled!) ===
+  { id: 'ped-par-1', axis: 'z', laneX: 934.0, min: -340, max: -195, pos: -265, dir: 1, speed: 2.1, outfit: 'neon-pink' },
+  { id: 'ped-par-2', axis: 'z', laneX: 934.0, min: -60, max: 140, pos: 25, dir: -1, speed: 2.2, outfit: 'vice-white' },
+  { id: 'ped-par-3', axis: 'z', laneX: 1126.0, min: -280, max: 260, pos: 10, dir: 1, speed: 2.3, outfit: 'miami-cyan' },
+  { id: 'ped-par-4', axis: 'z', laneX: 800.0, min: -120, max: 180, pos: 40, dir: -1, speed: 2.0, outfit: 'sunset-gold' },
+  { id: 'ped-ind-1', axis: 'z', laneX: -1194.0, min: -220, max: 180, pos: 60, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
+  { id: 'ped-ind-2', axis: 'z', laneX: -996.0, min: -440, max: -240, pos: -340, dir: -1, speed: 2.0, outfit: 'vice-white' },
+  { id: 'ped-ind-3', axis: 'z', laneX: -996.0, min: 250, max: 430, pos: 340, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-nb-1', axis: 'x', laneZ: -995.0, min: -280, max: 280, pos: 80, dir: 1, speed: 2.2, outfit: 'neon-pink' },
+  { id: 'ped-nb-2', axis: 'x', laneZ: -1026.0, min: -280, max: 280, pos: -90, dir: -1, speed: 2.1, outfit: 'tommy-hawaiian' },
+  { id: 'ped-nb-3', axis: 'x', laneZ: -1205.0, min: -260, max: 260, pos: 20, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
+  { id: 'ped-sk-1', axis: 'x', laneZ: 1005.0, min: -280, max: 280, pos: 70, dir: -1, speed: 2.1, outfit: 'vice-white' },
+  { id: 'ped-sk-2', axis: 'x', laneZ: 1036.0, min: -260, max: 260, pos: -60, dir: 1, speed: 2.2, outfit: 'sunset-gold' },
 ];
 
 function getRouteYaw(axis, dir) {

@@ -4589,10 +4589,12 @@ export class ViceCityWorld {
     if (umbrellaInst.instanceColor) umbrellaInst.instanceColor.needsUpdate = true;
     this.group.add(tableInst, poleInst, umbrellaInst);
 
-    // 2. Iconic Ringing 1986 "MR. BLACK" Payphone Booths (Assassination Contracts)
+    // 2. Iconic Ringing 1986 "MR. BLACK" Payphone Booths (Assassination Contracts across 3.2km Vice City!)
     const payphoneDefs = [
       { id: 'wash-payphone', name: 'Washington Beach Payphone', x: 284, z: 62 },
       { id: 'havana-payphone', name: 'Little Havana Payphone', x: -322, z: 96 },
+      { id: 'paradise-payphone', name: 'Paradise Casino Payphone', x: 936, z: 20 },
+      { id: 'northbay-payphone', name: 'North Bay Resort Payphone', x: 292, z: -1025 },
     ];
     const boothFrameMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.65, roughness: 0.3 })
@@ -4762,6 +4764,13 @@ export class ViceCityWorld {
       { id: 'barrel-prawn-1', x: -22, z: -252 },
       { id: 'barrel-haiti-1', x: -314, z: -138 },
       { id: 'barrel-beach-1', x: 326, z: 214 },
+      // 6 NEW Expansion Island Explosive Fuel Barrels (West Industrial & South Vice Keys)
+      { id: 'barrel-ind-1', x: -1050, z: -195 },
+      { id: 'barrel-ind-2', x: -1048, z: -197 },
+      { id: 'barrel-ind-3', x: -1050, z: 330 },
+      { id: 'barrel-sk-1', x: -120, z: 1090 },
+      { id: 'barrel-sk-2', x: -118, z: 1092 },
+      { id: 'barrel-par-1', x: 895, z: 295 },
     ];
     const barrelBodyGeo = this._track(new THREE.CylinderGeometry(0.46, 0.46, 1.28, 10));
     const barrelBandGeo = this._track(new THREE.CylinderGeometry(0.485, 0.485, 0.24, 10));
@@ -4791,11 +4800,13 @@ export class ViceCityWorld {
       });
     }
 
-    // 5. 3 Iconic 1986 Snack / Pizza Heal Kiosks ("Well Stacked Pizza Co." & Beach Snack Bar)
+    // 5. 5 Iconic 1986 Snack / Pizza Heal Kiosks ("Well Stacked Pizza Co." & Beach Snack Bars across 3.2km!)
     const kioskDefs = [
       { id: 'kiosk-ocean', name: 'Ocean Beach Snack Bar', x: 278, z: 128 },
       { id: 'kiosk-havana', name: 'Well Stacked Pizza Co.', x: -304, z: 152 },
       { id: 'kiosk-starfish', name: 'Starfish Espresso Stand', x: 28, z: 72 },
+      { id: 'kiosk-paradise', name: 'Paradise Beach Tiki Bar', x: 1095, z: 20 },
+      { id: 'kiosk-northbay', name: 'North Bay Espresso Bar', x: -286, z: -1028 },
     ];
     const kioskWallMat = this._track(new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.62 }));
     const kioskRoofMat = this._track(new THREE.MeshStandardMaterial({ color: '#ff2a85', roughness: 0.45 }));
@@ -6024,6 +6035,23 @@ export class ViceCityWorld {
       { x: 56, z: 590 },
     ];
     positions.push(...starfishPalms);
+
+    // 4 NEW Expansion Islands Tropical Palm Lines (same single InstancedMesh -> 0 extra GPU draw calls!)
+    // Paradise Island boulevards & golden eastern beach
+    for (let z = -390; z <= 390; z += 40) {
+      if (Math.abs(z + 165) < 16 || Math.abs(z - 222) < 16) continue;
+      positions.push({ x: 772, z });
+      positions.push({ x: 938, z });
+      positions.push({ x: 1138, z });
+    }
+    // North Bay Resort Keys & South Vice Keys palm-lined oceanfront promenades
+    for (let x = -420; x <= 420; x += 48) {
+      if (Math.abs(x) < 20 || Math.abs(x - 305) < 20 || Math.abs(x + 305) < 20) continue;
+      positions.push({ x, z: -992 });
+      positions.push({ x, z: -1242 });
+      positions.push({ x, z: 1002 });
+      positions.push({ x, z: 1244 });
+    }
 
     // Filter out any palm in water, near Pay 'n' Spray, Malibu dancefloor patio, stunt ramps, or inside buildings!
     const filtered = positions.filter((p) => {

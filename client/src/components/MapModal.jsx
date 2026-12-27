@@ -93,6 +93,25 @@ export default function MapModal({
   const canvasRef = useRef(null);
   const [hoverWorld, setHoverWorld] = useState(null);
   const [showCollectibles, setShowCollectibles] = useState(true);
+  const [zoomed, setZoomed] = useState(false);
+
+  const zoomFactor = zoomed ? 2.0 : 1.0;
+  const focusX = zoomed && radarData?.self ? radarData.self.x : 0;
+  const focusZ = zoomed && radarData?.self ? radarData.self.z : 0;
+
+  const projectToCanvas = (wx, wz) => ({
+    x: CANVAS_W * 0.5 + (wx - focusX) * PX_PER_UNIT * zoomFactor,
+    y: CANVAS_H * 0.5 + (wz - focusZ) * PX_PER_UNIT * zoomFactor,
+  });
+
+  const unprojectFromCanvas = (cx, cy) => {
+    const wx = focusX + (cx - CANVAS_W * 0.5) / (PX_PER_UNIT * zoomFactor);
+    const wz = focusZ + (cy - CANVAS_H * 0.5) / (PX_PER_UNIT * zoomFactor);
+    return {
+      x: Math.max(OCEAN_BOUNDS.minX + 20, Math.min(OCEAN_BOUNDS.maxX - 20, Math.round(wx))),
+      z: Math.max(OCEAN_BOUNDS.minZ + 20, Math.min(OCEAN_BOUNDS.maxZ - 20, Math.round(wz))),
+    };
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -169,6 +188,14 @@ export default function MapModal({
 
     const drawMap = (now) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Apply clean 2x player-centered camera transform when zoomed in
+      if (zoomed) {
+        const fp = worldToCanvas(focusX, focusZ);
+        ctx.translate(CANVAS_W * 0.5, CANVAS_H * 0.5);
+        ctx.scale(zoomFactor, zoomFactor);
+        ctx.translate(-fp.x, -fp.y);
+      }
 
       // 1. Deep Caribbean Turquoise Atlantic Ocean & Vice Bay Backdrop
       const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
@@ -1305,14 +1332,14 @@ export default function MapModal({
 
     drawMap(performance.now());
     return undefined;
-  }, [radarData, ownedProperties, customWaypoint, showCollectibles]);
+  }, [radarData, ownedProperties, customWaypoint, showCollectibles, zoomed]);
 
   const handleCanvasClick = (e) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const cx = ((e.clientX - rect.left) / rect.width) * CANVAS_W;
     const cy = ((e.clientY - rect.top) / rect.height) * CANVAS_H;
-    const pt = canvasToWorld(cx, cy);
+    const pt = zoomed ? unprojectFromCanvas(cx, cy) : canvasToWorld(cx, cy);
     onSetWaypoint?.({
       x: pt.x,
       z: pt.z,
@@ -1325,7 +1352,7 @@ export default function MapModal({
     if (!rect) return;
     const cx = ((e.clientX - rect.left) / rect.width) * CANVAS_W;
     const cy = ((e.clientY - rect.top) / rect.height) * CANVAS_H;
-    setHoverWorld(canvasToWorld(cx, cy));
+    setHoverWorld(zoomed ? unprojectFromCanvas(cx, cy) : canvasToWorld(cx, cy));
   };
 
   return (
@@ -1360,6 +1387,17 @@ export default function MapModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setZoomed((z) => !z)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                zoomed
+                  ? 'bg-[#00f0ff]/25 border-[#00f0ff] text-[#80ecff]'
+                  : 'bg-black/40 border-white/20 text-white/80 hover:border-[#00f0ff]/60'
+              }`}
+            >
+              {zoomed ? '🗺️ 1x Full 3.2km' : '🔍 2x Zoom'}
+            </button>
             <button
               type="button"
               onClick={() => setShowCollectibles((s) => !s)}
@@ -1447,7 +1485,7 @@ export default function MapModal({
                 <span className="w-3 h-3 rotate-45 bg-[#24071e] border border-[#ff2a85] inline-flex items-center justify-center">
                   <span className="-rotate-45 w-1.5 h-1.5 rounded-full bg-white" />
                 </span>{' '}
-                Rampage (3)
+                Rampage ({RAMPAGE_MISSIONS.length})
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
@@ -1458,7 +1496,7 @@ export default function MapModal({
                     backgroundSize: '6px 6px',
                   }}
                 />{' '}
-                Street Races (2)
+                Street Races ({STREET_RACES.length})
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-[9px] font-black text-emerald-300 inline-flex items-center justify-center">
