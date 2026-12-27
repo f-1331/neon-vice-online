@@ -1464,7 +1464,13 @@ test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islan
 test('True Underwater Sinking (y down to -5.2m) & Manual [R] Tow-Rope Swim-Pull Vehicle Recovery onto exact dry shore', () => {
   const solo = new LocalSoloSocket({ nickname: 'DiverTommy', outfit: 'tommy-hawaiian' });
   try {
-    // 1. Verify LocalSoloSocket permits full underwater sinking depth (-4.6m) without clamping back to -1.0m surface
+    // 1. Verify CollisionSystem.resolveVehicleBuildingOnly works cleanly for water-to-shore towing (regression for freeze bug!)
+    const cs = new CollisionSystem();
+    const towedWater = cs.resolveVehicleBuildingOnly(132, 160, 1.9);
+    assert.equal(Math.round(towedWater.x), 132);
+    assert.equal(Math.round(towedWater.z), 160);
+
+    // 2. Verify LocalSoloSocket permits full underwater sinking depth (-4.6m) without clamping back to -1.0m surface
     solo.emit('player:move', { x: 115, y: -4.6, z: 160, yaw: 0, anim: 'sink', weapon: 'fists' });
     assert.ok(solo.player.y <= -4.5, `Expected deep underwater y <= -4.5m, got ${solo.player.y}`);
 

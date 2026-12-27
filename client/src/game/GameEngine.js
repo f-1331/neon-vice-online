@@ -249,6 +249,7 @@ export class GameEngine {
     this.towingVehicleId = null;
     this._towCableMesh = null;
     this._towEmitTimer = 0;
+    this._towShoreTimer = 0;
     this._towDistToShore = null;
     this._towVecStart = new THREE.Vector3();
     this._towVecEnd = new THREE.Vector3();
@@ -2389,7 +2390,7 @@ export class GameEngine {
       const pullStep = Math.min(pullExcess, Math.max(2.6, pullExcess * 4.2) * dt);
       const nx = vx + (dx / dist) * pullStep;
       const nz = vz + (dz / dist) * pullStep;
-      const resolved = this.collision.resolveOpenVehicleCircle(nx, nz, 1.9);
+      const resolved = this.collision.resolveVehicleBuildingOnly(nx, nz, 1.9);
       entry.current.x = resolved.x;
       entry.current.z = resolved.z;
       const pullYaw = Math.atan2(dx, dz);
@@ -2397,10 +2398,16 @@ export class GameEngine {
       pulled = true;
     }
 
-    // Distance to nearest dry shore determines buoyancy rise as you pull the vehicle up the beach!
-    const nearestShore = clampToNearestLand(entry.current.x, entry.current.z, 2.0);
-    const distToShore = Math.hypot(nearestShore.x - entry.current.x, nearestShore.z - entry.current.z);
-    this._towDistToShore = Math.round(distToShore);
+    // Throttled (4 Hz) distance to nearest dry shore for silky 60 FPS while pulling!
+    this._towShoreTimer = (this._towShoreTimer || 0) - dt;
+    if (this._towShoreTimer <= 0 || this._towDistToShore === null) {
+      this._towShoreTimer = 0.25;
+      const nearestShore = clampToNearestLand(entry.current.x, entry.current.z, 2.0);
+      this._towDistToShore = Math.round(
+        Math.hypot(nearestShore.x - entry.current.x, nearestShore.z - entry.current.z)
+      );
+    }
+    const distToShore = this._towDistToShore ?? 12;
 
     const onDryLand = isPointOnLand(entry.current.x, entry.current.z, 1.35);
     const shoreFloorY = onDryLand ? this._getTerrainY(entry.current.x, entry.current.z) : 0;
