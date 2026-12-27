@@ -719,6 +719,18 @@ export const WEAPON_STATS = {
     auto: false,
     explosive: true,
   },
+  sniper: {
+    id: 'sniper',
+    slot: 6,
+    name: 'PSG-1 Sniper',
+    damage: 85,
+    range: 195,
+    cooldownMs: 920,
+    magSize: 6,
+    reloadMs: 1750,
+    auto: false,
+    scoped: true,
+  },
 };
 
 // Classic Ocean Beach Pay 'n' Spray Drive-Through Garage (west of Ocean Beach Ave)
@@ -1308,7 +1320,7 @@ export const SHOP_ITEMS = {
   medkit: { id: 'medkit', cost: 200, name: 'Hospital Medkit' },
   bribe: { id: 'bribe', cost: 400, name: 'Police Bribe Star' },
   nitro: { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill' },
-  ammo: { id: 'ammo', cost: 200, name: 'Full 5-Weapon Ammo Pack' },
+  ammo: { id: 'ammo', cost: 200, name: 'Full 6-Weapon Ammo Pack' },
 };
 
 export const RESPRAY_COLORS = [

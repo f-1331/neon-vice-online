@@ -95,8 +95,8 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(SAFE_SPAWNS[0].x, 288);
   assert.equal(SAFE_SPAWNS[0].z, 148);
 
-  // Verify all 5 iconic Vice City weapons exist in server WEAPON_STATS
-  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg']) {
+  // Verify all 6 iconic Vice City weapons exist in server WEAPON_STATS (including Slot 6 PSG-1 Sniper)
+  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']) {
     assert.ok(WEAPON_STATS[weaponId], `Server WEAPON_STATS missing ${weaponId}`);
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }

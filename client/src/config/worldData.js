@@ -719,6 +719,18 @@ export const WEAPON_STATS = {
     auto: false,
     explosive: true,
   },
+  sniper: {
+    id: 'sniper',
+    slot: 6,
+    name: 'PSG-1 Sniper',
+    damage: 85,
+    range: 195,
+    cooldownMs: 920,
+    magSize: 6,
+    reloadMs: 1750,
+    auto: false,
+    scoped: true,
+  },
 };
 
 // Classic Ocean Beach Pay 'n' Spray Drive-Through Garage (west of Ocean Beach Ave)

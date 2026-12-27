@@ -41,7 +41,7 @@ import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../src/config/economy.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
-import { RADIO_STATIONS } from '../src/game/SoundFX.js';
+import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
@@ -84,11 +84,14 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
-  // Verify all 5 iconic Vice City weapons exist in WEAPON_STATS
-  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg']) {
+  // Verify all 6 iconic Vice City weapons exist in WEAPON_STATS (including Slot 6 PSG-1 Sniper)
+  for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']) {
     assert.ok(WEAPON_STATS[weaponId], `WEAPON_STATS missing ${weaponId}`);
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
+  assert.equal(WEAPON_STATS.sniper.slot, 6);
+  assert.equal(WEAPON_STATS.sniper.scoped, true);
+  assert.ok(WEAPON_STATS.sniper.range >= 180);
 
   // Verify Downtown district lookup at VCN Tower (-224, -230), Key Vice & all 4 new expansion islands
   assert.equal(getDistrictAt(-224, -230), 'Downtown');
@@ -945,4 +948,30 @@ test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing 
     solo.destroy();
     p2p.destroy();
   }
+});
+
+test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/VCPD dispatch audio methods', () => {
+  const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
+  const dir = new CameraDirector(cam, new CollisionSystem());
+  for (let i = 0; i < 40; i++) {
+    dir.update({
+      dt: 0.05,
+      targetPos: { x: 288, y: 0, z: 148 },
+      camYaw: 0,
+      camPitch: 0.1,
+      isDriving: false,
+      sniperZoom: true,
+    });
+  }
+  assert.ok(cam.fov < 26, `Expected 6x sniper scope FOV near 24 deg, got ${cam.fov.toFixed(2)}`);
+
+  const sfx = new SoundFX();
+  assert.equal(typeof sfx.playSniperShot, 'function');
+  assert.equal(typeof sfx.playPoliceDispatch, 'function');
+  // Safe no-op in headless Node without AudioContext
+  assert.doesNotThrow(() => {
+    sfx.playSniperShot();
+    sfx.playPoliceDispatch();
+    sfx.playShot('sniper');
+  });
 });

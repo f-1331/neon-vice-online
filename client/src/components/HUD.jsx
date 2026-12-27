@@ -40,7 +40,47 @@ const WEAPON_SLOTS = [
   { id: 'smg', key: '3', label: 'SMG' },
   { id: 'shotgun', key: '4', label: 'Shotgun' },
   { id: 'rpg', key: '5', label: 'RPG' },
+  { id: 'sniper', key: '6', label: 'Sniper' },
 ];
+
+function computeViceCriminalRating({
+  cash = 0,
+  kills = 0,
+  storyIndex = 0,
+  storyCompletedAll = false,
+  packagesCount = 0,
+  propertiesCount = 0,
+  secretsCount = 0,
+}) {
+  const storyDone = storyCompletedAll ? 7 : Math.min(7, Math.max(0, storyIndex || 0));
+  const completionPct = Math.min(
+    100,
+    Math.round(
+      (storyDone / 7) * 35 +
+        (Math.min(30, packagesCount || 0) / 30) * 25 +
+        (Math.min(9, propertiesCount || 0) / 9) * 25 +
+        (Math.min(7, secretsCount || 0) / 7) * 15
+    )
+  );
+  const score =
+    Math.floor((cash || 0) / 250) +
+    (kills || 0) * 18 +
+    storyDone * 90 +
+    (packagesCount || 0) * 25 +
+    (propertiesCount || 0) * 110 +
+    (secretsCount || 0) * 45;
+
+  let rank = 'Street Thug';
+  if (score >= 4500) rank = 'Godfather 1986';
+  else if (score >= 3200) rank = 'Don of Vice City';
+  else if (score >= 2200) rank = 'Neon Kingpin';
+  else if (score >= 1400) rank = 'Vice Underboss';
+  else if (score >= 800) rank = 'Syndicate Capo';
+  else if (score >= 400) rank = 'Street Enforcer';
+  else if (score >= 150) rank = 'Vice Hustler';
+
+  return { rank, completionPct, score };
+}
 
 function getOrdinalSuffix(n) {
   const num = Math.abs(Math.floor(Number(n) || 1));
@@ -165,6 +205,30 @@ function ViceWeaponIcon({ weaponId, driving }) {
           strokeLinejoin="round"
         />
         <polygon points="54,27.3 60,31.5 54,35.7" fill="#ffd84d" />
+      </svg>
+    );
+  }
+  if (weaponId === 'sniper') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+        {/* Long Precision PSG-1 Barrel + Muzzle Brake */}
+        <rect x="28" y="27" width="31" height="4" rx="1" fill="#e2e8f0" stroke="#090612" strokeWidth="1.8" />
+        <rect x="56" y="26" width="5" height="6" rx="1" fill="#94a3b8" stroke="#090612" strokeWidth="1.5" />
+        {/* 6x Optical Scope + Glowing Neon Cyan Lens */}
+        <rect x="20" y="18.5" width="22" height="5.5" rx="2" fill="#1e293b" stroke="#090612" strokeWidth="1.8" />
+        <rect x="40" y="18.5" width="3.5" height="5.5" rx="1" fill="#00f0ff" />
+        <rect x="25" y="24" width="2.5" height="3" fill="#64748b" />
+        <rect x="35" y="24" width="2.5" height="3" fill="#64748b" />
+        {/* Receiver, Stock, Cheek Rest & Magazine */}
+        <path
+          d="M6 27 H36 V34 H26 L23 44 H17 L20 34 H14 L8 39 L5 36 Z"
+          fill="#334155"
+          stroke="#090612"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <rect x="30" y="34" width="5" height="10" rx="1" fill="#0f172a" stroke="#090612" strokeWidth="1.6" />
+        <rect x="10" y="25.5" width="9" height="3" rx="1" fill="#ff5fa2" />
       </svg>
     );
   }
@@ -1216,6 +1280,28 @@ export default function HUD({
                 );
               })}
             </div>
+
+            {/* Vice City Criminal Rating & 100% Completion Pill */}
+            {(() => {
+              const rating = computeViceCriminalRating({
+                cash,
+                kills: selfPlayer?.kills || 0,
+                storyIndex: radarData?.storyIndex || 0,
+                storyCompletedAll: Boolean(radarData?.storyCompletedAll),
+                packagesCount: radarData?.packages?.collected || 0,
+                propertiesCount: radarData?.ownedProperties?.length || 0,
+                secretsCount: radarData?.secrets?.found || 0,
+              });
+              return (
+                <div
+                  className="mt-1 px-2 py-0.5 rounded-md border border-[#ffd84d]/50 text-[9px] font-display font-bold uppercase tracking-wider text-[#ffe8a3] shadow"
+                  style={{ backgroundColor: 'rgba(11, 7, 24, 0.78)' }}
+                  title={`Criminal Rating Score: ${rating.score} • Vice City Completion: ${rating.completionPct}%`}
+                >
+                  ★ {rating.rank} &bull; <span className="text-[#80ecff]">{rating.completionPct}%</span>
+                </div>
+              );
+            })()}
           </div>
 
             {/* Right Square Weapon Icon Box (Signature GTA Vice City Square) */}
@@ -1261,6 +1347,11 @@ export default function HUD({
                 );
               })}
             </div>
+            {!driving && weapon.id === 'sniper' && !radarData?.sniperZoom && (
+              <div className="mt-1 px-1.5 py-0.5 rounded bg-black/75 border border-[#00f0ff]/60 font-mono text-[9px] font-bold text-[#80ecff]">
+                [RMB / Z] 6x Scope
+              </div>
+            )}
           </div>
         </div>
 
@@ -1455,17 +1546,23 @@ export default function HUD({
                 <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
               </div>
 
-              {/* Headlights & Radio Status Row */}
+              {/* Headlights, Siren & Radio Status Row */}
               <div className="flex items-center justify-between gap-1.5 mb-2">
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition ${
-                    driving.headlightsOn !== false
-                      ? 'bg-amber-400/20 border-amber-300/70 text-[#ffd84d]'
-                      : 'bg-white/10 border-white/20 text-white/50'
-                  }`}
-                >
-                  [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
-                </span>
+                {driving.sirenOn ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-rose-400/90 bg-rose-600/30 text-[10px] font-mono font-black text-rose-100 animate-pulse">
+                    🚨 SIREN [H]
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition ${
+                      driving.headlightsOn !== false
+                        ? 'bg-amber-400/20 border-amber-300/70 text-[#ffd84d]'
+                        : 'bg-white/10 border-white/20 text-white/50'
+                    }`}
+                  >
+                    [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
+                  </span>
+                )}
                 {driving.radioName && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[115px]">
                     📻 [J] {driving.radioName}
@@ -1593,8 +1690,51 @@ export default function HUD({
         </div>
       )}
 
+      {/* FULL-SCREEN 1986 NEON PSG-1 6x SNIPER SCOPE OVERLAY */}
+      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && radarData?.sniperZoom && (
+        <div
+          className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center"
+          style={{
+            background:
+              'radial-gradient(circle at center, rgba(0, 240, 255, 0.04) 0%, rgba(0, 240, 255, 0.06) 31%, rgba(6, 4, 16, 0.94) 32.5%, rgba(3, 2, 10, 0.99) 100%)',
+          }}
+        >
+          {/* Outer Glowing Optic Lens Ring */}
+          <div className="relative w-[min(64vh,64vw)] h-[min(64vh,64vw)] rounded-full border-2 border-[#00f0ff]/80 shadow-[0_0_32px_rgba(0,240,255,0.45),inset_0_0_24px_rgba(0,240,255,0.22)] flex items-center justify-center">
+            {/* Horizontal & Vertical Precision Hairlines */}
+            <div className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#00f0ff]/80 shadow-[0_0_6px_#00f0ff]" />
+            <div className="absolute inset-y-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-[#00f0ff]/80 shadow-[0_0_6px_#00f0ff]" />
+            {/* Rangefinder Mil-Dot Ticks */}
+            <div className="absolute left-1/2 top-[28%] w-5 h-[1.5px] -translate-x-1/2 bg-[#ff5fa2]/90" />
+            <div className="absolute left-1/2 top-[38%] w-3 h-[1.5px] -translate-x-1/2 bg-[#00f0ff]/90" />
+            <div className="absolute left-1/2 bottom-[38%] w-3 h-[1.5px] -translate-x-1/2 bg-[#00f0ff]/90" />
+            <div className="absolute left-1/2 bottom-[28%] w-5 h-[1.5px] -translate-x-1/2 bg-[#ff5fa2]/90" />
+            <div className="absolute top-1/2 left-[28%] h-5 w-[1.5px] -translate-y-1/2 bg-[#ff5fa2]/90" />
+            <div className="absolute top-1/2 left-[38%] h-3 w-[1.5px] -translate-y-1/2 bg-[#00f0ff]/90" />
+            <div className="absolute top-1/2 right-[38%] h-3 w-[1.5px] -translate-y-1/2 bg-[#00f0ff]/90" />
+            <div className="absolute top-1/2 right-[28%] h-5 w-[1.5px] -translate-y-1/2 bg-[#ff5fa2]/90" />
+            {/* Center Precision Ruby Dot */}
+            <div className="w-2 h-2 rounded-full bg-[#ff2a85] shadow-[0_0_10px_#ff2a85] ring-2 ring-[#00f0ff]/70" />
+            {hitmarker && (
+              <div
+                className={`absolute w-8 h-8 rotate-45 border-2 ${
+                  hitmarker === 'kill' ? 'border-[#ff2a85] scale-125' : 'border-[#ffd84d]'
+                } transition-transform`}
+              />
+            )}
+            {/* Bottom Tactical Lens Readout */}
+            <div
+              className="absolute -bottom-9 px-3 py-1 rounded-full border border-[#00f0ff]/70 font-mono text-[10px] font-bold tracking-widest uppercase text-[#80ecff]"
+              style={{ backgroundColor: 'rgba(6, 4, 16, 0.90)' }}
+            >
+              PSG-1 &bull; 6x OPTIC &bull; [CLICK] FIRE &bull; [Z / RMB] EXIT
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* CENTER CROSSHAIR + HITMARKER (visible on foot even without pointer lock!) */}
-      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && (
+      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && !radarData?.sniperZoom && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="relative flex items-center justify-center">
             <div className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]" />

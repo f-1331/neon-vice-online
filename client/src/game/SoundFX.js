@@ -510,6 +510,10 @@ export class SoundFX {
       this.playRpgLaunch();
       return;
     }
+    if (weaponId === 'sniper') {
+      this.playSniperShot();
+      return;
+    }
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -1745,6 +1749,77 @@ export class SoundFX {
     src.connect(bp).connect(gain).connect(ctx.destination);
     src.start(now);
     src.stop(now + dur + 0.02);
+  }
+
+  playSniperShot() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // High-powered PSG-1 crack + deep supersonic bass boom
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.24);
+    oGain.gain.setValueAtTime(0.22, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(oGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+
+    const dur = 0.22;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(1650, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.18, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(hp).connect(nGain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
+  playPoliceDispatch() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Retro 1986 VCPD VHF radio squelch burst + dispatch roger beep
+    const dur = 0.14;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.45;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2100;
+    bp.Q.value = 3.2;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.06, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp).connect(ng).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.01);
+
+    const beep = ctx.createOscillator();
+    const bg = ctx.createGain();
+    beep.type = 'sine';
+    beep.frequency.setValueAtTime(1180, now + 0.09);
+    beep.frequency.setValueAtTime(880, now + 0.15);
+    bg.gain.setValueAtTime(0.055, now + 0.09);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    beep.connect(bg).connect(ctx.destination);
+    beep.start(now + 0.09);
+    beep.stop(now + 0.26);
   }
 
   dispose() {

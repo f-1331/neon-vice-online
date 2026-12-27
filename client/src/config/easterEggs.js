@@ -88,5 +88,5 @@ export const CHEAT_CODES = [
   { code: 'LEAVEMEALONE', label: 'Clear Wanted Stars', desc: 'Removes all VCPD Wanted Stars immediately.' },
   { code: 'BIGBANG', label: 'Explode Nearby Cars', desc: 'Detonates nearby traffic vehicles in a massive Vice City chain reaction!' },
   { code: 'COMEFLYWITHME', label: 'Flying Cars Mode', desc: 'Toggle low-gravity flying cars — hit top speed and soar over Ocean Beach!' },
-  { code: 'NUTTERTOOLS', label: 'Heavy Ammo & Rapid Fire', desc: 'Refills all 5 weapon magazines and boosts firepower.' },
+  { code: 'NUTTERTOOLS', label: 'Heavy Ammo & Rapid Fire', desc: 'Refills all 6 weapon magazines and boosts firepower.' },
 ];

@@ -195,10 +195,15 @@ export class GameEngine {
       smg: WEAPON_STATS.smg.magSize,
       shotgun: WEAPON_STATS.shotgun.magSize,
       rpg: WEAPON_STATS.rpg.magSize,
+      sniper: WEAPON_STATS.sniper.magSize,
     };
     this.ammoState = this.ammo;
     this.reloadingUntil = 0;
     this.lastShotTime = 0;
+    this.sniperScopeToggle = false;
+    this.playerSirenOn = false;
+    this._playerSirenTimer = 0;
+    this._prevWantedStars = 0;
     this.sideJob = null;
     this.sideJobMarker = null;
     this.nearPayphone = null;
@@ -438,6 +443,12 @@ export class GameEngine {
       else if (e.code === 'Digit3') this.selectWeapon('smg');
       else if (e.code === 'Digit4') this.selectWeapon('shotgun');
       else if (e.code === 'Digit5') this.selectWeapon('rpg');
+      else if (e.code === 'Digit6') this.selectWeapon('sniper');
+      else if (e.code === 'KeyZ' && !this.localState.vehicleId && this.localState.weapon === 'sniper') {
+        this.sniperScopeToggle = !this.sniperScopeToggle;
+        this.sfx.playSwitchClick?.();
+        this.lastHudEmit = 0;
+      }
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
@@ -456,11 +467,18 @@ export class GameEngine {
           vName.includes('police') ||
           vName.includes('rhino');
         if (isEmergencyVehicle) {
-          if (typeof this.sfx.playPoliceSirenPulse === 'function') {
-            this.sfx.playPoliceSirenPulse();
-          } else {
-            this.sfx.playSirenPulse?.();
+          this.playerSirenOn = !this.playerSirenOn;
+          this._playerSirenTimer = 0;
+          if (this.playerSirenOn) {
+            if (typeof this.sfx.playPoliceSirenPulse === 'function') {
+              this.sfx.playPoliceSirenPulse();
+            } else {
+              this.sfx.playSirenPulse?.();
+            }
+            this._playerSirenTimer = 1.15;
           }
+          this.onToast?.(this.playerSirenOn ? '🚨 VCPD Siren: ON [H]' : '🔇 VCPD Siren: OFF');
+          this.lastHudEmit = 0;
         } else {
           this.sfx.playHorn();
         }
@@ -505,6 +523,7 @@ export class GameEngine {
       this.keys.clear();
       this.mouseDown = false;
       this.rightDragging = false;
+      this.sniperScopeToggle = false;
       this.cameraDirector.setRearView(false);
     };
 
@@ -535,7 +554,7 @@ export class GameEngine {
 
     this._onWheel = (e) => {
       if (!this.inputEnabled || this.localState.vehicleId) return;
-      const order = ['fists', 'pistol', 'smg', 'shotgun', 'rpg'];
+      const order = ['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper'];
       const idx = order.indexOf(this.localState.weapon);
       const nextIdx = (idx + (e.deltaY > 0 ? 1 : -1) + order.length) % order.length;
       this.selectWeapon(order[nextIdx]);
@@ -543,7 +562,11 @@ export class GameEngine {
 
     this._onMouseMove = (e) => {
       if (!this.inputEnabled) return;
-      const sensitivity = 0.0024;
+      const isScoped =
+        !this.localState.vehicleId &&
+        this.localState.weapon === 'sniper' &&
+        (this.sniperScopeToggle || this.rightDragging);
+      const sensitivity = isScoped ? 0.00085 : 0.0024;
       if (this.pointerLocked) {
         this.camYaw -= e.movementX * sensitivity;
         this.camPitch = THREE.MathUtils.clamp(
@@ -556,8 +579,10 @@ export class GameEngine {
         const dy = e.clientY - this.lastDragY;
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
-        this.camYaw -= dx * 0.0055;
-        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0045, -0.22, 1.02);
+        const dragSensX = isScoped ? 0.0018 : 0.0055;
+        const dragSensY = isScoped ? 0.0015 : 0.0045;
+        this.camYaw -= dx * dragSensX;
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * dragSensY, -0.22, 1.02);
       }
     };
 
@@ -915,6 +940,7 @@ export class GameEngine {
     this.ammo.smg = WEAPON_STATS.smg.magSize;
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
     this.ammo.rpg = WEAPON_STATS.rpg.magSize;
+    this.ammo.sniper = WEAPON_STATS.sniper.magSize;
     this.reloadingUntil = 0;
     this.sfx.playHitmarker();
     this.lastHudEmit = 0;
@@ -2234,6 +2260,7 @@ export class GameEngine {
       this.ammo.smg = WEAPON_STATS.smg.magSize;
       this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
       this.ammo.rpg = WEAPON_STATS.rpg.magSize;
+      this.ammo.sniper = WEAPON_STATS.sniper.magSize;
       this.reloadingUntil = 0;
       this.sfx.playCheatChime();
       this.onToast?.('🔫 CHEAT ACTIVATED: NUTTERTOOLS — Infinite Ammo & 1.6x Fire Rate!');
@@ -3610,9 +3637,11 @@ export class GameEngine {
     if (!WEAPON_STATS[weaponId] || !this.localState.alive || this.localState.vehicleId) return;
     if (this.localState.weapon === weaponId) return;
     this.localState.weapon = weaponId;
+    if (weaponId !== 'sniper') this.sniperScopeToggle = false;
     this.reloadingUntil = 0;
     this.localRig.setWeapon(weaponId);
     this.socket.emit('player:weapon', { weapon: weaponId });
+    this.lastHudEmit = 0;
   }
 
   _startReload() {
@@ -3660,6 +3689,9 @@ export class GameEngine {
 
   _toggleVehicle() {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
+    this.sniperScopeToggle = false;
+    this.playerSirenOn = false;
+    this._playerSirenTimer = 0;
 
     // Answer ringing Mr. Black Payphone when standing beside a booth on foot!
     if (!this.localState.vehicleId && this.nearPayphone) {
@@ -4818,10 +4850,10 @@ export class GameEngine {
     this.effects.spawnTracer(muzzleOrigin, hitPoint, stats.id);
     this.sfx.playShot(stats.id);
     if (stats.id !== 'fists') {
-      this.traffic?.notifyPanic?.(muzzleOrigin.x, muzzleOrigin.z, 26);
-      this.cameraDirector.addShake(stats.id === 'pistol' ? 0.2 : 0.11);
+      this.traffic?.notifyPanic?.(muzzleOrigin.x, muzzleOrigin.z, stats.id === 'sniper' ? 38 : 26);
+      this.cameraDirector.addShake(stats.id === 'sniper' ? 0.34 : stats.id === 'pistol' ? 0.2 : 0.11);
       this.camPitch = THREE.MathUtils.clamp(
-        this.camPitch - (stats.id === 'pistol' ? 0.016 : 0.008),
+        this.camPitch - (stats.id === 'sniper' ? 0.022 : stats.id === 'pistol' ? 0.016 : 0.008),
         -0.22,
         1.02
       );
@@ -4986,6 +5018,10 @@ export class GameEngine {
     this.ammo.smg = WEAPON_STATS.smg.magSize;
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
     this.ammo.rpg = WEAPON_STATS.rpg.magSize;
+    this.ammo.sniper = WEAPON_STATS.sniper.magSize;
+    this.sniperScopeToggle = false;
+    this.playerSirenOn = false;
+    this._playerSirenTimer = 0;
     this.reloadingUntil = 0;
     this.localRig.group.visible = true;
     this.localRig.group.position.set(playerData.x, playerData.y, playerData.z);
@@ -6480,6 +6516,15 @@ export class GameEngine {
     const isDriving = Boolean(this.localState.vehicleId);
     const activeVeh = isDriving ? this.vehicles.get(this.localState.vehicleId) : null;
     const isHelicopter = activeVeh?.meta?.model === 'maverick';
+    const sniperZoom =
+      !isDriving &&
+      this.localState.alive &&
+      !this.introActive &&
+      this.localState.weapon === 'sniper' &&
+      (this.sniperScopeToggle || this.rightDragging);
+    if (this.localRig?.group) {
+      this.localRig.group.visible = !isDriving && !sniperZoom;
+    }
     this.cameraDirector.update({
       dt,
       targetPos: this.localState,
@@ -6487,6 +6532,7 @@ export class GameEngine {
       camPitch: this.camPitch,
       isDriving,
       isHelicopter,
+      sniperZoom,
       speedAbs: isDriving ? Math.abs(this.carState.speed) : 0,
       maxSpeed: CAR_NITRO_SPEED,
       nitroActive: isDriving && this.carState.nitroActive,
@@ -6792,6 +6838,13 @@ export class GameEngine {
       fps: this.currentFps,
       graphicsQuality: this.graphicsQuality,
       wantedStars: this.localWantedStars,
+      sniperZoom: Boolean(
+        !activeVehicle &&
+          this.localState.alive &&
+          !this.introActive &&
+          this.localState.weapon === 'sniper' &&
+          (this.sniperScopeToggle || this.rightDragging)
+      ),
       helicopter: this.lastHelicopter,
       securicar: this.traffic?.getSecuricarState?.() || null,
       payphones: this.world?.getPayphoneBooths?.() || [],
@@ -6871,6 +6924,7 @@ export class GameEngine {
             nitroActive: this.carState.nitroActive,
             nitroPct: Math.round(this.nitroCharge),
             headlightsOn: this.headlightsOn,
+            sirenOn: Boolean(this.playerSirenOn),
             radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
           }
         : null,
@@ -7045,6 +7099,22 @@ export class GameEngine {
     this._updateSandboxInteractions(dt, now);
     this._updateGpsArrow(dt);
     this._updateCamera(dt);
+    // 1986 VCPD VHF Police Dispatch audio whenever Wanted Stars escalate
+    if (this.localWantedStars > this._prevWantedStars) {
+      this.sfx.playPoliceDispatch?.();
+    }
+    this._prevWantedStars = this.localWantedStars;
+    // Continuous Playable VCPD Siren loop when toggled ON via [H]
+    if (this.playerSirenOn && this.localState.vehicleId) {
+      this._playerSirenTimer -= dt;
+      if (this._playerSirenTimer <= 0) {
+        this._playerSirenTimer = 1.15;
+        this.sfx.playSirenPulse?.();
+        this.traffic?.reactToHorn?.(this.carState.x, this.carState.z);
+      }
+    } else if (this.playerSirenOn) {
+      this.playerSirenOn = false;
+    }
     this.world.update(this.elapsedSec, dt, this.localState.x, this.localState.z, this.camera.position.x, this.camera.position.z);
     if (this.renderer.shadowMap.enabled) {
       this.world.updateShadowTarget?.(this.localState.x, this.localState.z);

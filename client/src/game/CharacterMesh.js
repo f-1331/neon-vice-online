@@ -2164,11 +2164,66 @@ export class CharacterRig {
     this.rpgMesh.visible = false;
     rightHand.add(this.rpgMesh);
 
+    // Precision 1986 PSG-1 Sniper Rifle with 6x Neon Tactical Scope (Slot 6)
+    this.sniperMesh = new THREE.Group();
+    this.sniperMesh.position.set(0, -0.04, 0.018);
+
+    const snReceiver = new THREE.Mesh(track(new THREE.BoxGeometry(0.050, 0.30, 0.082)), gunMetal);
+    snReceiver.position.set(0, -0.10, 0.048);
+    const snBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.013, 0.016, 0.74, 12)), gunMetal);
+    snBarrel.position.set(0, -0.58, 0.068);
+    const snHandguard = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.28, 0.056)), gunMetal);
+    snHandguard.position.set(0, -0.34, 0.056);
+    const snMuzzleBrake = new THREE.Mesh(track(new THREE.CylinderGeometry(0.019, 0.017, 0.068, 10)), gunChrome);
+    snMuzzleBrake.position.set(0, -0.955, 0.068);
+    const snScopeMountF = new THREE.Mesh(track(new THREE.BoxGeometry(0.022, 0.024, 0.045)), gunMetal);
+    snScopeMountF.position.set(0, -0.22, 0.104);
+    const snScopeMountR = new THREE.Mesh(track(new THREE.BoxGeometry(0.022, 0.024, 0.045)), gunMetal);
+    snScopeMountR.position.set(0, -0.04, 0.104);
+    const snScopeTube = new THREE.Mesh(track(new THREE.CylinderGeometry(0.024, 0.021, 0.30, 12)), gunMetal);
+    snScopeTube.position.set(0, -0.13, 0.132);
+    const snScopeFrontLens = new THREE.Mesh(track(new THREE.CylinderGeometry(0.026, 0.024, 0.045, 12)), gunMetal);
+    snScopeFrontLens.position.set(0, -0.285, 0.132);
+    const snOpticGlint = new THREE.Mesh(track(new THREE.CylinderGeometry(0.020, 0.020, 0.010, 12)), gunNeon);
+    snOpticGlint.position.set(0, -0.308, 0.132);
+    const snMag = new THREE.Mesh(track(new THREE.BoxGeometry(0.034, 0.068, 0.14)), gunMetal);
+    snMag.position.set(0, -0.15, -0.048);
+    snMag.rotation.x = -0.10;
+    const snGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.036, 0.056, 0.125)), gunGripMat);
+    snGrip.position.set(0, 0.02, -0.024);
+    snGrip.rotation.x = 0.24;
+    const snStock = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.28, 0.095)), gunMetal);
+    snStock.position.set(0, 0.19, 0.018);
+    const snCheekRest = new THREE.Mesh(track(new THREE.BoxGeometry(0.048, 0.14, 0.034)), gunGripMat);
+    snCheekRest.position.set(0, 0.17, 0.072);
+    const snButtPad = new THREE.Mesh(track(new THREE.BoxGeometry(0.048, 0.026, 0.108)), gunGripMat);
+    snButtPad.position.set(0, 0.335, 0.014);
+
+    this.sniperMesh.add(
+      snReceiver,
+      snBarrel,
+      snHandguard,
+      snMuzzleBrake,
+      snScopeMountF,
+      snScopeMountR,
+      snScopeTube,
+      snScopeFrontLens,
+      snOpticGlint,
+      snMag,
+      snGrip,
+      snStock,
+      snCheekRest,
+      snButtPad
+    );
+    this.sniperMesh.visible = false;
+    rightHand.add(this.sniperMesh);
+
     this.weaponMeshes = {
       pistol: this.pistolMesh,
       smg: this.smgMesh,
       shotgun: this.shotgunMesh,
       rpg: this.rpgMesh,
+      sniper: this.sniperMesh,
     };
 
     this.muzzleAnchor = new THREE.Object3D();
@@ -2283,6 +2338,8 @@ export class CharacterRig {
       this.muzzleAnchor.position.set(0, -0.78, 0.065);
     } else if (nextId === 'rpg') {
       this.muzzleAnchor.position.set(0.015, -0.84, 0.135);
+    } else if (nextId === 'sniper') {
+      this.muzzleAnchor.position.set(0, -0.98, 0.068);
     } else {
       this.muzzleAnchor.position.set(0, -0.44, 0.055);
     }
@@ -2331,7 +2388,8 @@ export class CharacterRig {
 
     const isShotgun = this.weaponId === 'shotgun';
     const isRpg = this.weaponId === 'rpg';
-    const isTwoHanded = isShotgun || isRpg;
+    const isSniper = this.weaponId === 'sniper';
+    const isTwoHanded = isShotgun || isRpg || isSniper;
     const holdingGun = this.weaponId === 'pistol' || this.weaponId === 'smg' || isTwoHanded;
     const leftElbow = this.leftArm.userData.elbow;
     const rightElbow = this.rightArm.userData.elbow;
@@ -2675,7 +2733,7 @@ export class CharacterRig {
     if (this.attackTimer > 0) {
       const k = Math.sin((this.attackTimer / 0.22) * Math.PI);
       if (holdingGun) {
-        const kick = isRpg ? 0.34 : isShotgun ? 0.30 : 0.24;
+        const kick = isRpg ? 0.34 : isShotgun ? 0.30 : isSniper ? 0.28 : 0.24;
         this.rightArm.rotation.x = aimRightX - k * kick;
         if (rightElbow) rightElbow.rotation.x = aimRightElbowX - k * (isTwoHanded ? 0.22 : 0.18);
         if (isTwoHanded) {
