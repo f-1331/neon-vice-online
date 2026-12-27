@@ -24,6 +24,14 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../config/worldData.js';
+import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
+
+const AMMO_SHOP_ITEM = {
+  id: 'ammo',
+  cost: 200,
+  name: 'Full Ammo Pack',
+  desc: 'Refills all 5 weapon magazines',
+};
 
 const PEER_PREFIX = 'neonvice86-room-';
 const ROOMS_API_URL = '/api/rooms';
@@ -702,6 +710,7 @@ export class P2PHostSocket {
       lastCrimeAt: 0,
       storyChapter: 0,
       completedChapters: new Set(),
+      ownedProperties: new Set(),
       alive: true,
       kills: 0,
       deaths: 0,
@@ -742,6 +751,7 @@ export class P2PHostSocket {
       players: [...this.players.values()].map((p) => ({
         ...p,
         completedChapters: undefined,
+        ownedProperties: [...(p.ownedProperties || [])],
       })),
       vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
       police: [...this.police.values()].map((c) => ({ ...c })),
@@ -1074,15 +1084,76 @@ export class P2PHostSocket {
     }
 
     if (event === 'shop:buy') {
-      const item = SHOP_ITEMS.find((i) => i.id === payload?.itemId);
+      const itemId = payload?.itemId;
+      const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
+      if (item.id === 'armor' && player.armor >= 100) return ack?.({ ok: false, error: 'Armor already full.' });
+      if (item.id === 'medkit' && player.health >= 100) return ack?.({ ok: false, error: 'Health already full.' });
+      if (item.id === 'bribe' && player.wantedStars <= 0) return ack?.({ ok: false, error: 'No Wanted Stars.' });
       player.cash -= item.cost;
       if (item.id === 'armor') player.armor = 100;
       else if (item.id === 'medkit') player.health = 100;
       else if (item.id === 'bribe') player.wantedStars = Math.max(0, player.wantedStars - 2);
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true, item });
+    }
+
+    if (event === 'shop:buyProperty') {
+      const prop = PROPERTIES.find((p) => p.id === payload?.propId);
+      if (!prop) return ack?.({ ok: false, error: 'Unknown property.' });
+      if (!player.ownedProperties) player.ownedProperties = new Set();
+      if (player.ownedProperties.has(prop.id)) {
+        return ack?.({ ok: false, error: 'You already own this property.' });
+      }
+      if (player.cash < prop.cost) return ack?.({ ok: false, error: `Need $${prop.cost}.` });
+      player.cash -= prop.cost;
+      player.ownedProperties.add(prop.id);
+      const ownedArr = [...player.ownedProperties];
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, property: prop, ownedProperties: ownedArr });
+    }
+
+    if (event === 'shop:buyVipVehicle') {
+      const vip = VIP_DELIVERIES.find((v) => v.id === payload?.vipId);
+      if (!vip) return ack?.({ ok: false, error: 'Unknown VIP vehicle.' });
+      if (player.cash < vip.cost) return ack?.({ ok: false, error: `Need $${vip.cost}.` });
+      player.cash -= vip.cost;
+      const yaw = Number.isFinite(player.yaw) ? player.yaw : 0;
+      const rawX = player.x + Math.sin(yaw) * 6.0;
+      const rawZ = player.z + Math.cos(yaw) * 6.0;
+      const isBoat = vip.model === 'squalo';
+      const isRhino = vip.model === 'rhino';
+      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+      const pos = isBoat
+        ? clampToNearestWater(rawX, rawZ, 2.6)
+        : resolveCircleWorldCollision(rawX, rawZ, radius);
+      const maxHp = isRhino ? 500 : 100;
+      const veh = {
+        id: `vip-${vip.model}-${now}`,
+        model: vip.model,
+        name: vip.name,
+        color: vip.color,
+        neon: vip.neon,
+        x: pos.x,
+        y: isBoat ? -0.52 : 0,
+        z: pos.z,
+        yaw,
+        homeX: pos.x,
+        homeZ: pos.z,
+        homeYaw: yaw,
+        hp: maxHp,
+        maxHp,
+        respawnAt: 0,
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+        driverId: null,
+      };
+      this.vehicles.set(veh.id, veh);
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, vip, vehicle: { ...veh } });
     }
 
     if (event === 'chat:send') {

@@ -691,6 +691,8 @@ export const POLICE_PATROL_SPAWNS = [
   { id: 'vcpd-2', kind: 'cruiser', x: -195, z: -260, yaw: 0 },
   { id: 'vcpd-3', kind: 'officer', x: 286, z: 242, yaw: 0 },
   { id: 'vcpd-4', kind: 'swat', x: -195, z: 80, yaw: Math.PI },
+  { id: 'vcpd-5', kind: 'cruiser', x: 305, z: -560, yaw: -Math.PI / 2 },
+  { id: 'vcpd-6', kind: 'cruiser', x: -305, z: 560, yaw: Math.PI / 2 },
   { id: 'vcpd-boat-1', kind: 'boat', x: 102, z: 130, yaw: 0 },
   { id: 'vcpd-boat-2', kind: 'boat', x: 106, z: -95, yaw: Math.PI },
 ];
@@ -722,6 +724,22 @@ export const VCPD_PATROL_ROUTES = {
     { x: -195, z: -165 },
     { x: -195, z: -295 },
   ],
+  'vcpd-5': [
+    { x: 305, z: -560 },
+    { x: 0, z: -560 },
+    { x: -305, z: -560 },
+    { x: -305, z: -295 },
+    { x: 0, z: -295 },
+    { x: 305, z: -295 },
+  ],
+  'vcpd-6': [
+    { x: -305, z: 560 },
+    { x: 0, z: 560 },
+    { x: 305, z: 560 },
+    { x: 305, z: 222 },
+    { x: 0, z: 222 },
+    { x: -305, z: 222 },
+  ],
   'vcpd-boat-1': [
     { x: 108, z: 130 },
     { x: 116, z: 185 },
@@ -752,6 +770,11 @@ export const INITIAL_PICKUPS = [
   { id: 'pk-cash-2', type: 'cash', x: 356, z: 375, value: 125 },
   { id: 'pk-cash-3', type: 'cash', x: -318, z: -355, value: 125 },
   { id: 'pk-cash-4', type: 'cash', x: -322, z: 148, value: 125 },
+  { id: 'pk-arm-3', type: 'armor', x: -526, z: 412, value: 100 },
+  { id: 'pk-med-4', type: 'health', x: 0, z: 548, value: 50 },
+  { id: 'pk-cash-5', type: 'cash', x: -216, z: -490, value: 125 },
+  { id: 'pk-cash-6', type: 'cash', x: 288, z: -490, value: 125 },
+  { id: 'pk-med-5', type: 'health', x: 288, z: 505, value: 50 },
 ];
 
 export const SAFE_SPAWNS = [

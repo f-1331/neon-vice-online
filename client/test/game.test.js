@@ -839,6 +839,21 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
     p2pHost.armor = 0;
     p2p._handleAction(p2p.id, 'combat:selfDamage', { damage: 6, source: 'VCPD Air 1' }, () => {});
     assert.equal(p2pHost.health, hpBefore - 6, 'P2P combat:selfDamage must apply VCPD Air 1 damage');
+
+    // 4. P2P Online Empire Shop supports Ammo, Property & VIP Vehicle deliveries
+    let ammoRes = null;
+    p2p._handleAction(p2p.id, 'shop:buy', { itemId: 'ammo' }, (r) => { ammoRes = r; });
+    assert.equal(ammoRes?.ok, true, 'P2P shop:buy ammo must succeed');
+
+    let propRes = null;
+    p2p._handleAction(p2p.id, 'shop:buyProperty', { propId: 'prop-oceanview' }, (r) => { propRes = r; });
+    assert.equal(propRes?.ok, true, 'P2P shop:buyProperty must succeed');
+    assert.ok(propRes?.ownedProperties?.includes('prop-oceanview'));
+
+    let vipRes = null;
+    p2p._handleAction(p2p.id, 'shop:buyVipVehicle', { vipId: 'vip-cheetah' }, (r) => { vipRes = r; });
+    assert.equal(vipRes?.ok, true, 'P2P shop:buyVipVehicle must succeed');
+    assert.ok(vipRes?.vehicle?.id && p2p.vehicles.has(vipRes.vehicle.id));
   } finally {
     solo.destroy();
     p2p.destroy();
