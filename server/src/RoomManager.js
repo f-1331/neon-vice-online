@@ -39,15 +39,16 @@ const CASH_PICKUP_RESPAWN_MS = 60000;
 const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
-const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
+const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
 const ZONE_BRIDGE_Z = {
   prawn: -295,
   leaf: -165,
   starfish: 78,
+  'key-vice': 560,
 };
 const BOAT_WATER_MARGIN = 3.8;
-const BOAT_OCEAN_MIN = -645;
-const BOAT_OCEAN_MAX = 645;
+const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
+const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
 const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
 
@@ -71,10 +72,10 @@ const SERVER_VIP_DELIVERIES = [
 ];
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
-  const minX = Math.max(OCEAN_BOUNDS.minX + radius, -650);
-  const maxX = Math.min(OCEAN_BOUNDS.maxX - radius, 650);
-  const minZ = Math.max(OCEAN_BOUNDS.minZ + radius, -650);
-  const maxZ = Math.min(OCEAN_BOUNDS.maxZ - radius, 650);
+  const minX = OCEAN_BOUNDS.minX + 12 + radius;
+  const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+  const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+  const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
   let nx = Math.max(minX, Math.min(maxX, x));
   let nz = Math.max(minZ, Math.min(maxZ, z));
 
@@ -954,23 +955,26 @@ export class RoomManager {
     const isStunt = id.startsWith('stunt-');
     const isPackage = id.startsWith('pkg-');
     const isEgg = id.startsWith('egg-');
-    const isSideJob = id.startsWith('sidejob-');
+    const isSideJob = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
     const isEmpire = id.startsWith('empire-income-');
+    const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
     const maxCap = isPackage
       ? 250
       : isStunt
         ? 400
-        : isEmpire
-          ? 4500
-          : isSideJob
-            ? 4000
-            : 7500;
+        : isBonus
+          ? 1500
+          : isEmpire
+            ? 4500
+            : isSideJob
+              ? 5000
+              : 40000;
     const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(rewardCash) || 0)));
 
     if (id && safeCash > 0 && !player.completedChapters.has(id)) {
       player.completedChapters.add(id);
       player.cash += safeCash;
-      if (!isPackage && !isStunt && !isEgg && !isSideJob && !isEmpire) {
+      if (!isPackage && !isStunt && !isEgg && !isSideJob && !isEmpire && !isBonus) {
         let storyCount = 0;
         for (const cid of player.completedChapters) {
           if (
@@ -978,6 +982,10 @@ export class RoomManager {
             !cid.startsWith('stunt-') &&
             !cid.startsWith('egg-') &&
             !cid.startsWith('sidejob-') &&
+            !cid.startsWith('rampage-') &&
+            !cid.startsWith('race-') &&
+            !cid.startsWith('combo-') &&
+            !cid.startsWith('vcpd-air1-') &&
             !cid.startsWith('empire-income-')
           ) {
             storyCount += 1;

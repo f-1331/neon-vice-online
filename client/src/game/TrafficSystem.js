@@ -191,17 +191,22 @@ export class TrafficSystem {
       rig.group.rotation.y = yaw;
       rig.setHeadlights?.(this.nightMode);
       let securicarBeaconMat = null;
+      let securicarDisposables = null;
       if (cfg.isSecuricar) {
+        const vaultGeo = new THREE.BoxGeometry(1.96, 1.05, 2.55);
+        const bandGeo = new THREE.BoxGeometry(2.02, 0.16, 2.58);
+        const beaconGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.18, 8);
         const vaultMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.65, roughness: 0.35 });
         const stripeMat = new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.45, roughness: 0.3 });
         securicarBeaconMat = new THREE.MeshBasicMaterial({ color: '#facc15', toneMapped: false });
-        const vaultBox = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.05, 2.55), vaultMat);
+        const vaultBox = new THREE.Mesh(vaultGeo, vaultMat);
         vaultBox.position.set(0, 1.48, -0.58);
-        const goldBand = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.16, 2.58), stripeMat);
+        const goldBand = new THREE.Mesh(bandGeo, stripeMat);
         goldBand.position.set(0, 1.42, -0.58);
-        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 8), securicarBeaconMat);
+        const beacon = new THREE.Mesh(beaconGeo, securicarBeaconMat);
         beacon.position.set(0, 2.08, 0.18);
         rig.group.add(vaultBox, goldBand, beacon);
+        securicarDisposables = [vaultGeo, bandGeo, beaconGeo, vaultMat, stripeMat, securicarBeaconMat];
       }
       this.scene.add(rig.group);
 
@@ -210,6 +215,7 @@ export class TrafficSystem {
         ...cfg,
         rig,
         securicarBeaconMat,
+        securicarDisposables,
         startPos: cfg.pos,
         baseColor: cfg.color,
         baseNeon: cfg.neon,
@@ -1155,6 +1161,12 @@ export class TrafficSystem {
         }
       }
 
+      // Animate Armored Securicar flashing amber roof beacon
+      if (c.securicarBeaconMat && c.wreckedTimer <= 0) {
+        const pulse = Math.sin(elapsedSec * 9.5) > 0;
+        c.securicarBeaconMat.color.setHex(pulse ? 0xfde047 : 0x78350f);
+      }
+
       // Wrecked car settles skid/spin on road then respawns cleanly
       if (c.wreckedTimer > 0) {
         c.wreckedTimer -= safeDt;
@@ -1672,6 +1684,9 @@ export class TrafficSystem {
     for (const c of this.cars) {
       this.scene.remove(c.rig.group);
       c.rig.dispose();
+      if (Array.isArray(c.securicarDisposables)) {
+        for (const d of c.securicarDisposables) d.dispose?.();
+      }
     }
     this.cars = [];
 

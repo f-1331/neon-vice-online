@@ -968,3 +968,52 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
     await server.close();
   }
 });
+
+test('Regression: Dedicated Server pays full $25,000 Ch.7 Boss reward & allows boats past 650m into 2.5km open ocean (z=920)', async () => {
+  const server = createGameServer();
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const host = await new Promise((resolve, reject) => {
+    const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+    sock.once('connect', () => resolve(sock));
+    sock.once('connect_error', reject);
+  });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+  try {
+    const createRes = await emitAck(host, 'room:create', {
+      nickname: 'BossHost',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Boss Rewards Room',
+      isPrivate: false,
+      maxPlayers: 4,
+    });
+    assert.equal(createRes.ok, true);
+    const room = server.roomManager.rooms.get(createRes.snapshot.room.id);
+    const p = room.players.get(host.id);
+
+    const cashBefore = p.cash;
+    const rewardRes = server.roomManager.claimMissionReward(host.id, {
+      chapterId: 'ch-7-keep-friends-close',
+      rewardCash: 25000,
+    });
+    assert.ok(!rewardRes.error);
+    assert.equal(p.cash, cashBefore + 25000, 'Dedicated Server Ch.7 reward must pay full $25,000');
+
+    // Sail boat-4 past old 650m wall into open ocean z = 920
+    const b4 = room.vehicles.get('boat-4');
+    p.x = b4.x;
+    p.z = b4.z;
+    const enter = await emitAck(host, 'vehicle:enter', { vehicleId: 'boat-4' });
+    assert.equal(enter.ok, true);
+    b4.z = 905;
+    b4.lastUpdate = Date.now() - 1000;
+    host.emit('vehicle:update', { x: 0, y: -0.52, z: 920, yaw: 0, speed: 24, steer: 0, drifting: false, nitro: false });
+    await delay(60);
+    assert.ok(room.vehicles.get('boat-4').z > 905, 'Server boat-4 must sail freely past 650m to z=920');
+  } finally {
+    host.disconnect();
+    await server.close();
+  }
+});

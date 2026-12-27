@@ -809,3 +809,38 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
     p2p.destroy();
   }
 });
+
+test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean/Fort Baxter have no ±650 invisible wall', () => {
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'BossTest', outfit: 'tommy-hawaiian' });
+  const p2p = new P2PHostSocket({ nickname: 'BossP2P', outfit: 'vice-white', roomName: 'Boss Room', isPrivate: false, maxPlayers: 4 });
+  try {
+    // 1. Full $25,000 Final Boss reward in BOTH Solo and P2P Online
+    const soloBefore = solo.player.cash;
+    solo.emit('story:reward', { chapterId: 'ch-7-keep-friends-close', rewardCash: 25000 }, () => {});
+    assert.equal(solo.player.cash, soloBefore + 25000, 'Solo Ch.7 reward must pay full $25,000');
+
+    const p2pHost = p2p.players.get(p2p.id);
+    const p2pBefore = p2pHost.cash;
+    p2p._handleAction(p2p.id, 'story:reward', { chapterId: 'ch-7-keep-friends-close', rewardCash: 25000 }, () => {});
+    assert.equal(p2pHost.cash, p2pBefore + 25000, 'P2P Ch.7 reward must pay full $25,000');
+
+    // 2. Boat-4 sails freely south of Key Vice past old 650m wall to z = 920
+    const b4 = solo.vehicles.get('boat-4');
+    assert.ok(b4, 'boat-4 Key Vice Squalo must exist');
+    solo.player.x = b4.x;
+    solo.player.z = b4.z;
+    solo.emit('vehicle:enter', { vehicleId: 'boat-4' }, (res) => assert.equal(res?.ok, true));
+    solo.emit('vehicle:update', { vehicleId: 'boat-4', x: 0, y: -0.52, z: 920, yaw: 0, speed: 24 });
+    assert.ok(solo.vehicles.get('boat-4').z > 900, 'Key Vice boat must sail past 650m to z=920 without invisible wall');
+
+    // 3. P2P combat:selfDamage damages player cleanly
+    const hpBefore = p2pHost.health;
+    p2pHost.armor = 0;
+    p2p._handleAction(p2p.id, 'combat:selfDamage', { damage: 6, source: 'VCPD Air 1' }, () => {});
+    assert.equal(p2pHost.health, hpBefore - 6, 'P2P combat:selfDamage must apply VCPD Air 1 damage');
+  } finally {
+    solo.destroy();
+    p2p.destroy();
+  }
+});

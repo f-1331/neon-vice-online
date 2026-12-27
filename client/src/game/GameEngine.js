@@ -1221,10 +1221,10 @@ export class GameEngine {
   }
 
   _resolveHelicopterCollision(x, z, y, radius = 2.4) {
-    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
-    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
-    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
-    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    const minX = OCEAN_BOUNDS.minX + 12 + radius;
+    const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+    const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+    const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
     let nx = Math.max(minX, Math.min(maxX, x));
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
@@ -1594,10 +1594,10 @@ export class GameEngine {
   }
 
   _resolveOpenOnFootCircle(x, z, radius = 0.55) {
-    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
-    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
-    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
-    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    const minX = OCEAN_BOUNDS.minX + 12 + radius;
+    const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+    const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+    const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
     let nx = Math.max(minX, Math.min(maxX, x));
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
@@ -1636,10 +1636,10 @@ export class GameEngine {
   }
 
   _resolveSeawaysCircle(x, z, radius = 1.85) {
-    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
-    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
-    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
-    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    const minX = OCEAN_BOUNDS.minX + 12 + radius;
+    const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+    const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+    const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
     let nx = Math.max(minX, Math.min(maxX, x));
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
@@ -2485,6 +2485,7 @@ export class GameEngine {
       } else {
         this.onToast?.(`Neutralized ${g.name}!`);
       }
+      this._registerCombo(g.isBoss ? g.name : 'Takedown');
     }
     return true;
   }
@@ -2517,6 +2518,7 @@ export class GameEngine {
       this.cameraDirector?.addShake?.(0.75);
       this.traffic?.notifyPanic?.(t.x, t.z, 40);
       this.onToast?.(`💥 Destroyed ${t.name}!`);
+      this._registerCombo(t.name);
       this.lastHudEmit = 0;
     }
     return true;
@@ -6581,8 +6583,10 @@ export class GameEngine {
         (this.vehicles.get(this.localState.vehicleId)?.meta?.model === 'rhino' ||
           String(this.localState.vehicleId).startsWith('panzer-'))
     );
-    if (!inRhino && typeof this._applyHostileDamageToPlayer === 'function') {
-      this._applyHostileDamageToPlayer(6, 'VCPD Air 1');
+    if (!inRhino && this.localState.alive) {
+      this.handleLocalHurt();
+      this.effects?.spawnFloatingText?.(tx, ty + 2.25, tz, '-6 HP', '#ff2a4d');
+      this.socket.emit('combat:selfDamage', { damage: 6, source: 'VCPD Air 1' });
     }
   }
 

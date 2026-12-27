@@ -118,20 +118,20 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">Space</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Drive / Carjack / Exit &amp; Horn</span>
-                <span className="font-mono text-cyan-300">F or E / H</span>
+                <span className="text-white/70">Drive / Carjack / Lights / Horn</span>
+                <span className="font-mono text-cyan-300">F or E / X / H</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Weapons (Fists / 9mm / SMG)</span>
-                <span className="font-mono text-cyan-300">1 / 2 / 3</span>
+                <span className="text-white/70">5 Weapons (Fists..Shotgun/RPG)</span>
+                <span className="font-mono text-cyan-300">1 2 3 4 5</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/70">Attack / Shoot &amp; Reload</span>
                 <span className="font-mono text-cyan-300">Left Click / R</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Drive-By / Tank Cannon</span>
-                <span className="font-mono text-cyan-300">Click (Driving)</span>
+                <span className="text-white/70">Drive-By / Tank / Taxi-Vig Job</span>
+                <span className="font-mono text-cyan-300">Click / G</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/70">Camera Mode / Look Behind</span>

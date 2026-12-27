@@ -32,7 +32,7 @@ const AMMO_SHOP_ITEM = {
 };
 
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
-const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
+const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
 
 function loadSavedOwnedProperties(saved) {
   const result = new Set();
@@ -81,10 +81,11 @@ const ZONE_BRIDGE_Z = {
   prawn: -295,
   leaf: -165,
   starfish: 78,
+  'key-vice': 560,
 };
 const BOAT_WATER_MARGIN = 3.8;
-const BOAT_OCEAN_MIN = -645;
-const BOAT_OCEAN_MAX = 645;
+const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
+const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
 function resolveCircleWorldCollision(x, z, radius = 0.55) {
   let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
@@ -123,10 +124,10 @@ function resolveCircleWorldCollision(x, z, radius = 0.55) {
 }
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
-  const minX = Math.max(OCEAN_BOUNDS.minX + radius, -650);
-  const maxX = Math.min(OCEAN_BOUNDS.maxX - radius, 650);
-  const minZ = Math.max(OCEAN_BOUNDS.minZ + radius, -650);
-  const maxZ = Math.min(OCEAN_BOUNDS.maxZ - radius, 650);
+  const minX = OCEAN_BOUNDS.minX + 12 + radius;
+  const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+  const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+  const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
   let nx = Math.max(minX, Math.min(maxX, x));
   let nz = Math.max(minZ, Math.min(maxZ, z));
 
@@ -852,23 +853,27 @@ export class LocalSoloSocket {
 
     if (event === 'story:reward') {
       const id = String(payload?.chapterId || '').slice(0, 48);
-      const isSideJob = id.startsWith('sidejob-');
+      const isSideJob = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
       const isEmpire = id.startsWith('empire-income-');
+      const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
       const isSideActivity =
         id.startsWith('pkg-') ||
         id.startsWith('stunt-') ||
         id.startsWith('egg-') ||
         isSideJob ||
-        isEmpire;
+        isEmpire ||
+        isBonus;
       const maxCap = id.startsWith('pkg-')
         ? 250
         : id.startsWith('stunt-')
           ? 400
-          : isEmpire
-            ? 4500
-            : isSideJob
-              ? 4000
-              : 7500;
+          : isBonus
+            ? 1500
+            : isEmpire
+              ? 4500
+              : isSideJob
+                ? 5000
+                : 40000;
       const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
       if (id && safeCash > 0 && !this.player.completedChapters.has(id)) {
         this.player.completedChapters.add(id);
@@ -881,6 +886,10 @@ export class LocalSoloSocket {
               !cid.startsWith('stunt-') &&
               !cid.startsWith('egg-') &&
               !cid.startsWith('sidejob-') &&
+              !cid.startsWith('rampage-') &&
+              !cid.startsWith('race-') &&
+              !cid.startsWith('combo-') &&
+              !cid.startsWith('vcpd-air1-') &&
               !cid.startsWith('empire-income-')
             ) {
               storyCount += 1;

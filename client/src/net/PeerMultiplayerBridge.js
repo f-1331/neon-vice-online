@@ -68,15 +68,16 @@ const RESPRAY_COLORS = [
   { color: '#2dd4bf', neon: '#ffb347' },
 ];
 
-const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
+const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
 const ZONE_BRIDGE_Z = {
   prawn: -295,
   leaf: -165,
   starfish: 78,
+  'key-vice': 560,
 };
 const BOAT_WATER_MARGIN = 3.8;
-const BOAT_OCEAN_MIN = -645;
-const BOAT_OCEAN_MAX = 645;
+const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
+const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
 function resolveCircleWorldCollision(x, z, radius = 0.55) {
   let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
@@ -115,10 +116,10 @@ function resolveCircleWorldCollision(x, z, radius = 0.55) {
 }
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
-  const minX = Math.max(OCEAN_BOUNDS.minX + radius, -650);
-  const maxX = Math.min(OCEAN_BOUNDS.maxX - radius, 650);
-  const minZ = Math.max(OCEAN_BOUNDS.minZ + radius, -650);
-  const maxZ = Math.min(OCEAN_BOUNDS.maxZ - radius, 650);
+  const minX = OCEAN_BOUNDS.minX + 12 + radius;
+  const maxX = OCEAN_BOUNDS.maxX - 12 - radius;
+  const minZ = OCEAN_BOUNDS.minZ + 12 + radius;
+  const maxZ = OCEAN_BOUNDS.maxZ - 12 - radius;
   let nx = Math.max(minX, Math.min(maxX, x));
   let nz = Math.max(minZ, Math.min(maxZ, z));
 
@@ -1019,9 +1020,44 @@ export class P2PHostSocket {
       return ack?.({ ok: true, clearedHeat: hadHeat });
     }
 
+    if (event === 'combat:selfDamage') {
+      if (!player.alive) return ack?.({ ok: false });
+      const activeVeh = player.vehicleId ? this.vehicles.get(player.vehicleId) : null;
+      const inBulletproofRhino = Boolean(
+        activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-')
+      );
+      if (inBulletproofRhino) return ack?.({ ok: true, absorbed: true });
+      const rawDmg = Math.max(1, Math.min(50, Math.round(Number(payload?.damage) || 7)));
+      let rem = rawDmg;
+      if (player.armor > 0) {
+        const abs = Math.min(player.armor, rem);
+        player.armor -= abs;
+        rem -= abs;
+      }
+      player.health = Math.max(0, player.health - rem);
+      this._broadcastAll('combat:hit', { victimId: player.id, damage: rawDmg });
+      if (player.health <= 0) {
+        this._eliminatePlayer(player, 'npc-hostile', String(payload?.source || 'Hostile').slice(0, 32), 'Wasted', false);
+      }
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true });
+    }
+
     if (event === 'story:reward') {
-      const id = String(payload?.chapterId || '').slice(0, 40);
-      const maxCap = id.startsWith('pkg-') ? 250 : id.startsWith('stunt-') ? 400 : 5000;
+      const id = String(payload?.chapterId || '').slice(0, 48);
+      const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
+      const isSide = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
+      const maxCap = id.startsWith('pkg-')
+        ? 250
+        : id.startsWith('stunt-')
+          ? 400
+          : isBonus
+            ? 1500
+            : id.startsWith('empire-income-')
+              ? 4500
+              : isSide
+                ? 5000
+                : 40000;
       const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
       if (id && safeCash > 0 && !player.completedChapters.has(id)) {
         player.completedChapters.add(id);
