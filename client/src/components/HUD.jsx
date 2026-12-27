@@ -584,6 +584,10 @@ export default function HUD({
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-yellow-400/20 border border-yellow-400/60 text-yellow-300">
                   🚕 TAXI FARE #{sideJobNumber}
                 </span>
+              ) : sideJob.kind === 'courier' ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-400/20 border border-emerald-400/70 text-emerald-200">
+                  🍕 COURIER #{sideJobNumber}
+                </span>
               ) : sideJob.kind === 'hit' ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-400/20 border border-[#00f0ff]/70 text-[#80ecff]">
                   ☎ MR. BLACK HIT #{sideJobNumber}
@@ -598,9 +602,11 @@ export default function HUD({
                   className={`font-mono px-1.5 py-0.5 rounded font-bold ${
                     sideJob.kind === 'taxi'
                       ? 'bg-yellow-400/20 text-yellow-200'
-                      : sideJob.kind === 'hit'
-                        ? 'bg-cyan-500/30 text-cyan-200'
-                        : 'bg-sky-500/30 text-sky-200'
+                      : sideJob.kind === 'courier'
+                        ? 'bg-emerald-500/30 text-emerald-200'
+                        : sideJob.kind === 'hit'
+                          ? 'bg-cyan-500/30 text-cyan-200'
+                          : 'bg-sky-500/30 text-sky-200'
                   }`}
                 >
                   {sideJobTimeLeft}s
@@ -613,9 +619,11 @@ export default function HUD({
                 className={`font-mono text-[11px] font-bold shrink-0 ${
                   sideJob.kind === 'taxi'
                     ? 'text-yellow-300'
-                    : sideJob.kind === 'hit'
-                      ? 'text-[#00f0ff]'
-                      : 'text-sky-300'
+                    : sideJob.kind === 'courier'
+                      ? 'text-emerald-300'
+                      : sideJob.kind === 'hit'
+                        ? 'text-[#00f0ff]'
+                        : 'text-sky-300'
                 }`}
               >
                 {sideJobDist}m
