@@ -7134,9 +7134,9 @@ export class GameEngine {
         c.z = t.z;
         c.yaw = t.yaw;
       } else {
-        c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
-        c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
-        c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
+        c.x = THREE.MathUtils.lerp(c.x, t.x, alphaPos);
+        c.z = THREE.MathUtils.lerp(c.z, t.z, alphaPos);
+        c.yaw = lerpAngle(c.yaw, t.yaw, alphaRot);
       }
       const stepDist = dist > 28 ? 0 : Math.hypot(c.x - prevX, c.z - prevZ);
       const speed = dt > 0.0001 ? stepDist / dt : 0;
