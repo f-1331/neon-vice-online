@@ -1,4 +1,4 @@
-// Canonical 1986 GTA Vice City Storyline — 7 Multi-Stage Action Campaign Chapters!
+// Canonical 1986 GTA Vice City Storyline — 8 Multi-Stage Action Campaign Chapters!
 // Every waypoint, guard & target sits strictly on land and outside all BUILDING_AABBS.
 
 export const STORY_CHAPTERS = [
@@ -39,7 +39,8 @@ export const STORY_CHAPTERS = [
         toast: "AMBUSH! Forelli hitmen outside Ken's office — press [2] Colt .45 or run them down!",
       },
     ],
-    rewardCash: 800,
+    entryCost: 0,
+    rewardCash: 250,
   },
   {
     id: 'ch-2-the-party',
@@ -89,7 +90,8 @@ export const STORY_CHAPTERS = [
         toast: 'RACE START! Beat the 2 rival supercars to Malibu Club!',
       },
     ],
-    rewardCash: 1400,
+    entryCost: 80,
+    rewardCash: 450,
   },
   {
     id: 'ch-3-back-alley',
@@ -133,7 +135,8 @@ export const STORY_CHAPTERS = [
         toast: "VCPD inbound! Floor it to Ocean Beach Pay 'n' Spray!",
       },
     ],
-    rewardCash: 2000,
+    entryCost: 150,
+    rewardCash: 750,
   },
   {
     id: 'ch-4-the-chase',
@@ -181,7 +184,8 @@ export const STORY_CHAPTERS = [
         toast: 'Convoy destroyed! Take the briefcase to Starfish Island Mansion!',
       },
     ],
-    rewardCash: 3000,
+    entryCost: 300,
+    rewardCash: 1200,
   },
   {
     id: 'ch-5-rub-out',
@@ -245,7 +249,8 @@ export const STORY_CHAPTERS = [
         toast: 'Blow up both red Syndicate vehicles ([5] RPG, [4] Shotgun, or ram them)!',
       },
     ],
-    rewardCash: 4200,
+    entryCost: 500,
+    rewardCash: 1850,
   },
   {
     id: 'ch-6-the-job',
@@ -290,7 +295,8 @@ export const STORY_CHAPTERS = [
         toast: "VAULT CRACKED! Get to Ocean Beach Pay 'n' Spray to shake the 3★ VCPD heat!",
       },
     ],
-    rewardCash: 8500,
+    entryCost: 850,
+    rewardCash: 3200,
   },
   {
     id: 'ch-7-keep-friends-close',
@@ -306,7 +312,7 @@ export const STORY_CHAPTERS = [
     briefing:
       "Tommy, Tommy, Tommy... did you really think you could keep Vice City to yourself? My hitmen are storming Vercetti Estate right now — and I'm coming through the front gates myself!",
     completion:
-      "VICE CITY IS YOURS, TOMMY VERCETTI! Sonny Forelli is finished — from Ocean View Hotel to Vercetti Estate, you are the undisputed King of 1986 Vice City! +$25,000!",
+      "VICE CITY IS YOURS, TOMMY VERCETTI! Sonny Forelli is finished — from Ocean View Hotel to Vercetti Estate, you control the mainland! Now only one high-roller vault stands untouched: Paradise Island's Starlight Vault!",
     guards: [
       { id: 'est-g1', x: -24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
       { id: 'est-g2', x: 24, z: 62, name: 'Forelli Hitman', weapon: 'smg', hp: 120 },
@@ -349,6 +355,57 @@ export const STORY_CHAPTERS = [
         toast: 'SONNY FORELLI HAS ARRIVED! Take him down to claim Vice City!',
       },
     ],
-    rewardCash: 25000,
+    entryCost: 1400,
+    rewardCash: 5500,
+  },
+  {
+    id: 'ch-8-vice-casino-heist',
+    number: 8,
+    title: 'High Roller: Starlight Vault',
+    actionTag: 'CASINO HEIST',
+    giver: 'Ken Rosenberg',
+    giverRole: 'Vercetti High-Roller Fixer',
+    giverColor: '#ffd84d',
+    portrait: 'ken',
+    type: 'heat_escape',
+    objective: 'Infiltrate Vice Grand Casino, clear Vault Guards & escape 3★ VCPD!',
+    briefing:
+      "Tommy, Paradise Island's Vice Grand Casino is locking down $7,500 in high-roller VIP vault chips tonight! Wire the $1,800 tux & vault-drill buy-in, cross Paradise Causeway, clear the Starlight Vault security squad, and lose the 3★ VCPD heat back at Ocean Beach Pay 'n' Spray!",
+    completion:
+      "JACKPOT, TOMMY! The Starlight Vault at Vice Grand Casino is ours — 1986 Vice City's neon nightlife empire answers only to Vercetti!",
+    grantStars: 3,
+    waypoint: { x: 912, z: -275, radius: 13 },
+    guards: [
+      { id: 'ch8-g1', x: 906, z: -262, name: 'Vault Security Chief', weapon: 'shotgun', hp: 140 },
+      { id: 'ch8-g2', x: 918, z: -288, name: 'Casino Pit Enforcer', weapon: 'smg', hp: 125 },
+      { id: 'ch8-g3', x: 898, z: -275, name: 'Armored Courier Guard', weapon: 'shotgun', hp: 145 },
+    ],
+    stages: [
+      {
+        kind: 'goto',
+        objective: 'Drive to Vice Grand Casino on Paradise Island',
+        waypoint: { x: 912, z: -275, radius: 13 },
+      },
+      {
+        kind: 'eliminate',
+        objective: 'Neutralize 3 Starlight Vault Guards outside Vice Grand Casino',
+        guards: [
+          { id: 'ch8-g1', x: 906, z: -262, name: 'Vault Security Chief', weapon: 'shotgun', hp: 140 },
+          { id: 'ch8-g2', x: 918, z: -288, name: 'Casino Pit Enforcer', weapon: 'smg', hp: 125 },
+          { id: 'ch8-g3', x: 898, z: -275, name: 'Armored Courier Guard', weapon: 'shotgun', hp: 145 },
+        ],
+        waypoint: { x: 912, z: -275, radius: 16 },
+        toast: 'STARLIGHT VAULT BREACH! Take out the 3 Vice Grand Casino security guards!',
+      },
+      {
+        kind: 'heat_escape',
+        grantStars: 3,
+        objective: "Escape Paradise Island & shake 3★ VCPD at Ocean Beach Pay 'n' Spray",
+        waypoint: { x: 170, z: 185, radius: 10 },
+        toast: "VAULT CHIPS SECURED! Race across Paradise Causeway to Ocean Beach Pay 'n' Spray!",
+      },
+    ],
+    entryCost: 1800,
+    rewardCash: 7500,
   },
 ];

@@ -4,6 +4,7 @@ import {
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   OCEAN_BOUNDS,
+  OUTFIT_IDS,
   PAY_N_SPRAY,
   POLICE_PATROL_SPAWNS,
   RESPRAY_COLORS,
@@ -52,6 +53,114 @@ const BOAT_OCEAN_MIN = OCEAN_BOUNDS.minX + 15;
 const BOAT_OCEAN_MAX = OCEAN_BOUNDS.maxX - 15;
 
 const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
+
+const WEAPON_SHOP_ITEMS = {
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 1150, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 4200, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
+};
+
+const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
+const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+function getVehicleMaxHp(model, fallback = 100) {
+  if (model === 'maverick') return 85;
+  if (model === 'skimmer') return 75;
+  return fallback;
+}
+
+function resolveCasinoBet(player, payload = {}) {
+  const game = payload?.game;
+  const bet = Math.round(Number(payload?.bet) || 0);
+  if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
+    return { ok: false, error: 'Bet must be between $10 and $2,500.' };
+  }
+  if (player.cash < bet) {
+    return { ok: false, error: 'Not enough cash for this bet!' };
+  }
+
+  if (game === 'slots') {
+    const r1 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r2 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r3 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    let payout = 0;
+    if (r1 === '7️⃣' && r2 === '7️⃣' && r3 === '7️⃣') {
+      payout = bet * 12;
+    } else if (r1 === r2 && r2 === r3) {
+      payout = bet * 5;
+    } else if (r1 === r2 || r2 === r3 || r1 === r3) {
+      payout = bet * 2;
+    }
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { reels: [r1, r2, r3] },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'roulette') {
+    const choice = payload?.choice;
+    if (!['zero', 'red', 'black', 'even', 'odd'].includes(choice)) {
+      return { ok: false, error: 'Invalid roulette choice.' };
+    }
+    const roll = Math.floor(Math.random() * 37);
+    const isRed = ROULETTE_RED_NUMBERS.has(roll);
+    let payout = 0;
+    if (choice === 'zero' && roll === 0) payout = bet * 14;
+    else if (choice === 'red' && isRed) payout = bet * 2;
+    else if (choice === 'black' && roll > 0 && !isRed) payout = bet * 2;
+    else if (choice === 'even' && roll > 0 && roll % 2 === 0) payout = bet * 2;
+    else if (choice === 'odd' && roll % 2 === 1) payout = bet * 2;
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { roll, number: roll, color: roll === 0 ? 'green' : isRed ? 'red' : 'black', choice },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'blackjack') {
+    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
+    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
+    if (player.cash + clampedDelta < 0) {
+      clampedDelta = -player.cash;
+    }
+    player.cash = Math.max(0, player.cash + clampedDelta);
+    const won = clampedDelta > 0;
+    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta: clampedDelta,
+      outcome: {
+        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
+      },
+      cash: player.cash,
+    };
+  }
+
+  return { ok: false, error: 'Invalid casino game.' };
+}
 
 const SERVER_PROPERTIES = [
   { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 150, x: 250, z: 148 },
@@ -114,6 +223,42 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
   return resolveOpenWorldCollision(x, z, radius, 0);
+}
+
+function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
+  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+
+  for (let i = 0; i < BUILDING_AABBS.length; i++) {
+    const b = BUILDING_AABBS[i];
+    if (y >= b.maxY - 0.65) continue;
+    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+    const dx = nx - closestX;
+    const dz = nz - closestZ;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < radius * radius) {
+      if (distSq > 0.000001) {
+        const dist = Math.sqrt(distSq);
+        const overlap = radius - dist;
+        nx += (dx / dist) * overlap;
+        nz += (dz / dist) * overlap;
+      } else {
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
+      }
+    }
+  }
+
+  return { x: nx, z: nz };
 }
 
 function nearestCausewayBridgeZ(z) {
@@ -455,14 +600,16 @@ export class RoomManager {
     const id = crypto.randomBytes(4).toString('hex').toUpperCase();
     const vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
+      const maxHp = getVehicleMaxHp(v.model, 100);
       vehicles.set(v.id, {
         ...v,
         y: v.y || 0,
         homeX: v.x,
         homeZ: v.z,
         homeYaw: v.yaw,
-        hp: 100,
-        maxHp: 100,
+        hp: maxHp,
+        maxHp,
+        submerged: false,
         respawnAt: 0,
         speed: 0,
         steer: 0,
@@ -730,7 +877,7 @@ export class RoomManager {
     player.vx = Math.max(-80, Math.min(80, vx));
     player.vz = Math.max(-80, Math.min(80, vz));
     player.anim = ALLOWED_ANIM_STATES.has(payload.anim) ? payload.anim : 'idle';
-    if (typeof payload.weapon === 'string' && WEAPON_IDS.includes(payload.weapon)) {
+    if (typeof payload.weapon === 'string' && WEAPON_IDS.includes(payload.weapon) && this._canUseWeapon(room, player, payload.weapon)) {
       player.weapon = payload.weapon;
     }
     player.lastUpdate = now;
@@ -779,11 +926,14 @@ export class RoomManager {
       const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
         ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
         : resolveCircleWorldCollision(sideX, sideZ, 0.6);
+      const exitInWater = isPointInWater(safe.x, safe.z);
       occupant.x = safe.x;
-      occupant.y = 0;
+      occupant.y = exitInWater ? 0 : Math.max(0, vehicle.y || 0);
       occupant.z = safe.z;
       occupant.anim = 'idle';
-      if (adjustVehicle) vehicle.y = 0;
+      if (adjustVehicle && !vehicle.submerged && !isPointInWater(vehicle.x, vehicle.z) && (vehicle.y || 0) < 0) {
+        vehicle.y = 0;
+      }
     }
   }
 
@@ -1054,19 +1204,33 @@ export class RoomManager {
     }
 
     const isHeli = vehicle.model === 'maverick';
+    const isPlane = vehicle.model === 'skimmer';
     const isBoat = vehicle.model === 'squalo';
+    const isAir = isHeli || isPlane;
     const isRhino = vehicle.model === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
     const rawY = Number(payload.y);
-    const nextY = isHeli && Number.isFinite(rawY)
-      ? Math.max(0, Math.min(140, rawY))
-      : 0;
-    const radius = vehicle.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
-    const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload.seaways);
-    const resolved = isBoat
-      ? clampToNearestWater(nextX, nextZ, 2.6)
-      : bypassLand
-        ? resolveOpenWorldCollision(nextX, nextZ, radius, nextY)
-        : resolveCircleWorldCollision(nextX, nextZ, radius);
+    const radius = vehicle.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+    let resolved;
+    let nextY;
+    if (isBoat) {
+      resolved = clampToNearestWater(nextX, nextZ, 2.6);
+      nextY = 0;
+      vehicle.submerged = false;
+    } else if (isAir) {
+      nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+      resolved = resolveOpenWorldCollision(nextX, nextZ, radius, nextY);
+      vehicle.submerged = false;
+    } else {
+      const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
+      resolved = payload.seaways
+        ? resolveOpenWorldCollision(nextX, nextZ, radius, provisionalY)
+        : resolveLandVehicleCollision(nextX, nextZ, radius, provisionalY);
+      const inWater = isPointInWater(resolved.x, resolved.z);
+      nextY = Number.isFinite(rawY)
+        ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
+        : 0;
+      vehicle.submerged = Boolean(payload.submerged || (inWater && nextY < -0.55));
+    }
     const rawVx = Number(payload.vx);
     const rawVz = Number(payload.vz);
     const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
@@ -1120,6 +1284,74 @@ export class RoomManager {
     this._checkPickups(room, player, now);
 
     return { room, vehicle, player };
+  }
+
+  salvageVehicle(socketId, vehicleId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot salvage right now.' };
+
+    const vehicle = room.vehicles.get(vehicleId);
+    if (!vehicle) return { error: 'Vehicle not found.' };
+    if (vehicle.hp <= 0) return { error: 'Vehicle is wrecked and respawning.' };
+
+    const isBoat = vehicle.model === 'squalo';
+    const isHeli = vehicle.model === 'maverick';
+    const isPlane = vehicle.model === 'skimmer';
+    if (isBoat || isHeli || isPlane) {
+      return { error: 'Only land cars and motorcycles can be salvaged.' };
+    }
+    if (vehicle.driverId && vehicle.driverId !== socketId) {
+      return { error: 'Vehicle is occupied by another driver.' };
+    }
+
+    const isInside = player.vehicleId === vehicle.id;
+    const dist = Math.hypot((player.x || 0) - (vehicle.x || 0), (player.z || 0) - (vehicle.z || 0));
+    if (!isInside && dist > 18) {
+      return { error: 'Move within 18m of the vehicle to salvage it.' };
+    }
+
+    const now = Date.now();
+    const dry = clampToNearestLand(vehicle.x, vehicle.z, 3.2);
+    const fee = (vehicle.y || 0) < -0.55 && player.cash >= 75 ? 75 : 0;
+    player.cash = Math.max(0, player.cash - fee);
+    player.lastActivityAt = now;
+
+    vehicle.x = dry.x;
+    vehicle.y = 0;
+    vehicle.z = dry.z;
+    vehicle.submerged = false;
+    vehicle.speed = 0;
+    vehicle.vx = 0;
+    vehicle.vz = 0;
+    vehicle.steer = 0;
+    vehicle.drifting = false;
+    vehicle.nitro = false;
+    vehicle.hp = Math.max(vehicle.hp, 45);
+    vehicle.lastUpdate = now;
+
+    if (isInside) {
+      player.x = vehicle.x;
+      player.y = 0;
+      player.z = vehicle.z;
+      player.vx = 0;
+      player.vz = 0;
+    }
+    if (Array.isArray(vehicle.passengerIds)) {
+      for (const pid of vehicle.passengerIds) {
+        const pass = room.players.get(pid);
+        if (pass) {
+          pass.x = vehicle.x;
+          pass.y = 0;
+          pass.z = vehicle.z;
+          pass.vx = 0;
+          pass.vz = 0;
+        }
+      }
+    }
+
+    return { room, player, vehicle, fee };
   }
 
   usePayNSpray(socketId) {
@@ -1246,7 +1478,9 @@ export class RoomManager {
     vehicle.y = 0;
     vehicle.z = vehicle.homeZ;
     vehicle.yaw = vehicle.homeYaw;
+    vehicle.maxHp = getVehicleMaxHp(vehicle.model, vehicle.maxHp);
     vehicle.hp = vehicle.maxHp;
+    vehicle.submerged = false;
     vehicle.speed = 0;
     vehicle.steer = 0;
     vehicle.vx = 0;
@@ -1437,11 +1671,61 @@ export class RoomManager {
     return { room, player };
   }
 
+  payMissionEntry(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player) return { error: 'Player not found.' };
+
+    const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
+    player.lastActivityAt = Date.now();
+    if (entryCost === 0) {
+      return { room, player, paid: 0, cash: player.cash };
+    }
+    if (player.cash < entryCost) {
+      return { error: 'Need $' + entryCost + ' cash for mission buy-in!' };
+    }
+    player.cash -= entryCost;
+    return { room, player, paid: entryCost, cash: player.cash };
+  }
+
+  playCasinoBet(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot bet right now.' };
+
+    player.lastActivityAt = Date.now();
+    const res = resolveCasinoBet(player, payload);
+    if (!res.ok) return { error: res.error };
+    return { room, player, result: res };
+  }
+
   buyShopItem(socketId, itemId) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
     const player = room.players.get(socketId);
     if (!player || !player.alive) return { error: 'Cannot buy right now.' };
+
+    const weaponItem = WEAPON_SHOP_ITEMS[itemId];
+    if (weaponItem) {
+      if (!(player.ownedWeapons instanceof Set)) {
+        player.ownedWeapons = new Set(
+          Array.isArray(player.ownedWeapons) ? player.ownedWeapons : ['fists']
+        );
+      }
+      if (player.ownedWeapons.has(weaponItem.weaponId)) {
+        return { error: 'Weapon already owned.' };
+      }
+      if (player.cash < weaponItem.cost) {
+        return { error: `Need $${weaponItem.cost} (you have $${player.cash}).` };
+      }
+      player.cash -= weaponItem.cost;
+      player.ownedWeapons.add(weaponItem.weaponId);
+      player.weapon = weaponItem.weaponId;
+      player.lastActivityAt = Date.now();
+      return { room, player, item: weaponItem, weaponUnlocked: weaponItem.weaponId };
+    }
 
     const item = SHOP_ITEMS[itemId] || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
     if (!item) return { error: 'Unknown item.' };
@@ -1508,7 +1792,7 @@ export class RoomManager {
     const pos = isBoat
       ? clampToNearestWater(rawX, rawZ, 2.6)
       : resolveCircleWorldCollision(rawX, rawZ, radius);
-    const maxHp = isRhino ? 500 : 100;
+    const maxHp = getVehicleMaxHp(vip.model, isRhino ? 500 : 100);
     const vehicle = {
       id: `vip-${vip.model}-${now}-${Math.random().toString(36).slice(2, 5)}`,
       model: vip.model,
@@ -1524,6 +1808,7 @@ export class RoomManager {
       homeYaw: yaw,
       hp: maxHp,
       maxHp,
+      submerged: false,
       respawnAt: 0,
       speed: 0,
       steer: 0,
@@ -1542,7 +1827,12 @@ export class RoomManager {
     return { room, player, vip, vehicle };
   }
 
-  applySelfDamage(socketId, damage, source, onRespawn) {
+  applySelfDamage(socketId, damage, source, onRespawn, options = {}) {
+    if (typeof source === 'function') {
+      options = onRespawn || {};
+      onRespawn = source;
+      source = 'Hostile';
+    }
     const room = this.getRoomForSocket(socketId);
     if (!room) return null;
     const player = room.players.get(socketId);
@@ -1552,7 +1842,8 @@ export class RoomManager {
     const inRhino = Boolean(activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-'));
     if (inRhino) return { room, player, absorbed: true };
 
-    const safeDmg = Math.max(1, Math.min(50, Math.round(Number(damage) || 7)));
+    const maxDmg = options?.explosive ? 100 : 35;
+    const safeDmg = Math.max(1, Math.min(maxDmg, Math.round(Number(damage) || 7)));
     this._applyDamageToPlayer(player, safeDmg);
 
     const hitInfo = {
@@ -1561,7 +1852,7 @@ export class RoomManager {
       damage: safeDmg,
       remainingHealth: player.health,
       remainingArmor: player.armor,
-      weapon: 'fists',
+      weapon: options?.explosive ? 'explosion' : 'fists',
     };
 
     let killInfo = null;
@@ -1569,7 +1860,7 @@ export class RoomManager {
       killInfo = this._eliminatePlayer(room, player, {
         killerId: 'npc-hostile',
         killerName: String(source || 'Angry Driver').slice(0, 32),
-        weaponName: 'Fists',
+        weaponName: options?.explosive ? 'Explosion' : 'Fists',
         busted: false,
       }, onRespawn);
     }
@@ -1577,12 +1868,29 @@ export class RoomManager {
     return { room, player, hitInfo, killInfo };
   }
 
+  _canUseWeapon(room, player, weaponId) {
+    if (weaponId === 'fists') return true;
+    if (player.ownedWeapons instanceof Set && player.ownedWeapons.has(weaponId)) return true;
+    if (Array.isArray(player.ownedWeapons) && player.ownedWeapons.includes(weaponId)) return true;
+    const activeVeh = player.vehicleId ? room?.vehicles?.get(player.vehicleId) : null;
+    const isRhino = Boolean(
+      activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-')
+    );
+    if (isRhino && weaponId === 'rpg') return true;
+    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    return false;
+  }
+
   // === COMBAT, POLICE FIGHTING & RESPAWN ===
   switchWeapon(socketId, weaponId) {
     const room = this.getRoomForSocket(socketId);
-    if (!room) return null;
+    if (!room) return { error: 'Not in a room.' };
     const player = room.players.get(socketId);
-    if (!player || !WEAPON_IDS.includes(weaponId)) return null;
+    if (!player) return { error: 'Player not found.' };
+    if (!WEAPON_IDS.includes(weaponId)) return { error: 'Invalid weapon.' };
+    if (!this._canUseWeapon(room, player, weaponId)) {
+      return { error: 'Buy this weapon at Ammu-Nation [B] first!' };
+    }
     player.weapon = weaponId;
     player.lastActivityAt = Date.now();
     return { room, player };
@@ -1592,13 +1900,30 @@ export class RoomManager {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
     const shooter = room.players.get(socketId);
-    if (!shooter || !shooter.alive || shooter.vehicleId) {
+    if (!shooter || !shooter.alive) {
       return { error: 'Cannot attack right now.' };
     }
 
     const weaponId = WEAPON_IDS.includes(payload?.weapon) ? payload.weapon : shooter.weapon;
     const stats = WEAPON_STATS[weaponId];
     if (!stats) return { error: 'Invalid weapon.' };
+    if (!this._canUseWeapon(room, shooter, weaponId)) {
+      return { error: 'Buy this weapon at Ammu-Nation [B] first!' };
+    }
+    if (shooter.vehicleId) {
+      const activeVeh = room.vehicles.get(shooter.vehicleId);
+      const isRhino = Boolean(
+        activeVeh?.model === 'rhino' || String(shooter.vehicleId || '').startsWith('panzer-')
+      );
+      const isHeli = activeVeh?.model === 'maverick';
+      const allowVehicleFire =
+        (isRhino && weaponId === 'rpg') ||
+        (isHeli && (weaponId === 'smg' || weaponId === 'rpg')) ||
+        (weaponId === 'pistol' || weaponId === 'smg');
+      if (!allowVehicleFire) {
+        return { error: 'Cannot attack right now.' };
+      }
+    }
 
     const now = Date.now();
     if (now - shooter.lastShotAt < stats.cooldownMs * 0.78) {
@@ -2101,6 +2426,16 @@ export class RoomManager {
         player.outfit = OUTFIT_IDS[(curIdx + 1) % OUTFIT_IDS.length];
         pk.active = false;
         pk.respawnAt = now + 12000;
+      } else if (pk.type === 'weapon') {
+        const wId = pk.weapon || pk.weaponId;
+        if (wId && WEAPON_STATS[wId]) {
+          if (!(player.ownedWeapons instanceof Set)) {
+            player.ownedWeapons = new Set(['fists']);
+          }
+          player.ownedWeapons.add(wId);
+          pk.active = false;
+          pk.respawnAt = now + PICKUP_RESPAWN_MS;
+        }
       }
     }
   }
@@ -2307,6 +2642,7 @@ export class RoomManager {
       crimeHeat: p.crimeHeat || 0,
       storyChapter: p.storyChapter,
       ownedProperties: [...(p.ownedProperties || [])],
+      ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
       alive: p.alive,
       kills: p.kills,
       deaths: p.deaths,
@@ -2337,6 +2673,7 @@ export class RoomManager {
       vz: Number((v.vz || 0).toFixed(2)),
       drifting: v.drifting,
       nitro: Boolean(v.nitro),
+      submerged: Boolean(v.submerged),
       driverId: v.driverId,
       passengerIds: [...(v.passengerIds || [])],
     };
@@ -2416,13 +2753,14 @@ export class RoomManager {
       anim: 'idle',
       health: 100,
       armor: 25,
-      cash: 500,
+      cash: 0,
       wantedStars: 0,
       crimeHeat: 0,
       lastCrimeAt: 0,
       storyChapter: room.missionMode === 'coop' ? (room.sharedStoryIndex || 0) : 0,
       completedChapters: new Set(),
       ownedProperties: new Set(),
+      ownedWeapons: new Set(['fists']),
       alive: true,
       kills: 0,
       deaths: 0,

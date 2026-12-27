@@ -31,6 +31,114 @@ const AMMO_SHOP_ITEM = {
   desc: 'Refills all 6 weapon magazines',
 };
 
+const WEAPON_SHOP_ITEMS = {
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 1150, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 4200, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
+};
+
+const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
+const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+function getVehicleMaxHp(model, fallback = 100) {
+  if (model === 'maverick') return 85;
+  if (model === 'skimmer') return 75;
+  return fallback;
+}
+
+function resolveCasinoBet(player, payload = {}) {
+  const game = payload?.game;
+  const bet = Math.round(Number(payload?.bet) || 0);
+  if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
+    return { ok: false, error: 'Bet must be between $10 and $2,500.' };
+  }
+  if (player.cash < bet) {
+    return { ok: false, error: 'Not enough cash for this bet!' };
+  }
+
+  if (game === 'slots') {
+    const r1 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r2 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r3 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    let payout = 0;
+    if (r1 === '7️⃣' && r2 === '7️⃣' && r3 === '7️⃣') {
+      payout = bet * 12;
+    } else if (r1 === r2 && r2 === r3) {
+      payout = bet * 5;
+    } else if (r1 === r2 || r2 === r3 || r1 === r3) {
+      payout = bet * 2;
+    }
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { reels: [r1, r2, r3] },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'roulette') {
+    const choice = payload?.choice;
+    if (!['zero', 'red', 'black', 'even', 'odd'].includes(choice)) {
+      return { ok: false, error: 'Invalid roulette choice.' };
+    }
+    const roll = Math.floor(Math.random() * 37);
+    const isRed = ROULETTE_RED_NUMBERS.has(roll);
+    let payout = 0;
+    if (choice === 'zero' && roll === 0) payout = bet * 14;
+    else if (choice === 'red' && isRed) payout = bet * 2;
+    else if (choice === 'black' && roll > 0 && !isRed) payout = bet * 2;
+    else if (choice === 'even' && roll > 0 && roll % 2 === 0) payout = bet * 2;
+    else if (choice === 'odd' && roll % 2 === 1) payout = bet * 2;
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { roll, number: roll, color: roll === 0 ? 'green' : isRed ? 'red' : 'black', choice },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'blackjack') {
+    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
+    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
+    if (player.cash + clampedDelta < 0) {
+      clampedDelta = -player.cash;
+    }
+    player.cash = Math.max(0, player.cash + clampedDelta);
+    const won = clampedDelta > 0;
+    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta: clampedDelta,
+      outcome: {
+        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
+      },
+      cash: player.cash,
+    };
+  }
+
+  return { ok: false, error: 'Invalid casino game.' };
+}
+
 const VALID_OUTFIT_CYCLE = [
   'tommy-hawaiian',
   'vice-white',
@@ -41,7 +149,42 @@ const VALID_OUTFIT_CYCLE = [
 ];
 
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
+const OWNED_WEAPONS_FALLBACK_KEY = 'neon_vice_owned_weapons_v1';
 const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
+
+function loadSavedOwnedWeapons(saved) {
+  const result = new Set(['fists']);
+  if (Array.isArray(saved?.ownedWeapons)) {
+    for (const w of saved.ownedWeapons) {
+      if (WEAPON_STATS[w]) result.add(w);
+    }
+    return result;
+  }
+  try {
+    const raw = localStorage.getItem(OWNED_WEAPONS_FALLBACK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const w of parsed) {
+          if (WEAPON_STATS[w]) result.add(w);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return result;
+}
+
+function persistOwnedWeapons(weaponSet) {
+  const arr = Array.from(weaponSet);
+  try {
+    localStorage.setItem(OWNED_WEAPONS_FALLBACK_KEY, JSON.stringify(arr));
+  } catch {
+    // ignore storage errors
+  }
+  return arr;
+}
 
 function loadSavedOwnedProperties(saved) {
   const result = new Set();
@@ -171,6 +314,39 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
   return resolveOpenWorldCollision(x, z, radius, 0);
+}
+
+function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
+  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+
+  for (let i = 0; i < BUILDING_AABBS.length; i++) {
+    const b = BUILDING_AABBS[i];
+    if (y >= b.maxY - 0.65) continue;
+    const cx = Math.max(b.minX, Math.min(nx, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
+    const dx = nx - cx;
+    const dz = nz - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < radius * radius) {
+      if (d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        nx += (dx / d) * (radius - d);
+        nz += (dz / d) * (radius - d);
+      } else {
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
+      }
+    }
+  }
+  return { x: nx, z: nz };
 }
 
 function nearestCausewayBridgeZ(z) {
@@ -511,13 +687,14 @@ export class LocalSoloSocket {
       anim: 'idle',
       health: 100,
       armor: 25,
-      cash: saved.cash,
+      cash: Number.isFinite(Number(saved?.cash)) ? Math.max(0, Number(saved.cash)) : 0,
       wantedStars: 0,
       crimeHeat: 0,
       lastCrimeAt: 0,
       storyChapter: saved.storyIndex,
       completedChapters: new Set(),
       ownedProperties: loadSavedOwnedProperties(saved),
+      ownedWeapons: loadSavedOwnedWeapons(saved),
       alive: true,
       kills: saved.kills,
       deaths: saved.deaths,
@@ -530,14 +707,16 @@ export class LocalSoloSocket {
 
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
+      const maxHp = getVehicleMaxHp(v.model, 100);
       this.vehicles.set(v.id, {
         ...v,
         y: v.y || 0,
         homeX: v.x,
         homeZ: v.z,
         homeYaw: v.yaw,
-        hp: 100,
-        maxHp: 100,
+        hp: maxHp,
+        maxHp,
+        submerged: false,
         respawnAt: 0,
         speed: 0,
         steer: 0,
@@ -598,7 +777,31 @@ export class LocalSoloSocket {
     return {
       ...this.player,
       ownedProperties: [...this.player.ownedProperties],
+      ownedWeapons: Array.from(this.player.ownedWeapons || ['fists']),
     };
+  }
+
+  _serializeVehicle(v) {
+    return {
+      ...v,
+      submerged: Boolean(v.submerged),
+      passengerIds: [...(v.passengerIds || [])],
+    };
+  }
+
+  _canUseWeapon(weaponId) {
+    if (weaponId === 'fists') return true;
+    if (this.player.ownedWeapons instanceof Set && this.player.ownedWeapons.has(weaponId)) return true;
+    if (Array.isArray(this.player.ownedWeapons) && this.player.ownedWeapons.includes(weaponId)) return true;
+    const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+    const isRhino = Boolean(
+      this.player.inRhino ||
+      activeVeh?.model === 'rhino' ||
+      String(this.player.vehicleId || '').startsWith('panzer-')
+    );
+    if (isRhino && weaponId === 'rpg') return true;
+    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    return false;
   }
 
   setPaused(p) {
@@ -660,10 +863,13 @@ export class LocalSoloSocket {
       const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
         ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
         : resolveCircleWorldCollision(exitX, exitZ, 0.6);
+      const exitInWater = isPointInWater(safe.x, safe.z);
       this.player.x = safe.x;
-      this.player.y = 0;
+      this.player.y = exitInWater ? 0 : Math.max(0, v.y || 0);
       this.player.z = safe.z;
-      v.y = 0;
+      if (!v.submerged && !isPointInWater(v.x, v.z) && (v.y || 0) < 0) {
+        v.y = 0;
+      }
     }
   }
 
@@ -672,10 +878,7 @@ export class LocalSoloSocket {
       t: Date.now(),
       room: this.roomMeta,
       players: [this._serializePlayer()],
-      vehicles: [...this.vehicles.values()].map((v) => ({
-        ...v,
-        passengerIds: [...(v.passengerIds || [])],
-      })),
+      vehicles: [...this.vehicles.values()].map((v) => this._serializeVehicle(v)),
       police: [...this.police.values()].map((c) => ({ ...c })),
       pickups: [...this.pickups.values()].map((p) => ({
         id: p.id,
@@ -716,13 +919,39 @@ export class LocalSoloSocket {
       this.player.yaw = payload.yaw;
       this.player.anim = payload.anim || 'idle';
       this.player.inRhino = inRhino;
-      if (payload.weapon && WEAPON_STATS[payload.weapon]) this.player.weapon = payload.weapon;
+      if (payload.weapon && WEAPON_STATS[payload.weapon] && this._canUseWeapon(payload.weapon)) {
+        this.player.weapon = payload.weapon;
+      }
       this._checkPickups(now);
       return;
     }
 
     if (event === 'player:weapon') {
-      if (payload?.weapon && WEAPON_STATS[payload.weapon]) this.player.weapon = payload.weapon;
+      const weaponId = payload?.weapon;
+      if (!weaponId || !WEAPON_STATS[weaponId]) {
+        return ack?.({ ok: false, error: 'Invalid weapon.' });
+      }
+      if (!this._canUseWeapon(weaponId)) {
+        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+      }
+      this.player.weapon = weaponId;
+      ack?.({ ok: true, weapon: weaponId });
+      return;
+    }
+
+    if (event === 'player:unlockWeapon') {
+      const weaponId = payload?.weapon;
+      if (!weaponId || !WEAPON_STATS[weaponId]) {
+        return ack?.({ ok: false, error: 'Invalid weapon.' });
+      }
+      if (!(this.player.ownedWeapons instanceof Set)) {
+        this.player.ownedWeapons = new Set(['fists']);
+      }
+      this.player.ownedWeapons.add(weaponId);
+      const ownedArr = persistOwnedWeapons(this.player.ownedWeapons);
+      writeSaveData({ ownedWeapons: ownedArr });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, weapon: weaponId, ownedWeapons: ownedArr, player: this._serializePlayer() });
       return;
     }
 
@@ -827,17 +1056,33 @@ export class LocalSoloSocket {
       const v = this.vehicles.get(this.player.vehicleId);
       if (!v) return;
       const isHeli = v.model === 'maverick';
+      const isPlane = v.model === 'skimmer';
       const isBoat = v.model === 'squalo';
+      const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload.y);
-      const nextY = isHeli && Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
-      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
-      const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload.seaways);
-      const safe = isBoat
-        ? clampToNearestWater(payload.x, payload.z, 2.6)
-        : bypassLand
-          ? resolveOpenWorldCollision(payload.x, payload.z, radius, nextY)
-          : resolveCircleWorldCollision(payload.x, payload.z, radius);
+      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+      let safe;
+      let nextY;
+      if (isBoat) {
+        safe = clampToNearestWater(payload.x, payload.z, 2.6);
+        nextY = 0;
+        v.submerged = false;
+      } else if (isAir) {
+        nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+        safe = resolveOpenWorldCollision(payload.x, payload.z, radius, nextY);
+        v.submerged = false;
+      } else {
+        const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
+        safe = payload?.seaways
+          ? resolveOpenWorldCollision(payload.x, payload.z, radius, provisionalY)
+          : resolveLandVehicleCollision(payload.x, payload.z, radius, provisionalY);
+        const inWater = isPointInWater(safe.x, safe.z);
+        nextY = Number.isFinite(rawY)
+          ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
+          : 0;
+        v.submerged = Boolean(payload.submerged || (inWater && nextY < -0.55));
+      }
       v.x = safe.x;
       v.y = nextY;
       v.z = safe.z;
@@ -855,9 +1100,53 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'vehicle:salvage') {
+      const v = this.vehicles.get(payload?.vehicleId);
+      if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
+      if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
+      const isBoat = v.model === 'squalo';
+      const isHeli = v.model === 'maverick';
+      const isPlane = v.model === 'skimmer';
+      if (isBoat || isHeli || isPlane) {
+        return ack?.({ ok: false, error: 'Only land cars and motorcycles can be salvaged.' });
+      }
+      const isInside = this.player.vehicleId === v.id;
+      const dist = Math.hypot((this.player.x || 0) - (v.x || 0), (this.player.z || 0) - (v.z || 0));
+      if (!isInside && dist > 18) {
+        return ack?.({ ok: false, error: 'Move within 18m of the vehicle to salvage it.' });
+      }
+      const dry = clampToNearestLand(v.x, v.z, 3.2);
+      const fee = (v.y || 0) < -0.55 && this.player.cash >= 75 ? 75 : 0;
+      this.player.cash = Math.max(0, this.player.cash - fee);
+      v.x = dry.x;
+      v.y = 0;
+      v.z = dry.z;
+      v.submerged = false;
+      v.speed = 0;
+      v.vx = 0;
+      v.vz = 0;
+      v.steer = 0;
+      v.drifting = false;
+      v.nitro = false;
+      v.hp = Math.max(v.hp, 45);
+      if (isInside) {
+        this.player.x = v.x;
+        this.player.y = 0;
+        this.player.z = v.z;
+      }
+      writeSaveData({ cash: this.player.cash });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, fee, vehicle: this._serializeVehicle(v), cash: this.player.cash });
+      return;
+    }
+
     if (event === 'combat:fire') {
-      const stats = WEAPON_STATS[payload?.weapon || this.player.weapon];
-      if (!stats) return ack?.({ ok: false });
+      const weaponId = payload?.weapon || this.player.weapon;
+      const stats = WEAPON_STATS[weaponId];
+      if (!stats) return ack?.({ ok: false, error: 'Invalid weapon.' });
+      if (!this._canUseWeapon(weaponId)) {
+        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+      }
       let hit = false;
       let killed = false;
       let vehicleHit = null;
@@ -956,7 +1245,8 @@ export class LocalSoloSocket {
       );
       if (inBulletproofRhino) return ack?.({ ok: true, absorbed: true });
 
-      const rawDmg = Math.max(1, Math.min(50, Math.round(Number(payload?.damage) || 7)));
+      const maxDmg = payload?.explosive ? 100 : 35;
+      const rawDmg = Math.max(1, Math.min(maxDmg, Math.round(Number(payload?.damage) || 7)));
       let rem = rawDmg;
       if (this.player.armor > 0) {
         const abs = Math.min(this.player.armor, rem);
@@ -1097,6 +1387,30 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'story:payEntry') {
+      const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
+      if (entryCost === 0) {
+        return ack?.({ ok: true, paid: 0, cash: this.player.cash });
+      }
+      if (this.player.cash < entryCost) {
+        return ack?.({ ok: false, error: 'Need $' + entryCost + ' cash for mission buy-in!' });
+      }
+      this.player.cash -= entryCost;
+      writeSaveData({ cash: this.player.cash });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, paid: entryCost, cash: this.player.cash });
+      return;
+    }
+
+    if (event === 'casino:bet') {
+      const res = resolveCasinoBet(this.player, payload);
+      if (!res.ok) return ack?.(res);
+      writeSaveData({ cash: this.player.cash });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.(res);
+      return;
+    }
+
     if (event === 'story:heat') {
       this._applyCrimeHeat(payload);
       this._dispatch('room:state', this.getSnapshot());
@@ -1105,6 +1419,33 @@ export class LocalSoloSocket {
 
     if (event === 'shop:buy') {
       const itemId = payload?.itemId;
+      const weaponItem = WEAPON_SHOP_ITEMS[itemId];
+      if (weaponItem) {
+        if (!(this.player.ownedWeapons instanceof Set)) {
+          this.player.ownedWeapons = new Set(
+            Array.isArray(this.player.ownedWeapons) ? this.player.ownedWeapons : ['fists']
+          );
+        }
+        if (this.player.ownedWeapons.has(weaponItem.weaponId)) {
+          return ack?.({ ok: false, error: 'Weapon already owned.' });
+        }
+        if (this.player.cash < weaponItem.cost) {
+          return ack?.({ ok: false, error: `Need $${weaponItem.cost}.` });
+        }
+        this.player.cash -= weaponItem.cost;
+        this.player.ownedWeapons.add(weaponItem.weaponId);
+        this.player.weapon = weaponItem.weaponId;
+        const ownedArr = persistOwnedWeapons(this.player.ownedWeapons);
+        writeSaveData({ cash: this.player.cash, ownedWeapons: ownedArr });
+        this._dispatch('room:state', this.getSnapshot());
+        ack?.({
+          ok: true,
+          weaponUnlocked: weaponItem.weaponId,
+          item: weaponItem,
+          player: this._serializePlayer(),
+        });
+        return;
+      }
       const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (this.player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
@@ -1165,7 +1506,7 @@ export class LocalSoloSocket {
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);
-      const maxHp = isRhino ? 500 : 100;
+      const maxHp = getVehicleMaxHp(vip.model, isRhino ? 500 : 100);
       const veh = {
         id: `vip-${vip.model}-${now}`,
         model: vip.model,
@@ -1181,6 +1522,7 @@ export class LocalSoloSocket {
         homeYaw: yaw,
         hp: maxHp,
         maxHp,
+        submerged: false,
         respawnAt: 0,
         speed: 0,
         steer: 0,
@@ -1289,6 +1631,18 @@ export class LocalSoloSocket {
         writeSaveData({ outfit: nextOutfit });
         pk.active = false;
         pk.respawnAt = now + 12000;
+      } else if (pk.type === 'weapon') {
+        const wId = pk.weapon || pk.weaponId;
+        if (wId && WEAPON_STATS[wId]) {
+          if (!(this.player.ownedWeapons instanceof Set)) {
+            this.player.ownedWeapons = new Set(['fists']);
+          }
+          this.player.ownedWeapons.add(wId);
+          const ownedArr = persistOwnedWeapons(this.player.ownedWeapons);
+          writeSaveData({ ownedWeapons: ownedArr });
+          pk.active = false;
+          pk.respawnAt = now + 22000;
+        }
       }
     }
   }
@@ -1311,7 +1665,9 @@ export class LocalSoloSocket {
         v.y = 0;
         v.z = v.homeZ;
         v.yaw = v.homeYaw;
+        v.maxHp = getVehicleMaxHp(v.model, v.maxHp);
         v.hp = v.maxHp;
+        v.submerged = false;
         v.speed = 0;
         v.driverId = null;
         v.passengerIds = [];

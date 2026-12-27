@@ -330,6 +330,20 @@ const LAND_POLY_CACHE = [
       [-16, -112],
     ],
   },
+  // Drivable Mt. Vice Highlands northern peninsula directly north of West Island Downtown
+  {
+    id: 'mt-vice-highlands',
+    minX: -690,
+    maxX: -210,
+    minZ: -1360,
+    maxZ: -755,
+    points: [
+      [-690, -1360],
+      [-210, -1360],
+      [-210, -755],
+      [-690, -755],
+    ],
+  },
 ];
 
 // Compatibility export for tests & map overlays
@@ -383,6 +397,7 @@ const POLY_ID_TO_ZONE = {
   'west-industrial-island': 'industrial',
   'north-bay-keys': 'north-keys',
   'south-vice-keys': 'south-keys',
+  'mt-vice-highlands': 'highlands',
   'bridge-far-north': 'bridge',
   'bridge-north': 'bridge',
   'bridge-links': 'bridge',
@@ -606,6 +621,54 @@ export function clampToNearestWater(x, z, margin = 2.6) {
   return { x: cx, z: cz };
 }
 
+function _smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+// Deterministic terrain elevation heightfield (0m on all flat city islands, bridges, roads & Stunt Park)
+export function getTerrainHeight(x, z) {
+  if (x < -690 || x > -210 || z < -1360 || z > -775) return 0;
+
+  // Smooth coastal taper back to 0m along outer shoreline (x=-690, x=-210, z=-1360) and Downtown edge (z=-775)
+  const envW = _smoothstep(-690, -635, x);
+  const envE = _smoothstep(-210, -250, x);
+  const envN = _smoothstep(-1360, -1285, z);
+  const envS = _smoothstep(-775, -812, z);
+  const coastEnv = envW * envE * envN * envS;
+
+  // Gentle drivable ascent corridor from Downtown north edge (z=-775) up to Summit Plaza (cz=-1140)
+  const rampS = _smoothstep(-775, -1095, z);
+  const rampN = _smoothstep(-1360, -1255, z);
+  const ridgeX = Math.exp(-Math.pow((x + 450) / 180, 2));
+  const baseHeight = 46 * rampS * rampN * (0.42 + 0.58 * ridgeX);
+
+  // Scenic northern summit crest peaking at ~52m behind the Observatory Plaza
+  const dRim2 = Math.pow((x + 450) / 70, 2) + Math.pow((z + 1218) / 36, 2);
+  const rimPeak = 6.2 * Math.exp(-dRim2);
+
+  // Dramatic flanking twin peaks: West Peak (-590, -1180) ~72m & East Waterfall Peak (-295, -1080) ~64m
+  const dWest2 = (x + 590) * (x + 590) + (z + 1180) * (z + 1180);
+  const westPeak = 40.5 * Math.exp(-dWest2 / (66 * 66));
+
+  const dEast2 = (x + 295) * (x + 295) + (z + 1080) * (z + 1080);
+  const eastPeak = 33.2 * Math.exp(-dEast2 / (60 * 60));
+
+  // Subtle organic ridge sculpting kept strictly outside the central switchback ascent corridor
+  const roadCorridorMask = 1 - _smoothstep(52, 90, Math.abs(x + 450));
+  const undulation =
+    (1 - roadCorridorMask) *
+    (2.4 * Math.sin(x * 0.045) * Math.cos(z * 0.042) + 1.3 * Math.cos((x + z) * 0.07));
+
+  const rawHeight = Math.max(0, (baseHeight + rimPeak + westPeak + eastPeak + undulation) * coastEnv);
+
+  // Flat Mt. Vice Summit Observatory Plaza (cx=-450, cz=-1140, radius 52m at y=46m)
+  const distSummit = Math.hypot(x + 450, z + 1140);
+  if (distSummit <= 52) return 46;
+  const plateauBlend = 1 - _smoothstep(52, 82, distSummit);
+  return rawHeight * (1 - plateauBlend) + 46 * plateauBlend;
+}
+
 export function getDistrictAt(x, z) {
   if (!isRawPointOnLand(x, z)) {
     if (x > 500) return 'Atlantic Ocean';
@@ -613,6 +676,9 @@ export function getDistrictAt(x, z) {
     if (z < -810) return 'North Vice Bay';
     if (z > 750) return 'Florida Straits';
     return 'Vice Bay';
+  }
+  if (x >= -690 && x <= -210 && z <= -780 && z >= -1360) {
+    return 'Mt. Vice Highlands';
   }
   if (x >= 685) {
     if (x >= 1110) return 'Paradise Beach';

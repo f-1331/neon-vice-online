@@ -6,22 +6,37 @@ import { PROPERTIES } from '../config/economy.js';
 
 const SAVE_KEY = 'neon_vice_online_save_v2';
 const SAVED_SERVERS_KEY = 'neon_vice_saved_servers_v1';
-const MAX_STORY_INDEX = STORY_CHAPTERS.length;
+const MAX_STORY_INDEX = Math.max(8, STORY_CHAPTERS.length);
 const VALID_PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
+const VALID_WEAPON_IDS = new Set(['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']);
 
 export const DEFAULT_SAVE = {
   version: 2,
-  cash: 500,
+  cash: 0,
   storyIndex: 0,
   kills: 0,
   deaths: 0,
   collectedPackages: [],
   discoveredEggs: [],
   ownedProperties: [],
+  ownedWeapons: ['fists'],
   stuntsCompleted: 0,
   graphics: 'balanced', // 'low' | 'balanced' | 'high'
   updatedAt: 0,
 };
+
+function sanitizeCash(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  return Number.isFinite(Number(value))
+    ? Math.max(0, Math.min(999999, Math.round(Number(value))))
+    : 0;
+}
+
+function sanitizeStoryIndex(value) {
+  return Number.isFinite(Number(value))
+    ? Math.max(0, Math.min(MAX_STORY_INDEX, Math.round(Number(value))))
+    : 0;
+}
 
 function sanitizeGraphics(value) {
   if (value === 'low' || value === 'balanced' || value === 'high') {
@@ -71,37 +86,64 @@ function sanitizeProperties(list) {
   return [...seen];
 }
 
+function sanitizeWeapons(list) {
+  const seen = new Set(['fists']);
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (typeof item === 'string') {
+        const clean = item.trim();
+        if (VALID_WEAPON_IDS.has(clean)) {
+          seen.add(clean);
+        }
+      }
+    }
+  }
+  return [...seen];
+}
+
+function cloneDefaultSave() {
+  return {
+    ...DEFAULT_SAVE,
+    collectedPackages: [],
+    discoveredEggs: [],
+    ownedProperties: [],
+    ownedWeapons: ['fists'],
+  };
+}
+
 export function loadSaveData() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
+    if (!raw) return cloneDefaultSave();
     const parsed = JSON.parse(raw);
     return {
       ...DEFAULT_SAVE,
-      cash: Math.max(0, Math.min(999999, Number(parsed.cash) || 500)),
-      storyIndex: Math.max(0, Math.min(MAX_STORY_INDEX, Number(parsed.storyIndex) || 0)),
+      cash: sanitizeCash(parsed.cash),
+      storyIndex: sanitizeStoryIndex(parsed.storyIndex),
       kills: Math.max(0, Number(parsed.kills) || 0),
       deaths: Math.max(0, Number(parsed.deaths) || 0),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
+      ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: sanitizeGraphics(parsed.graphics),
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
-    return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
+    return cloneDefaultSave();
   }
 }
 
 export function writeSaveData(patch) {
   const current = loadSaveData();
   const next = { ...current, ...patch, updatedAt: Date.now() };
-  next.storyIndex = Math.max(0, Math.min(MAX_STORY_INDEX, Number(next.storyIndex) || 0));
-  next.cash = Math.max(0, Math.min(999999, Number(next.cash) || 0));
+  next.storyIndex = sanitizeStoryIndex(next.storyIndex);
+  next.cash = sanitizeCash(next.cash);
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
+  next.ownedWeapons = sanitizeWeapons(next.ownedWeapons);
   next.graphics = sanitizeGraphics(next.graphics);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
@@ -117,7 +159,7 @@ export function resetSaveData() {
   } catch {
     // ignore
   }
-  return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
+  return cloneDefaultSave();
 }
 
 export function loadSavedServers() {
@@ -186,13 +228,14 @@ export function importSaveJson(text) {
   const parsed = JSON.parse(text);
   if (!parsed || typeof parsed !== 'object') throw new Error('Invalid save file.');
   return writeSaveData({
-    cash: Number(parsed.cash) || 500,
-    storyIndex: Math.max(0, Math.min(MAX_STORY_INDEX, Number(parsed.storyIndex) || 0)),
+    cash: sanitizeCash(parsed.cash),
+    storyIndex: sanitizeStoryIndex(parsed.storyIndex),
     kills: Number(parsed.kills) || 0,
     deaths: Number(parsed.deaths) || 0,
     collectedPackages: sanitizePackages(parsed.collectedPackages),
     discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
     ownedProperties: sanitizeProperties(parsed.ownedProperties),
+    ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: sanitizeGraphics(parsed.graphics),
   });

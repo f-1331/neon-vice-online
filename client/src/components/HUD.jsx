@@ -1011,6 +1011,44 @@ export default function HUD({
         </div>
       )}
 
+      {/* BOTTOM-CENTER: 1986 Neon Casino Entrance Prompt */}
+      {radarData?.nearCasino && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#ffd84d]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap animate-pulse"
+            style={{
+              backgroundColor: 'rgba(28, 12, 36, 0.92)',
+              boxShadow: '0 0 22px rgba(255, 216, 77, 0.5)',
+            }}
+          >
+            🎰 Press <span className="text-white">E</span> or <span className="text-white">K</span> &bull; Enter {radarData.nearCasino.name} (Slots, Roulette &amp; Blackjack)
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: Salvage Submerged Vehicle from Water Prompt */}
+      {radarData?.nearSubmergedVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-44' : !pointerLocked ? 'bottom-28' : 'bottom-20'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-[#80ecff] backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(6, 26, 44, 0.92)',
+              boxShadow: '0 0 20px rgba(0, 240, 255, 0.45)',
+            }}
+          >
+            🪝 Press <span className="text-[#ffd84d]">R</span> &bull; Salvage {radarData.nearSubmergedVehicle.name} from Water ({radarData.nearSubmergedVehicle.deep ? '$75 Tow' : 'Free Rescue'})
+          </div>
+        </div>
+      )}
+
       {/* BOTTOM-CENTER: Snack / Pizza Heal Kiosk Prompt */}
       {radarData?.nearHealKiosk && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
@@ -1360,14 +1398,18 @@ export default function HUD({
             <div className="mt-3.5 flex items-center gap-0.5">
               {WEAPON_SLOTS.map((slot) => {
                 const active = !driving && weapon.id === slot.id;
+                const ownedList = selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists'];
+                const owned = slot.id === 'fists' || Boolean(weapon.infinite) || ownedList.includes(slot.id);
                 return (
                   <span
                     key={slot.id}
-                    title={`${slot.key}: ${slot.label}`}
+                    title={owned ? `${slot.key}: ${slot.label}` : `${slot.key}: ${slot.label} (Buy at Ammu-Nation [B])`}
                     className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none ${
                       active
                         ? 'bg-[#ff5fa2] border-white text-white shadow'
-                        : 'bg-black/60 border-white/20 text-white/60'
+                        : owned
+                          ? 'bg-black/60 border-white/25 text-white/80'
+                          : 'bg-black/40 border-white/10 text-white/30'
                     }`}
                   >
                     {slot.key}
@@ -1668,7 +1710,7 @@ export default function HUD({
                   )}
                   <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
                     <span className="text-[#80ecff] font-bold">ALT {altitudeMeters}m</span>
-                    <span className="text-[#ffd84d]">TAKEOFF &ge; 80 KM/H</span>
+                    <span className="text-[#ffd84d]">TAKEOFF &ge; 94 KM/H</span>
                   </div>
                   <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
                     [W] Thrust &bull; [Space] Pitch Up &bull; [Shift] Dive
@@ -1676,13 +1718,24 @@ export default function HUD({
                 </>
               ) : driving.model === 'maverick' ? (
                 <>
-                  <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
+                  {driving.heliOverheated && (
+                    <div className="mb-1.5 px-2 py-0.5 rounded bg-red-600/40 border border-red-400 text-center font-display text-[10px] font-black uppercase text-amber-200 animate-pulse">
+                      🔥 ROTOR OVERHEAT — DESCEND TO COOL!
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-[10px] font-mono mb-1">
                     <span className={driving.canLand ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
                       {driving.heliMode || 'HOVER'} &bull; AGL {driving.agl ?? altitudeMeters}m
                     </span>
-                    <span className="text-[#80ecff]">
-                      ROTOR {driving.rotorPct ?? 100}%
+                    <span className={(driving.heliHeat || 0) >= 75 ? 'text-red-400 font-bold' : 'text-[#80ecff]'}>
+                      HEAT {driving.heliHeat ?? 0}%
                     </span>
+                  </div>
+                  <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden mb-1.5">
+                    <div
+                      className={`h-full transition-all ${(driving.heliHeat || 0) >= 80 ? 'bg-red-500' : (driving.heliHeat || 0) >= 55 ? 'bg-amber-400' : 'bg-[#00f0ff]'}`}
+                      style={{ width: `${Math.min(100, Math.max(0, driving.heliHeat || 0))}%` }}
+                    />
                   </div>
                   <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
                     [Space] Climb &bull; [Shift] Land &bull; [Click] Nose Guns

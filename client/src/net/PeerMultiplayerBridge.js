@@ -33,6 +33,114 @@ const AMMO_SHOP_ITEM = {
   desc: 'Refills all 5 weapon magazines',
 };
 
+const WEAPON_SHOP_ITEMS = {
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 1150, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 4200, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
+};
+
+const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
+const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+function getVehicleMaxHp(model, fallback = 100) {
+  if (model === 'maverick') return 85;
+  if (model === 'skimmer') return 75;
+  return fallback;
+}
+
+function resolveCasinoBet(player, payload = {}) {
+  const game = payload?.game;
+  const bet = Math.round(Number(payload?.bet) || 0);
+  if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
+    return { ok: false, error: 'Bet must be between $10 and $2,500.' };
+  }
+  if (player.cash < bet) {
+    return { ok: false, error: 'Not enough cash for this bet!' };
+  }
+
+  if (game === 'slots') {
+    const r1 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r2 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    const r3 = SLOTS_SYMBOLS[Math.floor(Math.random() * SLOTS_SYMBOLS.length)];
+    let payout = 0;
+    if (r1 === '7️⃣' && r2 === '7️⃣' && r3 === '7️⃣') {
+      payout = bet * 12;
+    } else if (r1 === r2 && r2 === r3) {
+      payout = bet * 5;
+    } else if (r1 === r2 || r2 === r3 || r1 === r3) {
+      payout = bet * 2;
+    }
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { reels: [r1, r2, r3] },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'roulette') {
+    const choice = payload?.choice;
+    if (!['zero', 'red', 'black', 'even', 'odd'].includes(choice)) {
+      return { ok: false, error: 'Invalid roulette choice.' };
+    }
+    const roll = Math.floor(Math.random() * 37);
+    const isRed = ROULETTE_RED_NUMBERS.has(roll);
+    let payout = 0;
+    if (choice === 'zero' && roll === 0) payout = bet * 14;
+    else if (choice === 'red' && isRed) payout = bet * 2;
+    else if (choice === 'black' && roll > 0 && !isRed) payout = bet * 2;
+    else if (choice === 'even' && roll > 0 && roll % 2 === 0) payout = bet * 2;
+    else if (choice === 'odd' && roll % 2 === 1) payout = bet * 2;
+    const netDelta = payout > 0 ? payout - bet : -bet;
+    const won = payout > 0;
+    player.cash = Math.max(0, player.cash + netDelta);
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta,
+      outcome: { roll, number: roll, color: roll === 0 ? 'green' : isRed ? 'red' : 'black', choice },
+      cash: player.cash,
+    };
+  }
+
+  if (game === 'blackjack') {
+    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
+    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
+    if (player.cash + clampedDelta < 0) {
+      clampedDelta = -player.cash;
+    }
+    player.cash = Math.max(0, player.cash + clampedDelta);
+    const won = clampedDelta > 0;
+    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
+    return {
+      ok: true,
+      game,
+      bet,
+      won,
+      payout,
+      netDelta: clampedDelta,
+      outcome: {
+        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
+      },
+      cash: player.cash,
+    };
+  }
+
+  return { ok: false, error: 'Invalid casino game.' };
+}
+
 const PEER_PREFIX = 'neonvice86-room-';
 const ROOMS_API_URL = '/api/rooms';
 const DIRECTORY_HEARTBEAT_MS = 10000;
@@ -162,6 +270,39 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
   return resolveOpenWorldCollision(x, z, radius, 0);
+}
+
+function resolveLandVehicleCollision(x, z, radius = 1.85, y = 0) {
+  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+
+  for (let i = 0; i < BUILDING_AABBS.length; i++) {
+    const b = BUILDING_AABBS[i];
+    if (y >= b.maxY - 0.65) continue;
+    const cx = Math.max(b.minX, Math.min(nx, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
+    const dx = nx - cx;
+    const dz = nz - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < radius * radius) {
+      if (d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        nx += (dx / d) * (radius - d);
+        nz += (dz / d) * (radius - d);
+      } else {
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
+      }
+    }
+  }
+  return { x: nx, z: nz };
 }
 
 function nearestCausewayBridgeZ(z) {
@@ -520,14 +661,16 @@ export class P2PHostSocket {
 
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
+      const maxHp = getVehicleMaxHp(v.model, 100);
       this.vehicles.set(v.id, {
         ...v,
         y: v.y || 0,
         homeX: v.x,
         homeZ: v.z,
         homeYaw: v.yaw,
-        hp: 100,
-        maxHp: 100,
+        hp: maxHp,
+        maxHp,
+        submerged: false,
         respawnAt: 0,
         speed: 0,
         steer: 0,
@@ -776,13 +919,14 @@ export class P2PHostSocket {
       anim: 'idle',
       health: 100,
       armor: 25,
-      cash: 500,
+      cash: 0,
       wantedStars: 0,
       crimeHeat: 0,
       lastCrimeAt: 0,
       storyChapter: this.roomMeta?.missionMode === 'coop' ? (this.roomMeta?.sharedStoryIndex || 0) : 0,
       completedChapters: new Set(),
       ownedProperties: new Set(),
+      ownedWeapons: new Set(['fists']),
       alive: true,
       kills: 0,
       deaths: 0,
@@ -859,11 +1003,60 @@ export class P2PHostSocket {
       const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
         ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
         : resolveCircleWorldCollision(exitX, exitZ, 0.6);
+      const exitInWater = isPointInWater(safe.x, safe.z);
       player.x = safe.x;
-      player.y = 0;
+      player.y = exitInWater ? 0 : Math.max(0, v.y || 0);
       player.z = safe.z;
-      if (adjustVehicle) v.y = 0;
+      if (adjustVehicle && !v.submerged && !isPointInWater(v.x, v.z) && (v.y || 0) < 0) {
+        v.y = 0;
+      }
     }
+  }
+
+  _serializePlayer(p) {
+    return {
+      ...p,
+      x: Number((p.x || 0).toFixed(3)),
+      y: Number((p.y || 0).toFixed(3)),
+      z: Number((p.z || 0).toFixed(3)),
+      yaw: Number((p.yaw || 0).toFixed(3)),
+      vx: Number((p.vx || 0).toFixed(2)),
+      vz: Number((p.vz || 0).toFixed(2)),
+      completedChapters: undefined,
+      ownedProperties: [...(p.ownedProperties || [])],
+      ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
+    };
+  }
+
+  _serializeVehicle(v) {
+    return {
+      ...v,
+      x: Number((v.x || 0).toFixed(3)),
+      y: Number((v.y || 0).toFixed(3)),
+      z: Number((v.z || 0).toFixed(3)),
+      yaw: Number((v.yaw || 0).toFixed(3)),
+      speed: Number((v.speed || 0).toFixed(2)),
+      steer: Number((v.steer || 0).toFixed(2)),
+      vx: Number((v.vx || 0).toFixed(2)),
+      vz: Number((v.vz || 0).toFixed(2)),
+      submerged: Boolean(v.submerged),
+      passengerIds: [...(v.passengerIds || [])],
+    };
+  }
+
+  _canUseWeapon(player, weaponId) {
+    if (weaponId === 'fists') return true;
+    if (player.ownedWeapons instanceof Set && player.ownedWeapons.has(weaponId)) return true;
+    if (Array.isArray(player.ownedWeapons) && player.ownedWeapons.includes(weaponId)) return true;
+    const activeVeh = player.vehicleId ? this.vehicles.get(player.vehicleId) : null;
+    const isRhino = Boolean(
+      player.inRhino ||
+      activeVeh?.model === 'rhino' ||
+      String(player.vehicleId || '').startsWith('panzer-')
+    );
+    if (isRhino && weaponId === 'rpg') return true;
+    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    return false;
   }
 
   _vacateVehicle(player) {
@@ -919,29 +1112,8 @@ export class P2PHostSocket {
     const snap = {
       t: Date.now(),
       room: { ...this.roomMeta, playerCount: this.players.size },
-      players: [...this.players.values()].map((p) => ({
-        ...p,
-        x: Number((p.x || 0).toFixed(3)),
-        y: Number((p.y || 0).toFixed(3)),
-        z: Number((p.z || 0).toFixed(3)),
-        yaw: Number((p.yaw || 0).toFixed(3)),
-        vx: Number((p.vx || 0).toFixed(2)),
-        vz: Number((p.vz || 0).toFixed(2)),
-        completedChapters: undefined,
-        ownedProperties: [...(p.ownedProperties || [])],
-      })),
-      vehicles: [...this.vehicles.values()].map((v) => ({
-        ...v,
-        x: Number((v.x || 0).toFixed(3)),
-        y: Number((v.y || 0).toFixed(3)),
-        z: Number((v.z || 0).toFixed(3)),
-        yaw: Number((v.yaw || 0).toFixed(3)),
-        speed: Number((v.speed || 0).toFixed(2)),
-        steer: Number((v.steer || 0).toFixed(2)),
-        vx: Number((v.vx || 0).toFixed(2)),
-        vz: Number((v.vz || 0).toFixed(2)),
-        passengerIds: [...(v.passengerIds || [])],
-      })),
+      players: [...this.players.values()].map((p) => this._serializePlayer(p)),
+      vehicles: [...this.vehicles.values()].map((v) => this._serializeVehicle(v)),
       police: [...this.police.values()].map((c) => ({ ...c })),
     };
     if (includePickups) {
@@ -1009,17 +1181,44 @@ export class P2PHostSocket {
       if (Math.hypot(safe.x - prevX, safe.z - prevZ) > 0.08 || Math.abs(rawYaw - prevYaw) > 0.06) {
         player.lastActivityAt = now;
       }
-      if (payload.weapon && WEAPON_STATS[payload.weapon]) player.weapon = payload.weapon;
+      if (payload.weapon && WEAPON_STATS[payload.weapon] && this._canUseWeapon(player, payload.weapon)) {
+        player.weapon = payload.weapon;
+      }
       this._checkPickups(player, now);
       return;
     }
 
     if (event === 'player:weapon') {
-      if (payload?.weapon && WEAPON_STATS[payload.weapon]) {
-        player.weapon = payload.weapon;
-        player.lastActivityAt = now;
+      const weaponId = payload?.weapon;
+      if (!weaponId || !WEAPON_STATS[weaponId]) {
+        return ack?.({ ok: false, error: 'Invalid weapon.' });
       }
+      if (!this._canUseWeapon(player, weaponId)) {
+        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+      }
+      player.weapon = weaponId;
+      player.lastActivityAt = now;
+      ack?.({ ok: true, weapon: weaponId });
       return;
+    }
+
+    if (event === 'player:unlockWeapon' && actorId === this.id) {
+      const weaponId = payload?.weapon;
+      if (!weaponId || !WEAPON_STATS[weaponId]) {
+        return ack?.({ ok: false, error: 'Invalid weapon.' });
+      }
+      if (!(player.ownedWeapons instanceof Set)) {
+        player.ownedWeapons = new Set(['fists']);
+      }
+      player.ownedWeapons.add(weaponId);
+      player.lastActivityAt = now;
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        weapon: weaponId,
+        ownedWeapons: Array.from(player.ownedWeapons),
+        player: this._serializePlayer(player),
+      });
     }
 
     if (event === 'player:outfit') {
@@ -1138,7 +1337,7 @@ export class P2PHostSocket {
       player.vz = 0;
       player.lastUpdate = now;
       player.lastActivityAt = now;
-      ack?.({ ok: true, player: { ...player, completedChapters: undefined } });
+      ack?.({ ok: true, player: this._serializePlayer(player) });
       this._broadcastAll('room:state', this.getSnapshot());
       return;
     }
@@ -1236,8 +1435,8 @@ export class P2PHostSocket {
       return ack?.({
         ok: true,
         hijacked: true,
-        vehicle: { ...v, passengerIds: [...(v.passengerIds || [])] },
-        player: { ...player, completedChapters: undefined },
+        vehicle: this._serializeVehicle(v),
+        player: this._serializePlayer(player),
       });
     }
 
@@ -1313,24 +1512,40 @@ export class P2PHostSocket {
       const prevYaw = v.yaw;
       const dt = Math.max(0.016, Math.min(0.5, (now - (v.lastUpdate || now)) / 1000));
       const isHeli = v.model === 'maverick';
+      const isPlane = v.model === 'skimmer';
       const isBoat = v.model === 'squalo';
+      const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload?.y);
-      const nextY = isHeli && Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
-      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
-      const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload?.seaways);
-      const safe = isBoat
-        ? clampToNearestWater(rawX, rawZ, 2.6)
-        : bypassLand
-          ? resolveOpenWorldCollision(rawX, rawZ, radius, nextY)
-          : resolveCircleWorldCollision(rawX, rawZ, radius);
+      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+      let resolved;
+      let nextY;
+      if (isBoat) {
+        resolved = clampToNearestWater(rawX, rawZ, 2.6);
+        nextY = 0;
+        v.submerged = false;
+      } else if (isAir) {
+        nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+        resolved = resolveOpenWorldCollision(rawX, rawZ, radius, nextY);
+        v.submerged = false;
+      } else {
+        const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
+        resolved = payload?.seaways
+          ? resolveOpenWorldCollision(rawX, rawZ, radius, provisionalY)
+          : resolveLandVehicleCollision(rawX, rawZ, radius, provisionalY);
+        const inWater = isPointInWater(resolved.x, resolved.z);
+        nextY = Number.isFinite(rawY)
+          ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
+          : 0;
+        v.submerged = Boolean(payload?.submerged || (inWater && nextY < -0.55));
+      }
       const rawVx = Number(payload?.vx);
       const rawVz = Number(payload?.vz);
-      const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (safe.x - prevX) / dt;
-      const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (safe.z - prevZ) / dt;
-      v.x = safe.x;
+      const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
+      const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (resolved.z - prevZ) / dt;
+      v.x = resolved.x;
       v.y = nextY;
-      v.z = safe.z;
+      v.z = resolved.z;
       v.yaw = rawYaw;
       v.speed = Number.isFinite(Number(payload?.speed)) ? Number(payload.speed) : 0;
       v.steer = Number.isFinite(Number(payload?.steer)) ? Number(payload.steer) : 0;
@@ -1348,7 +1563,7 @@ export class P2PHostSocket {
       player.inRhino = isRhino;
       player.lastUpdate = now;
       if (
-        Math.hypot(safe.x - prevX, safe.z - prevZ) > 0.08 ||
+        Math.hypot(resolved.x - prevX, resolved.z - prevZ) > 0.08 ||
         Math.abs(rawYaw - prevYaw) > 0.06 ||
         Math.abs(v.speed) > 0.3 ||
         Math.abs(v.steer) > 0.05
@@ -1374,9 +1589,71 @@ export class P2PHostSocket {
       return;
     }
 
+    if (event === 'vehicle:salvage') {
+      if (!player.alive) return ack?.({ ok: false, error: 'Cannot salvage while downed.' });
+      const v = this.vehicles.get(payload?.vehicleId);
+      if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
+      if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
+      const isBoat = v.model === 'squalo';
+      const isHeli = v.model === 'maverick';
+      const isPlane = v.model === 'skimmer';
+      if (isBoat || isHeli || isPlane) {
+        return ack?.({ ok: false, error: 'Only land cars and motorcycles can be salvaged.' });
+      }
+      if (v.driverId && v.driverId !== actorId) {
+        return ack?.({ ok: false, error: 'Vehicle is occupied by another driver.' });
+      }
+      const isInside = player.vehicleId === v.id;
+      const dist = Math.hypot((player.x || 0) - (v.x || 0), (player.z || 0) - (v.z || 0));
+      if (!isInside && dist > 18) {
+        return ack?.({ ok: false, error: 'Move within 18m of the vehicle to salvage it.' });
+      }
+      const dry = clampToNearestLand(v.x, v.z, 3.2);
+      const fee = (v.y || 0) < -0.55 && player.cash >= 75 ? 75 : 0;
+      player.cash = Math.max(0, player.cash - fee);
+      player.lastActivityAt = now;
+      v.x = dry.x;
+      v.y = 0;
+      v.z = dry.z;
+      v.submerged = false;
+      v.speed = 0;
+      v.vx = 0;
+      v.vz = 0;
+      v.steer = 0;
+      v.drifting = false;
+      v.nitro = false;
+      v.hp = Math.max(v.hp, 45);
+      v.lastUpdate = now;
+      if (isInside) {
+        player.x = v.x;
+        player.y = 0;
+        player.z = v.z;
+        player.vx = 0;
+        player.vz = 0;
+      }
+      if (Array.isArray(v.passengerIds)) {
+        for (const pid of v.passengerIds) {
+          const pass = this.players.get(pid);
+          if (pass) {
+            pass.x = v.x;
+            pass.y = 0;
+            pass.z = v.z;
+            pass.vx = 0;
+            pass.vz = 0;
+          }
+        }
+      }
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, fee, vehicle: this._serializeVehicle(v), cash: player.cash });
+    }
+
     if (event === 'combat:fire') {
-      const stats = WEAPON_STATS[payload?.weapon || player.weapon];
-      if (!stats || !player.alive) return ack?.({ ok: false });
+      const weaponId = payload?.weapon || player.weapon;
+      const stats = WEAPON_STATS[weaponId];
+      if (!stats || !player.alive) return ack?.({ ok: false, error: 'Cannot attack right now.' });
+      if (!this._canUseWeapon(player, weaponId)) {
+        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+      }
       player.lastActivityAt = now;
       this._broadcastAll('combat:shot', {
         shooterId: actorId,
@@ -1542,7 +1819,8 @@ export class P2PHostSocket {
         activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-')
       );
       if (inBulletproofRhino) return ack?.({ ok: true, absorbed: true });
-      const rawDmg = Math.max(1, Math.min(50, Math.round(Number(payload?.damage) || 7)));
+      const maxDmg = payload?.explosive ? 100 : 35;
+      const rawDmg = Math.max(1, Math.min(maxDmg, Math.round(Number(payload?.damage) || 7)));
       let rem = rawDmg;
       if (player.armor > 0) {
         const abs = Math.min(player.armor, rem);
@@ -1581,6 +1859,28 @@ export class P2PHostSocket {
       }
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true });
+    }
+
+    if (event === 'story:payEntry') {
+      player.lastActivityAt = now;
+      const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
+      if (entryCost === 0) {
+        return ack?.({ ok: true, paid: 0, cash: player.cash });
+      }
+      if (player.cash < entryCost) {
+        return ack?.({ ok: false, error: 'Need $' + entryCost + ' cash for mission buy-in!' });
+      }
+      player.cash -= entryCost;
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({ ok: true, paid: entryCost, cash: player.cash });
+    }
+
+    if (event === 'casino:bet') {
+      player.lastActivityAt = now;
+      const res = resolveCasinoBet(player, payload);
+      if (!res.ok) return ack?.(res);
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.(res);
     }
 
     if (event === 'story:heat') {
@@ -1662,6 +1962,30 @@ export class P2PHostSocket {
     if (event === 'shop:buy') {
       player.lastActivityAt = now;
       const itemId = payload?.itemId;
+      const weaponItem = WEAPON_SHOP_ITEMS[itemId];
+      if (weaponItem) {
+        if (!(player.ownedWeapons instanceof Set)) {
+          player.ownedWeapons = new Set(
+            Array.isArray(player.ownedWeapons) ? player.ownedWeapons : ['fists']
+          );
+        }
+        if (player.ownedWeapons.has(weaponItem.weaponId)) {
+          return ack?.({ ok: false, error: 'Weapon already owned.' });
+        }
+        if (player.cash < weaponItem.cost) {
+          return ack?.({ ok: false, error: `Need $${weaponItem.cost}.` });
+        }
+        player.cash -= weaponItem.cost;
+        player.ownedWeapons.add(weaponItem.weaponId);
+        player.weapon = weaponItem.weaponId;
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ok: true,
+          weaponUnlocked: weaponItem.weaponId,
+          item: weaponItem,
+          player: this._serializePlayer(player),
+        });
+      }
       const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
@@ -1679,7 +2003,7 @@ export class P2PHostSocket {
         }
       }
       this._broadcastAll('room:state', this.getSnapshot());
-      return ack?.({ ok: true, item });
+      return ack?.({ ok: true, item, player: this._serializePlayer(player) });
     }
 
     if (event === 'shop:buyProperty') {
@@ -1713,7 +2037,7 @@ export class P2PHostSocket {
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);
-      const maxHp = isRhino ? 500 : 100;
+      const maxHp = getVehicleMaxHp(vip.model, isRhino ? 500 : 100);
       const veh = {
         id: `vip-${vip.model}-${now}`,
         model: vip.model,
@@ -1729,6 +2053,7 @@ export class P2PHostSocket {
         homeYaw: yaw,
         hp: maxHp,
         maxHp,
+        submerged: false,
         respawnAt: 0,
         speed: 0,
         steer: 0,
@@ -1744,7 +2069,7 @@ export class P2PHostSocket {
       };
       this.vehicles.set(veh.id, veh);
       this._broadcastAll('room:state', this.getSnapshot());
-      return ack?.({ ok: true, vip, vehicle: { ...veh } });
+      return ack?.({ ok: true, vip, vehicle: this._serializeVehicle(veh) });
     }
 
     if (event === 'chat:send') {
@@ -1791,7 +2116,7 @@ export class P2PHostSocket {
           player.vx = 0;
           player.vz = 0;
           player.lastUpdate = now;
-          this._broadcastAll('player:respawned', { player: { ...player, completedChapters: undefined } });
+          this._broadcastAll('player:respawned', { player: this._serializePlayer(player) });
           this._broadcastAll('room:state', this.getSnapshot());
           sendSys(`Teleported to nearest safe spawn (${nearest.x}, ${nearest.z}).`);
           return ack?.({ ok: true, command: '/unstuck' });
@@ -1881,7 +2206,7 @@ export class P2PHostSocket {
         victim.seatRole = null;
         victim.spawnShieldUntil = Date.now() + 2000;
         victim.lastUpdate = Date.now();
-        this._broadcastAll('player:respawned', { player: { ...victim, completedChapters: undefined } });
+        this._broadcastAll('player:respawned', { player: this._serializePlayer(victim) });
       }, 3000)
     );
   }
@@ -1918,6 +2243,17 @@ export class P2PHostSocket {
         pk.active = false;
         pk.respawnAt = now + 12000;
         this._pickupsDirty = true;
+      } else if (pk.type === 'weapon') {
+        const wId = pk.weapon || pk.weaponId;
+        if (wId && WEAPON_STATS[wId]) {
+          if (!(player.ownedWeapons instanceof Set)) {
+            player.ownedWeapons = new Set(['fists']);
+          }
+          player.ownedWeapons.add(wId);
+          pk.active = false;
+          pk.respawnAt = now + 22000;
+          this._pickupsDirty = true;
+        }
       }
     }
   }
@@ -2002,7 +2338,9 @@ export class P2PHostSocket {
         v.y = 0;
         v.z = v.homeZ;
         v.yaw = v.homeYaw;
+        v.maxHp = getVehicleMaxHp(v.model, v.maxHp);
         v.hp = v.maxHp;
+        v.submerged = false;
         v.speed = 0;
         v.steer = 0;
         v.vx = 0;

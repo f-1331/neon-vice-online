@@ -9,6 +9,7 @@ import {
   PAY_N_SPRAY,
   ROADS,
   SAFE_SPAWNS,
+  getTerrainHeight,
   isPointOnLand,
 } from '../config/worldData';
 import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
@@ -1809,6 +1810,104 @@ function createRaceBannerTexture(raceName = 'VICE STREET RACE') {
   return tex;
 }
 
+function createWaterfallTexture() {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return _createFallbackWhiteTexture();
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0.0, 'rgba(6, 182, 212, 0.12)');
+  grad.addColorStop(0.16, 'rgba(34, 211, 238, 0.78)');
+  grad.addColorStop(0.5, 'rgba(165, 243, 252, 0.94)');
+  grad.addColorStop(0.84, 'rgba(34, 211, 238, 0.78)');
+  grad.addColorStop(1.0, 'rgba(6, 182, 212, 0.12)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Cascading vertical turquoise-white water streaks & mist ribbons
+  for (let i = 0; i < 42; i++) {
+    const sx = 18 + ((i * 53) % 220);
+    const sy = (i * 79) % 512;
+    const w = 3 + (i % 5) * 2;
+    const h = 48 + (i % 6) * 24;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.78)' : 'rgba(103, 232, 249, 0.55)';
+    ctx.fillRect(sx, sy, w, h);
+    if (sy + h > 512) {
+      ctx.fillRect(sx, sy - 512, w, h);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCasinoMarqueeTexture(casinoName = 'STARLIGHT CASINO') {
+  if (typeof document === 'undefined') return _createFallbackWhiteTexture();
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 224;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return _createFallbackWhiteTexture();
+
+  const bg = ctx.createLinearGradient(0, 0, 1024, 224);
+  bg.addColorStop(0, '#18052e');
+  bg.addColorStop(0.5, '#330b4f');
+  bg.addColorStop(1, '#18052e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 224);
+
+  // 1986 Art Deco Gold & Hot-Pink Double Neon Frame
+  ctx.strokeStyle = '#ffd84d';
+  ctx.lineWidth = 10;
+  ctx.shadowColor = '#ffd84d';
+  ctx.shadowBlur = 22;
+  ctx.strokeRect(12, 12, 1000, 200);
+
+  ctx.strokeStyle = '#ff2a85';
+  ctx.lineWidth = 4;
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 14;
+  ctx.strokeRect(26, 26, 972, 172);
+
+  // Art Deco corner diamond accents
+  for (const dx of [74, 950]) {
+    ctx.fillStyle = '#ffd84d';
+    ctx.beginPath();
+    ctx.moveTo(dx, 68);
+    ctx.lineTo(dx + 28, 112);
+    ctx.lineTo(dx, 156);
+    ctx.lineTo(dx - 28, 112);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 58px Orbitron, "Arial Black", sans-serif';
+  ctx.fillStyle = '#fff9db';
+  ctx.shadowColor = '#ffd84d';
+  ctx.shadowBlur = 24;
+  ctx.fillText('CASINO • [K] ENTER', 512, 86, 760);
+
+  ctx.font = '800 32px Orbitron, "Arial Black", sans-serif';
+  ctx.fillStyle = '#ff85c0';
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 16;
+  ctx.fillText(String(casinoName).toUpperCase(), 512, 154, 760);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export class ViceCityWorld {
   constructor(scene) {
     this.scene = scene;
@@ -1854,6 +1953,8 @@ export class ViceCityWorld {
     this._instancedFacadeTex = null;
     this._instancedFacadeTextures = [];
     this.ammuNationShops = [];
+    this.casinoLandmarks = [];
+    this.waterfallEffects = [];
     this.missionBeacon = null;
     this.gpsBeacon = null;
     this._gpsBeaconParts = null;
@@ -1898,6 +1999,7 @@ export class ViceCityWorld {
     this._buildBuildings();
     this._buildInstancedCityBlocks();
     this._buildExpandedDistrictDetails();
+    this._buildMtViceHighlands();
     this._buildStreetLifeAndAirliner();
     this._buildAmmuNationStores();
     this._buildPayNSprayGarage();
@@ -1908,6 +2010,7 @@ export class ViceCityWorld {
     this._buildAmbientCitizens();
     this._buildMissionStartMarkers();
     this._buildSideActivityLandmarks();
+    this._buildCasinoLandmarks();
     this._buildMissionBeacon();
     this._buildCustomGpsBeacon();
     this._buildInstancedPalms();
@@ -5415,6 +5518,566 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
+  // 6c-2. MT. VICE HIGHLANDS MOUNTAIN REGION, WATERFALL, OBSERVATORY & SKY-ARCH
+  // =========================================================================
+  _buildMtViceHighlands() {
+    const highlandGroup = new THREE.Group();
+    const getSwitchbackX = (z) => {
+      const t = Math.max(0, Math.min(1, (-775 - z) / 335));
+      return -450 + Math.sin(t * Math.PI * 2) * 38;
+    };
+
+    // 1. Sculpted 3D Mountain Terrain Mesh (x: -690..-210, z: -1360..-775)
+    const terrainGeo = this._track(new THREE.PlaneGeometry(480, 585, 48, 56));
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posAttr = terrainGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = -450 + posAttr.getX(i);
+      const wz = -1067.5 + posAttr.getZ(i);
+      const h = getTerrainHeight(wx, wz);
+      posAttr.setY(i, h > 0.002 ? h : -0.05);
+    }
+    terrainGeo.computeVertexNormals();
+
+    const normAttr = terrainGeo.attributes.normal;
+    const colors = new Float32Array(posAttr.count * 3);
+    const cSand = new THREE.Color('#e6c896');
+    const cGrass = new THREE.Color('#2d8a56');
+    const cGrassWarm = new THREE.Color('#44aa69');
+    const cCliff = new THREE.Color('#c86b56');
+    const cCliffDark = new THREE.Color('#9c4d4f');
+    const cAlpine = new THREE.Color('#7f6ca3');
+    const cPeak = new THREE.Color('#c2b2e8');
+    const cRoadEarth = new THREE.Color('#463a47');
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = -450 + posAttr.getX(i);
+      const wz = -1067.5 + posAttr.getZ(i);
+      const wy = posAttr.getY(i);
+      const ny = normAttr.getY(i);
+
+      if (wy < 2.2) {
+        const t = Math.max(0, wy / 2.2);
+        tmpCol.copy(cSand).lerp(cGrass, t * 0.45);
+      } else if (wy < 18) {
+        const t = (wy - 2.2) / 15.8;
+        tmpCol.copy(cGrass).lerp(cGrassWarm, t * 0.65);
+      } else if (wy < 44) {
+        const t = (wy - 18) / 26;
+        tmpCol.copy(cCliff).lerp(cCliffDark, t * 0.5);
+      } else {
+        const t = Math.min(1, (wy - 44) / 26);
+        tmpCol.copy(cAlpine).lerp(cPeak, t);
+      }
+
+      // Steep cliff rock tint regardless of altitude
+      if (wy >= 3.0 && ny < 0.86) {
+        const cliffFactor = Math.min(1, (0.86 - ny) * 4.5);
+        tmpCol.lerp(cCliff, cliffFactor * 0.78);
+      }
+
+      // Subtle earth-tone shoulder directly under switchback corridor
+      if (wz <= -775 && wz >= -1115) {
+        const dRoad = Math.abs(wx - getSwitchbackX(wz));
+        if (dRoad < 11) {
+          tmpCol.lerp(cRoadEarth, (1 - dRoad / 11) * 0.55);
+        }
+      }
+
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const terrainMat = this._track(
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.88,
+        metalness: 0.04,
+      })
+    );
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.position.set(-450, 0, -1067.5);
+    terrainMesh.receiveShadow = true;
+    terrainMesh.castShadow = true;
+    highlandGroup.add(terrainMesh);
+
+    // 2. Winding Mountain Switchback Highway + Neon Roadside Guideposts (InstancedMesh)
+    const roadSegs = 84;
+    const zStart = -772;
+    const zEnd = -1118;
+    const halfW = 7.0;
+    const roadVerts = [];
+    const roadUvs = [];
+    const roadIndices = [];
+    const shoulderLeftVerts = [];
+    const shoulderRightVerts = [];
+    const shoulderIndices = [];
+
+    for (let s = 0; s <= roadSegs; s++) {
+      const frac = s / roadSegs;
+      const z = zStart + (zEnd - zStart) * frac;
+      const cx = getSwitchbackX(z);
+      const cxPrev = getSwitchbackX(z + 1.5);
+      const cxNext = getSwitchbackX(z - 1.5);
+      const dx = cxNext - cxPrev;
+      const dz = -3.0;
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len;
+      const nz = dx / len;
+
+      const lx = cx - nx * halfW;
+      const lz = z - nz * halfW;
+      const rx = cx + nx * halfW;
+      const rz = z + nz * halfW;
+      const cy = getTerrainHeight(cx, z);
+      const ly = Math.max(cy, getTerrainHeight(lx, lz)) + 0.24;
+      const ry = Math.max(cy, getTerrainHeight(rx, rz)) + 0.24;
+
+      roadVerts.push(lx, ly, lz, rx, ry, rz);
+      roadUvs.push(0, frac * 22, 1, frac * 22);
+
+      // Thin neon edge strips along left (magenta) and right (cyan) curbs
+      const slx = cx - nx * (halfW + 0.35);
+      const slz = z - nz * (halfW + 0.35);
+      const srx = cx + nx * (halfW + 0.35);
+      const srz = z + nz * (halfW + 0.35);
+      shoulderLeftVerts.push(slx, ly + 0.03, slz, lx, ly + 0.03, lz);
+      shoulderRightVerts.push(rx, ry + 0.03, rz, srx, ry + 0.03, srz);
+
+      if (s < roadSegs) {
+        const idx = s * 2;
+        roadIndices.push(idx, idx + 1, idx + 2, idx + 1, idx + 3, idx + 2);
+        shoulderIndices.push(idx, idx + 1, idx + 2, idx + 1, idx + 3, idx + 2);
+      }
+    }
+
+    const roadGeo = this._track(new THREE.BufferGeometry());
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts, 3));
+    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
+    roadGeo.setIndex(roadIndices);
+    roadGeo.computeVertexNormals();
+
+    const mountainRoadTex = this._track(createAsphaltTextures());
+    mountainRoadTex.wrapS = THREE.RepeatWrapping;
+    mountainRoadTex.wrapT = THREE.RepeatWrapping;
+    mountainRoadTex.colorSpace = THREE.SRGBColorSpace;
+    const mountainRoadMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: mountainRoadTex,
+        roughness: 0.58,
+        metalness: 0.14,
+        side: THREE.DoubleSide,
+      })
+    );
+    const roadRibbon = new THREE.Mesh(roadGeo, mountainRoadMat);
+    roadRibbon.receiveShadow = true;
+    highlandGroup.add(roadRibbon);
+
+    const makeStripMesh = (verts, colorHex) => {
+      const g = this._track(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(shoulderIndices);
+      g.computeVertexNormals();
+      const m = this._track(
+        new THREE.MeshBasicMaterial({ color: colorHex, toneMapped: false, side: THREE.DoubleSide })
+      );
+      return new THREE.Mesh(g, m);
+    };
+    highlandGroup.add(makeStripMesh(shoulderLeftVerts, '#ff2a85'));
+    highlandGroup.add(makeStripMesh(shoulderRightVerts, '#00f0ff'));
+
+    // Paved Summit Observatory Plaza Apron (cx=-450, cz=-1140, y=46.16)
+    const plazaMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#2b243b', roughness: 0.68, metalness: 0.12 })
+    );
+    const summitPlaza = new THREE.Mesh(this._track(new THREE.CircleGeometry(43, 36)), plazaMat);
+    summitPlaza.rotation.x = -Math.PI / 2;
+    summitPlaza.position.set(-450, 46.16, -1140);
+    summitPlaza.receiveShadow = true;
+    highlandGroup.add(summitPlaza);
+
+    const plazaHaloMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#00f0ff',
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const plazaHaloRing = new THREE.Mesh(this._track(new THREE.RingGeometry(41.5, 42.6, 40)), plazaHaloMat);
+    plazaHaloRing.rotation.x = -Math.PI / 2;
+    plazaHaloRing.position.set(-450, 46.2, -1140);
+    highlandGroup.add(plazaHaloRing);
+
+    // Instanced Glowing Magenta/Cyan Roadside Guideposts
+    const guideCoords = [];
+    for (let z = -784; z >= -1110; z -= 11) {
+      const cx = getSwitchbackX(z);
+      const dx = getSwitchbackX(z - 1.5) - getSwitchbackX(z + 1.5);
+      const len = Math.hypot(dx, -3.0) || 1;
+      const nx = 3.0 / len;
+      const nz = dx / len;
+      guideCoords.push({ x: cx - nx * 7.6, z: z - nz * 7.6, neon: '#ff2a85' });
+      guideCoords.push({ x: cx + nx * 7.6, z: z + nz * 7.6, neon: '#00f0ff' });
+    }
+    for (let k = 0; k < 12; k++) {
+      const ang = (k / 12) * Math.PI * 2;
+      const gx = -450 + Math.cos(ang) * 41.2;
+      const gz = -1140 + Math.sin(ang) * 41.2;
+      if (gz > -1108 && Math.abs(gx + 450) < 10) continue; // Keep road entry open!
+      guideCoords.push({ x: gx, z: gz, neon: k % 2 === 0 ? '#ff2a85' : '#00f0ff' });
+    }
+    const postGeo = this._track(new THREE.CylinderGeometry(0.11, 0.14, 1.35, 6));
+    const postMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.65 })
+    );
+    const capGeo = this._track(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 8));
+    const capMat = this._track(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
+    const postInst = this._track(new THREE.InstancedMesh(postGeo, postMat, guideCoords.length));
+    const capInst = this._track(new THREE.InstancedMesh(capGeo, capMat, guideCoords.length));
+    const dummy = new THREE.Object3D();
+    const gCol = new THREE.Color();
+    guideCoords.forEach((g, idx) => {
+      const gy = getTerrainHeight(g.x, g.z);
+      dummy.position.set(g.x, gy + 0.68, g.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      postInst.setMatrixAt(idx, dummy.matrix);
+      dummy.position.set(g.x, gy + 1.48, g.z);
+      dummy.updateMatrix();
+      capInst.setMatrixAt(idx, dummy.matrix);
+      gCol.set(g.neon);
+      capInst.setColorAt(idx, gCol);
+    });
+    postInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    if (capInst.instanceColor) capInst.instanceColor.needsUpdate = true;
+    highlandGroup.add(postInst, capInst);
+
+    // 3. Mt. Vice Neon Summit Observatory (cx=-450, cz=-1140, y=46)
+    const obsGroup = new THREE.Group();
+    obsGroup.position.set(-450, 46, -1140);
+
+    const obsCreamMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#fff3e6', roughness: 0.55, metalness: 0.08 })
+    );
+    const obsPastelMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffe0ec',
+        emissive: '#ff2a85',
+        emissiveIntensity: 0.14,
+        roughness: 0.45,
+      })
+    );
+    const obsDomeMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#f8fafc',
+        emissive: '#c084fc',
+        emissiveIntensity: 0.22,
+        roughness: 0.28,
+        metalness: 0.25,
+      })
+    );
+    const obsCyanMat = this._track(new THREE.MeshBasicMaterial({ color: '#00f0ff', toneMapped: false }));
+    const obsPinkMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff2a85', toneMapped: false }));
+    const obsMetalMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.72, roughness: 0.25 })
+    );
+
+    const plinth = new THREE.Mesh(this._track(new THREE.CylinderGeometry(18.5, 20.5, 1.4, 24)), obsCreamMat);
+    plinth.position.y = 0.7;
+    plinth.receiveShadow = true;
+    const rotunda = new THREE.Mesh(this._track(new THREE.CylinderGeometry(14.2, 15.2, 7.0, 20)), obsPastelMat);
+    rotunda.position.y = 4.9;
+    rotunda.castShadow = true;
+
+    // Panoramic lookout deck cyan glass railing
+    const railRing = new THREE.Mesh(this._track(new THREE.TorusGeometry(19.2, 0.14, 8, 36)), obsCyanMat);
+    railRing.rotation.x = Math.PI / 2;
+    railRing.position.y = 2.15;
+    const glassRailMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#67e8f9',
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const glassRail = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(19.2, 19.2, 1.25, 32, 1, true)),
+      glassRailMat
+    );
+    glassRail.position.y = 1.55;
+
+    // Geodesic white-pastel observatory dome + glowing cyan meridian rings
+    const dome = new THREE.Mesh(
+      this._track(new THREE.SphereGeometry(12.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+      obsDomeMat
+    );
+    dome.position.y = 8.2;
+    dome.castShadow = true;
+
+    const meridianGeo = this._track(new THREE.TorusGeometry(12.42, 0.16, 8, 36));
+    for (let m = 0; m < 3; m++) {
+      const mRing = new THREE.Mesh(meridianGeo, obsCyanMat);
+      mRing.position.y = 8.2;
+      mRing.rotation.y = (m / 3) * Math.PI;
+      obsGroup.add(mRing);
+    }
+
+    // Glowing pink neon "MT. VICE OBSERVATORY" halo ring & marquee sign
+    const haloRing = new THREE.Mesh(this._track(new THREE.TorusGeometry(15.2, 0.22, 8, 40)), obsPinkMat);
+    haloRing.rotation.x = Math.PI / 2;
+    haloRing.position.y = 8.1;
+
+    const obsSignTex =
+      typeof document !== 'undefined'
+        ? this._track(createNeonSignTexture('MT. VICE OBSERVATORY', '#ff2a85', '#160624'))
+        : this._track(_createFallbackWhiteTexture());
+    const obsSignMat = this._track(
+      new THREE.MeshBasicMaterial({ map: obsSignTex, toneMapped: false, side: THREE.DoubleSide })
+    );
+    const obsSign = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.0, 3.2)), obsSignMat);
+    obsSign.position.set(0, 9.6, 15.6);
+
+    // Sleek skyward telescope barrel protruding from the dome
+    const telescopeGroup = new THREE.Group();
+    telescopeGroup.position.set(0, 13.8, 2.5);
+    telescopeGroup.rotation.x = -0.62;
+    const barrel = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.15, 1.48, 12.6, 12)), obsMetalMat);
+    barrel.position.y = 4.2;
+    const lensRing = new THREE.Mesh(this._track(new THREE.TorusGeometry(1.18, 0.14, 8, 20)), obsCyanMat);
+    lensRing.rotation.x = Math.PI / 2;
+    lensRing.position.y = 10.5;
+    telescopeGroup.add(barrel, lensRing);
+
+    obsGroup.add(plinth, rotunda, railRing, glassRail, dome, haloRing, obsSign, telescopeGroup);
+    highlandGroup.add(obsGroup);
+
+    // 4. Animated 3D Crystal Waterfall (x=-275, z=-1060) cascading down east cliff into neon lagoon
+    const waterfallTex = this._track(createWaterfallTexture());
+    const waterfallMat = this._track(
+      new THREE.MeshBasicMaterial({
+        map: waterfallTex,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    const waterfallGlowMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#22d3ee',
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+
+    const wfTop = new THREE.Vector3(-288, getTerrainHeight(-288, -1072) + 2.5, -1072);
+    const wfMid = new THREE.Vector3(-272, getTerrainHeight(-272, -1056) + 1.2, -1056);
+    const wfBot = new THREE.Vector3(-242, getTerrainHeight(-242, -1030) + 0.4, -1030);
+
+    const addCascadeSheet = (pA, pB, width) => {
+      const mid = pA.clone().add(pB).multiplyScalar(0.5);
+      const dir = pB.clone().sub(pA);
+      const len = dir.length();
+      const sheetGeo = this._track(new THREE.PlaneGeometry(width, len + 2.5, 4, 8));
+      const sheet = new THREE.Mesh(sheetGeo, waterfallMat);
+      sheet.position.copy(mid);
+      sheet.lookAt(mid.x + dir.x, mid.y, mid.z + dir.z);
+      const tilt = Math.atan2(Math.hypot(dir.x, dir.z), -dir.y);
+      sheet.rotateX(Math.PI * 0.5 - tilt);
+      const glow = new THREE.Mesh(sheetGeo, waterfallGlowMat);
+      glow.position.copy(sheet.position);
+      glow.rotation.copy(sheet.rotation);
+      glow.scale.set(1.16, 1.02, 1);
+      highlandGroup.add(sheet, glow);
+    };
+    addCascadeSheet(wfTop, wfMid, 12);
+    addCascadeSheet(wfMid, wfBot, 15);
+
+    // Sculpted Coral Cliff Boulders flanking the waterfall notch & plunge lagoon
+    const rockMat = this._track(new THREE.MeshStandardMaterial({ color: '#9c4d4f', roughness: 0.9 }));
+    const rockGeo = this._track(new THREE.DodecahedronGeometry(3.8, 0));
+    const cliffRocks = [
+      [-295, -1080, 1.4],
+      [-282, -1084, 1.1],
+      [-296, -1066, 1.2],
+      [-264, -1068, 1.3],
+      [-280, -1046, 1.25],
+      [-252, -1044, 1.15],
+    ];
+    for (const [rx, rz, rs] of cliffRocks) {
+      const rMesh = new THREE.Mesh(rockGeo, rockMat);
+      rMesh.position.set(rx, getTerrainHeight(rx, rz) + 1.2, rz);
+      rMesh.scale.set(rs, rs * 0.85, rs);
+      rMesh.rotation.set(rx * 0.1, rz * 0.1, 0);
+      highlandGroup.add(rMesh);
+    }
+
+    // Foaming Neon-Lit Mountain Lagoon Pool at plunge base
+    const lagoonDisc = new THREE.Mesh(
+      this._track(new THREE.CircleGeometry(15, 24)),
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#06b6d4',
+          transparent: true,
+          opacity: 0.82,
+          side: THREE.DoubleSide,
+        })
+      )
+    );
+    lagoonDisc.rotation.x = -Math.PI / 2;
+    lagoonDisc.position.set(wfBot.x, wfBot.y + 0.35, wfBot.z);
+
+    const foamRingMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#a5f3fc',
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const foamRing = new THREE.Mesh(this._track(new THREE.RingGeometry(5.5, 13.5, 24)), foamRingMat);
+    foamRing.rotation.x = -Math.PI / 2;
+    foamRing.position.set(wfBot.x, wfBot.y + 0.55, wfBot.z);
+    highlandGroup.add(lagoonDisc, foamRing);
+
+    this.waterfallEffects.push({ tex: waterfallTex, foamRing, foamRingMat });
+
+    // 5. Fantasy 1986 Neon Canyon Arch spanning the mountain road pass (x=-450, z=-940)
+    const archY = getTerrainHeight(-450, -940);
+    const archGroup = new THREE.Group();
+    archGroup.position.set(-450, archY, -940);
+
+    const canyonStoneMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#b55b4d', roughness: 0.85, metalness: 0.08 })
+    );
+    const pillarGeo = this._track(new THREE.CylinderGeometry(2.1, 3.1, 12.5, 7));
+    for (const side of [-1, 1]) {
+      const pMesh = new THREE.Mesh(pillarGeo, canyonStoneMat);
+      pMesh.position.set(side * 12.4, 5.6, 0);
+      pMesh.castShadow = true;
+      archGroup.add(pMesh);
+    }
+    const rockArchMesh = new THREE.Mesh(
+      this._track(new THREE.TorusGeometry(12.4, 1.95, 7, 18, Math.PI)),
+      canyonStoneMat
+    );
+    rockArchMesh.position.set(0, 10.6, 0);
+    rockArchMesh.castShadow = true;
+
+    const sunsetArchNeon = new THREE.Mesh(
+      this._track(new THREE.TorusGeometry(12.4, 0.24, 8, 28, Math.PI)),
+      this._track(new THREE.MeshBasicMaterial({ color: '#ff7b3b', toneMapped: false }))
+    );
+    sunsetArchNeon.position.set(0, 10.6, 1.85);
+    const cyanArchNeon = new THREE.Mesh(
+      this._track(new THREE.TorusGeometry(12.4, 0.24, 8, 28, Math.PI)),
+      obsCyanMat
+    );
+    cyanArchNeon.position.set(0, 10.6, -1.85);
+    const archKeystone = new THREE.Mesh(this._track(new THREE.OctahedronGeometry(1.55, 0)), obsPinkMat);
+    archKeystone.position.set(0, 22.8, 0);
+    archGroup.add(rockArchMesh, sunsetArchNeon, cyanArchNeon, archKeystone);
+    highlandGroup.add(archGroup);
+
+    // 6. InstancedMesh Cluster of 80 Lush Mountain Pine / Cypress Trees (strictly clear of road!)
+    const treePositions = [];
+    for (let gx = -660; gx <= -240 && treePositions.length < 80; gx += 26) {
+      for (let gz = -1330; gz <= -795 && treePositions.length < 80; gz += 24) {
+        const jx = gx + (((gx * 37 + gz * 17) % 13) - 6);
+        const jz = gz + (((gx * 23 + gz * 41) % 13) - 6);
+        if (Math.abs(jx - getSwitchbackX(jz)) < 13.0) continue;
+        if (Math.hypot(jx + 450, jz + 1140) < 56) continue;
+        if (Math.hypot(jx + 275, jz + 1060) < 28) continue;
+        if (Math.hypot(jx + 242, jz + 1030) < 24) continue;
+        const ty = getTerrainHeight(jx, jz);
+        if (ty < 3.5 || ty > 58) continue;
+        treePositions.push({ x: jx, y: ty, z: jz });
+      }
+    }
+
+    if (treePositions.length > 0) {
+      const pineTrunkGeo = this._track(new THREE.CylinderGeometry(0.24, 0.42, 3.6, 6));
+      const pineTrunkMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#5c3d2e', roughness: 0.9 })
+      );
+
+      // Merge 3 stacked pine foliage cones into 1 draw call
+      const tierDefs = [
+        { r: 2.35, h: 3.4, y: 4.1 },
+        { r: 1.85, h: 3.0, y: 5.9 },
+        { r: 1.25, h: 2.5, y: 7.5 },
+      ];
+      const fVerts = [];
+      const fNorms = [];
+      for (const td of tierDefs) {
+        const cGeo = new THREE.ConeGeometry(td.r, td.h, 7);
+        const nonIdx = cGeo.toNonIndexed();
+        nonIdx.computeVertexNormals();
+        const cp = nonIdx.attributes.position;
+        const cn = nonIdx.attributes.normal;
+        for (let vi = 0; vi < cp.count; vi++) {
+          fVerts.push(cp.getX(vi), cp.getY(vi) + td.y, cp.getZ(vi));
+          fNorms.push(cn.getX(vi), cn.getY(vi), cn.getZ(vi));
+        }
+        cGeo.dispose();
+        nonIdx.dispose();
+      }
+      const pineFoliageGeo = this._track(new THREE.BufferGeometry());
+      pineFoliageGeo.setAttribute('position', new THREE.Float32BufferAttribute(fVerts, 3));
+      pineFoliageGeo.setAttribute('normal', new THREE.Float32BufferAttribute(fNorms, 3));
+      const pineFoliageMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.78 })
+      );
+
+      const pineTrunks = this._track(
+        new THREE.InstancedMesh(pineTrunkGeo, pineTrunkMat, treePositions.length)
+      );
+      const pineFoliage = this._track(
+        new THREE.InstancedMesh(pineFoliageGeo, pineFoliageMat, treePositions.length)
+      );
+      pineFoliage.castShadow = true;
+      const tCol = new THREE.Color();
+      const pinePalette = ['#1e6f4b', '#268557', '#1a5c44', '#2e9461'];
+
+      treePositions.forEach((tp, idx) => {
+        const sc = 0.85 + ((idx * 17) % 35) / 100;
+        dummy.position.set(tp.x, tp.y + 1.7 * sc, tp.z);
+        dummy.rotation.set(0, (idx * 1.1) % (Math.PI * 2), 0);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        pineTrunks.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(tp.x, tp.y, tp.z);
+        dummy.updateMatrix();
+        pineFoliage.setMatrixAt(idx, dummy.matrix);
+        tCol.set(pinePalette[idx % pinePalette.length]);
+        pineFoliage.setColorAt(idx, tCol);
+      });
+      pineTrunks.instanceMatrix.needsUpdate = true;
+      pineFoliage.instanceMatrix.needsUpdate = true;
+      if (pineFoliage.instanceColor) pineFoliage.instanceColor.needsUpdate = true;
+      highlandGroup.add(pineTrunks, pineFoliage);
+    }
+
+    this.group.add(highlandGroup);
+  }
+
+  // =========================================================================
   // 6d. OCEAN DRIVE SIDEWALK CAFES, MR. BLACK PAYPHONES & SOARING 1986 747 JET
   // =========================================================================
   _buildStreetLifeAndAirliner() {
@@ -5802,6 +6465,8 @@ export class ViceCityWorld {
     innerRingGeo.rotateX(-Math.PI / 2);
 
     this.ammuNationShops = [];
+    this.casinoLandmarks = [];
+    this.waterfallEffects = [];
     for (let idx = 0; idx < shopDefs.length; idx++) {
       const def = shopDefs[idx];
       if (!isPointOnLand(def.x, def.z, 1.5)) continue;
@@ -6864,6 +7529,124 @@ export class ViceCityWorld {
     });
   }
 
+  // =========================================================================
+  // 10c. 3D STARLIGHT NEON CASINO MARQUEES (ALL 3 CASINOS — ZERO POINTLIGHTS!)
+  // =========================================================================
+  _buildCasinoLandmarks() {
+    const casinoDefs = [
+      { id: 'casino-starlight', name: 'STARLIGHT CASINO', x: 282, z: 42, rotY: Math.PI / 2, span: 5.4, h: 4.8 },
+      { id: 'casino-grand', name: 'VICE GRAND CASINO', x: 912, z: -275, rotY: Math.PI / 2, span: 6.4, h: 5.0 },
+      { id: 'casino-royal', name: 'ROYAL VICE CASINO', x: 305, z: -972, rotY: 0, span: 17.6, h: 6.4 },
+    ];
+
+    const decoBodyMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#27103d', roughness: 0.35, metalness: 0.55 })
+    );
+    const goldMat = this._track(new THREE.MeshBasicMaterial({ color: '#ffd84d', toneMapped: false }));
+    const pinkMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff2a85', toneMapped: false }));
+    const outerRingGeo = this._track(new THREE.RingGeometry(1.85, 2.55, 32));
+    outerRingGeo.rotateX(-Math.PI / 2);
+    const innerRingGeo = this._track(new THREE.RingGeometry(0.95, 1.45, 28));
+    innerRingGeo.rotateX(-Math.PI / 2);
+    const orbGeo = this._track(new THREE.SphereGeometry(0.38, 10, 10));
+    const diamondGeo = this._track(new THREE.OctahedronGeometry(0.75, 0));
+    const chipRingGeo = this._track(new THREE.TorusGeometry(1.08, 0.11, 8, 24));
+
+    this.casinoLandmarks = [];
+    casinoDefs.forEach((def, idx) => {
+      const root = new THREE.Group();
+      root.position.set(def.x, 0, def.z);
+      root.rotation.y = def.rotY;
+
+      // Golden & hot-pink pulsing entry rings on pavement (y = 0.08)
+      const goldRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#ffd84d',
+          transparent: true,
+          opacity: 0.82,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      const pinkRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#ff2a85',
+          transparent: true,
+          opacity: 0.68,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      const outerRing = new THREE.Mesh(outerRingGeo, goldRingMat);
+      outerRing.position.y = 0.08;
+      const innerRing = new THREE.Mesh(innerRingGeo, pinkRingMat);
+      innerRing.position.y = 0.09;
+      root.add(outerRing, innerRing);
+
+      // Art Deco golden-pink entrance arch pillars & marquee beam
+      const halfSpan = def.span * 0.5;
+      const pillarGeo = this._track(new THREE.BoxGeometry(0.72, def.h, 0.72));
+      const stripGeo = this._track(new THREE.BoxGeometry(0.16, def.h - 0.3, 0.82));
+      for (const side of [-1, 1]) {
+        const px = side * halfSpan;
+        const pillar = new THREE.Mesh(pillarGeo, decoBodyMat);
+        pillar.position.set(px, def.h * 0.5, 0);
+        const strip = new THREE.Mesh(stripGeo, pinkMat);
+        strip.position.set(px, def.h * 0.5, 0);
+        const finial = new THREE.Mesh(orbGeo, goldMat);
+        finial.position.set(px, def.h + 0.45, 0);
+        root.add(pillar, strip, finial);
+      }
+
+      const beamW = def.span + 1.1;
+      const beam = new THREE.Mesh(this._track(new THREE.BoxGeometry(beamW, 1.4, 0.86)), decoBodyMat);
+      beam.position.set(0, def.h + 0.35, 0);
+      const topTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(beamW + 0.2, 0.16, 0.96)), goldMat);
+      topTrim.position.set(0, def.h + 1.12, 0);
+      const botTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(beamW + 0.2, 0.14, 0.96)), pinkMat);
+      botTrim.position.set(0, def.h - 0.42, 0);
+      root.add(beam, topTrim, botTrim);
+
+      // Double-sided glowing "CASINO • [K] ENTER" marquee sign
+      const signTex = this._track(createCasinoMarqueeTexture(def.name));
+      const signMat = this._track(new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+      const signW = Math.min(beamW - 0.7, 9.5);
+      const signGeo = this._track(new THREE.PlaneGeometry(signW, 1.32));
+      const frontSign = new THREE.Mesh(signGeo, signMat);
+      frontSign.position.set(0, def.h + 0.35, 0.46);
+      const backSign = new THREE.Mesh(signGeo, signMat);
+      backSign.position.set(0, def.h + 0.35, -0.46);
+      backSign.rotation.y = Math.PI;
+      root.add(frontSign, backSign);
+
+      // Rotating floating 3D neon diamond & golden poker-chip halo above the entrance
+      const emblemPivot = new THREE.Group();
+      const emblemBaseY = def.h + 2.35;
+      emblemPivot.position.set(0, emblemBaseY, 0);
+      const diamond = new THREE.Mesh(diamondGeo, pinkMat);
+      const chipHalo = new THREE.Mesh(chipRingGeo, goldMat);
+      chipHalo.rotation.x = 0.35;
+      emblemPivot.add(diamond, chipHalo);
+      root.add(emblemPivot);
+
+      this.group.add(root);
+      this.casinoLandmarks.push({
+        id: def.id,
+        x: def.x,
+        z: def.z,
+        emblemPivot,
+        emblemBaseY,
+        outerRing,
+        innerRing,
+        goldRingMat,
+        pinkRingMat,
+        phase: idx * 1.85,
+      });
+    });
+  }
+
   _buildMissionBeacon() {
     const g = new THREE.Group();
     const beamMat = this._track(
@@ -7129,9 +7912,10 @@ export class ViceCityWorld {
       positions.push({ x, z: 1244 });
     }
 
-    // Filter out any palm in water, near Pay 'n' Spray, Malibu dancefloor patio, stunt ramps, or inside buildings!
+    // Filter out any palm in water, Mt. Vice Highlands slopes, near Pay 'n' Spray, Malibu dancefloor patio, stunt ramps, or inside buildings!
     const filtered = positions.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 3.0)) return false;
+      if (getTerrainHeight(p.x, p.z) > 0.5) return false;
       if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 12) return false;
       if (Math.hypot(p.x - 276, p.z + 102) < 16) return false;
       if (Math.hypot(p.x - 322, p.z - 78) < 16) return false;
@@ -9623,6 +10407,36 @@ export class ViceCityWorld {
         shop.innerRing.scale.set(innerScale, innerScale, 1);
         shop.greenRingMat.opacity = 0.54 + wave * 0.22;
         shop.goldRingMat.opacity = 0.58 - wave * 0.18;
+      }
+    }
+
+    // Starlight Neon Casino Marquees: rotating diamond/chip emblem & pulsing golden entry rings
+    if (this.casinoLandmarks && this.casinoLandmarks.length > 0) {
+      for (let i = 0; i < this.casinoLandmarks.length; i++) {
+        const cl = this.casinoLandmarks[i];
+        const dx = cl.x - playerX;
+        const dz = cl.z - playerZ;
+        if (dx * dx + dz * dz > 220 * 220) continue;
+        const wave = Math.sin(elapsedSec * 4.0 + cl.phase);
+        const outerScale = 0.94 + wave * 0.1;
+        const innerScale = 0.96 - wave * 0.08;
+        cl.emblemPivot.rotation.y = elapsedSec * 1.65 + cl.phase;
+        cl.emblemPivot.position.y = cl.emblemBaseY + Math.sin(elapsedSec * 2.5 + cl.phase) * 0.18;
+        cl.outerRing.scale.set(outerScale, outerScale, 1);
+        cl.innerRing.scale.set(innerScale, innerScale, 1);
+        cl.goldRingMat.opacity = 0.62 + wave * 0.2;
+        cl.pinkRingMat.opacity = 0.55 - wave * 0.16;
+      }
+    }
+
+    // Mt. Vice Highlands Crystal Waterfall UV cascade & lagoon foam shimmer
+    if (this.waterfallEffects && this.waterfallEffects.length > 0) {
+      for (let i = 0; i < this.waterfallEffects.length; i++) {
+        const wf = this.waterfallEffects[i];
+        wf.tex.offset.y = (wf.tex.offset.y + dt * 1.45) % 1;
+        const fs = 0.92 + Math.sin(elapsedSec * 4.2 + i) * 0.1;
+        wf.foamRing.scale.set(fs, fs, 1);
+        wf.foamRingMat.opacity = 0.56 + Math.sin(elapsedSec * 5.0) * 0.18;
       }
     }
 

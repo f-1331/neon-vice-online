@@ -28,6 +28,7 @@ import {
   clampToNearestWater,
   getDistrictAt,
   getLandZone,
+  getTerrainHeight,
   isPointInWater,
   isPointOnLand,
 } from '../src/config/worldData.js';
@@ -39,7 +40,7 @@ import {
 } from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
-import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../src/config/economy.js';
+import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES, WEAPON_SHOP_ITEMS } from '../src/config/economy.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
@@ -162,8 +163,8 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   }
 });
 
-test('All 7 Multi-Stage Action Story Chapters have actionTag, 2-3 valid stages, Boss Sonny Forelli (360 HP), El Banco vault hold_zone & valid on-land non-colliding coords', () => {
-  assert.equal(STORY_CHAPTERS.length, 7);
+test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Sonny Forelli (360 HP), El Banco vault hold_zone & valid on-land non-colliding coords', () => {
+  assert.equal(STORY_CHAPTERS.length, 8);
   const expectedTags = [
     'AMBUSH',
     'AI RACE',
@@ -172,6 +173,7 @@ test('All 7 Multi-Stage Action Story Chapters have actionTag, 2-3 valid stages, 
     'ASSAULT',
     'BANK HEIST',
     'BOSS FIGHT',
+    'CASINO HEIST',
   ];
 
   let foundSonnyBoss = false;
@@ -272,8 +274,10 @@ test('All 7 Multi-Stage Action Story Chapters have actionTag, 2-3 valid stages, 
     }
   }
 
-  assert.equal(STORY_CHAPTERS[0].rewardCash, 800, 'Chapter 1 reward must be $800');
-  assert.equal(STORY_CHAPTERS[6].rewardCash, 25000, 'Chapter 7 finale reward must be $25,000');
+  assert.equal(STORY_CHAPTERS[0].entryCost, 0, 'Chapter 1 buy-in must be free ($0)');
+  assert.equal(STORY_CHAPTERS[0].rewardCash, 250, 'Chapter 1 reward must be $250');
+  assert.equal(STORY_CHAPTERS[6].rewardCash, 5500, 'Chapter 7 reward must be $5,500');
+  assert.equal(STORY_CHAPTERS[7].rewardCash, 7500, 'Chapter 8 Casino Heist reward must be $7,500');
   assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Stinger (220 HP) convoy must exist');
   assert.equal(foundElBancoVault, true, 'Chapter 6 El Banco vault hold_zone stage must exist');
   assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Sonny Forelli (hp: 360) must exist');
@@ -404,6 +408,13 @@ test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spr
     assert.equal(solo.player.z, 148);
 
     const firstCarId = INITIAL_VEHICLES[0].id;
+    // Starts broke ($0) & fists-only: firing unowned pistol is blocked until purchased!
+    assert.equal(solo.player.cash, 0);
+    let lockedShot = null;
+    solo.emit('combat:fire', { weapon: 'pistol', vehicleTargetId: firstCarId }, (r) => { lockedShot = r; });
+    assert.equal(lockedShot.ok, false);
+    solo.player.cash = 500;
+    solo.emit('shop:buy', { itemId: 'weapon-pistol' }, (r) => assert.equal(r.ok, true));
     let fireRes = null;
     solo.emit('combat:fire', { weapon: 'pistol', vehicleTargetId: firstCarId }, (r) => { fireRes = r; });
     assert.equal(fireRes.ok, true);
@@ -456,8 +467,8 @@ test('SaveManager sanitizes, clamps storyIndex to 7, and round-trips JSON save d
   assert.equal(loadSaveData().graphics, 'balanced');
 
   const clampedHigh = importSaveJson(JSON.stringify({ storyIndex: 42 }));
-  assert.equal(clampedHigh.storyIndex, 7);
-  assert.equal(loadSaveData().storyIndex, 7);
+  assert.equal(clampedHigh.storyIndex, 8);
+  assert.equal(loadSaveData().storyIndex, 8);
 
   const clampedLow = importSaveJson(JSON.stringify({ storyIndex: -3 }));
   assert.equal(clampedLow.storyIndex, 0);
@@ -816,6 +827,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
     // Verify destroying a VCPD Predator Boat awards +$350 and emits 'VCPD Predator Boat' kill feed
     const killEvents = [];
     solo.on('combat:kill', (ev) => killEvents.push(ev));
+    solo.player.ownedWeapons.add('rpg');
     const cashBefore = solo.player.cash;
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
@@ -1149,4 +1161,72 @@ test('SaveManager saves, loads, updates, and deletes custom Server Profiles with
   const remaining = deleteSavedServer(two[0].id);
   assert.equal(remaining.length, 1);
   assert.equal(remaining[0].roomName, 'Ocean Drive Co-Op');
+});
+
+test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RNG, Mt. Vice Highlands Terrain, Water-Sinking/Salvage Cars, Nerfed Aircraft & Lethal Explosions', () => {
+  // 1. Mt. Vice Highlands elevation & flat city preservation
+  assert.equal(getTerrainHeight(288, 148), 0, 'Ocean Beach must remain flat y=0');
+  assert.equal(getTerrainHeight(60, -1100), 0, 'Vice Stunt Park must remain flat y=0');
+  assert.ok(getTerrainHeight(-450, -1140) >= 44, 'Mt. Vice Summit Observatory plateau must rise >= 44m');
+  assert.equal(getDistrictAt(-450, -1140), 'Mt. Vice Highlands');
+
+  // 2. All 3 CASINO_LOCATIONS sit on land and outside buildings, and 5 WEAPON_SHOP_ITEMS exist
+  assert.equal(CASINO_LOCATIONS.length, 3);
+  assert.equal(WEAPON_SHOP_ITEMS.length, 5);
+  for (const c of CASINO_LOCATIONS) {
+    assert.equal(isPointOnLand(c.x, c.z), true, `Casino ${c.id} must be on land`);
+    assert.equal(overlapsBuilding(c.x, c.z, 0.5), null, `Casino ${c.id} must not overlap buildings`);
+  }
+
+  // 3. Solo starts with $0 & Fists-only, enforces mission buy-in, plays casino, sinks & salvages car, nerfed aircraft HP & lethal explosion damage
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'HardcoreTommy', outfit: 'tommy-hawaiian' });
+  try {
+    assert.equal(solo.player.cash, 0, 'Must start with $0 cash');
+    assert.deepEqual(Array.from(solo.player.ownedWeapons), ['fists'], 'Must start with Fists only');
+    assert.equal(solo.vehicles.get('heli-1')?.maxHp, 85, 'Maverick helicopter must be balanced to 85 HP');
+    assert.equal(solo.vehicles.get('plane-1')?.maxHp, 75, 'Skimmer seaplane must be balanced to 75 HP');
+
+    // Mission buy-in fails when broke ($0), succeeds once player earns cash
+    let brokeEntry = null;
+    solo.emit('story:payEntry', { chapterId: 'ch-2-the-party', entryCost: 80 }, (r) => { brokeEntry = r; });
+    assert.equal(brokeEntry?.ok, false);
+    solo.player.cash = 500;
+    let paidEntry = null;
+    solo.emit('story:payEntry', { chapterId: 'ch-2-the-party', entryCost: 80 }, (r) => { paidEntry = r; });
+    assert.equal(paidEntry?.ok, true);
+    assert.equal(solo.player.cash, 420);
+
+    // Casino Slots & Roulette bet updates cash cleanly
+    let slotRes = null;
+    solo.emit('casino:bet', { game: 'slots', bet: 50 }, (r) => { slotRes = r; });
+    assert.equal(slotRes?.ok, true);
+    assert.equal(typeof slotRes?.cash, 'number');
+
+    // Land car can drive into Vice Bay water, sink (submerged: true), and be salvaged back to dry land!
+    const car = solo.vehicles.get(INITIAL_VEHICLES[0].id);
+    solo.player.x = car.x;
+    solo.player.z = car.z;
+    solo.emit('vehicle:enter', { vehicleId: car.id }, (r) => assert.equal(r.ok, true));
+    solo.emit('vehicle:update', { x: 115, y: -1.8, z: 160, yaw: 0, speed: 1, steer: 0, submerged: true });
+    assert.equal(isPointInWater(car.x, car.z), true, 'Land car must be allowed into water without shoreline wall');
+    assert.equal(car.submerged, true, 'Deep-water car must be marked submerged');
+    solo.emit('vehicle:exit', {}, () => {});
+    solo.player.x = car.x;
+    solo.player.z = car.z;
+    let salvRes = null;
+    solo.emit('vehicle:salvage', { vehicleId: car.id }, (r) => { salvRes = r; });
+    assert.equal(salvRes?.ok, true);
+    assert.equal(car.submerged, false);
+    assert.equal(isPointOnLand(car.x, car.z), true, 'Salvaged vehicle must be pulled back onto dry shore');
+
+    // Lethal explosive selfDamage deals up to 95 HP (not capped at tiny 20 HP!)
+    solo.player.health = 100;
+    solo.player.armor = 0;
+    solo.player.spawnShieldUntil = 0;
+    solo.emit('combat:selfDamage', { damage: 95, source: 'Vehicle Explosion', explosive: true });
+    assert.equal(solo.player.health, 5, 'Explosive selfDamage must deal full 95 HP blast damage');
+  } finally {
+    solo.destroy();
+  }
 });

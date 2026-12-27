@@ -12,6 +12,7 @@ const ACTION_TAG_BADGE = {
   ASSAULT: 'bg-fuchsia-500/20 border-fuchsia-400/80 text-fuchsia-200',
   'BANK HEIST': 'bg-amber-400/20 border-[#ffd84d]/80 text-[#ffd84d]',
   'BOSS FIGHT': 'bg-red-500/30 border-red-400/80 text-red-200',
+  'CASINO HEIST': 'bg-[#ff2a85]/20 border-[#ffd84d]/80 text-[#ffd84d]',
 };
 
 export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
@@ -168,6 +169,7 @@ export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
 }
 
 export default function StoryModal({
+  cash = 0,
   currentChapterIndex = 0,
   storyCompletedAll = false,
   discoveredEggIds,
@@ -211,7 +213,7 @@ export default function StoryModal({
                   Vice City — Story &amp; Secrets
                 </h2>
                 <p className="text-xs text-cyan-200/90 mt-1">
-                  7 Canonical 1986 Missions, 7 Pashalkalar &amp; 8 Classic Cheat Codes &bull; Press{' '}
+                  {STORY_CHAPTERS.length} Canonical 1986 Missions, 7 Pashalkalar &amp; 8 Classic Cheat Codes &bull; Press{' '}
                   <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
                   <span className="font-mono text-[#ffd84d]">ESC</span> to close
                 </p>
@@ -281,6 +283,8 @@ export default function StoryModal({
             {STORY_CHAPTERS.map((ch, idx) => {
               const isCompleted = storyCompletedAll || idx < currentChapterIndex;
               const isActive = !storyCompletedAll && idx === currentChapterIndex;
+              const entryCost = Number(ch.entryCost || 0);
+              const needsMoreCash = entryCost > 0 && cash < entryCost;
               return (
                 <div
                   key={ch.id}
@@ -340,8 +344,26 @@ export default function StoryModal({
                   </div>
 
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                    <div className="font-mono text-sm font-black text-[#52e685]">
-                      +${Number(ch.rewardCash || 0).toLocaleString()}
+                    <div className="flex flex-col items-start sm:items-end gap-1">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {entryCost === 0 ? (
+                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">
+                            FREE START
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200">
+                            BUY-IN: ${entryCost.toLocaleString()}
+                          </span>
+                        )}
+                        <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[#52e685]">
+                          +${Number(ch.rewardCash || 0).toLocaleString()} REWARD
+                        </span>
+                      </div>
+                      {needsMoreCash && (
+                        <span className="font-mono text-[10px] font-bold text-amber-300">
+                          Need ${(entryCost - cash).toLocaleString()} more cash (work [G] or replay Ch.1)
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { SHOP_ITEMS } from '../config/worldData';
-import { PROPERTIES, VIP_DELIVERIES } from '../config/economy';
+import { PROPERTIES, VIP_DELIVERIES, WEAPON_SHOP_ITEMS } from '../config/economy';
 
 const AMMO_PACK_ITEM = {
   id: 'ammo',
@@ -53,10 +53,17 @@ const SIDE_JOBS_GUIDE = [
     desc: 'Answer ringing neon payphones on Ocean Drive, Washington Beach, Little Havana & Downtown for targeted side contracts.',
   },
   {
+    id: 'job-casinos',
+    title: '1986 Vice Neon Casinos (Slots, Roulette & Blackjack)',
+    key: '[K] near Starlight / Vice Grand / Royal Casino',
+    pay: '2x – 14x Payouts',
+    desc: 'Step inside Starlight Ocean Casino, Vice Grand Casino, or Royal Vice Casino and press K to play Neon Slots, Miami Roulette & High-Stakes Blackjack.',
+  },
+  {
     id: 'job-empire',
     title: 'Vice City Businesses & Real Estate',
     key: 'Buy in PROPERTIES tab',
-    pay: '+$150 – $1,200 / 30s',
+    pay: '+$90 – $1,200 / 30s',
     desc: 'Invest earned cash in Malibu Club, Kaufman Cabs, Boatyard, Sunshine Autos & Casinos for continuous passive income.',
   },
 ];
@@ -75,6 +82,7 @@ export default function ShopModal({
   armor = 0,
   wantedStars = 0,
   ownedProperties = [],
+  ownedWeapons = ['fists'],
   onBuy,
   onBuyProperty,
   onBuyVipVehicle,
@@ -90,6 +98,10 @@ export default function ShopModal({
   );
 
   const ownedSet = useMemo(() => new Set(ownedProperties || []), [ownedProperties]);
+  const ownedWeaponsSet = useMemo(
+    () => new Set(Array.isArray(ownedWeapons) && ownedWeapons.length > 0 ? ownedWeapons : ['fists']),
+    [ownedWeapons]
+  );
   const ownedCount = useMemo(
     () => PROPERTIES.filter((p) => ownedSet.has(p.id)).length,
     [ownedSet]
@@ -247,38 +259,116 @@ export default function ShopModal({
 
         {/* Tab Content */}
         <div className="p-5 space-y-2.5 overflow-y-auto flex-1">
-          {activeTab === 'ammu' &&
-            ammuItems.map((item) => {
-              const Icon = ICONS[item.id] || ShoppingBag;
-              const canAfford = cash >= item.cost;
-              return (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-white/10 hover:border-[#00f0ff]/50 transition"
-                  style={{ backgroundColor: 'rgba(5, 3, 14, 0.70)' }}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#ff2a85]/15 border border-[#ff2a85]/40 flex items-center justify-center text-[#00f0ff] shrink-0">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
-                        {item.name}
-                      </div>
-                      <div className="text-xs text-white/60">{item.desc}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!canAfford || busyId === item.id}
-                    onClick={() => handleBuyItem(item)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
-                  >
-                    ${item.cost.toLocaleString()}
-                  </button>
+          {activeTab === 'ammu' && (
+            <div className="space-y-4">
+              {/* Firearms Unlock Section */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                    <Crosshair className="w-3.5 h-3.5 text-[#ff2a85]" />
+                    AMMU-NATION FIREARMS (UNLOCK WEAPONS)
+                  </h3>
+                  <span className="font-mono text-[10px] text-white/60">
+                    Permanent Locker Unlocks
+                  </span>
                 </div>
-              );
-            })}
+
+                <div className="space-y-2">
+                  {WEAPON_SHOP_ITEMS.map((w) => {
+                    const owned = ownedWeaponsSet.has(w.weaponId);
+                    const canAfford = cash >= w.cost;
+                    return (
+                      <div
+                        key={w.id}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                          owned
+                            ? 'border-emerald-400/60'
+                            : 'border-white/10 hover:border-[#ff5fa2]/60'
+                        }`}
+                        style={{
+                          backgroundColor: owned
+                            ? 'rgba(6, 36, 26, 0.72)'
+                            : 'rgba(5, 3, 14, 0.70)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#ff2a85]/15 border border-[#ff2a85]/40 flex items-center justify-center text-[#ffd84d] shrink-0">
+                            <Crosshair className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                              {w.name}
+                            </div>
+                            <div className="text-xs text-white/60">{w.desc}</div>
+                          </div>
+                        </div>
+
+                        {owned ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                            <Check className="w-3.5 h-3.5" />
+                            OWNED
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford || busyId === w.id}
+                            onClick={() => handleBuyItem(w)}
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-amber-400 to-emerald-400 hover:from-amber-300 hover:to-emerald-300 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          >
+                            BUY ${w.cost.toLocaleString()}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Gear & Ammo Refills */}
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="px-1">
+                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#80ecff] flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-[#00f0ff]" />
+                    GEAR &amp; AMMO REFILLS
+                  </h3>
+                </div>
+
+                <div className="space-y-2">
+                  {ammuItems.map((item) => {
+                    const Icon = ICONS[item.id] || ShoppingBag;
+                    const canAfford = cash >= item.cost;
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-white/10 hover:border-[#00f0ff]/50 transition"
+                        style={{ backgroundColor: 'rgba(5, 3, 14, 0.70)' }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#ff2a85]/15 border border-[#ff2a85]/40 flex items-center justify-center text-[#00f0ff] shrink-0">
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display text-xs font-bold uppercase tracking-wide text-white">
+                              {item.name}
+                            </div>
+                            <div className="text-xs text-white/60">{item.desc}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!canAfford || busyId === item.id}
+                          onClick={() => handleBuyItem(item)}
+                          className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                        >
+                          ${item.cost.toLocaleString()}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
           {activeTab === 'properties' &&
             PROPERTIES.map((prop) => {

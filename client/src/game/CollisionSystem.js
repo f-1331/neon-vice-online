@@ -90,6 +90,46 @@ export class CollisionSystem {
     return { x: nx, z: nz, collided };
   }
 
+  // Open-water-capable building collision for land cars & motorcycles:
+  // Allows driving straight off beaches/piers into Vice Bay & Ocean while keeping solid building walls!
+  resolveVehicleBuildingOnly(x, z, radius = 1.85) {
+    let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
+    let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+    let collided = nx !== x || nz !== z;
+
+    const nearby = this._queryNearby(nx, nz);
+    for (let i = 0; i < nearby.length; i++) {
+      const b = nearby[i];
+      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      const dx = nx - closestX;
+      const dz = nz - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < radius * radius) {
+        collided = true;
+        if (distSq > 0.000001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = radius - dist;
+          nx += (dx / dist) * overlap;
+          nz += (dz / dist) * overlap;
+        } else {
+          const dLeft = Math.abs(nx - b.minX);
+          const dRight = Math.abs(b.maxX - nx);
+          const dTop = Math.abs(nz - b.minZ);
+          const dBottom = Math.abs(b.maxZ - nz);
+          const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+          if (minEdge === dLeft) nx = b.minX - radius;
+          else if (minEdge === dRight) nx = b.maxX + radius;
+          else if (minEdge === dTop) nz = b.minZ - radius;
+          else nz = b.maxZ + radius;
+        }
+      }
+    }
+
+    return { x: nx, z: nz, collided };
+  }
+
   // Strict water-only collision for boats (`squalo`): sails freely across OCEAN_BOUNDS
   // (-660..660) and NEVER drives onto beaches, piers, islands, bridges, or roads.
   resolveBoatCircle(x, z, radius = 2.6) {

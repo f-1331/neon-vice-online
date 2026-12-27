@@ -251,7 +251,10 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     const exitRes = await emitAck(host, 'vehicle:exit', {});
     assert.equal(exitRes.ok, true);
 
-    // 3. Combat: Spawn Shield + Armor (25) + Health (100) -> 5 Pistol hits -> Wanted Stars -> 3s Respawn
+    // 3. Combat: Unlock Colt .45 -> Spawn Shield + Armor (25) + Health (100) -> 5 Pistol hits -> Wanted Stars -> 3s Respawn
+    hostPlayer.cash = 1000;
+    const buyPistol = await emitAck(host, 'shop:buy', { itemId: 'weapon-pistol' });
+    assert.equal(buyPistol.ok, true);
     hostPlayer.x = 288;
     hostPlayer.z = 148;
     guestPlayer.x = 288;
@@ -355,7 +358,8 @@ test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s h
     const guestPlayer = room.players.get(guest.id);
     const car = room.vehicles.get(carSnap.id);
 
-    // Position host near car and shoot it once with pistol (25 dmg)
+    // Position host near car, unlock pistol, and shoot it once (25 dmg)
+    hostPlayer.ownedWeapons.add('pistol');
     hostPlayer.x = car.x - 5;
     hostPlayer.z = car.z;
     const dmgPromise = new Promise((resolve) => guest.once('vehicle:damaged', resolve));
@@ -477,6 +481,8 @@ test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to ki
     const hostPlayer = room.players.get(host.id);
     const guestPlayer = room.players.get(guest.id);
 
+    hostPlayer.ownedWeapons.add('pistol');
+    guestPlayer.ownedWeapons.add('pistol');
     hostPlayer.x = 288;
     hostPlayer.z = 148;
     guestPlayer.x = 288;
@@ -947,6 +953,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
     assert.equal(boat2Approached, true, 'Server vcpd-boat-2 must actively approach wanted swimmer in water');
 
     // Verify destroying a VCPD Predator Boat grants +$350 and kill feed victimName 'VCPD Predator Boat'
+    hostPlayer.ownedWeapons.add('rpg');
     hostPlayer.x = boat1.x;
     hostPlayer.z = boat1.z;
     const cashBefore = hostPlayer.cash;
@@ -1248,6 +1255,86 @@ test('Duplicate Nickname blocking, 30Hz vx/vz velocity snapshots, Co-Op story:sy
     host.disconnect();
     dupGuest.disconnect();
     guest.disconnect();
+    await server.close();
+  }
+});
+
+test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritative Casino RNG, Water-Sinking Car Salvage & Lethal Explosive Self-Damage', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 33 });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+      sock.once('connect', () => resolve(sock));
+      sock.once('connect_error', reject);
+    });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+
+  const host = await connectClient();
+  try {
+    const created = await emitAck(host, 'room:create', {
+      nickname: 'CasinoTommy',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Hardcore Vice',
+      isPrivate: false,
+      maxPlayers: 4,
+    });
+    assert.equal(created.ok, true);
+    const pSnap = created.snapshot.players[0];
+    assert.equal(pSnap.cash, 0, 'Server player must start broke at $0');
+    assert.deepEqual(pSnap.ownedWeapons, ['fists'], 'Server player must start with Fists only');
+
+    const room = server.roomManager.rooms.get(created.snapshot.room.id);
+    const p = room.players.get(host.id);
+    assert.equal(room.vehicles.get('heli-1')?.maxHp, 85);
+    assert.equal(room.vehicles.get('plane-1')?.maxHp, 75);
+
+    // Unowned pistol blocked -> buy pistol -> succeeds
+    const blocked = await emitAck(host, 'combat:fire', { weapon: 'pistol', origin: { x: 288, y: 1.4, z: 148 }, hitPoint: { x: 295, y: 1.4, z: 148 } });
+    assert.equal(blocked.ok, false);
+    p.cash = 800;
+    const bought = await emitAck(host, 'shop:buy', { itemId: 'weapon-pistol' });
+    assert.equal(bought.ok, true);
+    assert.equal(bought.weaponUnlocked, 'pistol');
+    assert.equal(p.cash, 550);
+
+    // Mission buy-in deduction
+    const entryRes = await emitAck(host, 'story:payEntry', { chapterId: 'ch-3-back-alley', entryCost: 150 });
+    assert.equal(entryRes.ok, true);
+    assert.equal(p.cash, 400);
+
+    // Authoritative Casino Roulette bet
+    const rouletteRes = await emitAck(host, 'casino:bet', { game: 'roulette', bet: 100, choice: 'red' });
+    assert.equal(rouletteRes.ok, true);
+    assert.ok(typeof rouletteRes.outcome?.roll === 'number');
+
+    // Land car sinks into water & salvages back onto dry land
+    const car = room.vehicles.get(INITIAL_VEHICLES[0].id);
+    p.x = car.x;
+    p.z = car.z;
+    assert.equal((await emitAck(host, 'vehicle:enter', { vehicleId: car.id })).ok, true);
+    host.emit('vehicle:update', { x: 115, y: -1.9, z: 160, yaw: 0, speed: 1, steer: 0, submerged: true });
+    await delay(50);
+    assert.equal(car.submerged, true);
+    await emitAck(host, 'vehicle:exit', {});
+    p.x = car.x;
+    p.z = car.z;
+    const salv = await emitAck(host, 'vehicle:salvage', { vehicleId: car.id });
+    assert.equal(salv.ok, true);
+    assert.equal(car.submerged, false);
+
+    // Lethal explosive self-damage (90 HP)
+    p.health = 100;
+    p.armor = 0;
+    p.spawnShieldUntil = 0;
+    host.emit('combat:selfDamage', { damage: 90, source: 'RPG Blast', explosive: true });
+    await delay(50);
+    assert.equal(p.health, 10, 'Explosive selfDamage must apply full 90 HP blast damage on server');
+  } finally {
+    host.disconnect();
     await server.close();
   }
 });

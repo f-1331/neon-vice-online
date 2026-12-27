@@ -9,6 +9,7 @@ import PauseModal from './PauseModal';
 import ShopModal from './ShopModal';
 import MapModal from './MapModal';
 import StoryModal from './StoryModal';
+import CasinoModal from './CasinoModal';
 
 export default function GameView({ session, onExitToMenu }) {
   const mountRef = useRef(null);
@@ -28,6 +29,8 @@ export default function GameView({ session, onExitToMenu }) {
   const [shopOpen, setShopOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [casinoOpen, setCasinoOpen] = useState(false);
+  const [casinoName, setCasinoName] = useState('Starlight Ocean Casino');
   const [customWaypoint, setCustomWaypoint] = useState(null);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
@@ -46,6 +49,7 @@ export default function GameView({ session, onExitToMenu }) {
   const shopOpenRef = useRef(false);
   const mapOpenRef = useRef(false);
   const storyOpenRef = useRef(false);
+  const casinoOpenRef = useRef(false);
   const modalClosedAtRef = useRef(0);
   const radioBannerTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -93,6 +97,7 @@ export default function GameView({ session, onExitToMenu }) {
     shopOpenRef.current = shopOpen;
     mapOpenRef.current = mapOpen;
     storyOpenRef.current = storyOpen;
+    casinoOpenRef.current = casinoOpen;
     const anyModal = chatOpen || paused || shopOpen || mapOpen || storyOpen;
     engineRef.current?.setPaused?.(anyModal);
     engineRef.current?.setInputEnabled?.(!anyModal);
@@ -238,10 +243,25 @@ export default function GameView({ session, onExitToMenu }) {
       onOpenShop: () => {
         mapOpenRef.current = false;
         storyOpenRef.current = false;
+        casinoOpenRef.current = false;
         shopOpenRef.current = true;
         setMapOpen(false);
         setStoryOpen(false);
+        setCasinoOpen(false);
         setShopOpen(true);
+        engineRef.current?.setPaused?.(true);
+        engineRef.current?.exitPointerLock();
+      },
+      onOpenCasino: (casino) => {
+        mapOpenRef.current = false;
+        storyOpenRef.current = false;
+        shopOpenRef.current = false;
+        casinoOpenRef.current = true;
+        setMapOpen(false);
+        setStoryOpen(false);
+        setShopOpen(false);
+        setCasinoName(casino?.name || 'Starlight Ocean Casino');
+        setCasinoOpen(true);
         engineRef.current?.setPaused?.(true);
         engineRef.current?.exitPointerLock();
       },
@@ -359,8 +379,11 @@ export default function GameView({ session, onExitToMenu }) {
     };
 
     const onVehicleDamaged = (info) => {
-      if (info?.destroyed && info.ejectedPlayerId === session.selfId) {
-        setToastText('💥 Vehicle wrecked! Respawning at Ocean Drive in 8s...');
+      if (info?.destroyed) {
+        engineRef.current?.handleVehicleExplosion?.(info);
+        if (info.ejectedPlayerId === session.selfId) {
+          setToastText('💥 Vehicle exploded! Respawning at Ocean Drive in 8s...');
+        }
       }
     };
 
@@ -539,6 +562,15 @@ export default function GameView({ session, onExitToMenu }) {
           engineRef.current?.setPaused?.(false);
           return;
         }
+        if (casinoOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          modalClosedAtRef.current = performance.now();
+          casinoOpenRef.current = false;
+          setCasinoOpen(false);
+          engineRef.current?.setPaused?.(false);
+          return;
+        }
         if (!document.pointerLockElement && performance.now() - modalClosedAtRef.current > 200) {
           setPaused((prev) => !prev);
         }
@@ -576,6 +608,21 @@ export default function GameView({ session, onExitToMenu }) {
     setShopOpen(false);
     engineRef.current?.setPaused?.(false);
     engineRef.current?.requestPointerLock();
+  };
+
+  const handleCloseCasino = () => {
+    casinoOpenRef.current = false;
+    setCasinoOpen(false);
+    engineRef.current?.setPaused?.(false);
+    engineRef.current?.requestPointerLock();
+  };
+
+  const handleCasinoBet = async (payload) => {
+    const res = await emitRoomAck('casino:bet', payload);
+    if (res?.ok && res.won) {
+      engineRef.current?.sfx?.playMissionChime?.();
+    }
+    return res;
   };
 
   const handleOpenMap = () => {
@@ -709,6 +756,7 @@ export default function GameView({ session, onExitToMenu }) {
             !shopOpen &&
             !mapOpen &&
             !storyOpen &&
+            !casinoOpen &&
             !pointerLocked &&
             !radarData?.introActive
           ) {
@@ -779,6 +827,7 @@ export default function GameView({ session, onExitToMenu }) {
 
       {storyOpen && !paused && (
         <StoryModal
+          cash={selfPlayer?.cash ?? 0}
           currentChapterIndex={radarData?.storyIndex ?? 0}
           storyCompletedAll={Boolean(radarData?.storyCompletedAll)}
           discoveredEggIds={radarData?.secrets?.ids}
@@ -797,6 +846,7 @@ export default function GameView({ session, onExitToMenu }) {
           armor={selfPlayer?.armor ?? 0}
           wantedStars={selfPlayer?.wantedStars ?? 0}
           ownedProperties={ownedProperties}
+          ownedWeapons={selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists']}
           onBuy={handleBuyItem}
           onBuyProperty={handleBuyProperty}
           onBuyVipVehicle={handleBuyVipVehicle}
@@ -804,7 +854,16 @@ export default function GameView({ session, onExitToMenu }) {
         />
       )}
 
-      {scoreboardOpen && !paused && !shopOpen && !mapOpen && !storyOpen && (
+      {casinoOpen && !paused && (
+        <CasinoModal
+          cash={selfPlayer?.cash ?? 0}
+          casinoName={casinoName}
+          onCasinoBet={handleCasinoBet}
+          onClose={handleCloseCasino}
+        />
+      )}
+
+      {scoreboardOpen && !paused && !shopOpen && !mapOpen && !storyOpen && !casinoOpen && (
         <ScoreboardModal
           roomMeta={roomMeta}
           players={players}

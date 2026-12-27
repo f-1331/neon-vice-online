@@ -40,6 +40,8 @@ const ORIGIN_Y = CANVAS_H * 0.5 - ((MAP_MIN_Z + MAP_MAX_Z) * 0.5) * PX_PER_UNIT;
 
 const QUICK_LANDMARKS = [
   { id: 'ocean-view', label: 'Ocean View Hotel', x: 288, z: 148, color: '#ff5fa2' },
+  { id: 'starlight-casino', label: '🎰 Starlight Ocean Casino', x: 282, z: 42, color: '#ffd84d' },
+  { id: 'mt-vice-summit', label: '🏔️ Mt. Vice Highlands Summit', x: -450, z: -1140, color: '#34d399' },
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
   { id: 'stunt-park', label: 'Vice Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },

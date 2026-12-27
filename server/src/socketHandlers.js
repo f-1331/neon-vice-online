@@ -380,10 +380,32 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       roomManager.updateVehicleState(socket.id, payload);
     });
 
+    socket.on('vehicle:salvage', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:salvage', 6, 10_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const vehicleId = typeof payload?.vehicleId === 'string' ? payload.vehicleId : '';
+      const result = roomManager.salvageVehicle(socket.id, vehicleId);
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        fee: result.fee,
+        vehicle: roomManager.serializeVehicle(result.vehicle),
+        cash: result.player.cash,
+      });
+    });
+
     // === COMBAT & WEAPONS ===
-    socket.on('player:weapon', (payload) => {
-      if (!rateLimiter.allow(socket.id, 'player:weapon', 20, 5_000)) return;
-      roomManager.switchWeapon(socket.id, payload?.weapon);
+    socket.on('player:weapon', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'player:weapon', 20, 5_000)) {
+        return ack?.({ ok: false, error: 'Too fast.' });
+      }
+      const result = roomManager.switchWeapon(socket.id, payload?.weapon);
+      if (!result || result.error) {
+        return ack?.({ ok: false, error: result?.error || 'Cannot switch weapon.' });
+      }
+      ack?.({ ok: true, weapon: result.player.weapon });
     });
 
     socket.on('combat:fire', (payload, ack) => {
@@ -455,6 +477,28 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       ack?.({ ok: true, player: roomManager.serializePlayer(result.player) });
     });
 
+    socket.on('story:payEntry', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'story:payEntry', 10, 15_000)) {
+        return ack?.({ ok: false, error: 'Rate limit exceeded.' });
+      }
+      const result = roomManager.payMissionEntry(socket.id, payload || {});
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      if (result.paid > 0) {
+        io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      }
+      ack?.({ ok: true, paid: result.paid, cash: result.cash });
+    });
+
+    socket.on('casino:bet', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'casino:bet', 20, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many bets. Please wait a moment.' });
+      }
+      const result = roomManager.playCasinoBet(socket.id, payload || {});
+      if (result.error) return ack?.({ ok: false, error: result.error });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.(result.result);
+    });
+
     socket.on('story:heat', (payload) => {
       if (!rateLimiter.allow(socket.id, 'story:heat', 4, 15_000)) return;
       const result = roomManager.triggerMissionHeat(socket.id, payload);
@@ -482,7 +526,12 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       const result = roomManager.buyShopItem(socket.id, payload?.itemId);
       if (result.error) return ack?.({ ok: false, error: result.error });
       io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
-      ack?.({ ok: true, item: result.item, player: roomManager.serializePlayer(result.player) });
+      ack?.({
+        ok: true,
+        ...(result.weaponUnlocked ? { weaponUnlocked: result.weaponUnlocked } : {}),
+        item: result.item,
+        player: roomManager.serializePlayer(result.player),
+      });
     });
 
     socket.on('shop:buyProperty', (payload, ack) => {
@@ -515,18 +564,36 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       });
     });
 
-    socket.on('combat:selfDamage', (payload) => {
-      if (!rateLimiter.allow(socket.id, 'combat:selfDamage', 12, 5_000)) return;
-      const dmg = Math.max(0, Math.min(25, Number(payload?.damage) || 0));
-      if (dmg <= 0) return;
-      const result = roomManager.applySelfDamage?.(socket.id, dmg, (room, p) => {
-        io.to(`room:${room.id}`).emit('player:respawned', { player: roomManager.serializePlayer(p) });
-        io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
-      });
-      if (result?.room) {
+    socket.on('combat:selfDamage', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'combat:selfDamage', 12, 5_000)) {
+        return ack?.({ ok: false });
+      }
+      const maxDmg = payload?.explosive ? 100 : 35;
+      const dmg = Math.max(0, Math.min(maxDmg, Math.round(Number(payload?.damage) || 0)));
+      if (dmg <= 0) return ack?.({ ok: false });
+      const result = roomManager.applySelfDamage?.(
+        socket.id,
+        dmg,
+        payload?.source,
+        (room, p) => {
+          io.to(`room:${room.id}`).emit('player:respawned', { player: roomManager.serializePlayer(p) });
+          io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+        },
+        { explosive: Boolean(payload?.explosive) }
+      );
+      if (result?.room && !result.absorbed) {
         io.to(`room:${result.room.id}`).emit('combat:hit', { victimId: socket.id, damage: dmg });
+        if (result.killInfo) {
+          io.to(`room:${result.room.id}`).emit('combat:kill', result.killInfo);
+        }
         io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
       }
+      ack?.({
+        ok: Boolean(result),
+        absorbed: Boolean(result?.absorbed),
+        health: result?.player?.health,
+        armor: result?.player?.armor,
+      });
     });
 
     // === CHAT ===
