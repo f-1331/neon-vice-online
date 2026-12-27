@@ -485,21 +485,21 @@ export default function MainMenu({
           {/* RIGHT: Real-Time Server Browser (4 cols) */}
           <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#ffb347]/35 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
             <div className="flex items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-sm tracking-widest uppercase text-[#ffb347]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h2 className="font-display text-xs xl:text-sm tracking-wider uppercase text-[#ffb347] whitespace-nowrap">
                   3. Server Browser
                 </h2>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-mono text-emerald-300">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[9px] font-mono text-emerald-300 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   LIVE
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleRefresh}
                   disabled={refreshing}
-                  className="p-2 rounded-lg bg-black/40 border border-white/15 hover:border-[#00f0ff] text-white/80 hover:text-[#00f0ff] transition disabled:opacity-40"
+                  className="p-1.5 rounded-lg bg-black/40 border border-white/15 hover:border-[#00f0ff] text-white/80 hover:text-[#00f0ff] transition disabled:opacity-40"
                   title="Refresh server list"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -508,9 +508,9 @@ export default function MainMenu({
                   type="button"
                   onClick={handleQuickJoinClick}
                   disabled={busy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/60 hover:bg-[#00f0ff]/25 text-[#00f0ff] text-xs font-display font-bold uppercase tracking-wider transition disabled:opacity-40"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/60 hover:bg-[#00f0ff]/25 text-[#00f0ff] text-[11px] font-display font-bold uppercase tracking-wider whitespace-nowrap transition disabled:opacity-40"
                 >
-                  <Zap className="w-3.5 h-3.5" />
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
                   Quick Join
                 </button>
               </div>

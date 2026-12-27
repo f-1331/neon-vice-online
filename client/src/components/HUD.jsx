@@ -164,11 +164,12 @@ export default function HUD({
         <div>
           <div
             ref={feedRef}
-            className={`max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition ${
+            className={`max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition backdrop-blur-md ${
               chatOpen
-                ? 'bg-[#090616]/88 border border-[#00f0ff]/55 backdrop-blur-md pointer-events-auto'
-                : 'bg-[#090616]/45 border border-white/10 backdrop-blur-sm'
+                ? 'border border-[#00f0ff]/60 pointer-events-auto'
+                : 'border border-white/15'
             }`}
+            style={{ backgroundColor: chatOpen ? 'rgba(9, 6, 22, 0.92)' : 'rgba(9, 6, 22, 0.78)' }}
           >
             {messages.length === 0 ? (
               <div className="text-xs text-white/50">
@@ -274,7 +275,7 @@ export default function HUD({
             {killFeed.map((k) => (
               <div
                 key={k.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/82 border border-[#ff2a85]/50 text-xs backdrop-blur-md"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/90 border border-[#ff2a85]/50 text-xs backdrop-blur-md"
               >
                 <Skull className="w-3.5 h-3.5 text-[#ff2a85] shrink-0" />
                 <span className="font-semibold text-[#00f0ff]">{k.killerName}</span>
@@ -288,23 +289,31 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-CENTER: Toast Notification & Compact Mouse Lock Hint (high & clear of horizon/archway!) */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
-        {!pointerLocked && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
+      {/* TOP-CENTER: Toast Notification Only (zero overlap with top-right server bar at any width!) */}
+      {toastText && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 flex flex-col items-center">
+          <div
+            className="px-4 py-1.5 rounded-full border border-[#ff5fa2]/80 text-xs font-display font-bold tracking-wide text-[#ffd84d] shadow-xl backdrop-blur-md"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
+          >
+            {toastText}
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: High-Contrast Mouse Lock Pill (never collides with top bar or archway!) */}
+      {!pointerLocked && !paused && !chatOpen && !shopOpen && !storyDialogue && wastedState.seconds === 0 && (
+        <div className="absolute bottom-5 left-1/2 -translate-x-1/2">
           <button
             type="button"
             onClick={onRequestPointerLock}
-            className="pointer-events-auto px-3.5 py-1 rounded-full bg-[#090616]/88 hover:bg-[#ff2a85]/35 border border-[#00f0ff]/75 text-[10px] font-display font-bold uppercase tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md transition"
+            className="pointer-events-auto px-4 py-1.5 rounded-full border border-[#00f0ff]/80 hover:border-[#ff5fa2] text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff] hover:text-white shadow-neon-cyan backdrop-blur-md transition"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.9)' }}
           >
-            Lock Mouse &bull; Right-Drag Look
+            Click to Lock Mouse &bull; Right-Drag Look
           </button>
-        )}
-        {toastText && (
-          <div className="px-4 py-1.5 rounded-full bg-[#090616]/92 border border-[#ff5fa2]/80 text-xs font-display font-bold tracking-wide text-[#ffd84d] shadow-xl backdrop-blur-md">
-            {toastText}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* CLASSIC GTA VICE CITY CENTER MISSION PASSED BANNER */}
       {storyDialogue?.type === 'completed' && !paused && !shopOpen && (
@@ -320,7 +329,10 @@ export default function HUD({
 
       {/* TOP-RIGHT: Room Status + Classic Vice City HUD Cluster */}
       <div className="absolute top-3 right-4 flex flex-col items-end gap-3">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090616]/85 border border-[#ff2a85]/45 backdrop-blur-md text-xs shadow-lg">
+        <div
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#ff2a85]/45 backdrop-blur-md text-xs shadow-lg"
+          style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+        >
           {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
           <span className="font-display font-bold tracking-wide text-white max-w-[185px] truncate">
             {roomMeta?.name || 'Neon Vice'}
@@ -539,7 +551,10 @@ export default function HUD({
       {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) OR District Tag */}
       <div className="absolute bottom-5 right-5">
         {driving ? (
-          <div className="w-64 rounded-2xl bg-[#090616]/85 border border-[#ff2a85]/55 backdrop-blur-md p-4 shadow-neon-pink">
+          <div
+            className="w-64 rounded-2xl border border-[#ff2a85]/55 backdrop-blur-md p-4 shadow-neon-pink"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+          >
             <div className="flex items-center justify-between mb-1">
               <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff]">
                 <Car className="w-3.5 h-3.5" />
@@ -638,8 +653,11 @@ export default function HUD({
 
       {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
       {nearbyVehicle && !driving && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
-        <div className="absolute inset-x-0 bottom-28 flex justify-center">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#090616]/88 border border-[#00f0ff]/75 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md">
+        <div className="absolute inset-x-0 bottom-20 flex justify-center">
+          <div
+            className="flex items-center gap-2 px-4 py-2 rounded-full border border-[#00f0ff]/80 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
+          >
             <Car className="w-4 h-4 text-[#00f0ff]" />
             <span>
               Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}

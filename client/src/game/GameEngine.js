@@ -173,11 +173,14 @@ export class GameEngine {
     this.envRT = createSunsetEnvMap(this.renderer);
     this.scene.environment = this.envRT.texture;
 
-    // Cinematic 1980s Neon Bloom Post-Processing Pipeline
+    // Cinematic 1980s Neon Bloom Post-Processing Pipeline (half-res bloom for 4x fillrate boost!)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
+      new THREE.Vector2(
+        Math.max(1, Math.floor(container.clientWidth * 0.5)),
+        Math.max(1, Math.floor(container.clientHeight * 0.5))
+      ),
       0.26, // Crisp subtle Miami glow without washing out sunlit Art Deco pastel stucco
       0.42, // Tight clean glow spread
       0.88  // Only emissive neon signs, sun, headlights & tracers bloom!
@@ -232,6 +235,10 @@ export class GameEngine {
     this.elapsedSec = 0;
     this.lastSendTime = 0;
     this.lastHudEmit = 0;
+    // Render first frame immediately so there is zero black startup flash
+    this._updateCamera(0.016);
+    this._emitHudSnapshot(performance.now() + 100);
+    this.renderer.render(this.scene, this.camera);
     this.rafId = requestAnimationFrame(this._loop);
   }
 
@@ -244,7 +251,7 @@ export class GameEngine {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.composer?.setSize(w, h);
-      this.bloomPass?.resolution.set(w, h);
+      this.bloomPass?.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
     };
 
     this._onKeyDown = (e) => {

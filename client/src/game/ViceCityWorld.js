@@ -364,8 +364,8 @@ export class ViceCityWorld {
       midColor: { value: new THREE.Color('#ff8f8a') },
       horizonColor: { value: new THREE.Color('#ffd380') },
       glowColor: { value: new THREE.Color('#fff2ba') },
-      cloudLight: { value: new THREE.Color('#ffe8c6') },
-      cloudShade: { value: new THREE.Color('#f08ca4') },
+      cloudLight: { value: new THREE.Color('#fff7e2') },
+      cloudShade: { value: new THREE.Color('#d26d95') },
       starStrength: { value: 0.0 },
       sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
     };
@@ -423,14 +423,16 @@ export class ViceCityWorld {
             col = mix(col, topColor, smoothstep(0.22, 0.72, h));
             float sunAmt = max(dot(dir, sunDir), 0.0);
             col += glowColor * pow(sunAmt, 8.0) * 0.6;
-            // Drifting volumetric sunlit Miami coastal clouds
-            if (h > 0.03) {
-              vec2 cloudUv = dir.xz / (h + 0.24) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
+            // Drifting volumetric sunlit Miami coastal clouds (lush cumulus layers)
+            if (h > 0.025) {
+              vec2 cloudUv = dir.xz / (h + 0.22) * 1.35 + vec2(uTime * 0.008, -uTime * 0.004);
               float n = fbm(cloudUv);
-              float cloudMask = smoothstep(0.47, 0.78, n) * smoothstep(0.03, 0.14, h) * (1.0 - smoothstep(0.55, 0.92, h));
-              float sunRim = pow(sunAmt, 3.0) * 0.55 + 0.45;
-              vec3 cCol = mix(cloudShade, cloudLight, clamp(n * 0.75 + sunRim * 0.5, 0.0, 1.0));
-              col = mix(col, cCol, cloudMask * 0.72);
+              float detail = fbm(cloudUv * 2.1 - vec2(uTime * 0.012, 0.0));
+              float density = n * 0.72 + detail * 0.28;
+              float cloudMask = smoothstep(0.43, 0.71, density) * smoothstep(0.025, 0.12, h) * (1.0 - smoothstep(0.58, 0.94, h));
+              float sunRim = pow(sunAmt, 2.5) * 0.65 + 0.35;
+              vec3 cCol = mix(cloudShade, cloudLight, clamp(density * 0.85 + sunRim * 0.45, 0.0, 1.0));
+              col = mix(col, cCol, cloudMask * 0.86);
             }
             // Crisp evening stars (only visible in Twilight / Midnight modes)
             if (starStrength > 0.05 && h > 0.28) {
@@ -2003,9 +2005,9 @@ export class ViceCityWorld {
   }
 
   _buildTrafficLightsAndBenches() {
-    // Glowing Neon Traffic Signals at Key Intersections
-    const poleMat = this._track(new THREE.MeshStandardMaterial({ color: '#1e1b2e', metalness: 0.7 }));
-    const boxMat = this._track(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 }));
+    // Classic Miami Beach Coastal Teal-Bronze Traffic Signals at Key Intersections
+    const poleMat = this._track(new THREE.MeshStandardMaterial({ color: '#2b5559', metalness: 0.55, roughness: 0.38 }));
+    const boxMat = this._track(new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.45 }));
     const poleGeo = this._track(new THREE.CylinderGeometry(0.11, 0.14, 5.8, 6));
     const armGeo = this._track(new THREE.BoxGeometry(4.2, 0.16, 0.16));
     const housingGeo = this._track(new THREE.BoxGeometry(0.42, 1.15, 0.35));
