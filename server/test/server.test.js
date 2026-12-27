@@ -1014,6 +1014,27 @@ test('Regression: Dedicated Server pays full $25,000 Ch.7 Boss reward & allows b
     host.emit('vehicle:update', { x: 0, y: -0.52, z: 920, yaw: 0, speed: 24, steer: 0, drifting: false, nitro: false });
     await delay(60);
     assert.ok(room.vehicles.get('boat-4').z > 905, 'Server boat-4 must sail freely past 650m to z=920');
+
+    // Switch to Maverick helicopter: verify 140m skyscraper ceiling, VCN Tower rooftop landing (y=66) & rooftop exit!
+    await emitAck(host, 'vehicle:exit', {});
+    const h1 = room.vehicles.get('heli-1');
+    p.x = h1.x;
+    p.z = h1.z;
+    const hEnter = await emitAck(host, 'vehicle:enter', { vehicleId: 'heli-1' });
+    assert.equal(hEnter.ok, true);
+    h1.x = -250;
+    h1.z = -230;
+    h1.lastUpdate = Date.now() - 1000;
+    server.roomManager.updateVehicleState(host.id, { x: -250, y: 120, z: -230, yaw: 0, speed: 20, steer: 0 });
+    assert.equal(room.vehicles.get('heli-1').y, 120, 'Dedicated Server Maverick must climb cleanly to 120m');
+
+    h1.lastUpdate = Date.now() - 1000;
+    server.roomManager.updateVehicleState(host.id, { x: -250, y: 66, z: -230, yaw: 0, speed: 0, steer: 0 });
+    assert.ok(Math.abs(h1.x - (-250)) < 0.2 && Math.abs(h1.z - (-230)) < 0.2, 'Server Maverick must stay centered on VCN rooftop');
+
+    const hExit = server.roomManager.exitVehicle(host.id);
+    assert.equal(hExit.player.y, 66, 'Server player exiting Maverick on VCN rooftop must stay at y=66');
+    assert.equal(room.vehicles.get('heli-1').y, 66, 'Server Maverick landed on VCN rooftop must stay at y=66');
   } finally {
     host.disconnect();
     await server.close();

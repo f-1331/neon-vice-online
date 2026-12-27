@@ -872,6 +872,9 @@ test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX ho
   assert.doesNotThrow(() => sfx.playSplash());
   assert.doesNotThrow(() => sfx.playHeadshot());
   assert.doesNotThrow(() => sfx.playHeal());
+  assert.doesNotThrow(() => sfx.updateHelicopterAudio(true, 0.85, 0.7, 25));
+  assert.doesNotThrow(() => sfx.stopHelicopterAudio());
+  assert.doesNotThrow(() => sfx.playParachuteDeploy());
 
   for (const spot of [
     { name: 'Washington Beach Payphone', x: 284, z: 62 },
@@ -885,5 +888,61 @@ test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX ho
   ]) {
     assert.equal(isPointOnLand(spot.x, spot.z), true, `${spot.name} must sit on LAND_ZONES`);
     assert.equal(overlapsBuilding(spot.x, spot.z, 0.7), null, `${spot.name} must not overlap any building`);
+  }
+});
+
+test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing stability (no shove-off), rooftop exit preservation & aviation camera clearance', () => {
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'HeliPilot', outfit: 'tommy-hawaiian' });
+  const p2p = new P2PHostSocket({ nickname: 'HeliP2P', outfit: 'vice-white', roomName: 'Heli Room', isPrivate: false, maxPlayers: 4 });
+  try {
+    // 1. Maverick climbs above 88m Miami Apex Tower up to 135m cleanly in Solo & P2P
+    const h1 = solo.vehicles.get('heli-1');
+    assert.ok(h1 && h1.model === 'maverick');
+    solo.player.x = h1.x;
+    solo.player.z = h1.z;
+    solo.emit('vehicle:enter', { vehicleId: 'heli-1' }, (r) => assert.equal(r?.ok, true));
+    solo.emit('vehicle:update', { x: -250, y: 120, z: -630, yaw: 0, speed: 32, steer: 0 });
+    assert.equal(solo.vehicles.get('heli-1').y, 120, 'Solo Maverick must climb cleanly to 120m (above 88m skyscrapers)');
+
+    // 2. Landing directly on VCN Tower rooftop (-250, -230, h=66) does NOT shove helicopter sideways off roof!
+    solo.emit('vehicle:update', { x: -250, y: 66, z: -230, yaw: 0, speed: 0, steer: 0 });
+    const landed = solo.vehicles.get('heli-1');
+    assert.ok(Math.abs(landed.x - (-250)) < 0.2 && Math.abs(landed.z - (-230)) < 0.2, `Maverick should stay centered on VCN rooftop, got (${landed.x}, ${landed.z})`);
+    assert.equal(landed.y, 66);
+
+    // 3. Exiting Maverick landed on VCN Tower rooftop preserves y=66 for both player & helicopter!
+    let exitRes = null;
+    solo.emit('vehicle:exit', {}, (r) => { exitRes = r; });
+    assert.equal(exitRes?.ok, true);
+    assert.equal(exitRes.player.y, 66, 'Player exiting on VCN Tower roof must stay at y=66 (not snap through floor to y=0)');
+    assert.equal(solo.vehicles.get('heli-1').y, 66, 'Landed Maverick on VCN Tower roof must stay at y=66');
+
+    // 4. P2P Host Maverick climbs to 118m & supports mid-air parachute bailout at y=55
+    const p2pHost = p2p.players.get(p2p.id);
+    const p2pHeli = p2p.vehicles.get('heli-1');
+    p2pHost.x = p2pHeli.x;
+    p2pHost.z = p2pHeli.z;
+    p2p._handleAction(p2p.id, 'vehicle:enter', { vehicleId: 'heli-1' }, (r) => assert.equal(r?.ok, true));
+    p2p._handleAction(p2p.id, 'vehicle:update', { x: 288, y: 55, z: 148, yaw: 0, speed: 18, steer: 0 });
+    assert.equal(p2p.vehicles.get('heli-1').y, 55);
+    let bailRes = null;
+    p2p._handleAction(p2p.id, 'vehicle:exit', {}, (r) => { bailRes = r; });
+    assert.equal(bailRes?.ok, true);
+    assert.equal(bailRes.player.y, 55, 'Mid-air Maverick bailout must keep player airborne at y=55 for Parachute glide');
+
+    // 5. CameraDirector widens chase distance smoothly for Maverick aviation view
+    const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
+    const dir = new CameraDirector(cam, new CollisionSystem());
+    dir.update({ dt: 0.016, targetPos: { x: 288, y: 30, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: true, isHelicopter: false, speedAbs: 0 });
+    const carDist = Math.hypot(cam.position.x - 288, cam.position.z - 148);
+    const cam2 = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
+    const dir2 = new CameraDirector(cam2, new CollisionSystem());
+    dir2.update({ dt: 0.016, targetPos: { x: 288, y: 30, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: true, isHelicopter: true, speedAbs: 0 });
+    const heliDist = Math.hypot(cam2.position.x - 288, cam2.position.z - 148);
+    assert.ok(heliDist > carDist + 3.0, `Helicopter camera must sit further back than car camera (${heliDist.toFixed(2)} vs ${carDist.toFixed(2)})`);
+  } finally {
+    solo.destroy();
+    p2p.destroy();
   }
 });

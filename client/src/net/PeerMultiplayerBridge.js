@@ -133,7 +133,7 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 
   for (let i = 0; i < BUILDING_AABBS.length; i++) {
     const b = BUILDING_AABBS[i];
-    if (y >= b.maxY + 1.5) continue;
+    if (y >= b.maxY - 0.65) continue;
     const cx = Math.max(b.minX, Math.min(nx, b.maxX));
     const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
     const dx = nx - cx;
@@ -824,15 +824,37 @@ export class P2PHostSocket {
     if (event === 'vehicle:exit') {
       const v = this.vehicles.get(player.vehicleId);
       if (v) {
-        const exitX = v.x - Math.cos(v.yaw) * 2.45;
-        const exitZ = v.z + Math.sin(v.yaw) * 2.45;
-        const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
-          ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
-          : resolveCircleWorldCollision(exitX, exitZ, 0.6);
-        player.x = safe.x;
-        player.y = 0;
-        player.z = safe.z;
-        v.y = 0;
+        const isHeli = v.model === 'maverick';
+        const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
+        const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
+        if (isHeli && (v.y || 0) > 0.6) {
+          let rooftopY = 0;
+          for (let i = 0; i < BUILDING_AABBS.length; i++) {
+            const b = BUILDING_AABBS[i];
+            if (v.x >= b.minX - 0.8 && v.x <= b.maxX + 0.8 && v.z >= b.minZ - 0.8 && v.z <= b.maxZ + 0.8 && v.y >= b.maxY - 1.5) {
+              if (b.maxY > rooftopY) rooftopY = b.maxY;
+            }
+          }
+          const agl = v.y - rooftopY;
+          const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
+          player.x = safeAir.x;
+          player.y = agl <= 2.6 ? rooftopY : v.y;
+          player.z = safeAir.z;
+          v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
+          if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
+            const landSpot = clampToNearestLand(v.x, v.z, 2.4);
+            v.x = landSpot.x;
+            v.z = landSpot.z;
+          }
+        } else {
+          const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
+            ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
+            : resolveCircleWorldCollision(exitX, exitZ, 0.6);
+          player.x = safe.x;
+          player.y = 0;
+          player.z = safe.z;
+          v.y = 0;
+        }
         v.driverId = null;
         v.speed = 0;
         v.drifting = false;
@@ -852,7 +874,7 @@ export class P2PHostSocket {
       const isBoat = v.model === 'squalo';
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload?.y);
-      const nextY = isHeli && Number.isFinite(rawY) ? Math.max(0, Math.min(72, rawY)) : 0;
+      const nextY = isHeli && Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
       const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
       const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload?.seaways);
       const safe = isBoat

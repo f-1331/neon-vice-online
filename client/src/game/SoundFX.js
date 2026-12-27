@@ -163,6 +163,7 @@ export class SoundFX {
     this.radioStep = 0;
     this.engineOsc = null;
     this.engineGain = null;
+    this._heliNodes = null;
     this.rainEnabled = false;
     this.rainNode = null;
     this.rainGain = null;
@@ -203,6 +204,7 @@ export class SoundFX {
     this.muted = muted;
     if (muted) {
       this.stopEngine();
+      this.stopHelicopterAudio();
       this._stopRadioLoop();
       this._stopRainAudio();
     } else {
@@ -1641,10 +1643,115 @@ export class SoundFX {
     });
   }
 
+  updateHelicopterAudio(active, rotorSpin = 0, liftLoad = 0, speed = 0) {
+    if (!active || this.muted || rotorSpin < 0.05) {
+      this.stopHelicopterAudio();
+      return;
+    }
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    if (!this._heliNodes) {
+      // Synthesized 1986 Maverick Chopper: filtered noise chopped by an LFO ("THWOP-THWOP") + subtle turbine hum
+      const dur = 1.5;
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      noise.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 180;
+      lp.Q.value = 2.4;
+
+      const chopGain = ctx.createGain();
+      chopGain.gain.value = 0.06;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 11;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0.05;
+      lfo.connect(lfoDepth).connect(chopGain.gain);
+
+      const turbine = ctx.createOscillator();
+      turbine.type = 'triangle';
+      turbine.frequency.value = 290;
+      const turbGain = ctx.createGain();
+      turbGain.gain.value = 0.014;
+
+      const master = ctx.createGain();
+      master.gain.value = 0.001;
+
+      noise.connect(lp).connect(chopGain).connect(master);
+      turbine.connect(turbGain).connect(master);
+      master.connect(ctx.destination);
+
+      noise.start();
+      lfo.start();
+      turbine.start();
+      this._heliNodes = { noise, lp, chopGain, lfo, lfoDepth, turbine, turbGain, master };
+    }
+
+    const now = ctx.currentTime;
+    const spin = Math.max(0.1, Math.min(1, rotorSpin));
+    const load = Math.max(0, Math.min(1, liftLoad));
+    const spdNorm = Math.min(1, Math.abs(speed) / 46);
+    const bladeHz = 5.5 + spin * 10.5 + load * 2.8 + spdNorm * 2.2;
+    this._heliNodes.lfo.frequency.setTargetAtTime(bladeHz, now, 0.08);
+    this._heliNodes.lp.frequency.setTargetAtTime(140 + spin * 160 + load * 120, now, 0.08);
+    this._heliNodes.turbine.frequency.setTargetAtTime(220 + spin * 165 + load * 55, now, 0.09);
+    this._heliNodes.master.gain.setTargetAtTime(0.35 + spin * 0.55 + load * 0.25, now, 0.08);
+  }
+
+  stopHelicopterAudio() {
+    if (!this._heliNodes) return;
+    try {
+      this._heliNodes.noise.stop();
+      this._heliNodes.lfo.stop();
+      this._heliNodes.turbine.stop();
+      this._heliNodes.master.disconnect();
+    } catch {
+      // ignore already-stopped audio nodes
+    }
+    this._heliNodes = null;
+  }
+
+  playParachuteDeploy() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.45;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(520, now);
+    bp.frequency.exponentialRampToValueAtTime(160, now + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp).connect(gain).connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
   dispose() {
     this._stopRadioLoop();
     this._stopRainAudio();
     this.stopEngine();
+    this.stopHelicopterAudio();
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;

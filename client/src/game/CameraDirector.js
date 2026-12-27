@@ -138,6 +138,7 @@ export class CameraDirector {
     camYaw = 0,
     camPitch = 0.24,
     isDriving = false,
+    isHelicopter = false,
     speedAbs = 0,
     maxSpeed = 47,
     nitroActive = false,
@@ -152,17 +153,17 @@ export class CameraDirector {
     const absSpeed = Math.max(0, Math.abs(speedAbs || 0));
     const speedRatio = isDriving ? Math.min(1, absSpeed / safeMaxSpeed) : 0;
 
-    // 1. Dynamic FOV (ramps smoothly with speed + extra surge under Turbo Nitro)
+    // 1. Dynamic FOV (ramps smoothly with speed + extra surge under Turbo Nitro / Aviation wide view)
     const targetFov = isDriving
-      ? preset.fov + speedRatio * (nitroActive ? preset.nitroFovGain : preset.speedFovGain)
+      ? preset.fov + (isHelicopter ? 5 : 0) + speedRatio * (nitroActive ? preset.nitroFovGain : preset.speedFovGain)
       : preset.fov;
 
-    // 2. Chase distance & pivot height targets
+    // 2. Chase distance & pivot height targets (wide cinematic clearance for Maverick 7.6m rotor disc!)
     const targetDist = isDriving
-      ? preset.dist + speedRatio * preset.speedDistGain + (nitroActive ? 0.45 : 0)
+      ? preset.dist + (isHelicopter ? 4.6 : 0) + speedRatio * preset.speedDistGain + (nitroActive ? 0.45 : 0)
       : preset.dist;
-    const targetPivotY = preset.pivotY;
-    const targetHeightBoost = preset.heightBoost;
+    const targetPivotY = preset.pivotY + (isHelicopter ? 1.15 : 0);
+    const targetHeightBoost = preset.heightBoost + (isHelicopter ? 1.35 : 0);
     const targetLookYOffset = preset.lookYOffset;
     const targetShoulderX = this.rearView ? 0 : preset.shoulderX;
 

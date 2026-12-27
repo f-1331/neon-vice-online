@@ -862,6 +862,25 @@ export default function HUD({
         </div>
       )}
 
+      {/* BOTTOM-CENTER: Parachute Skydiving Indicator Pill */}
+      {radarData?.self?.parachute && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-32' : !pointerLocked ? 'bottom-16' : 'bottom-8'
+          }`}
+        >
+          <div
+            className="px-4 py-1.5 rounded-full border-2 border-[#ff5fa2]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(26, 8, 36, 0.90)',
+              boxShadow: '0 0 20px rgba(255, 42, 133, 0.55)',
+            }}
+          >
+            🪂 PARACHUTE GLIDE &bull; ALT {Math.max(0, Math.round(radarData.self.y || 0))}m &bull; WASD Steer
+          </div>
+        </div>
+      )}
+
       {/* BOTTOM-CENTER: Swimming Indicator Pill */}
       {radarData?.self?.swimming && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
@@ -1476,9 +1495,21 @@ export default function HUD({
               )}
 
               {driving.model === 'maverick' ? (
-                <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff]">
-                  [Space] Climb &bull; [Shift] Descend &bull; [W/S] Fly
-                </div>
+                <>
+                  <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
+                    <span className={driving.canLand ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
+                      {driving.heliMode || 'HOVER'} &bull; AGL {driving.agl ?? altitudeMeters}m
+                    </span>
+                    <span className="text-[#80ecff]">
+                      ROTOR {driving.rotorPct ?? 100}%
+                    </span>
+                  </div>
+                  <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
+                    [Space] Climb &bull; [Shift] Land &bull; [Click] Nose Guns
+                    <br />
+                    <span className="text-[#ffd84d]">[F] Exit / Mid-Air Parachute</span>
+                  </div>
+                </>
               ) : driving.model === 'squalo' ? (
                 <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-pink-200">
                   [W/S] Throttle &bull; Vice Bay &amp; Ocean

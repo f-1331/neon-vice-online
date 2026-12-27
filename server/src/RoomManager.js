@@ -81,7 +81,7 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 
   for (let i = 0; i < BUILDING_AABBS.length; i++) {
     const b = BUILDING_AABBS[i];
-    if (y >= b.maxY + 1.5) continue;
+    if (y >= b.maxY - 0.65) continue;
     const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
     const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
     const dx = nx - closestX;
@@ -707,16 +707,34 @@ export class RoomManager {
 
     const vehicle = room.vehicles.get(player.vehicleId);
     if (vehicle) {
-      const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
-      const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
-      const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
-        ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
-        : resolveCircleWorldCollision(sideX, sideZ, 0.6);
-      player.x = safe.x;
-      player.y = 0;
-      player.z = safe.z;
-      player.anim = 'idle';
-      vehicle.y = 0;
+      const isHeli = vehicle.model === 'maverick';
+      const sideX = vehicle.x - Math.cos(vehicle.yaw) * (isHeli ? 2.8 : 2.45);
+      const sideZ = vehicle.z + Math.sin(vehicle.yaw) * (isHeli ? 2.8 : 2.45);
+      if (isHeli && (vehicle.y || 0) > 0.6) {
+        let rooftopY = 0;
+        for (let i = 0; i < BUILDING_AABBS.length; i++) {
+          const b = BUILDING_AABBS[i];
+          if (vehicle.x >= b.minX - 0.8 && vehicle.x <= b.maxX + 0.8 && vehicle.z >= b.minZ - 0.8 && vehicle.z <= b.maxZ + 0.8 && vehicle.y >= b.maxY - 1.5) {
+            if (b.maxY > rooftopY) rooftopY = b.maxY;
+          }
+        }
+        const agl = vehicle.y - rooftopY;
+        const safeAir = resolveOpenWorldCollision(sideX, sideZ, 0.6, vehicle.y);
+        player.x = safeAir.x;
+        player.y = agl <= 2.6 ? rooftopY : vehicle.y;
+        player.z = safeAir.z;
+        player.anim = agl <= 2.6 ? 'idle' : 'jump';
+        vehicle.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
+      } else {
+        const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
+          ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
+          : resolveCircleWorldCollision(sideX, sideZ, 0.6);
+        player.x = safe.x;
+        player.y = 0;
+        player.z = safe.z;
+        player.anim = 'idle';
+        vehicle.y = 0;
+      }
       vehicle.driverId = null;
       vehicle.speed = 0;
       vehicle.steer = 0;
@@ -766,7 +784,7 @@ export class RoomManager {
     const isRhino = vehicle.model === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
     const rawY = Number(payload.y);
     const nextY = isHeli && Number.isFinite(rawY)
-      ? Math.max(0, Math.min(72, rawY))
+      ? Math.max(0, Math.min(140, rawY))
       : 0;
     const radius = vehicle.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
     const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload.seaways);
