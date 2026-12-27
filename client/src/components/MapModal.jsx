@@ -19,7 +19,7 @@ const CANVAS_H = 620;
 
 const QUICK_LANDMARKS = [
   { id: 'ocean-view', label: 'Ocean View Hotel', x: 122, z: 46, color: '#ff5fa2' },
-  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 5, color: '#ffd84d' },
+  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 12, color: '#ffd84d' },
   { id: 'malibu', label: 'Malibu Club', x: 122, z: -55, color: '#c084fc' },
   { id: 'cortez-pier', label: "Cortez's Yacht Pier", x: 44, z: 140, color: '#00f0ff' },
   { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 60, z: 58, color: '#f59e0b' },
@@ -373,7 +373,7 @@ export default function MapModal({
       { label: 'LITTLE HAITI', x: -166, z: -72 },
       { label: 'LITTLE HAVANA', x: -166, z: 30 },
       { label: 'VICEPORT', x: -102, z: 174 },
-      { label: "ESCOBAR INT'L", x: -158, z: 170 },
+      { label: "ESCOBAR INT'L", x: -158, z: 183 },
     ];
     ctx.save();
     ctx.font = '900 10.5px Orbitron, sans-serif';

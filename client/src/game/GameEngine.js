@@ -559,6 +559,12 @@ export class GameEngine {
       });
     }
 
+    if (point.label && String(point.label).toLowerCase().includes('vercetti')) {
+      this.localState.yaw = Math.PI;
+      this.camYaw = 0;
+      if (isDriving) this.carState.yaw = Math.PI;
+    }
+
     this._updateCamera(0.016);
     this.sfx.playMissionChime();
     const destLabel = point.label || `(${Math.round(resolved.x)}, ${Math.round(resolved.z)})`;
