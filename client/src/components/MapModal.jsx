@@ -840,16 +840,49 @@ export default function MapModal({
         }
       }
 
-      // Green VCPD Units
+      // VCPD Police Units (Cruisers/Officers + Cyan/Blue Predator Police Boats)
+      const policeBlink = Math.floor(now / 220) % 2 === 0;
       for (const cop of radarData?.police || []) {
         const pt = worldToCanvas(cop.x, cop.z);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 4.8, 0, Math.PI * 2);
-        ctx.fillStyle = cop.sirenOn ? '#ff1e42' : '#16a34a';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        if (cop.kind === 'boat') {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          if (cop.sirenOn) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+            ctx.fillStyle = policeBlink ? 'rgba(255, 30, 66, 0.36)' : 'rgba(0, 162, 255, 0.36)';
+            ctx.fill();
+            ctx.strokeStyle = policeBlink ? '#ff1e42' : '#00a2ff';
+            ctx.lineWidth = 1.7;
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 240, 255, 0.20)';
+            ctx.fill();
+          }
+          ctx.rotate(Number.isFinite(cop.yaw) ? Math.PI - cop.yaw : 0);
+          ctx.beginPath();
+          ctx.moveTo(0, -7.2);
+          ctx.lineTo(5.4, 1.2);
+          ctx.lineTo(0, 5.8);
+          ctx.lineTo(-5.4, 1.2);
+          ctx.closePath();
+          ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#38bdf8' : '#00f0ff') : '#0284c7';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4.8, 0, Math.PI * 2);
+          ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#16a34a';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
       }
 
       // VCPD Police Helicopter ("H")
@@ -1003,9 +1036,10 @@ export default function MapModal({
     };
 
     const hasPulse = Boolean(
-      radarData?.sideJob &&
+      (radarData?.sideJob &&
         Number.isFinite(radarData.sideJob.targetX) &&
-        Number.isFinite(radarData.sideJob.targetZ)
+        Number.isFinite(radarData.sideJob.targetZ)) ||
+        radarData?.police?.some((cop) => cop.sirenOn)
     );
 
     if (hasPulse) {
@@ -1202,6 +1236,9 @@ export default function MapModal({
               )}
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a] border border-white" /> VCPD
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rotate-45 bg-[#0284c7] border border-white" /> VCPD Boat
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps (8)

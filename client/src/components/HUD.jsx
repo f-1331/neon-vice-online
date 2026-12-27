@@ -182,6 +182,8 @@ export default function HUD({
   onCycleRadio,
   onAtmosphereHint,
   onToggleFullscreen,
+  graphics = 'balanced',
+  onCycleGraphics,
 }) {
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
@@ -261,6 +263,15 @@ export default function HUD({
   const sideJobNumber = sideJob ? sideJob.level ?? sideJob.fare ?? sideJob.count ?? 1 : 1;
   const sideJobTimeLeft =
     sideJob && sideJob.timeLeft != null ? Math.max(0, Math.ceil(sideJob.timeLeft)) : null;
+  const fpsValue = radarData?.fps ?? 60;
+  const activeGraphics = radarData?.graphicsQuality || graphics || 'balanced';
+  const qualityTag = activeGraphics === 'low' ? 'LOW' : activeGraphics === 'high' ? 'HIGH' : 'BAL';
+  const fpsToneClass =
+    fpsValue >= 50
+      ? 'text-emerald-300 border-emerald-400/50 bg-emerald-500/10 hover:bg-emerald-500/20'
+      : fpsValue >= 35
+      ? 'text-amber-300 border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20'
+      : 'text-rose-300 border-rose-400/50 bg-rose-500/10 hover:bg-rose-500/20';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">
@@ -750,9 +761,16 @@ export default function HUD({
               {ping}ms
             </span>
             <span className="hidden sm:inline text-white/25">|</span>
-            <span className="hidden sm:inline font-mono text-[11px] text-amber-300">
-              {radarData?.fps ?? 60} FPS
-            </span>
+            <button
+              type="button"
+              onClick={onCycleGraphics}
+              className={`pointer-events-auto hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[11px] font-bold transition ${fpsToneClass}`}
+              title="Click to cycle Graphics Quality (Low / Balanced / High)"
+            >
+              <span>{fpsValue} FPS</span>
+              <span className="opacity-60">&bull;</span>
+              <span>{qualityTag}</span>
+            </button>
             <button
               type="button"
               onClick={onOpenShop}

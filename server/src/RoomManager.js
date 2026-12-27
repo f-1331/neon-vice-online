@@ -9,10 +9,14 @@ import {
   RESPRAY_COLORS,
   SAFE_SPAWNS,
   SHOP_ITEMS,
+  VCPD_PATROL_ROUTES,
   WEAPON_IDS,
   WEAPON_STATS,
   WORLD_BOUNDS,
+  clampToLandZone,
+  clampToNearestLand,
   clampToNearestWater,
+  getLandZone,
   isPointInWater,
   isPointOnLand,
   resolveCircleWorldCollision,
@@ -36,6 +40,14 @@ const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
 const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
+const ZONE_BRIDGE_Z = {
+  prawn: -295,
+  leaf: -165,
+  starfish: 78,
+};
+const BOAT_WATER_MARGIN = 3.8;
+const BOAT_OCEAN_MIN = -645;
+const BOAT_OCEAN_MAX = 645;
 
 const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
 
@@ -102,39 +114,113 @@ function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
   return resolveOpenWorldCollision(x, z, radius, 0);
 }
 
-function islandOf(x) {
-  return x < -135 ? -1 : x > 135 ? 1 : 0;
+function nearestCausewayBridgeZ(z) {
+  let best = CAUSEWAY_BRIDGE_ZS[0];
+  let bestDist = Infinity;
+  for (let i = 0; i < CAUSEWAY_BRIDGE_ZS.length; i++) {
+    const bz = CAUSEWAY_BRIDGE_ZS[i];
+    const d = Math.abs(z - bz);
+    if (d < bestDist) {
+      bestDist = d;
+      best = bz;
+    }
+  }
+  return best;
+}
+
+function isLandMoveValid(fromX, fromZ, toX, toZ, radius) {
+  const midX = (fromX + toX) * 0.5;
+  const midZ = (fromZ + toZ) * 0.5;
+  return isPointOnLand(midX, midZ, radius) && isPointOnLand(toX, toZ, radius);
 }
 
 // Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
-// and enforces a hard water guard so VCPD cruisers NEVER drive onto Vice Bay or Ocean water!
+// and enforces a strict midpoint+endpoint water guard so VCPD cruisers NEVER drive onto water!
 function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
-  const radius = cop.kind === 'officer' ? 0.65 : 1.8;
+  const radius = cop.kind === 'officer' ? 0.85 : 2.35;
+
+  if (!isPointOnLand(cop.x, cop.z, 1.0)) {
+    const safe = clampToNearestLand(cop.x, cop.z, radius);
+    cop.x = safe.x;
+    cop.z = safe.z;
+  }
+
+  const copZone = getLandZone(cop.x, cop.z);
+  const targetOnLand = isPointOnLand(targetX, targetZ, 0.25);
   let goalX = targetX;
   let goalZ = targetZ;
 
-  const targetOnLand = isPointOnLand(targetX, targetZ, 0.25);
-  const directDist = Math.hypot(targetX - cop.x, targetZ - cop.z);
-  const copIsland = islandOf(cop.x);
-  const targetIsland = islandOf(targetX);
-
-  if (copIsland !== targetIsland && (targetOnLand || directDist > 55)) {
-    let bestBridgeZ = CAUSEWAY_BRIDGE_ZS[0];
-    let bestScore = Infinity;
-    for (let i = 0; i < CAUSEWAY_BRIDGE_ZS.length; i++) {
-      const bz = CAUSEWAY_BRIDGE_ZS[i];
-      const score = Math.abs(cop.z - bz) + Math.abs(targetZ - bz) * 0.6;
-      if (score < bestScore) {
-        bestScore = score;
-        bestBridgeZ = bz;
-      }
-    }
-    if (Math.abs(cop.z - bestBridgeZ) > 5) {
-      goalX = cop.x;
-      goalZ = bestBridgeZ;
+  if (!targetOnLand) {
+    const nearestLand = clampToNearestLand(targetX, targetZ, radius);
+    const nearestZone = getLandZone(nearestLand.x, nearestLand.z);
+    if (nearestZone === copZone && copZone !== 'water') {
+      goalX = nearestLand.x;
+      goalZ = nearestLand.z;
     } else {
-      goalX = targetX;
-      goalZ = bestBridgeZ;
+      const ownShore = clampToLandZone(targetX, targetZ, copZone, radius, cop.x, cop.z);
+      goalX = ownShore.x;
+      goalZ = ownShore.z;
+    }
+  } else {
+    const targetZone = getLandZone(targetX, targetZ);
+    if (copZone !== targetZone) {
+      if (copZone === 'bridge') {
+        const currentBridgeZ = nearestCausewayBridgeZ(cop.z);
+        const exitX = targetZone === 'east' ? 195
+          : targetZone === 'west' ? -195
+          : targetX;
+        goalX = exitX;
+        goalZ = currentBridgeZ;
+      } else if (ZONE_BRIDGE_Z[copZone] !== undefined && ZONE_BRIDGE_Z[targetZone] !== undefined) {
+        const exitBridgeZ = ZONE_BRIDGE_Z[copZone];
+        if (Math.abs(cop.z - exitBridgeZ) > 5) {
+          goalX = copZone === 'leaf' ? 0 : cop.x;
+          goalZ = exitBridgeZ;
+        } else {
+          goalX = 195;
+          goalZ = exitBridgeZ;
+        }
+      } else {
+        let bestBridgeZ;
+        if (ZONE_BRIDGE_Z[copZone] !== undefined) {
+          bestBridgeZ = ZONE_BRIDGE_Z[copZone];
+        } else if (ZONE_BRIDGE_Z[targetZone] !== undefined) {
+          bestBridgeZ = ZONE_BRIDGE_Z[targetZone];
+        } else {
+          bestBridgeZ = CAUSEWAY_BRIDGE_ZS[0];
+          let bestScore = Infinity;
+          for (let i = 0; i < CAUSEWAY_BRIDGE_ZS.length; i++) {
+            const bz = CAUSEWAY_BRIDGE_ZS[i];
+            const score = Math.abs(cop.z - bz) + Math.abs(targetZ - bz) * 0.6;
+            if (score < bestScore) {
+              bestScore = score;
+              bestBridgeZ = bz;
+            }
+          }
+        }
+
+        if (Math.abs(cop.z - bestBridgeZ) > 5) {
+          const safeX = copZone === 'east'
+            ? (cop.x < 175 ? 195 : cop.x)
+            : copZone === 'west'
+              ? (cop.x > -175 ? -195 : cop.x)
+              : copZone === 'leaf'
+                ? 0
+                : cop.x;
+          goalX = safeX;
+          goalZ = bestBridgeZ;
+        } else {
+          goalX = targetX;
+          goalZ = bestBridgeZ;
+        }
+      }
+    } else if (copZone === 'leaf') {
+      const copNorth = cop.z < -130;
+      const targetNorth = targetZ < -125;
+      if (copNorth !== targetNorth && Math.abs(cop.x) > 12) {
+        goalX = 0;
+        goalZ = copNorth ? -140 : -118;
+      }
     }
   }
 
@@ -147,14 +233,14 @@ function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
   }
 
   const step = Math.min(dist, speed * dt);
-  const rawX = cop.x + (dx / dist) * step;
-  const rawZ = cop.z + (dz / dist) * step;
+  const ux = dx / dist;
+  const uz = dz / dist;
+  const rawX = cop.x + ux * step;
+  const rawZ = cop.z + uz * step;
 
-  // Resolve building collisions WITHOUT blindly snapping across water!
   const cand = resolveOpenWorldCollision(rawX, rawZ, radius, 0);
 
-  // HARD WATER GUARD: commit move ONLY if candidate stays strictly on land/bridges!
-  if (isPointOnLand(cand.x, cand.z, radius)) {
+  if (isLandMoveValid(cop.x, cop.z, cand.x, cand.z, radius)) {
     const moveDx = cand.x - cop.x;
     const moveDz = cand.z - cop.z;
     cop.x = cand.x;
@@ -165,78 +251,144 @@ function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
     return true;
   }
 
-  // Otherwise try axis-aligned seawall/shoreline slides that stay strictly on land
-  const slideX = resolveOpenWorldCollision(rawX, cop.z, radius, 0);
-  const slideZ = resolveOpenWorldCollision(cop.x, rawZ, radius, 0);
-  const xValid = isPointOnLand(slideX.x, slideX.z, radius);
-  const zValid = isPointOnLand(slideZ.x, slideZ.z, radius);
+  const candidates = [
+    resolveOpenWorldCollision(rawX, cop.z, radius, 0),
+    resolveOpenWorldCollision(cop.x, rawZ, radius, 0),
+  ];
+  for (const ang of [Math.PI / 4, -Math.PI / 4]) {
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const rx = ux * ca - uz * sa;
+    const rz = ux * sa + uz * ca;
+    candidates.push(resolveOpenWorldCollision(cop.x + rx * step, cop.z + rz * step, radius, 0));
+  }
 
-  if (xValid && zValid) {
-    const dX = Math.hypot(slideX.x - goalX, slideX.z - goalZ);
-    const dZ = Math.hypot(slideZ.x - goalX, slideZ.z - goalZ);
-    const chosen = dX <= dZ ? slideX : slideZ;
-    const moveDx = chosen.x - cop.x;
-    const moveDz = chosen.z - cop.z;
-    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
-      cop.x = chosen.x;
-      cop.z = chosen.z;
-      cop.yaw = Math.atan2(moveDx, moveDz);
-      return true;
-    }
-  } else if (xValid) {
-    const moveDx = slideX.x - cop.x;
-    const moveDz = slideX.z - cop.z;
-    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
-      cop.x = slideX.x;
-      cop.z = slideX.z;
-      cop.yaw = Math.atan2(moveDx, moveDz);
-      return true;
-    }
-  } else if (zValid) {
-    const moveDx = slideZ.x - cop.x;
-    const moveDz = slideZ.z - cop.z;
-    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
-      cop.x = slideZ.x;
-      cop.z = slideZ.z;
-      cop.yaw = Math.atan2(moveDx, moveDz);
-      return true;
+  let bestCand = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (!isLandMoveValid(cop.x, cop.z, c.x, c.z, radius)) continue;
+    const moveSq = (c.x - cop.x) ** 2 + (c.z - cop.z) ** 2;
+    if (moveSq <= 1e-5) continue;
+    const dGoal = Math.hypot(c.x - goalX, c.z - goalZ);
+    if (dGoal < bestDist) {
+      bestDist = dGoal;
+      bestCand = c;
     }
   }
 
-  // All candidates hit water: stop cleanly at the seawall/shoreline & face suspect!
+  if (bestCand) {
+    const moveDx = bestCand.x - cop.x;
+    const moveDz = bestCand.z - cop.z;
+    cop.x = bestCand.x;
+    cop.z = bestCand.z;
+    cop.yaw = Math.atan2(moveDx, moveDz);
+    return true;
+  }
+
   cop.yaw = Math.atan2(targetX - cop.x, targetZ - cop.z);
   return false;
 }
 
-// Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
-const VCPD_PATROL_ROUTES = {
-  'vcpd-1': [
-    { x: 305, z: 78 },
-    { x: 305, z: 222 },
-    { x: 195, z: 222 },
-    { x: 195, z: 78 },
-    { x: 195, z: -165 },
-    { x: 305, z: -165 },
-  ],
-  'vcpd-2': [
-    { x: -195, z: -165 },
-    { x: -195, z: 78 },
-    { x: 0, z: 78 },
-    { x: 195, z: 78 },
-    { x: 195, z: -165 },
-    { x: 0, z: -165 },
-  ],
-  'vcpd-3': [
-    { x: 286, z: 172 },
-    { x: 286, z: 256 },
-  ],
-  'vcpd-4': [
-    { x: -195, z: 222 },
-    { x: -195, z: 78 },
-    { x: -195, z: -165 },
-    { x: -195, z: -295 },
-  ],
-};
+function isWaterMoveValid(fromX, fromZ, toX, toZ) {
+  if (toX < BOAT_OCEAN_MIN || toX > BOAT_OCEAN_MAX || toZ < BOAT_OCEAN_MIN || toZ > BOAT_OCEAN_MAX) {
+    return false;
+  }
+  const midX = (fromX + toX) * 0.5;
+  const midZ = (fromZ + toZ) * 0.5;
+  return isPointInWater(midX, midZ, BOAT_WATER_MARGIN) && isPointInWater(toX, toZ, BOAT_WATER_MARGIN);
+}
+
+// Water-only VCPD Predator Police Boat navigation: NEVER touches islands, piers, or bridges!
+function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
+  if (!isPointInWater(cop.x, cop.z, 1.5)) {
+    const safe = clampToNearestWater(cop.x, cop.z, 4.0);
+    cop.x = safe.x;
+    cop.z = safe.z;
+  }
+  cop.y = -0.52;
+
+  const dx = targetX - cop.x;
+  const dz = targetZ - cop.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.05) {
+    cop.yaw = Math.atan2(dx, dz);
+    return false;
+  }
+
+  const step = Math.min(dist, speed * dt);
+  const ux = dx / dist;
+  const uz = dz / dist;
+  const rawX = Math.max(BOAT_OCEAN_MIN, Math.min(BOAT_OCEAN_MAX, cop.x + ux * step));
+  const rawZ = Math.max(BOAT_OCEAN_MIN, Math.min(BOAT_OCEAN_MAX, cop.z + uz * step));
+
+  if (isWaterMoveValid(cop.x, cop.z, rawX, rawZ)) {
+    const mdx = rawX - cop.x;
+    const mdz = rawZ - cop.z;
+    cop.x = rawX;
+    cop.z = rawZ;
+    cop.y = -0.52;
+    if (mdx * mdx + mdz * mdz > 1e-5) {
+      cop.yaw = Math.atan2(mdx, mdz);
+    }
+    return true;
+  }
+
+  const candidates = [
+    { x: rawX, z: cop.z },
+    { x: cop.x, z: rawZ },
+  ];
+  const steerAngles = [
+    Math.PI / 4, -Math.PI / 4,
+    Math.PI / 2, -Math.PI / 2,
+    (2 * Math.PI) / 3, -(2 * Math.PI) / 3,
+  ];
+  for (let i = 0; i < steerAngles.length; i++) {
+    const ang = steerAngles[i];
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const rx = ux * ca - uz * sa;
+    const rz = ux * sa + uz * ca;
+    candidates.push({
+      x: Math.max(BOAT_OCEAN_MIN, Math.min(BOAT_OCEAN_MAX, cop.x + rx * step)),
+      z: Math.max(BOAT_OCEAN_MIN, Math.min(BOAT_OCEAN_MAX, cop.z + rz * step)),
+    });
+  }
+
+  const prevHx = Math.sin(cop.yaw || 0);
+  const prevHz = Math.cos(cop.yaw || 0);
+  let bestCand = null;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (!isWaterMoveValid(cop.x, cop.z, c.x, c.z)) continue;
+    const mdx = c.x - cop.x;
+    const mdz = c.z - cop.z;
+    const mLen = Math.hypot(mdx, mdz);
+    if (mLen <= 1e-3) continue;
+    const dGoal = Math.hypot(c.x - targetX, c.z - targetZ);
+    const headingDot = (mdx / mLen) * prevHx + (mdz / mLen) * prevHz;
+    const score = dGoal - headingDot * 0.6;
+    if (score < bestScore) {
+      bestScore = score;
+      bestCand = c;
+    }
+  }
+
+  if (bestCand) {
+    const mdx = bestCand.x - cop.x;
+    const mdz = bestCand.z - cop.z;
+    cop.x = bestCand.x;
+    cop.z = bestCand.z;
+    cop.y = -0.52;
+    cop.yaw = Math.atan2(mdx, mdz);
+    return true;
+  }
+
+  cop.yaw = Math.atan2(dx, dz);
+  return false;
+}
 
 export class RoomManager {
   constructor() {
@@ -288,12 +440,14 @@ export class RoomManager {
 
     const police = new Map();
     for (const cop of POLICE_PATROL_SPAWNS) {
+      const maxHp = cop.kind === 'swat' ? 140 : cop.kind === 'boat' ? 130 : cop.kind === 'cruiser' ? 110 : 75;
       police.set(cop.id, {
         ...cop,
+        y: cop.kind === 'boat' ? -0.52 : 0,
         homeX: cop.x,
         homeZ: cop.z,
-        hp: cop.kind === 'swat' ? 140 : cop.kind === 'cruiser' ? 110 : 75,
-        maxHp: cop.kind === 'swat' ? 140 : cop.kind === 'cruiser' ? 110 : 75,
+        hp: maxHp,
+        maxHp,
         alive: true,
         respawnAt: 0,
         chasingId: null,
@@ -1047,8 +1201,8 @@ export class RoomManager {
           cop.alive = false;
           cop.sirenOn = false;
           cop.chasingId = null;
-          cop.respawnAt = now + 14000;
-          shooter.cash += 250;
+          cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
+          shooter.cash += cop.kind === 'boat' ? 350 : 250;
           shooter.kills += 1;
           shooter.killstreak += 1;
           if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {
@@ -1060,7 +1214,14 @@ export class RoomManager {
             killerId: shooter.id,
             killerName: shooter.nickname,
             victimId: cop.id,
-            victimName: cop.kind === 'swat' ? 'VCPD SWAT' : cop.kind === 'cruiser' ? 'VCPD Cruiser' : 'VCPD Officer',
+            victimName:
+              cop.kind === 'boat'
+                ? 'VCPD Predator Boat'
+                : cop.kind === 'swat'
+                  ? 'VCPD SWAT'
+                  : cop.kind === 'cruiser'
+                    ? 'VCPD Cruiser'
+                    : 'VCPD Officer',
             weapon: stats.name,
             bountyClaimed: 0,
             ts: now,
@@ -1186,7 +1347,100 @@ export class RoomManager {
             cop.hp = cop.maxHp;
             cop.x = cop.homeX;
             cop.z = cop.homeZ;
+            cop.y = cop.kind === 'boat' ? -0.52 : 0;
             cop.sirenOn = false;
+            cop.chasingId = null;
+          }
+          continue;
+        }
+
+        if (cop.kind === 'boat') {
+          let boatTarget = null;
+          let bestBoatDist = Infinity;
+          for (const wp of wantedPlayers) {
+            const d = Math.hypot(wp.x - cop.x, wp.z - cop.z);
+            if (!isPointInWater(wp.x, wp.z, 0.25) && d > 115) continue;
+            if (d < bestBoatDist) {
+              bestBoatDist = d;
+              boatTarget = wp;
+            }
+          }
+
+          if (boatTarget) {
+            cop.chasingId = boatTarget.id;
+            cop.sirenOn = true;
+            const dx = boatTarget.x - cop.x;
+            const dz = boatTarget.z - cop.z;
+            const dist = Math.hypot(dx, dz) || 1;
+            const starBoost = Math.max(0, Math.min(5, boatTarget.wantedStars) - 1);
+            const pursuitSpeed = 17.5 + starBoost * 1.4;
+
+            if (dist > 16) {
+              stepPoliceOnWater(cop, boatTarget.x, boatTarget.z, pursuitSpeed, dt);
+            } else {
+              cop.yaw = Math.atan2(dx, dz);
+            }
+
+            if (dist < 48) {
+              boatTarget.lastCrimeAt = Math.max(boatTarget.lastCrimeAt, now - WANTED_DECAY_MS + 12000);
+            }
+
+            if (dist <= 44 && (boatTarget.wantedStars >= 2 || dist <= 22) && now - cop.lastAttackAt >= 1100) {
+              cop.lastAttackAt = now;
+              const targetVeh = boatTarget.vehicleId ? room.vehicles.get(boatTarget.vehicleId) : null;
+              const targetInRhino = Boolean(
+                targetVeh?.model === 'rhino' || String(boatTarget.vehicleId || '').startsWith('panzer-')
+              );
+              if (targetInRhino) {
+                onPoliceShot?.(room, {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: { x: boatTarget.x, y: (boatTarget.y || 0) + 1.4, z: boatTarget.z },
+                  ts: now,
+                });
+              } else if (now >= (boatTarget.spawnShieldUntil || 0)) {
+                const dmg = 8;
+                this._applyDamageToPlayer(boatTarget, dmg);
+
+                onPoliceShot?.(room, {
+                  shooterId: cop.id,
+                  weapon: 'smg',
+                  origin: { x: cop.x, y: 1.15, z: cop.z },
+                  hitPoint: { x: boatTarget.x, y: (boatTarget.y || 0) + 1.2, z: boatTarget.z },
+                  ts: now,
+                });
+                onPlayerHit?.(room, {
+                  shooterId: cop.id,
+                  victimId: boatTarget.id,
+                  damage: dmg,
+                  remainingHealth: boatTarget.health,
+                  remainingArmor: boatTarget.armor,
+                  weapon: 'vcpd',
+                });
+
+                if (boatTarget.health <= 0) {
+                  const killInfo = this._eliminatePlayer(room, boatTarget, {
+                    killerId: cop.id,
+                    killerName: 'VCPD Predator Boat',
+                    weaponName: 'Busted',
+                    busted: true,
+                  }, onRespawn);
+                  onPlayerKill?.(room, killInfo);
+                }
+              }
+            }
+          } else {
+            cop.chasingId = null;
+            cop.sirenOn = false;
+            const route = cop.patrolRoute;
+            const goal = route[cop.patrolIndex % route.length];
+            const d = Math.hypot(goal.x - cop.x, goal.z - cop.z);
+            if (d < 4.5) {
+              cop.patrolIndex = (cop.patrolIndex + 1) % route.length;
+            } else {
+              stepPoliceOnWater(cop, goal.x, goal.z, 10.5, dt);
+            }
           }
           continue;
         }
@@ -1506,6 +1760,7 @@ export class RoomManager {
       id: cop.id,
       kind: cop.kind,
       x: Number(cop.x.toFixed(2)),
+      y: Number((cop.y || 0).toFixed(2)),
       z: Number(cop.z.toFixed(2)),
       yaw: Number(cop.yaw.toFixed(2)),
       hp: cop.hp,

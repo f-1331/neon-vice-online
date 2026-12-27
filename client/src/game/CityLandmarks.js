@@ -77,6 +77,7 @@ export class CityLandmarks {
     this.seagulls = [];
     this._beamMats = [];
     this.nightFactor = 0.15;
+    this._frameCounter = 0;
 
     this._buildHelicopter();
     this._buildMalibuDancefloorPatio();
@@ -810,7 +811,7 @@ export class CityLandmarks {
       lasers.push({ pivot, phase: ls.phase, dirX: ls.dirX, dirZ: ls.dirZ });
     }
 
-    this.malibu = { tileMesh, tileMeta, wooferGlowMat, wooferRings, lasers };
+    this.malibu = { x: 276, z: -102, tileMesh, tileMeta, wooferGlowMat, wooferRings, lasers };
   }
 
   // =========================================================================
@@ -932,6 +933,8 @@ export class CityLandmarks {
 
       this.group.add(bbGroup);
       this.billboards.push({
+        x: mountX,
+        z: cfg.z,
         faceMat,
         accentTubeMat,
         secTubeMat,
@@ -1086,7 +1089,10 @@ export class CityLandmarks {
   // PER-FRAME ANIMATION (Zero allocations, 60 FPS)
   // Returns { helicopter: { x, z, yaw } } for radar tracking!
   // =========================================================================
-  update(elapsedSec, dt = 0.016) {
+  update(elapsedSec, dt = 0.016, playerX = null, playerZ = null) {
+    this._frameCounter = (this._frameCounter + 1) | 0;
+    const hasPlayer = Number.isFinite(playerX) && Number.isFinite(playerZ);
+
     // 1. VCPD Green & White Helicopter patrol loop + rotors + strobes + searchlight
     if (this.helicopter) {
       const h = this.helicopter;
@@ -1111,11 +1117,17 @@ export class CityLandmarks {
       h.tailRotor.rotation.x += dt * 36.0;
 
       const redPulse = Math.sin(elapsedSec * 10.5) > 0.35;
+      if (redPulse !== h._lastRedPulse) {
+        h._lastRedPulse = redPulse;
+        h.redStrobeMat.color.setHex(redPulse ? 0xff1e42 : 0x3a0a14);
+        h.redHaloMat.opacity = redPulse ? 0.92 : 0.12;
+      }
       const bluePulse = Math.sin(elapsedSec * 10.5 + Math.PI) > 0.35;
-      h.redStrobeMat.color.set(redPulse ? '#ff1e42' : '#3a0a14');
-      h.blueStrobeMat.color.set(bluePulse ? '#00b4ff' : '#082038');
-      h.redHaloMat.opacity = redPulse ? 0.92 : 0.12;
-      h.blueHaloMat.opacity = bluePulse ? 0.92 : 0.12;
+      if (bluePulse !== h._lastBluePulse) {
+        h._lastBluePulse = bluePulse;
+        h.blueStrobeMat.color.setHex(bluePulse ? 0x00b4ff : 0x082038);
+        h.blueHaloMat.opacity = bluePulse ? 0.92 : 0.12;
+      }
 
       const scanPitch = 0.24 + Math.sin(elapsedSec * 0.85) * 0.16;
       const scanRoll = Math.sin(elapsedSec * 1.18) * 0.26;
@@ -1145,29 +1157,39 @@ export class CityLandmarks {
     // 2. Malibu Club Outdoor Neon Dancefloor pulsing checkerboard + skyward lasers
     if (this.malibu) {
       const m = this.malibu;
-      const beat = 0.5 + 0.5 * Math.sin(elapsedSec * Math.PI * 4.0);
-      const beatSharp = Math.pow(beat, 2.2);
+      let malibuNear = true;
+      if (hasPlayer) {
+        const dx = m.x - playerX;
+        const dz = m.z - playerZ;
+        malibuNear = dx * dx + dz * dz <= 240 * 240;
+      }
 
-      m._tileAccum = (m._tileAccum || 0) + dt;
-      if (m._tileAccum >= 0.033) {
-        m._tileAccum = 0;
-        for (let i = 0; i < m.tileMeta.length; i++) {
-          const tm = m.tileMeta[i];
-          const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.8 - tm.r * 0.55 - tm.c * 0.8);
-          const checker = (tm.r + tm.c) % 2 === 0 ? beatSharp : 1.0 - beatSharp * 0.65;
-          const brightness = 0.42 + wave * 0.68 + checker * 0.55;
-          this._tmpColor.copy(tm.baseColor).multiplyScalar(brightness);
-          m.tileMesh.setColorAt(i, this._tmpColor);
+      if (malibuNear) {
+        const beat = 0.5 + 0.5 * Math.sin(elapsedSec * Math.PI * 4.0);
+        const beatSharp = Math.pow(beat, 2.2);
+
+        m._tileAccum = (m._tileAccum || 0) + dt;
+        if (m._tileAccum >= 0.05) {
+          m._tileAccum = 0;
+          for (let i = 0; i < m.tileMeta.length; i++) {
+            const tm = m.tileMeta[i];
+            const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.8 - tm.r * 0.55 - tm.c * 0.8);
+            const checker = (tm.r + tm.c) % 2 === 0 ? beatSharp : 1.0 - beatSharp * 0.65;
+            const brightness = 0.42 + wave * 0.68 + checker * 0.55;
+            this._tmpColor.copy(tm.baseColor).multiplyScalar(brightness);
+            m.tileMesh.setColorAt(i, this._tmpColor);
+          }
+          m.tileMesh.instanceColor.needsUpdate = true;
         }
-        m.tileMesh.instanceColor.needsUpdate = true;
+
+        m.wooferGlowMat.emissiveIntensity = 1.0 + beatSharp * 1.35;
+        const wooferScale = 1.0 + beatSharp * 0.07;
+        for (let i = 0; i < m.wooferRings.length; i++) {
+          m.wooferRings[i].scale.set(wooferScale, wooferScale, 1);
+        }
       }
 
-      m.wooferGlowMat.emissiveIntensity = 1.0 + beatSharp * 1.35;
-      const wooferScale = 1.0 + beatSharp * 0.07;
-      for (let i = 0; i < m.wooferRings.length; i++) {
-        m.wooferRings[i].scale.set(wooferScale, wooferScale, 1);
-      }
-
+      // Always keep iconic Malibu Club skyward lasers sweeping smoothly
       for (let i = 0; i < m.lasers.length; i++) {
         const ls = m.lasers[i];
         ls.pivot.rotation.z = (0.16 + Math.sin(elapsedSec * 0.95 + ls.phase) * 0.22) * ls.dirX;
@@ -1178,6 +1200,11 @@ export class CityLandmarks {
     // 3. Giant Animated Rooftop Neon Billboards
     for (let i = 0; i < this.billboards.length; i++) {
       const bb = this.billboards[i];
+      if (hasPlayer) {
+        const dx = bb.x - playerX;
+        const dz = bb.z - playerZ;
+        if (dx * dx + dz * dz > 420 * 420) continue;
+      }
       const wave = Math.sin(elapsedSec * 2.4 + bb.phase);
       bb.faceMat.emissiveIntensity = 1.28 + wave * 0.14;
       bb.accentTubeMat.emissiveIntensity = 1.75 + Math.sin(elapsedSec * 4.2 + bb.phase) * 0.45;
@@ -1203,17 +1230,30 @@ export class CityLandmarks {
       sl.pivot.rotation.x = Math.cos(elapsedSec * 0.52 + sl.phase) * 0.3;
     }
 
-    // 5. Bobbing Ocean Beach Marina Speedboats
-    for (let i = 0; i < this.mooredBoats.length; i++) {
-      const b = this.mooredBoats[i];
-      b.mesh.position.y = b.baseY + Math.sin(elapsedSec * 1.65 + b.phase) * 0.11;
-      b.mesh.rotation.z = Math.sin(elapsedSec * 1.35 + b.phase) * 0.04;
-      b.mesh.rotation.x = Math.cos(elapsedSec * 1.1 + b.phase) * 0.025;
+    // 5. Bobbing Ocean Beach Marina Speedboats (skip when far or alternate frames)
+    const updateBoats = hasPlayer
+      ? (136 - playerX) * (136 - playerX) + (300 - playerZ) * (300 - playerZ) <= 260 * 260
+      : (this._frameCounter & 1) === 0;
+    if (updateBoats) {
+      for (let i = 0; i < this.mooredBoats.length; i++) {
+        const b = this.mooredBoats[i];
+        b.mesh.position.y = b.baseY + Math.sin(elapsedSec * 1.65 + b.phase) * 0.11;
+        b.mesh.rotation.z = Math.sin(elapsedSec * 1.35 + b.phase) * 0.04;
+        b.mesh.rotation.x = Math.cos(elapsedSec * 1.1 + b.phase) * 0.025;
+      }
     }
 
-    // 6. Circling Coastal Seagulls with Flapping Wings
+    // 6. Circling Coastal Seagulls with Flapping Wings (distance-culled / throttled)
+    const evenFrame = (this._frameCounter & 1) === 0;
     for (let i = 0; i < this.seagulls.length; i++) {
       const sg = this.seagulls[i];
+      if (hasPlayer) {
+        const dx = sg.cx - playerX;
+        const dz = sg.cz - playerZ;
+        if (dx * dx + dz * dz > 320 * 320) continue;
+      } else if (!evenFrame) {
+        continue;
+      }
       const a = elapsedSec * sg.speed + sg.phase;
       const sx = sg.cx + Math.cos(a) * sg.rx;
       const sz = sg.cz + Math.sin(a) * sg.rz;

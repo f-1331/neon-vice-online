@@ -152,6 +152,10 @@ export class GameEngine {
     this.fpsAccum = 0;
     this.fpsFrames = 0;
     this.currentFps = 60;
+    this._lowFpsSec = 0;
+    this._autoDroppedQuality = false;
+    this._appliedQuality = null;
+    this._trafficObstacles = [];
     this.gamepadPrevBtn = {};
 
     this.camYaw = Math.PI * 1.5;
@@ -267,16 +271,16 @@ export class GameEngine {
     );
 
     const saved = loadSaveData();
-    this.graphicsQuality = saved.graphics || 'high';
+    this.graphicsQuality =
+      saved.graphics === 'low' || saved.graphics === 'balanced' || saved.graphics === 'high'
+        ? saved.graphics
+        : 'balanced';
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(
-      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
-    );
     this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -284,25 +288,14 @@ export class GameEngine {
 
     // Real Sunset Reflections on clearcoat cars, chrome rims, glass & aviator sunglasses!
     this.envRT = createSunsetEnvMap(this.renderer);
-    this.scene.environment = this.envRT.texture;
 
-    // Cinematic 1980s Neon Bloom Post-Processing Pipeline (half-res bloom for 4x fillrate boost!)
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(
-        Math.max(1, Math.floor(container.clientWidth * 0.5)),
-        Math.max(1, Math.floor(container.clientHeight * 0.5))
-      ),
-      0.26, // Crisp subtle Miami glow without washing out sunlit Art Deco pastel stucco
-      0.42, // Tight clean glow spread
-      0.88  // Only emissive neon signs, sun, headlights & tracers bloom!
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    // Lazy Cinematic 1980s Neon Bloom Post-Processing Pipeline (only created on 'high'!)
+    this.composer = null;
+    this.bloomPass = null;
 
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
+    this._applyGraphicsPreset(this.graphicsQuality);
     this._initSideJobMarker();
     this._initGpsArrow();
     this.landmarks = new CityLandmarks(this.scene);
@@ -752,13 +745,97 @@ export class GameEngine {
     return this.sfx.setStationIndex(index);
   }
 
-  setGraphicsQuality(quality) {
-    this.graphicsQuality = quality === 'balanced' ? 'balanced' : 'high';
-    this.renderer.setPixelRatio(
-      this.graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
+  _ensureComposer() {
+    if (this.composer || !this.renderer || !this.container) return;
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.setPixelRatio?.(this.renderer.getPixelRatio());
+    this.composer.setSize(w, h);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
+      0.26, // Crisp subtle Miami glow without washing out sunlit Art Deco pastel stucco
+      0.42, // Tight clean glow spread
+      0.88 // Only emissive neon signs, sun, headlights & tracers bloom!
     );
-    this.renderer.shadowMap.enabled = this.graphicsQuality === 'high';
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+  }
+
+  _applyGraphicsPreset(quality) {
+    const safeQuality =
+      quality === 'low' || quality === 'balanced' || quality === 'high' ? quality : 'balanced';
+    this.graphicsQuality = safeQuality;
+    this._appliedQuality = safeQuality;
+
+    const dpr = window.devicePixelRatio || 1;
+    let pixelRatio = Math.min(dpr, 1.0);
+    let shadows = false;
+    let camFar = 680;
+    let useEnv = true;
+    let fogNear = 250;
+    let fogFar = 670;
+    let fogDensity = 0.00145;
+
+    if (safeQuality === 'low') {
+      pixelRatio = Math.min(dpr, 0.85);
+      shadows = false;
+      camFar = 480;
+      useEnv = false;
+      fogNear = 180;
+      fogFar = 470;
+      fogDensity = 0.0022;
+    } else if (safeQuality === 'high') {
+      pixelRatio = Math.min(dpr, 1.25);
+      shadows = true;
+      camFar = 1150;
+      useEnv = true;
+      fogNear = 320;
+      fogFar = 1120;
+      fogDensity = 0.00085;
+    }
+
+    this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.shadowMap.enabled = shadows;
+    this.camera.far = camFar;
+    this.camera.updateProjectionMatrix();
+    this.scene.environment = useEnv && this.envRT ? this.envRT.texture : null;
+
+    if (typeof this.world?.setFogRange === 'function') {
+      this.world.setFogRange(fogNear, fogFar);
+    } else if (this.scene.fog) {
+      if ('near' in this.scene.fog && 'far' in this.scene.fog) {
+        this.scene.fog.near = fogNear;
+        this.scene.fog.far = fogFar;
+      } else if ('density' in this.scene.fog) {
+        this.scene.fog.density = fogDensity;
+      }
+    }
+
+    if (safeQuality === 'high') {
+      this._ensureComposer();
+      if (this.composer && this.container) {
+        const w = Math.max(1, this.container.clientWidth);
+        const h = Math.max(1, this.container.clientHeight);
+        this.composer.setPixelRatio?.(pixelRatio);
+        this.composer.setSize(w, h);
+        this.bloomPass?.resolution.set(
+          Math.max(1, Math.floor(w * 0.5)),
+          Math.max(1, Math.floor(h * 0.5))
+        );
+      }
+    }
+  }
+
+  setGraphicsQuality(quality) {
+    const safeQuality =
+      quality === 'low' || quality === 'balanced' || quality === 'high' ? quality : 'balanced';
+    if (this._appliedQuality === safeQuality) return;
+    this._lowFpsSec = 0;
+    this._applyGraphicsPreset(safeQuality);
     writeSaveData({ graphics: this.graphicsQuality });
+    this.lastHudEmit = 0;
   }
 
   refillNitro() {
@@ -3358,10 +3435,11 @@ export class GameEngine {
 
     // 3. VCPD Police Units
     for (const cop of snapshot.police || []) {
+      const copY = cop.kind === 'boat' ? -0.52 : 0;
       let entry = this.policeUnits.get(cop.id);
       if (!entry) {
         const rig = new PoliceUnitRig({ id: cop.id, kind: cop.kind });
-        rig.group.position.set(cop.x, 0, cop.z);
+        rig.group.position.set(cop.x, copY, cop.z);
         rig.group.rotation.y = cop.yaw;
         this.scene.add(rig.group);
         entry = {
@@ -4200,13 +4278,30 @@ export class GameEngine {
       if (!cop.meta.alive) continue;
       const c = cop.current;
       const t = cop.target;
-      const moved = Math.hypot(t.x - c.x, t.z - c.z) > 0.04;
-      c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
-      c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
-      c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
-      cop.rig.group.position.set(c.x, 0, c.z);
+      const dist = Math.hypot(t.x - c.x, t.z - c.z);
+      const prevX = c.x;
+      const prevZ = c.z;
+      if (dist > 28) {
+        c.x = t.x;
+        c.z = t.z;
+        c.yaw = t.yaw;
+      } else {
+        c.x = THREE.MathUtils.lerp(c.x, t.x, alpha);
+        c.z = THREE.MathUtils.lerp(c.z, t.z, alpha);
+        c.yaw = lerpAngle(c.yaw, t.yaw, alpha);
+      }
+      const stepDist = dist > 28 ? 0 : Math.hypot(c.x - prevX, c.z - prevZ);
+      const speed = dt > 0.0001 ? stepDist / dt : 0;
+      const moved = dist > 0.04 || speed > 0.35;
+      const copY = cop.meta.kind === 'boat' ? -0.52 : 0;
+      cop.rig.group.position.set(c.x, copY, c.z);
       cop.rig.group.rotation.y = c.yaw;
-      cop.rig.updateVisuals({ moving: moved, sirenOn: Boolean(cop.meta.sirenOn), dt });
+      cop.rig.updateVisuals({
+        dt,
+        speed,
+        moving: moved,
+        sirenOn: Boolean(cop.meta.sirenOn),
+      });
 
       if (cop.meta.sirenOn && Math.hypot(c.x - this.localState.x, c.z - this.localState.z) < 65) {
         sirenNearby = true;
@@ -4528,7 +4623,7 @@ export class GameEngine {
   }
 
   _emitHudSnapshot(now) {
-    if (now - this.lastHudEmit < 50) return;
+    if (now - this.lastHudEmit < 100) return;
     this.lastHudEmit = now;
 
     const others = [];
@@ -4558,8 +4653,10 @@ export class GameEngine {
       if (!cop.meta.alive) continue;
       police.push({
         id: cop.meta.id,
+        kind: cop.meta.kind || 'cruiser',
         x: cop.current.x,
         z: cop.current.z,
+        yaw: cop.current.yaw,
         sirenOn: Boolean(cop.meta.sirenOn),
       });
     }
@@ -4621,6 +4718,7 @@ export class GameEngine {
       timeOfDay: this.timeOfDay,
       isNight: this.timeOfDay >= 19.5 || this.timeOfDay < 5.75,
       fps: this.currentFps,
+      graphicsQuality: this.graphicsQuality,
       wantedStars: this.localWantedStars,
       helicopter: this.lastHelicopter,
       packages: {
@@ -4753,6 +4851,27 @@ export class GameEngine {
       this.fpsFrames = 0;
     }
 
+    // Automatic Dynamic FPS Governor (keeps laptops silky-smooth at 55-60 FPS)
+    if (!this.introActive && this.elapsedSec > 4.0) {
+      if (this.currentFps > 0 && this.currentFps < 34) {
+        this._lowFpsSec += dt;
+        if (this._lowFpsSec >= 3.5) {
+          if (this.graphicsQuality === 'high') {
+            this._lowFpsSec = 0;
+            this.setGraphicsQuality('balanced');
+            this.onToast?.('⚡ Auto-switched to Balanced (60 FPS) mode!');
+          } else if (this.graphicsQuality === 'balanced' && !this._autoDroppedQuality) {
+            this._lowFpsSec = 0;
+            this._autoDroppedQuality = true;
+            this.setGraphicsQuality('low');
+            this.onToast?.('⚡ Auto-switched to Ultra-FPS mode for smooth laptop play!');
+          }
+        }
+      } else if (this.currentFps >= 42) {
+        this._lowFpsSec = Math.max(0, this._lowFpsSec - dt);
+      }
+    }
+
     this._pollGamepad(dt);
 
     if (this.localState.vehicleId) {
@@ -4810,12 +4929,15 @@ export class GameEngine {
         this.traffic?.setNightMode?.(isNightNow);
       }
     }
-    const trafficObstacles = [];
+    const trafficObstacles = this._trafficObstacles;
+    trafficObstacles.length = 0;
     for (const v of this.vehicles.values()) {
       trafficObstacles.push({ x: v.current.x, z: v.current.z, parked: !v.meta.driverId });
     }
     for (const cop of this.policeUnits.values()) {
-      if (cop.meta.alive) trafficObstacles.push({ x: cop.current.x, z: cop.current.z, parked: false });
+      if (cop.meta.alive && cop.meta.kind !== 'boat') {
+        trafficObstacles.push({ x: cop.current.x, z: cop.current.z, parked: false });
+      }
     }
     this.traffic.update(dt, this.localState.x, this.localState.z, trafficObstacles);
     this._updateStory(dt);
@@ -4826,7 +4948,10 @@ export class GameEngine {
     this._updateSandboxInteractions(dt, now);
     this._updateGpsArrow(dt);
     this._updateCamera(dt);
-    this.world.update(this.elapsedSec, dt);
+    this.world.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
+    if (this.renderer.shadowMap.enabled) {
+      this.world.updateShadowTarget?.(this.localState.x, this.localState.z);
+    }
     const landmarkState = this.landmarks.update(this.elapsedSec, dt);
     this.lastHelicopter = landmarkState?.helicopter || null;
     this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);

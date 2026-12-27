@@ -632,9 +632,36 @@ function getSharedCharacterGeometries() {
     sneakerStripe: new THREE.BoxGeometry(0.136, 0.020, 0.118),
     sneakerHeelTab: new THREE.BoxGeometry(0.096, 0.044, 0.026),
     sneakerLace: new THREE.BoxGeometry(0.072, 0.008, 0.012),
-    blobShadow: new THREE.CircleGeometry(0.42, 18),
+    blobShadow: new THREE.CircleGeometry(0.46, 12),
   };
   return sharedCharGeos;
+}
+
+// Shared cached soft radial dark circular ground contact shadow texture & material (zero per-character allocations!)
+let sharedCharShadowMat = null;
+function getSharedCharacterShadowMaterial() {
+  if (sharedCharShadowMat) return sharedCharShadowMat;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(6, 4, 14, 0.62)');
+  g.addColorStop(0.45, 'rgba(6, 4, 14, 0.38)');
+  g.addColorStop(0.78, 'rgba(6, 4, 14, 0.12)');
+  g.addColorStop(1.0, 'rgba(6, 4, 14, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  sharedCharShadowMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  return sharedCharShadowMat;
 }
 
 function hashString(str = '') {
@@ -812,7 +839,6 @@ export class CharacterRig {
     const pelvis = new THREE.Mesh(g.pelvis, pantsMat);
     pelvis.scale.set(1.18, 1, 0.75);
     pelvis.position.y = 0.88;
-    pelvis.castShadow = true;
     this.bodyPivot.add(pelvis);
 
     const belt = new THREE.Mesh(g.belt, beltMat);
@@ -837,7 +863,6 @@ export class CharacterRig {
     // === SCULPTED ATHLETIC TORSO ===
     const torso = new THREE.Mesh(g.torso, jacketMat);
     torso.position.y = 0.945;
-    torso.castShadow = true;
     torso.receiveShadow = true;
     this.bodyPivot.add(torso);
 
@@ -845,7 +870,6 @@ export class CharacterRig {
     const shoulderYoke = new THREE.Mesh(g.shoulderYoke, jacketMat);
     shoulderYoke.rotation.z = Math.PI / 2;
     shoulderYoke.position.set(0, 1.445, -0.004);
-    shoulderYoke.castShadow = true;
     this.bodyPivot.add(shoulderYoke);
 
     const seamMat = isHawaiian ? jacketMat : isPolice ? oliveBrownMat : jacketMat;
@@ -916,7 +940,6 @@ export class CharacterRig {
       // Iconic 1986 Tommy Vercetti untucked Hawaiian shirt hem flare + open V-collar lapel + gold chain!
       const hemFlare = new THREE.Mesh(g.hawaiianHem, jacketMat);
       hemFlare.position.y = 0.855;
-      hemFlare.castShadow = true;
       hemFlare.receiveShadow = true;
 
       // Tanned chest V-opening
@@ -971,7 +994,6 @@ export class CharacterRig {
       // Tailored 1980s Miami Vice Blazer: tailored jacket skirt + bright inner V-shirt + sharp lapels + gold chain
       const blazerHem = new THREE.Mesh(g.blazerHem, jacketMat);
       blazerHem.position.y = 0.86;
-      blazerHem.castShadow = true;
 
       const innerShirt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.105, 0.075, 0.47, 10)), shirtMat);
       innerShirt.scale.set(1.12, 1, 0.48);
@@ -1025,11 +1047,9 @@ export class CharacterRig {
     const cranium = new THREE.Mesh(g.cranium, skinMat);
     cranium.scale.set(0.91, 1.0, 1.03);
     cranium.position.set(0, 0.032, -0.008);
-    cranium.castShadow = true;
 
     const jaw = new THREE.Mesh(g.jaw, skinMat);
     jaw.position.set(0, 0.0, 0.012);
-    jaw.castShadow = true;
     this.headGroup.add(cranium, jaw);
 
     // Sculpted nose bridge & contoured tip
@@ -1102,7 +1122,6 @@ export class CharacterRig {
       // Multi-layered swept 1980s wavy dark hair (contoured shell + 6 feathered wave locks + sideburns)
       const hairShell = new THREE.Mesh(g.hairShell, hairMat);
       hairShell.position.set(0, 0.018, -0.006);
-      hairShell.castShadow = true;
 
       const lockFront = new THREE.Mesh(g.hairLockFront, hairMat);
       const lockPart = new THREE.Mesh(g.hairLockPart, hairMat);
@@ -1162,7 +1181,6 @@ export class CharacterRig {
       shoulder.rotation.z = isLeft ? -0.1 : 0.1;
 
       const upper = new THREE.Mesh(g.upperArm, jacketMat);
-      upper.castShadow = true;
 
       // Rolled 80s Miami sleeve cuff OR crisp Florida VCPD short-sleeve khaki cuff + shoulder patch
       const cuff = new THREE.Mesh(g.rolledCuff, jacketMat);
@@ -1180,7 +1198,6 @@ export class CharacterRig {
 
       // Authentic 1986 Florida VCPD officers wear short-sleeve khaki shirts (bare tanned forearms!)
       const forearm = new THREE.Mesh(g.forearm, skinMat);
-      forearm.castShadow = true;
       elbow.add(forearm);
 
       // Gleaming Gold 1986 Wristwatch on left wrist
@@ -1470,14 +1487,12 @@ export class CharacterRig {
       hip.position.set(xOffset, 0.85, 0);
 
       const thigh = new THREE.Mesh(g.thigh, pantsMat);
-      thigh.castShadow = true;
 
       // Articulated Knee Joint
       const knee = new THREE.Group();
       knee.position.set(0, -0.38, 0);
 
       const calf = new THREE.Mesh(g.calf, pantsMat);
-      calf.castShadow = true;
 
       const hemCuff = new THREE.Mesh(g.pantHemCuff, pantsMat);
       hemCuff.position.y = -0.352;
@@ -1489,14 +1504,12 @@ export class CharacterRig {
       // Rounded rubber midsole + dark tread outsole
       const midsole = new THREE.Mesh(g.sneakerMidsole, soleMat);
       midsole.position.set(0, 0.002, 0.012);
-      midsole.castShadow = true;
 
       const outsole = new THREE.Mesh(g.sneakerOutsole, outsoleMat);
       outsole.position.set(0, -0.022, 0.012);
 
       const upper = new THREE.Mesh(g.sneakerUpper, shoesMat);
       upper.position.set(0, 0.002, 0.0);
-      upper.castShadow = true;
 
       // Crisp 80s side racing stripe, heel accent tab & instep lace bars
       const sideStripe = new THREE.Mesh(g.sneakerStripe, shoeStripeMat);
@@ -1524,13 +1537,10 @@ export class CharacterRig {
     this.rightLeg = buildLeg(0.122);
     this.bodyPivot.add(this.leftLeg, this.rightLeg);
 
-    // Soft contact shadow
-    const shadowMat = track(
-      new THREE.MeshBasicMaterial({ color: 0x05020d, transparent: true, opacity: 0.36, depthWrite: false })
-    );
-    const blobShadow = new THREE.Mesh(g.blobShadow, shadowMat);
+    // Soft radial dark ground contact shadow disc (shared cached texture & material for 60 FPS)
+    const blobShadow = new THREE.Mesh(g.blobShadow, getSharedCharacterShadowMaterial());
     blobShadow.rotation.x = -Math.PI / 2;
-    blobShadow.position.y = 0.022;
+    blobShadow.position.y = 0.025;
     this.group.add(blobShadow);
 
     this.nameTag = null;

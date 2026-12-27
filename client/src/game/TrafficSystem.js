@@ -124,6 +124,7 @@ export class TrafficSystem {
     this.ejectedDrivers = [];
     this.droppedCash = [];
     this._elapsed = 0;
+    this._frameCount = 0;
     this._driverSeq = 0;
     this.nightMode = false;
 
@@ -1063,8 +1064,15 @@ export class TrafficSystem {
     }
 
     const elapsedSec = this._elapsed;
+    this._frameCount = (this._frameCount + 1) | 0;
+    const hasPlayerPos = Number.isFinite(playerX) && Number.isFinite(playerZ);
+    const oddFrame = (this._frameCount & 1) !== 0;
+    const CAR_CULL_DIST_SQ = 250 * 250;
+    const CAR_THROTTLE_DIST_SQ = 95 * 95;
+    const PED_CULL_DIST_SQ = 175 * 175;
+    const PED_THROTTLE_DIST_SQ = 80 * 80;
 
-    // 1. Traffic Cars
+    // 1. Traffic Cars (with distance culling & distant visual throttling for 60 FPS)
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
 
@@ -1076,6 +1084,10 @@ export class TrafficSystem {
         }
         continue;
       }
+
+      const carDx = hasPlayerPos ? c.x - playerX : 0;
+      const carDz = hasPlayerPos ? c.z - playerZ : 0;
+      const carDistSq = carDx * carDx + carDz * carDz;
 
       // Headlight flash reaction to player's horn
       if (c.hornFlashTimer > 0 && c.wreckedTimer <= 0) {
@@ -1091,6 +1103,7 @@ export class TrafficSystem {
       // Wrecked car settles skid/spin on road then respawns cleanly
       if (c.wreckedTimer > 0) {
         c.wreckedTimer -= safeDt;
+        c.rig.group.visible = carDistSq <= CAR_CULL_DIST_SQ;
         if (Math.abs(c.knockVx) > 0.05 || Math.abs(c.knockVz) > 0.05 || Math.abs(c.spinVel) > 0.05) {
           const damp = Math.exp(-4.2 * safeDt);
           c.x += c.knockVx * safeDt;
@@ -1137,17 +1150,44 @@ export class TrafficSystem {
           c.offsetLat = THREE.MathUtils.clamp(c.z - c.laneZ, -6, 6);
         }
 
-        c.rig.group.position.set(c.x, 0, c.z);
-        c.rig.group.rotation.y = c.yaw;
-        c.rig.updateVisuals({
-          speed: Math.hypot(c.knockVx, c.knockVz),
-          steer: THREE.MathUtils.clamp(c.spinVel * 0.2, -1, 1),
-          drifting: true,
-          occupied: true,
-          dt: safeDt,
-        });
+        const carVisible = carDistSq <= CAR_CULL_DIST_SQ;
+        c.rig.group.visible = carVisible;
+        if (carVisible) {
+          c.rig.group.position.set(c.x, 0, c.z);
+          c.rig.group.rotation.y = c.yaw;
+          if (carDistSq <= CAR_THROTTLE_DIST_SQ || !oddFrame) {
+            c.rig.updateVisuals({
+              speed: Math.hypot(c.knockVx, c.knockVz),
+              steer: THREE.MathUtils.clamp(c.spinVel * 0.2, -1, 1),
+              drifting: true,
+              occupied: true,
+              dt: carDistSq > CAR_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt,
+            });
+          }
+        }
         continue;
       }
+
+      // Far-distance traffic car culling (>250m): hide mesh & skip updateVisuals while advancing lane flow
+      if (carDistSq > CAR_CULL_DIST_SQ) {
+        c.rig.group.visible = false;
+        c.curSpeed += (c.speed - c.curSpeed) * Math.min(1, safeDt * 4);
+        c.offsetLat += (0 - c.offsetLat) * Math.min(1, safeDt * 2.5);
+        c.pos += c.dir * c.curSpeed * safeDt;
+        if (c.pos > c.max) {
+          c.pos = c.min;
+          c.offsetLat = 0;
+        } else if (c.pos < c.min) {
+          c.pos = c.max;
+          c.offsetLat = 0;
+        }
+        c.x = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
+        c.z = c.axis === 'z' ? c.pos : c.laneZ + c.offsetLat;
+        c.yaw = getRouteYaw(c.axis, c.dir);
+        continue;
+      }
+
+      c.rig.group.visible = true;
 
       // Standard lane cruising
       const baseX = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
@@ -1218,18 +1258,23 @@ export class TrafficSystem {
       c.yaw = lerpAngle(c.yaw, routeYaw, Math.min(1, safeDt * 6));
       c.rig.group.position.set(c.x, 0, c.z);
       c.rig.group.rotation.y = c.yaw;
-      c.rig.updateVisuals({
-        speed: c.curSpeed,
-        steer: (desiredOffset - c.offsetLat) * 0.2,
-        drifting: blocked && c.curSpeed > 1,
-        occupied: true,
-        dt: safeDt,
-      });
+      if (carDistSq <= CAR_THROTTLE_DIST_SQ || !oddFrame) {
+        c.rig.updateVisuals({
+          speed: c.curSpeed,
+          steer: (desiredOffset - c.offsetLat) * 0.2,
+          drifting: blocked && c.curSpeed > 1,
+          occupied: true,
+          dt: carDistSq > CAR_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt,
+        });
+      }
     }
 
-    // 2. Pedestrians (walking / fleeing / 3D arcade ragdoll / downed)
+    // 2. Pedestrians (walking / fleeing / 3D arcade ragdoll / downed — with distance culling & LOD throttling)
     for (let i = 0; i < this.pedestrians.length; i++) {
       const p = this.pedestrians[i];
+      const pedDx = hasPlayerPos ? p.x - playerX : 0;
+      const pedDz = hasPlayerPos ? p.z - playerZ : 0;
+      const pedDistSq = pedDx * pedDx + pedDz * pedDz;
 
       if (p.hitFlash > 0) {
         p.hitFlash = Math.max(0, p.hitFlash - safeDt);
@@ -1239,6 +1284,7 @@ export class TrafficSystem {
       }
 
       if (p.state === 'ragdoll') {
+        p.rig.group.visible = true;
         p.timer -= safeDt;
         p.vy -= RAGDOLL_GRAVITY * safeDt;
         p.x += p.vx * safeDt;
@@ -1290,8 +1336,14 @@ export class TrafficSystem {
         p.vz *= damp;
         p.x += p.vx * safeDt;
         p.z += p.vz * safeDt;
-        p.rig.group.position.set(p.x, 0.18, p.z);
-        p.rig.updateAnimation('idle', safeDt);
+        const visible = pedDistSq <= PED_CULL_DIST_SQ;
+        p.rig.group.visible = visible;
+        if (visible) {
+          p.rig.group.position.set(p.x, 0.18, p.z);
+          if (pedDistSq <= PED_THROTTLE_DIST_SQ || !oddFrame) {
+            p.rig.updateAnimation('idle', pedDistSq > PED_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt);
+          }
+        }
 
         if (p.timer <= 0) {
           this._respawnPedestrian(p);
@@ -1300,6 +1352,7 @@ export class TrafficSystem {
       }
 
       if (p.state === 'fleeing') {
+        p.rig.group.visible = true;
         p.timer -= safeDt;
         const fleeSpeed = 5.6;
         const prevX = p.x;
@@ -1344,6 +1397,7 @@ export class TrafficSystem {
 
       // Startled hop & side-dodge reaction when a nearby car honks
       if (p.dodgeTimer > 0) {
+        p.rig.group.visible = true;
         p.dodgeTimer = Math.max(0, p.dodgeTimer - safeDt);
         const dodgeStep = 4.4 * safeDt;
         const rawX = p.x + p.dodgeDirX * dodgeStep;
@@ -1370,9 +1424,28 @@ export class TrafficSystem {
         continue;
       }
 
+      // Far-distance strolling pedestrian culling (>175m): hide & skip updateAnimation while advancing walk route
+      if (pedDistSq > PED_CULL_DIST_SQ) {
+        p.rig.group.visible = false;
+        p.pos += p.dir * p.speed * safeDt;
+        if (p.pos >= p.max) {
+          p.pos = p.max;
+          p.dir = -1;
+        } else if (p.pos <= p.min) {
+          p.pos = p.min;
+          p.dir = 1;
+        }
+        p.x = p.axis === 'z' ? p.laneX : p.pos;
+        p.z = p.axis === 'z' ? p.pos : p.laneZ;
+        p.y = 0;
+        p.yaw = getRouteYaw(p.axis, p.dir);
+        continue;
+      }
+
+      p.rig.group.visible = true;
+
       // Normal strolling along sidewalk / boardwalk
-      const distPlayer = Number.isFinite(playerX) ? Math.hypot(playerX - p.x, playerZ - p.z) : Infinity;
-      const paused = distPlayer < 1.9;
+      const paused = hasPlayerPos && pedDistSq < 1.9 * 1.9;
       if (!paused) {
         p.pos += p.dir * p.speed * safeDt;
         if (p.pos >= p.max) {
@@ -1395,7 +1468,12 @@ export class TrafficSystem {
       p.yaw = lerpAngle(p.yaw, targetYaw, Math.min(1, safeDt * 9));
       p.rig.group.position.set(p.x, 0, p.z);
       p.rig.group.rotation.set(0, p.yaw, 0);
-      p.rig.updateAnimation(paused ? 'idle' : 'walk', safeDt);
+      if (pedDistSq <= PED_THROTTLE_DIST_SQ || !oddFrame) {
+        p.rig.updateAnimation(
+          paused ? 'idle' : 'walk',
+          pedDistSq > PED_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt
+        );
+      }
     }
 
     // 2b. Ejected Carjacked Drivers (ragdoll / downed / fleeing — hostile chase handled in updateHostileDrivers)

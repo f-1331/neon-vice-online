@@ -16,11 +16,7 @@ const WATER_DROPLET_POOL_SIZE = 64;
 const SWIM_RIPPLE_POOL_SIZE = 20;
 const PED_IMPACT_POOL_SIZE = 48;
 
-const MUZZLE_LIGHT_INTENSITY = 16;
-const MUZZLE_LIGHT_DISTANCE = 12;
-const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp muzzle flash illumination
-const EXPLOSION_LIGHT_INTENSITY = 34;
-const EXPLOSION_LIGHT_DISTANCE = 30;
+const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp additive muzzle flash halo
 const EXPLOSION_LIGHT_DURATION = 0.52;
 const SKID_LIFETIME = 8.0; // Fades smoothly over 8s
 const TIRE_SKID_LIFETIME = 4.5; // Twin tire skid fades over 4.5s
@@ -123,8 +119,9 @@ function createImpactStarTexture() {
 }
 
 // Fully pooled GPU-light 60 FPS combat, explosion & Vice City sandbox VFX:
-// neon tracers, muzzle flash orbs + PointLights, impact/bumper/wall sparks,
-// multi-layered 3D explosions, vehicle fire & dark smoke, hydrant water geysers,
+// neon tracers, additive muzzle flash halos, impact/bumper/wall sparks,
+// multi-layered 3D explosions + additive ground flash discs (ZERO PointLights),
+// vehicle fire & dark smoke, hydrant water geysers,
 // drift smoke puffs, fading twin asphalt skid marks, and floating arcade popups.
 export class CombatEffects {
   constructor(scene) {
@@ -148,6 +145,8 @@ export class CombatEffects {
     this.explosionSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
     this.shockwaveGeo = new THREE.RingGeometry(0.66, 1.0, 24);
     this.shockwaveGeo.rotateX(-Math.PI / 2);
+    this.explosionFlashDiscGeo = new THREE.CircleGeometry(1.0, 20);
+    this.explosionFlashDiscGeo.rotateX(-Math.PI / 2);
 
     // Geyser column geometries with pivot at y = 0 (base on street)
     this.geyserOuterGeo = new THREE.CylinderGeometry(0.2, 0.36, 1.0, 10, 1, true);
@@ -175,15 +174,25 @@ export class CombatEffects {
   }
 
   _initMuzzleLights() {
+    // Zero-PointLight additive billboard muzzle flash halos (no PBR shader light cost)
     this.muzzleLights = [];
     this.muzzleLightCursor = 0;
 
     for (let i = 0; i < MUZZLE_LIGHT_POOL_SIZE; i++) {
-      const light = new THREE.PointLight(0xffd166, 0, MUZZLE_LIGHT_DISTANCE, 2);
-      light.position.set(0, -100, 0);
-      this.scene.add(light);
+      const mat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
       this.muzzleLights.push({
-        light,
+        sprite,
+        mat,
         active: false,
         life: 0,
         maxLife: MUZZLE_LIGHT_DURATION,
@@ -192,15 +201,43 @@ export class CombatEffects {
   }
 
   _initExplosionLights() {
+    // Zero-PointLight additive ground glow discs + bloom flash sprites for explosions
     this.explosionLights = [];
     this.explosionLightCursor = 0;
 
     for (let i = 0; i < EXPLOSION_LIGHT_POOL_SIZE; i++) {
-      const light = new THREE.PointLight(0xff7b29, 0, EXPLOSION_LIGHT_DISTANCE, 1.8);
-      light.position.set(0, -100, 0);
-      this.scene.add(light);
+      const discMat = new THREE.MeshBasicMaterial({
+        map: this.puffTex,
+        color: 0xff8c2b,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const disc = new THREE.Mesh(this.explosionFlashDiscGeo, discMat);
+      disc.visible = false;
+      this.root.add(disc);
+
+      const haloMat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0xffb347,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.visible = false;
+      this.root.add(halo);
+
       this.explosionLights.push({
-        light,
+        disc,
+        discMat,
+        halo,
+        haloMat,
         active: false,
         life: 0,
         maxLife: EXPLOSION_LIGHT_DURATION,
@@ -710,10 +747,11 @@ export class CombatEffects {
     this.muzzleLightCursor = (this.muzzleLightCursor + 1) % MUZZLE_LIGHT_POOL_SIZE;
 
     const hex = weaponId === 'smg' ? 0x00f0ff : 0xffd166;
-    slot.light.color.setHex(hex);
-    slot.light.position.set(origin.x, origin.y, origin.z);
-    slot.light.distance = MUZZLE_LIGHT_DISTANCE;
-    slot.light.intensity = MUZZLE_LIGHT_INTENSITY;
+    slot.mat.color.setHex(hex);
+    slot.mat.opacity = 0.92;
+    slot.sprite.position.set(origin.x, origin.y, origin.z);
+    slot.sprite.scale.set(2.4, 2.4, 1);
+    slot.sprite.visible = true;
     slot.life = MUZZLE_LIGHT_DURATION;
     slot.maxLife = MUZZLE_LIGHT_DURATION;
     slot.active = true;
@@ -723,10 +761,18 @@ export class CombatEffects {
     const slot = this.explosionLights[this.explosionLightCursor];
     this.explosionLightCursor = (this.explosionLightCursor + 1) % EXPLOSION_LIGHT_POOL_SIZE;
 
-    slot.light.color.setHex(0xff7b29);
-    slot.light.position.set(x, y + 1.8, z);
-    slot.light.distance = EXPLOSION_LIGHT_DISTANCE;
-    slot.light.intensity = EXPLOSION_LIGHT_INTENSITY;
+    slot.discMat.color.setHex(0xff8c2b);
+    slot.discMat.opacity = 0.88;
+    slot.disc.position.set(x, 0.11, z);
+    slot.disc.scale.setScalar(4.0);
+    slot.disc.visible = true;
+
+    slot.haloMat.color.setHex(0xffc966);
+    slot.haloMat.opacity = 0.95;
+    slot.halo.position.set(x, y + 1.4, z);
+    slot.halo.scale.set(5.5, 5.5, 1);
+    slot.halo.visible = true;
+
     slot.life = EXPLOSION_LIGHT_DURATION;
     slot.maxLife = EXPLOSION_LIGHT_DURATION;
     slot.active = true;
@@ -862,7 +908,7 @@ export class CombatEffects {
     fSlot.maxLife = 0.06;
     fSlot.active = true;
 
-    // 3. Pooled dynamic Muzzle Flash PointLight (gold/cyan, intensity 16, distance 12, 70ms fade)
+    // 3. Pooled additive Muzzle Flash halo sprite (gold/cyan, 70ms fade, zero PointLights)
     this._triggerMuzzleLight(origin, weaponId);
 
     // 4. Pooled impact sparks at hitPoint
@@ -885,6 +931,22 @@ export class CombatEffects {
 
   spawnShot(origin, hitPoint, weaponId) {
     this.spawnTracer(origin, hitPoint, weaponId);
+  }
+
+  spawnMuzzleFlash(origin, weaponId) {
+    if (!origin) return;
+    const isSmg = weaponId === 'smg';
+    const fSlot = this.flashes[this.flashCursor];
+    this.flashCursor = (this.flashCursor + 1) % FLASH_ORB_POOL_SIZE;
+    fSlot.mesh.position.set(origin.x, origin.y, origin.z);
+    fSlot.mesh.scale.setScalar(1.5);
+    fSlot.mat.color.setHex(isSmg ? 0x7ef9ff : 0xffe484);
+    fSlot.mat.opacity = 0.95;
+    fSlot.mesh.visible = true;
+    fSlot.life = 0.06;
+    fSlot.maxLife = 0.06;
+    fSlot.active = true;
+    this._triggerMuzzleLight(origin, weaponId);
   }
 
   spawnImpact(x, y = 0.9, z = 0) {
@@ -1028,7 +1090,7 @@ export class CombatEffects {
     slot.life = slot.maxLife;
     slot.active = true;
 
-    // 2. Brief intense orange PointLight flash
+    // 2. Brief intense orange additive ground flash disc + halo sprite (zero PointLights)
     this._triggerExplosionLight(x, sy, z);
 
     // 3. Rising dark charcoal smoke plumes
@@ -1257,31 +1319,39 @@ export class CombatEffects {
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
     if (safeDt <= 0) return;
 
-    // 1. Muzzle Flash PointLights (70ms rapid attenuation)
+    // 1. Additive Muzzle Flash Halo Sprites (70ms rapid attenuation)
     for (let i = 0; i < MUZZLE_LIGHT_POOL_SIZE; i++) {
       const m = this.muzzleLights[i];
       if (!m.active) continue;
       m.life -= safeDt;
       if (m.life <= 0) {
         m.active = false;
-        m.light.intensity = 0;
+        m.sprite.visible = false;
       } else {
         const ratio = m.life / m.maxLife;
-        m.light.intensity = MUZZLE_LIGHT_INTENSITY * ratio * ratio;
+        m.mat.opacity = 0.92 * ratio * ratio;
+        const sc = 1.1 + ratio * 1.45;
+        m.sprite.scale.set(sc, sc, 1);
       }
     }
 
-    // 1b. Explosion PointLights
+    // 1b. Additive Explosion Ground Flash Discs + Bloom Halos
     for (let i = 0; i < EXPLOSION_LIGHT_POOL_SIZE; i++) {
       const l = this.explosionLights[i];
       if (!l.active) continue;
       l.life -= safeDt;
       if (l.life <= 0) {
         l.active = false;
-        l.light.intensity = 0;
+        l.disc.visible = false;
+        l.halo.visible = false;
       } else {
         const ratio = l.life / l.maxLife;
-        l.light.intensity = EXPLOSION_LIGHT_INTENSITY * ratio * ratio;
+        const expand = 1 - ratio;
+        l.discMat.opacity = 0.88 * ratio * ratio;
+        l.disc.scale.setScalar(4.0 + expand * 10.5);
+        l.haloMat.opacity = 0.95 * ratio * ratio;
+        const hs = 5.5 + expand * 9.0;
+        l.halo.scale.set(hs, hs, 1);
       }
     }
 
@@ -1628,12 +1698,13 @@ export class CombatEffects {
     this.scene.remove(this.root);
 
     for (const m of this.muzzleLights) {
-      this.scene.remove(m.light);
+      m.mat.dispose();
     }
     this.muzzleLights = [];
 
     for (const l of this.explosionLights) {
-      this.scene.remove(l.light);
+      l.discMat.dispose();
+      l.haloMat.dispose();
     }
     this.explosionLights = [];
 
@@ -1700,6 +1771,7 @@ export class CombatEffects {
     this.swimRippleGeo.dispose();
     this.explosionSphereGeo.dispose();
     this.shockwaveGeo.dispose();
+    this.explosionFlashDiscGeo.dispose();
     this.geyserOuterGeo.dispose();
     this.geyserInnerGeo.dispose();
     this.geyserRingGeo.dispose();

@@ -44,6 +44,7 @@ export class AtmosphereFX {
 
     this.rainEnabled = false;
     this.rainAlpha = 0;
+    this._frameCounter = 0;
 
     this._initSeagulls();
     this._initDustMotes();
@@ -487,9 +488,31 @@ export class AtmosphereFX {
     const safeElapsed = Number.isFinite(elapsedSec) ? elapsedSec : 0;
     const fx = Number.isFinite(focusX) ? focusX : 0;
     const fz = Number.isFinite(focusZ) ? focusZ : 0;
+    this._frameCounter = (this._frameCounter + 1) | 0;
 
-    this._updateSeagulls(safeElapsed);
-    this._updateDustMotes(safeElapsed);
+    // Distance-cull & skip CPU updates for distant Vice Beach seagulls (x: 68..130, z: -102..94)
+    const sgDx = fx - 99;
+    const sgDistSq = sgDx * sgDx + fz * fz;
+    if (sgDistSq <= 340 * 340) {
+      this.seagullGroup.visible = true;
+      if (sgDistSq <= 260 * 260 || (this._frameCounter & 1) === 0) {
+        this._updateSeagulls(safeElapsed);
+      }
+    } else {
+      this.seagullGroup.visible = false;
+    }
+
+    // Distance-cull & throttle twilight dust motes (x: 16..64, z: -136..136)
+    const nearMotes = fx >= -144 && fx <= 224 && fz >= -296 && fz <= 296;
+    if (nearMotes) {
+      this.motes.visible = true;
+      if ((this._frameCounter & 1) === 0) {
+        this._updateDustMotes(safeElapsed);
+      }
+    } else {
+      this.motes.visible = false;
+    }
+
     this._updateNeonRain(safeDt, fx, fz);
   }
 

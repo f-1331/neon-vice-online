@@ -557,17 +557,45 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // Green & White VCPD Police Units (flashing Red/Blue when chasing)
+      // VCPD Police Units (Cruisers/Officers + Cyan/Blue Predator Police Boats)
       const policeBlink = Math.floor(now / 200) % 2 === 0;
       for (let i = 0; i < police.length; i++) {
         const cop = police[i];
-        ctx.beginPath();
-        ctx.arc(cop.x, cop.z, 4.8 / Math.max(0.65, scale * 1.1), 0, Math.PI * 2);
-        ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#16a34a';
-        ctx.fill();
-        ctx.lineWidth = 1.6 / scale;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
+        if (cop.kind === 'boat') {
+          const r = 6.2 / Math.max(0.65, scale * 1.05);
+          ctx.save();
+          ctx.translate(cop.x, cop.z);
+          if (cop.sirenOn) {
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+            ctx.fillStyle = policeBlink ? 'rgba(255, 30, 66, 0.42)' : 'rgba(0, 162, 255, 0.42)';
+            ctx.fill();
+            ctx.lineWidth = 1.6 / scale;
+            ctx.strokeStyle = policeBlink ? '#ff1e42' : '#00a2ff';
+            ctx.stroke();
+          }
+          ctx.rotate(Number.isFinite(cop.yaw) ? Math.PI - cop.yaw : 0);
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.15);
+          ctx.lineTo(r * 0.82, r * 0.2);
+          ctx.lineTo(0, r * 0.92);
+          ctx.lineTo(-r * 0.82, r * 0.2);
+          ctx.closePath();
+          ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#38bdf8' : '#00f0ff') : '#0284c7';
+          ctx.fill();
+          ctx.lineWidth = 1.6 / scale;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cop.x, cop.z, 4.8 / Math.max(0.65, scale * 1.1), 0, Math.PI * 2);
+          ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#16a34a';
+          ctx.fill();
+          ctx.lineWidth = 1.6 / scale;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
       }
 
       // Other Players

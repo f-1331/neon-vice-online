@@ -125,9 +125,14 @@ test('All 20 initial vehicles (17 on-land cars/bikes/Mavericks + 3 in-water Squa
   }
 
   for (const c of POLICE_PATROL_SPAWNS) {
-    assert.equal(isPointOnLand(c.x, c.z), true, `Police ${c.id} must be on LAND_ZONES`);
-    const resolved = resolveCircleWorldCollision(c.x, c.z, c.kind === 'officer' ? 0.65 : 1.8);
-    assert.ok(Math.hypot(resolved.x - c.x, resolved.z - c.z) < 0.05);
+    if (c.kind === 'boat') {
+      assert.equal(isPointInWater(c.x, c.z, 4.5), true, `Police boat ${c.id} must spawn strictly IN WATER`);
+      assert.equal(isPointOnLand(c.x, c.z), false, `Police boat ${c.id} must NOT spawn on land`);
+    } else {
+      assert.equal(isPointOnLand(c.x, c.z), true, `Police ${c.id} must be on LAND_ZONES`);
+      const resolved = resolveCircleWorldCollision(c.x, c.z, c.kind === 'officer' ? 0.85 : 2.35);
+      assert.ok(Math.hypot(resolved.x - c.x, resolved.z - c.z) < 0.05);
+    }
   }
 });
 
@@ -696,11 +701,19 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
       room.lastTickAt = Date.now() - 100;
       server.roomManager.tickSimulation(() => {}, () => {}, () => {}, () => {});
       for (const cop of room.police.values()) {
-        assert.equal(
-          isPointOnLand(cop.x, cop.z),
-          true,
-          `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
-        );
+        if (cop.kind === 'boat') {
+          assert.equal(
+            isPointInWater(cop.x, cop.z, 1.5),
+            true,
+            `VCPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        } else {
+          assert.equal(
+            isPointOnLand(cop.x, cop.z, 0.5),
+            true,
+            `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        }
       }
     }
   } finally {
@@ -792,6 +805,135 @@ test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Ocean Bea
     const vipRes = await emitAck(host, 'shop:buyVipVehicle', { vipId: 'vip-squalo' });
     assert.equal(vipRes.ok, true);
     assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Squalo must spawn strictly in water');
+  } finally {
+    host.disconnect();
+    await server.close();
+  }
+});
+
+test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator Police Boats AI + $350 boat kill reward', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+      sock.once('connect', () => resolve(sock));
+      sock.once('connect_error', reject);
+    });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+
+  const host = await connectClient();
+
+  try {
+    const created = await emitAck(host, 'room:create', {
+      nickname: 'TommyV',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Vice Bay Pursuit',
+      isPrivate: false,
+      maxPlayers: 6,
+    });
+    assert.equal(created.ok, true);
+    const roomId = created.snapshot.room.id;
+    const room = server.roomManager.rooms.get(roomId);
+    const hostPlayer = room.players.get(host.id);
+
+    const boat1 = room.police.get('vcpd-boat-1');
+    const boat2 = room.police.get('vcpd-boat-2');
+    assert.ok(boat1 && boat1.kind === 'boat' && boat1.maxHp === 130, 'Server must spawn vcpd-boat-1 with 130 HP');
+    assert.ok(boat2 && boat2.kind === 'boat' && boat2.maxHp === 130, 'Server must spawn vcpd-boat-2 with 130 HP');
+    assert.equal(isPointInWater(boat1.x, boat1.z, 4.5), true, 'vcpd-boat-1 must spawn strictly in water');
+    assert.equal(isPointInWater(boat2.x, boat2.z, 4.5), true, 'vcpd-boat-2 must spawn strictly in water');
+
+    // Wanted player swims in Vice Bay (105, 130), moves across bay (40, 175), then crosses to Starfish & West Island
+    hostPlayer.x = 105;
+    hostPlayer.y = -0.58;
+    hostPlayer.z = 130;
+    hostPlayer.wantedStars = 5;
+    hostPlayer.lastCrimeAt = Date.now();
+    hostPlayer.spawnShieldUntil = Date.now() + 60000;
+
+    const boat2StartDist = Math.hypot(boat2.x - 105, boat2.z - 130);
+    let boat1SirenActive = false;
+    let boat2SirenActive = false;
+    let boat1Approached = false;
+    let boat2Approached = false;
+
+    for (let tick = 0; tick < 120; tick++) {
+      if (tick === 30) {
+        hostPlayer.x = 40;
+        hostPlayer.y = -0.58;
+        hostPlayer.z = 175;
+      } else if (tick === 60) {
+        hostPlayer.x = 0;
+        hostPlayer.y = 0;
+        hostPlayer.z = 62; // Starfish Island
+      } else if (tick === 90) {
+        hostPlayer.x = -216;
+        hostPlayer.y = 0;
+        hostPlayer.z = 20; // West Island
+      }
+      hostPlayer.lastCrimeAt = Date.now();
+      room.lastTickAt = Date.now() - 100;
+      server.roomManager.tickSimulation(() => {}, () => {}, () => {}, () => {});
+
+      if (tick < 60) {
+        if (boat1.sirenOn) boat1SirenActive = true;
+        if (boat2.sirenOn) boat2SirenActive = true;
+        if (tick === 59 && Math.hypot(boat1.x - 40, boat1.z - 175) < Math.hypot(102 - 40, 130 - 175) - 10) {
+          boat1Approached = true;
+        }
+        if (Math.hypot(boat2.x - 105, boat2.z - 130) < boat2StartDist - 25) {
+          boat2Approached = true;
+        }
+      }
+
+      for (const cop of room.police.values()) {
+        if (cop.kind === 'boat') {
+          assert.equal(
+            isPointInWater(cop.x, cop.z, 1.5),
+            true,
+            `Server tick ${tick}: boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        } else {
+          assert.equal(
+            isPointOnLand(cop.x, cop.z, 0.5),
+            true,
+            `Server tick ${tick}: land unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        }
+      }
+    }
+
+    assert.equal(boat1SirenActive, true, 'Server vcpd-boat-1 must activate siren chasing wanted swimmer');
+    assert.equal(boat2SirenActive, true, 'Server vcpd-boat-2 must activate siren chasing wanted swimmer');
+    assert.equal(boat1Approached, true, 'Server vcpd-boat-1 must actively approach wanted swimmer in water');
+    assert.equal(boat2Approached, true, 'Server vcpd-boat-2 must actively approach wanted swimmer in water');
+
+    // Verify destroying a VCPD Predator Boat grants +$350 and kill feed victimName 'VCPD Predator Boat'
+    hostPlayer.x = boat1.x;
+    hostPlayer.z = boat1.z;
+    const cashBefore = hostPlayer.cash;
+    const hit1 = server.roomManager.handleFire(host.id, {
+      weapon: 'rpg',
+      origin: { x: hostPlayer.x, y: 1.4, z: hostPlayer.z },
+      hitPoint: { x: boat1.x, y: 0.5, z: boat1.z },
+      policeTargetId: 'vcpd-boat-1',
+    });
+    assert.ok(hit1.policeHitInfo && hit1.policeHitInfo.hp === 35);
+    hostPlayer.lastShotAt = 0;
+    const hit2 = server.roomManager.handleFire(host.id, {
+      weapon: 'rpg',
+      origin: { x: hostPlayer.x, y: 1.4, z: hostPlayer.z },
+      hitPoint: { x: boat1.x, y: 0.5, z: boat1.z },
+      policeTargetId: 'vcpd-boat-1',
+    });
+    assert.equal(boat1.alive, false);
+    assert.equal(hostPlayer.cash, cashBefore + 350, 'Destroying VCPD Predator Boat must award +$350');
+    assert.equal(hit2.killInfo?.victimName, 'VCPD Predator Boat');
   } finally {
     host.disconnect();
     await server.close();

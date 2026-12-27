@@ -6,7 +6,7 @@ export default function PauseModal({
   roomMeta,
   players,
   selfId,
-  graphics = 'high',
+  graphics = 'balanced',
   onChangeGraphics,
   onOpenMap,
   onOpenStory,
@@ -153,24 +153,31 @@ export default function PauseModal({
 
             {/* Graphics Quality & Save Manager */}
             <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 text-white/80 font-semibold">
-                  <Sparkles className="w-3.5 h-3.5 text-[#ffb347]" />
-                  Graphics Quality
-                </span>
-                <div className="flex gap-1.5">
-                  {['high', 'balanced'].map((q) => (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-white/80 font-semibold">
+                    <Sparkles className="w-3.5 h-3.5 text-[#ffb347]" />
+                    Graphics Quality
+                  </span>
+                  <span className="text-[10px] font-mono text-cyan-200/70">Laptop Auto-FPS</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'low', label: 'Low (Fast)' },
+                    { id: 'balanced', label: 'Balanced (60 FPS)' },
+                    { id: 'high', label: 'High (Bloom)' },
+                  ].map((preset) => (
                     <button
-                      key={q}
+                      key={preset.id}
                       type="button"
-                      onClick={() => onChangeGraphics?.(q)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] uppercase font-bold border transition ${
-                        graphics === q
+                      onClick={() => onChangeGraphics?.(preset.id)}
+                      className={`px-2 py-1.5 rounded-lg text-[10px] leading-tight font-bold border transition ${
+                        graphics === preset.id
                           ? 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#00f0ff]'
-                          : 'bg-black/40 border-white/10 text-white/55'
+                          : 'bg-black/40 border-white/10 text-white/60 hover:text-white hover:border-white/30'
                       }`}
                     >
-                      {q}
+                      {preset.label}
                     </button>
                   ))}
                 </div>

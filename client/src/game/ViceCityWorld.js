@@ -962,6 +962,9 @@ export class ViceCityWorld {
     this.hemiLight = null;
     this.sunLight = null;
     this.cityFillLight = null;
+    this._shadowLightOffset = new THREE.Vector3(143, 92, -60);
+    this._lastShadowSnapX = Number.NaN;
+    this._lastShadowSnapZ = Number.NaN;
     this.lampGlobeMat = null;
     this.neonPointLights = [];
     this.neonAccentMats = [];
@@ -1170,29 +1173,52 @@ export class ViceCityWorld {
 
     this.scene.fog = new THREE.FogExp2('#f4b496', 0.00085);
 
-    this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.18);
+    this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.38);
     this.group.add(this.hemiLight);
 
     const dir = new THREE.DirectionalLight('#ffebb8', 2.25);
     this.sunLight = dir;
-    dir.position.set(360, 230, -150);
+    dir.target.position.set(288, 0, 148);
+    this.group.add(dir.target);
+    dir.position.set(
+      288 + this._shadowLightOffset.x,
+      this._shadowLightOffset.y,
+      148 + this._shadowLightOffset.z
+    );
     dir.castShadow = true;
     dir.shadow.mapSize.width = 1024;
     dir.shadow.mapSize.height = 1024;
-    dir.shadow.camera.near = 40;
-    dir.shadow.camera.far = 1150;
-    const d = 460;
+    dir.shadow.camera.near = 15;
+    dir.shadow.camera.far = 340;
+    const d = 95;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
     dir.shadow.camera.bottom = -d;
     dir.shadow.bias = -0.0005;
+    dir.shadow.camera.updateProjectionMatrix();
+    this._lastShadowSnapX = 288;
+    this._lastShadowSnapZ = 148;
     this.group.add(dir);
+  }
 
-    const cityFill = new THREE.DirectionalLight('#8ce0ff', 0.45);
-    cityFill.position.set(-320, 120, 220);
-    this.cityFillLight = cityFill;
-    this.group.add(cityFill);
+  updateShadowTarget(playerX, playerZ) {
+    const dir = this.sunLight;
+    if (!dir || !dir.castShadow) return;
+    if (!Number.isFinite(playerX) || !Number.isFinite(playerZ)) return;
+    const snapX = Math.round(playerX / 4) * 4;
+    const snapZ = Math.round(playerZ / 4) * 4;
+    if (snapX === this._lastShadowSnapX && snapZ === this._lastShadowSnapZ) return;
+    this._lastShadowSnapX = snapX;
+    this._lastShadowSnapZ = snapZ;
+    dir.target.position.set(snapX, 0, snapZ);
+    dir.position.set(
+      snapX + this._shadowLightOffset.x,
+      this._shadowLightOffset.y,
+      snapZ + this._shadowLightOffset.z
+    );
+    dir.target.updateMatrixWorld();
+    dir.shadow.camera.updateProjectionMatrix();
   }
 
   // =========================================================================
@@ -2356,6 +2382,27 @@ export class ViceCityWorld {
   }
 
   _buildNeonStreetGlow() {
+    // Zero-PointLight GPU-friendly neon street glow: additive ground pools + billboard halo sprites.
+    // Eliminates per-pixel PointLight compilation in every PBR fragment shader while preserving
+    // dramatic 1986 Vice City neon pools & twilight/midnight bloom!
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 128;
+    glowCanvas.height = 128;
+    const gctx = glowCanvas.getContext('2d');
+    const grad = gctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.65)');
+    grad.addColorStop(0.62, 'rgba(255, 255, 255, 0.18)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 128, 128);
+
+    const glowTex = this._track(new THREE.CanvasTexture(glowCanvas));
+    glowTex.colorSpace = THREE.SRGBColorSpace;
+
+    const poolGeo = this._track(new THREE.CircleGeometry(28, 24));
+    poolGeo.rotateX(-Math.PI / 2);
+
     const lightConfigs = [
       { x: 282, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 52 },  // Ocean View Hotel
       { x: 282, y: 9.5, z: -102, color: '#00f0ff', baseIntensity: 48 }, // Malibu Club
@@ -2365,11 +2412,46 @@ export class ViceCityWorld {
       { x: -324, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 44 }, // Sunshine Autos
     ];
     for (const cfg of lightConfigs) {
-      const pt = new THREE.PointLight(cfg.color, cfg.baseIntensity * 0.32, 62, 1.7);
-      pt.position.set(cfg.x, cfg.y, cfg.z);
-      pt.castShadow = false;
-      this.group.add(pt);
-      this.neonPointLights.push({ light: pt, baseIntensity: cfg.baseIntensity });
+      const weight = cfg.baseIntensity / 48;
+      const basePoolOpacity = 0.36 * weight;
+      const baseHaloOpacity = 0.30 * weight;
+
+      const poolMat = this._track(
+        new THREE.MeshBasicMaterial({
+          map: glowTex,
+          color: cfg.color,
+          transparent: true,
+          opacity: basePoolOpacity * 0.45,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        })
+      );
+      const poolMesh = new THREE.Mesh(poolGeo, poolMat);
+      poolMesh.position.set(cfg.x, 0.09, cfg.z);
+      this.group.add(poolMesh);
+
+      const haloMat = this._track(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: cfg.color,
+          transparent: true,
+          opacity: baseHaloOpacity * 0.45,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.position.set(cfg.x, cfg.y, cfg.z);
+      haloSprite.scale.set(28 * weight, 28 * weight, 1);
+      this.group.add(haloSprite);
+
+      this.neonPointLights.push(
+        { mat: poolMat, baseOpacity: basePoolOpacity },
+        { mat: haloMat, baseOpacity: baseHaloOpacity }
+      );
     }
   }
 
@@ -4637,7 +4719,6 @@ export class ViceCityWorld {
     baseStep.receiveShadow = true;
     const plinth = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.68, 0.82, 0.96, 16)), marbleMat);
     plinth.position.y = 0.68;
-    plinth.castShadow = true;
     const cap = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.86, 0.72, 0.16, 16)), marbleMat);
     cap.position.y = 1.22;
     g.add(baseStep, plinth, cap);
@@ -4688,7 +4769,6 @@ export class ViceCityWorld {
     eggPivot.position.set(0, 2.18, 0);
     const eggMesh = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.68, 24, 18)), chocMat);
     eggMesh.scale.set(0.85, 1.35, 0.85);
-    eggMesh.castShadow = true;
     const foilBand = new THREE.Mesh(this._track(new THREE.TorusGeometry(0.585, 0.036, 10, 24)), foilGoldMat);
     foilBand.rotation.x = Math.PI / 2;
     foilBand.position.y = -0.02;
@@ -4791,7 +4871,6 @@ export class ViceCityWorld {
     ]) {
       const w = new THREE.Mesh(rWheelGeo, silverMat);
       w.position.set(wx, 0.28, wz);
-      w.castShadow = true;
       rover.add(w);
     }
     // Parabolic high-gain silver dish antenna (LatheGeometry ordered bottom-to-top for outward normals!)
@@ -5409,7 +5488,6 @@ export class ViceCityWorld {
     const body = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.28, 16, 12)), goldMat);
     body.scale.set(0.76, 0.82, 1.42);
     body.position.set(0, 1.18, 0);
-    body.castShadow = true;
 
     const tail = new THREE.Mesh(this._track(new THREE.ConeGeometry(0.14, 0.42, 10)), goldMat);
     tail.rotation.x = -Math.PI / 2 - 0.35;
@@ -5530,7 +5608,6 @@ export class ViceCityWorld {
       base.position.y = 0.07;
       const barrel = new THREE.Mesh(barrelGeo, redMat);
       barrel.position.y = 0.48;
-      barrel.castShadow = true;
       const flange = new THREE.Mesh(flangeGeo, redMat);
       flange.position.y = 0.82;
       const dome = new THREE.Mesh(domeGeo, capMat);
@@ -5626,7 +5703,6 @@ export class ViceCityWorld {
     );
 
     const body = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.16, 0.72, 0.16)), shellMat);
-    body.castShadow = true;
     const frontLabel = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.02, 0.52)), labelMat);
     frontLabel.position.set(0, 0.04, 0.084);
     const backLabel = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.02, 0.52)), labelMat);
@@ -5681,7 +5757,7 @@ export class ViceCityWorld {
         stars: 0.15,
         sunInt: 1.55,
         sunColor: '#ffdcb0',
-        hemiInt: 1.05,
+        hemiInt: 1.22,
         neonMult: 0.65,
         night: 0.25,
         oceanDeep: '#095a87',
@@ -5699,7 +5775,7 @@ export class ViceCityWorld {
         stars: 0.0,
         sunInt: 2.45,
         sunColor: '#fff8e2',
-        hemiInt: 1.32,
+        hemiInt: 1.52,
         neonMult: 0.2,
         night: 0.0,
         oceanDeep: '#0369a1',
@@ -5717,7 +5793,7 @@ export class ViceCityWorld {
         stars: 0.08,
         sunInt: 2.25,
         sunColor: '#ffebb8',
-        hemiInt: 1.18,
+        hemiInt: 1.38,
         neonMult: 0.45,
         night: 0.18,
         oceanDeep: '#075985',
@@ -5735,7 +5811,7 @@ export class ViceCityWorld {
         stars: 0.96,
         sunInt: 0.58,
         sunColor: '#b7d4ff',
-        hemiInt: 0.68,
+        hemiInt: 0.78,
         neonMult: 1.7,
         night: 1.0,
         oceanDeep: '#041c38',
@@ -5808,7 +5884,11 @@ export class ViceCityWorld {
 
     const neonMult = THREE.MathUtils.lerp(kA.neonMult, kB.neonMult, s);
     for (const np of this.neonPointLights) {
-      np.light.intensity = np.baseIntensity * neonMult;
+      if (np.light) {
+        np.light.intensity = np.baseIntensity * neonMult;
+      } else if (np.mat) {
+        np.mat.opacity = Math.min(0.85, np.baseOpacity * neonMult);
+      }
     }
     if (this.lampGlobeMat) {
       this.lampGlobeMat.emissiveIntensity = 0.75 + nightFactor * 2.15;
@@ -5829,8 +5909,11 @@ export class ViceCityWorld {
     return preset.name;
   }
 
-  update(elapsedSec, dt = 0.016) {
+  update(elapsedSec, dt = 0.016, playerX = 288, playerZ = 148) {
     this._elapsedSec = elapsedSec;
+    if (arguments.length >= 3) {
+      this.updateShadowTarget(playerX, playerZ);
+    }
     if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = elapsedSec;
     if (this.oceanUniforms) this.oceanUniforms.uTime.value = elapsedSec;
     if (this.palmUniforms) this.palmUniforms.uPalmTime.value = elapsedSec;
@@ -5978,22 +6061,36 @@ export class ViceCityWorld {
 
     for (const tl of this.trafficLights) {
       const green = Math.floor((elapsedSec + tl.offset) / 6) % 2 === 0;
-      tl.greenMat.color.set(green ? '#22c55e' : '#143320');
-      tl.redMat.color.set(green ? '#3b1014' : '#ef4444');
+      if (green !== tl._lastGreen) {
+        tl._lastGreen = green;
+        tl.greenMat.color.setHex(green ? 0x22c55e : 0x143320);
+        tl.redMat.color.setHex(green ? 0x3b1014 : 0xef4444);
+      }
     }
 
     for (const ab of this.aviationBeacons) {
       const on = Math.sin(elapsedSec * 4.5 + ab.phase) > 0.2;
-      ab.mat.color.set(on ? '#ff1e42' : '#3a0a14');
+      if (on !== ab._lastOn) {
+        ab._lastOn = on;
+        ab.mat.color.setHex(on ? 0xff1e42 : 0x3a0a14);
+      }
     }
+
+    const maxAnimDistSq = 220 * 220;
 
     for (const mesh of this.pickupMeshes.values()) {
       if (!mesh.visible) continue;
+      const dx = mesh.position.x - playerX;
+      const dz = mesh.position.z - playerZ;
+      if (dx * dx + dz * dz > maxAnimDistSq) continue;
       mesh.rotation.y = elapsedSec * 2.2;
       mesh.position.y = 1.0 + Math.sin(elapsedSec * 3.0) * 0.18;
     }
 
     for (const mk of this.missionStartMarkers) {
+      const dx = mk.group.position.x - playerX;
+      const dz = mk.group.position.z - playerZ;
+      if (dx * dx + dz * dz > maxAnimDistSq) continue;
       const pulse = Math.sin(elapsedSec * 3.4 + mk.phase);
       const cylScale = 1 + pulse * 0.055;
       mk.outerCyl.scale.set(cylScale, 1 + pulse * 0.04, cylScale);
@@ -6032,22 +6129,27 @@ export class ViceCityWorld {
       gp.outerBeamMat.opacity = 0.2 + Math.sin(elapsedSec * 3.2) * 0.06;
     }
 
-    for (const lf of this.lifeguardFlags) {
-      const posAttr = lf.geo.attributes.position;
-      const base = lf.baseCoords;
-      for (let i = 0; i < posAttr.count; i++) {
-        const bx = base[i * 2];
-        const by = base[i * 2 + 1];
-        const dist = bx / 1.55;
-        const wave =
-          Math.sin(elapsedSec * 5.6 - bx * 3.6 + lf.phase) * 0.16 * dist +
-          Math.cos(elapsedSec * 3.4 - by * 2.2 + lf.phase) * 0.04 * dist;
-        posAttr.setZ(i, wave);
+    if (playerX > 210) {
+      for (const lf of this.lifeguardFlags) {
+        const posAttr = lf.geo.attributes.position;
+        const base = lf.baseCoords;
+        for (let i = 0; i < posAttr.count; i++) {
+          const bx = base[i * 2];
+          const by = base[i * 2 + 1];
+          const dist = bx / 1.55;
+          const wave =
+            Math.sin(elapsedSec * 5.6 - bx * 3.6 + lf.phase) * 0.16 * dist +
+            Math.cos(elapsedSec * 3.4 - by * 2.2 + lf.phase) * 0.04 * dist;
+          posAttr.setZ(i, wave);
+        }
+        posAttr.needsUpdate = true;
       }
-      posAttr.needsUpdate = true;
     }
 
     for (const gf of this.golfFlags) {
+      const dx = gf.mesh.position.x - playerX;
+      const dz = gf.mesh.position.z - playerZ;
+      if (dx * dx + dz * dz > maxAnimDistSq) continue;
       gf.mesh.rotation.y = -0.3 + Math.sin(elapsedSec * 3.8 + gf.phase) * 0.28;
     }
 

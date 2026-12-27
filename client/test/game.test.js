@@ -17,10 +17,12 @@ import {
   LAND_ZONES,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
+  POLICE_PATROL_SPAWNS,
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestWater,
   getDistrictAt,
+  getLandZone,
   isPointInWater,
   isPointOnLand,
 } from '../src/config/worldData.js';
@@ -33,6 +35,7 @@ import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
+import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
 import { importSaveJson, loadSaveData, resetSaveData, writeSaveData } from '../src/net/SaveManager.js';
 
 function overlapsBuilding(x, z, pad = 0.6) {
@@ -419,11 +422,19 @@ test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player
       solo.lastTick = Date.now() - 100;
       solo._tick();
       for (const cop of solo.police.values()) {
-        assert.equal(
-          isPointOnLand(cop.x, cop.z),
-          true,
-          `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
-        );
+        if (cop.kind === 'boat') {
+          assert.equal(
+            isPointInWater(cop.x, cop.z, 1.5),
+            true,
+            `VCPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        } else {
+          assert.equal(
+            isPointOnLand(cop.x, cop.z, 0.5),
+            true,
+            `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+          );
+        }
       }
     }
   } finally {
@@ -514,5 +525,120 @@ test('RADIO_STATIONS exports all 7 Vice City radio slots (Off + Flash FM, Fever 
       normalizedNames.some((n) => n.includes(expected.toLowerCase())),
       `Missing iconic Vice City radio station: ${expected} (found: ${RADIO_STATIONS.map((s) => s.name).join(', ')})`
     );
+  }
+});
+
+test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (water pursuit at (105, 130) + cross-island chase)', () => {
+  resetSaveData();
+  const boatSpawns = POLICE_PATROL_SPAWNS.filter((c) => c.kind === 'boat');
+  assert.equal(boatSpawns.length, 2, 'Expected 2 VCPD Predator boats in POLICE_PATROL_SPAWNS');
+  for (const b of boatSpawns) {
+    assert.equal(isPointInWater(b.x, b.z, 4.5), true, `${b.id} must spawn strictly in water with 4.5m margin`);
+  }
+  assert.equal(getLandZone(288, 148), 'east');
+  assert.equal(getLandZone(-216, 20), 'west');
+  assert.equal(getLandZone(0, 62), 'starfish');
+  assert.equal(getLandZone(0, -165), 'leaf');
+  assert.equal(getLandZone(0, -295), 'prawn');
+  assert.equal(getLandZone(115, 78), 'bridge');
+  assert.equal(getLandZone(105, 130), 'water');
+
+  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  const p2p = new P2PHostSocket({ nickname: 'HostV', outfit: 'vice-white', roomName: 'Vice Bay Ops', maxPlayers: 6 });
+
+  try {
+    const p2pPlayer = p2p.players.get(p2p.id);
+    const backends = [
+      { name: 'Solo', inst: solo, player: solo.player },
+      { name: 'P2P', inst: p2p, player: p2pPlayer },
+    ];
+
+    for (const { name, inst, player } of backends) {
+      const boat1 = inst.police.get('vcpd-boat-1');
+      const boat2 = inst.police.get('vcpd-boat-2');
+      assert.ok(boat1 && boat1.kind === 'boat' && boat1.maxHp === 130, `${name}: vcpd-boat-1 must exist with 130 HP`);
+      assert.ok(boat2 && boat2.kind === 'boat' && boat2.maxHp === 130, `${name}: vcpd-boat-2 must exist with 130 HP`);
+      assert.equal(isPointInWater(boat1.x, boat1.z, 4.5), true, `${name}: boat1 starts strictly in water`);
+      assert.equal(isPointInWater(boat2.x, boat2.z, 4.5), true, `${name}: boat2 starts strictly in water`);
+
+      // Phase 1 (ticks 0..59): Wanted player swimming in Vice Bay water at (105, 130), then south to (40, 175)
+      player.x = 105;
+      player.y = -0.58;
+      player.z = 130;
+      player.wantedStars = 5;
+      player.lastCrimeAt = Date.now();
+      player.spawnShieldUntil = Date.now() + 60000;
+
+      const boat2StartDist = Math.hypot(boat2.x - player.x, boat2.z - player.z);
+      let boat1Approached = false;
+      let boat2Approached = false;
+      let boat1SirenActive = false;
+      let boat2SirenActive = false;
+
+      for (let tick = 0; tick < 120; tick++) {
+        // Shift player to test BOTH water chase (105, 130) & (40, 175) AND cross-island land chase (Starfish & West Island)
+        if (tick === 30) {
+          player.x = 40;
+          player.y = -0.58;
+          player.z = 175;
+        } else if (tick === 60) {
+          player.x = 0;
+          player.y = 0;
+          player.z = 62; // Starfish Island
+        } else if (tick === 90) {
+          player.x = -216;
+          player.y = 0;
+          player.z = 20; // West Island
+        }
+        player.lastCrimeAt = Date.now();
+        inst.lastTick = Date.now() - 100;
+        inst._tick();
+
+        if (tick < 60) {
+          if (boat1.sirenOn) boat1SirenActive = true;
+          if (boat2.sirenOn) boat2SirenActive = true;
+          if (tick === 59 && Math.hypot(boat1.x - 40, boat1.z - 175) < Math.hypot(102 - 40, 130 - 175) - 10) {
+            boat1Approached = true;
+          }
+          if (Math.hypot(boat2.x - 105, boat2.z - 130) < boat2StartDist - 25) {
+            boat2Approached = true;
+          }
+        }
+
+        for (const cop of inst.police.values()) {
+          if (cop.kind === 'boat') {
+            assert.equal(
+              isPointInWater(cop.x, cop.z, 1.5),
+              true,
+              `${name} tick ${tick}: boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            );
+          } else {
+            assert.equal(
+              isPointOnLand(cop.x, cop.z, 0.5),
+              true,
+              `${name} tick ${tick}: land unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            );
+          }
+        }
+      }
+
+      assert.equal(boat1SirenActive, true, `${name}: vcpd-boat-1 must activate siren chasing wanted swimmer`);
+      assert.equal(boat2SirenActive, true, `${name}: vcpd-boat-2 must activate siren chasing wanted swimmer`);
+      assert.equal(boat1Approached, true, `${name}: vcpd-boat-1 must actively chase & approach swimmer in water`);
+      assert.equal(boat2Approached, true, `${name}: vcpd-boat-2 must actively chase & approach swimmer in water`);
+    }
+
+    // Verify destroying a VCPD Predator Boat awards +$350 and emits 'VCPD Predator Boat' kill feed
+    const killEvents = [];
+    solo.on('combat:kill', (ev) => killEvents.push(ev));
+    const cashBefore = solo.player.cash;
+    solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
+    solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
+    assert.equal(solo.police.get('vcpd-boat-1').alive, false);
+    assert.equal(solo.player.cash, cashBefore + 350, 'Destroying VCPD Predator Boat must award +$350');
+    assert.equal(killEvents[killEvents.length - 1]?.victimName, 'VCPD Predator Boat');
+  } finally {
+    solo.destroy();
+    p2p.destroy();
   }
 });

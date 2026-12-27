@@ -36,7 +36,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [muted, setMuted] = useState(false);
   const [radioIdx, setRadioIdx] = useState(0);
   const [radioBanner, setRadioBanner] = useState(null);
-  const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'high');
+  const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'balanced');
   const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
@@ -152,6 +152,9 @@ export default function GameView({ session, onExitToMenu }) {
       },
       onHudFrame: (frame) => {
         setRadarData(frame);
+        if (frame?.graphicsQuality) {
+          setGraphics((prev) => (prev === frame.graphicsQuality ? prev : frame.graphicsQuality));
+        }
         const nowDriving = Boolean(frame?.driving);
         if (!wasDrivingRef.current && nowDriving) {
           if (!autoTunedOnceRef.current && radioIdxRef.current === 0 && !mutedRef.current && RADIO_STATIONS.length > 1) {
@@ -602,6 +605,22 @@ export default function GameView({ session, onExitToMenu }) {
     }
   };
 
+  const handleCycleGraphics = () => {
+    setGraphics((prev) => {
+      const order = ['low', 'balanced', 'high'];
+      const idx = order.indexOf(prev);
+      const next = order[(idx + 1) % order.length];
+      const label =
+        next === 'low'
+          ? 'Low (Fast)'
+          : next === 'high'
+          ? 'High (Bloom)'
+          : 'Balanced (60 FPS)';
+      showToast(`Graphics Quality: ${label}`);
+      return next;
+    });
+  };
+
   const selfPlayer = players.find((p) => p.id === session.selfId);
 
   return (
@@ -666,6 +685,8 @@ export default function GameView({ session, onExitToMenu }) {
         onCycleRadio={() => setRadioIdx((prev) => (prev + 1) % RADIO_STATIONS.length)}
         onAtmosphereHint={() => showToast('Atmosphere [L] — Press L to cycle Day / Sunset / Night')}
         onToggleFullscreen={handleToggleFullscreen}
+        graphics={graphics}
+        onCycleGraphics={handleCycleGraphics}
       />
 
       {mapOpen && !paused && (

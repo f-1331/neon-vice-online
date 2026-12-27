@@ -232,37 +232,76 @@ function isRawPointOnLand(x, z) {
   return false;
 }
 
+const POLY_ID_TO_ZONE = {
+  'east-island': 'east',
+  'cortez-pier': 'east',
+  'west-island': 'west',
+  'starfish-island': 'starfish',
+  'leaf-links-north': 'leaf',
+  'leaf-links-south': 'leaf',
+  'leaf-links-connector': 'leaf',
+  'prawn-island': 'prawn',
+  'bridge-north': 'bridge',
+  'bridge-links': 'bridge',
+  'bridge-starfish': 'bridge',
+  'bridge-south': 'bridge',
+};
+
+export function getLandZone(x, z) {
+  for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
+    const poly = LAND_POLY_CACHE[i];
+    if (x < poly.minX || x > poly.maxX || z < poly.minZ || z > poly.maxZ) continue;
+    if (pointInPolygon(x, z, poly.points)) {
+      return POLY_ID_TO_ZONE[poly.id] || 'bridge';
+    }
+  }
+  return 'water';
+}
+
 export function isPointOnLand(x, z, margin = 0) {
   if (!isRawPointOnLand(x, z)) return false;
   if (margin <= 0.05) return true;
+  const diag = margin * 0.70710678;
   return (
     isRawPointOnLand(x + margin, z) &&
     isRawPointOnLand(x - margin, z) &&
     isRawPointOnLand(x, z + margin) &&
-    isRawPointOnLand(x, z - margin)
+    isRawPointOnLand(x, z - margin) &&
+    isRawPointOnLand(x + diag, z + diag) &&
+    isRawPointOnLand(x + diag, z - diag) &&
+    isRawPointOnLand(x - diag, z + diag) &&
+    isRawPointOnLand(x - diag, z - diag)
   );
 }
 
 export function isPointInWater(x, z, margin = 0) {
   if (isRawPointOnLand(x, z)) return false;
   if (margin <= 0.05) return true;
+  const diag = margin * 0.70710678;
   return (
     !isRawPointOnLand(x + margin, z) &&
     !isRawPointOnLand(x - margin, z) &&
     !isRawPointOnLand(x, z + margin) &&
-    !isRawPointOnLand(x, z - margin)
+    !isRawPointOnLand(x, z - margin) &&
+    !isRawPointOnLand(x + diag, z + diag) &&
+    !isRawPointOnLand(x + diag, z - diag) &&
+    !isRawPointOnLand(x - diag, z + diag) &&
+    !isRawPointOnLand(x - diag, z - diag)
   );
 }
 
-export function clampToNearestLand(x, z, margin = 0.6) {
-  if (isPointOnLand(x, z, margin)) return { x, z };
+function clampToPolys(x, z, polys, margin = 0.6) {
   let bestX = x;
   let bestZ = z;
   let bestDistSq = Infinity;
   let bestPoly = null;
+  let bestAx = 0;
+  let bestAz = 0;
+  let bestBx = 0;
+  let bestBz = 0;
 
-  for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
-    const poly = LAND_POLY_CACHE[i];
+  for (let i = 0; i < polys.length; i++) {
+    const poly = polys[i];
     const pts = poly.points;
     for (let j = 0; j < pts.length; j++) {
       const a = pts[j];
@@ -276,17 +315,41 @@ export function clampToNearestLand(x, z, margin = 0.6) {
         bestX = c.x;
         bestZ = c.z;
         bestPoly = poly;
+        bestAx = a[0];
+        bestAz = a[1];
+        bestBx = b[0];
+        bestBz = b[1];
       }
     }
   }
 
-  // Nudge slightly inward toward polygon center so entity stays cleanly inside margin
+  // Nudge inward so entity stays cleanly inside margin even on bridges & corners
   if (bestPoly && margin > 0) {
+    const ex = bestBx - bestAx;
+    const ez = bestBz - bestAz;
+    const el = Math.hypot(ex, ez) || 1;
+    const n1x = -ez / el;
+    const n1z = ex / el;
+    const push = margin + 0.2;
+    const c1x = bestX + n1x * push;
+    const c1z = bestZ + n1z * push;
+    const c2x = bestX - n1x * push;
+    const c2z = bestZ - n1z * push;
+    if (isPointOnLand(c1x, c1z, margin)) return { x: c1x, z: c1z };
+    if (isPointOnLand(c2x, c2z, margin)) return { x: c2x, z: c2z };
+
     const cx = (bestPoly.minX + bestPoly.maxX) * 0.5;
     const cz = (bestPoly.minZ + bestPoly.maxZ) * 0.5;
     const ix = cx - bestX;
     const iz = cz - bestZ;
     const il = Math.hypot(ix, iz) || 1;
+    for (const mult of [1.15, 1.6, 2.2]) {
+      const candX = bestX + (ix / il) * (margin * mult + 0.15);
+      const candZ = bestZ + (iz / il) * (margin * mult + 0.15);
+      if (isPointOnLand(candX, candZ, margin)) {
+        return { x: candX, z: candZ };
+      }
+    }
     const candX = bestX + (ix / il) * (margin + 0.15);
     const candZ = bestZ + (iz / il) * (margin + 0.15);
     if (isRawPointOnLand(candX, candZ)) {
@@ -296,15 +359,44 @@ export function clampToNearestLand(x, z, margin = 0.6) {
   return { x: bestX, z: bestZ };
 }
 
-// Strict Water-Only Clamping for Boats (`squalo` NEVER drives up onto land or roads!)
+export function clampToNearestLand(x, z, margin = 0.6) {
+  if (isPointOnLand(x, z, margin)) return { x, z };
+  return clampToPolys(x, z, LAND_POLY_CACHE, margin);
+}
+
+export function clampToLandZone(x, z, zone, margin = 0.6, refX = x, refZ = z) {
+  if (zone === 'bridge') {
+    let bestBridge = BRIDGES[0];
+    let bestD = Infinity;
+    for (let i = 0; i < BRIDGES.length; i++) {
+      const b = BRIDGES[i];
+      const d = Math.abs(refZ - b.z);
+      if (d < bestD) {
+        bestD = d;
+        bestBridge = b;
+      }
+    }
+    const bx = Math.max(bestBridge.minX + margin, Math.min(bestBridge.maxX - margin, x));
+    return { x: bx, z: bestBridge.z };
+  }
+  const zonePolys = LAND_POLY_CACHE.filter((p) => POLY_ID_TO_ZONE[p.id] === zone);
+  if (zonePolys.length === 0) return clampToNearestLand(x, z, margin);
+  if (getLandZone(x, z) === zone && isPointOnLand(x, z, margin)) return { x, z };
+  return clampToPolys(x, z, zonePolys, margin);
+}
+
+// Strict Water-Only Clamping for Boats (`squalo` & VCPD `boat` NEVER drive up onto land or roads!)
 export function clampToNearestWater(x, z, margin = 2.6) {
   const cx = Math.max(OCEAN_BOUNDS.minX + margin, Math.min(OCEAN_BOUNDS.maxX - margin, x));
   const cz = Math.max(OCEAN_BOUNDS.minZ + margin, Math.min(OCEAN_BOUNDS.maxZ - margin, z));
   if (isPointInWater(cx, cz, margin)) return { x: cx, z: cz };
 
-  let bestX = cx;
-  let bestZ = cz;
-  let bestDistSq = Infinity;
+  let bestStrictX = cx;
+  let bestStrictZ = cz;
+  let bestStrictDistSq = Infinity;
+  let bestFallbackX = cx;
+  let bestFallbackZ = cz;
+  let bestFallbackDistSq = Infinity;
 
   // Find nearest coastline edge and push outward into open water!
   for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
@@ -328,17 +420,31 @@ export function clampToNearestWater(x, z, margin = 2.6) {
       }
       const wx = pt.x + nx * (margin + 0.8);
       const wz = pt.z + nz * (margin + 0.8);
-      if (!isRawPointOnLand(wx, wz)) {
-        const dSq = (cx - wx) ** 2 + (cz - wz) ** 2;
-        if (dSq < bestDistSq) {
-          bestDistSq = dSq;
-          bestX = wx;
-          bestZ = wz;
+      if (
+        wx < OCEAN_BOUNDS.minX + margin ||
+        wx > OCEAN_BOUNDS.maxX - margin ||
+        wz < OCEAN_BOUNDS.minZ + margin ||
+        wz > OCEAN_BOUNDS.maxZ - margin
+      ) {
+        continue;
+      }
+      const dSq = (cx - wx) ** 2 + (cz - wz) ** 2;
+      if (isPointInWater(wx, wz, margin)) {
+        if (dSq < bestStrictDistSq) {
+          bestStrictDistSq = dSq;
+          bestStrictX = wx;
+          bestStrictZ = wz;
         }
+      } else if (!isRawPointOnLand(wx, wz) && dSq < bestFallbackDistSq) {
+        bestFallbackDistSq = dSq;
+        bestFallbackX = wx;
+        bestFallbackZ = wz;
       }
     }
   }
-  return { x: bestX, z: bestZ };
+  if (bestStrictDistSq < Infinity) return { x: bestStrictX, z: bestStrictZ };
+  if (bestFallbackDistSq < Infinity) return { x: bestFallbackX, z: bestFallbackZ };
+  return { x: cx, z: cz };
 }
 
 export function getDistrictAt(x, z) {
@@ -558,4 +664,73 @@ export const INITIAL_PICKUPS = [
   { id: 'pk-cash-2', type: 'cash', x: 356, z: 375, active: true },
   { id: 'pk-cash-3', type: 'cash', x: -318, z: -355, active: true },
   { id: 'pk-cash-4', type: 'cash', x: -322, z: 148, active: true },
+];
+
+export const POLICE_PATROL_SPAWNS = [
+  { id: 'vcpd-1', kind: 'cruiser', x: 305, z: 20, yaw: 0 },
+  { id: 'vcpd-2', kind: 'cruiser', x: -195, z: -260, yaw: 0 },
+  { id: 'vcpd-3', kind: 'officer', x: 286, z: 242, yaw: 0 },
+  { id: 'vcpd-4', kind: 'swat', x: -195, z: 80, yaw: Math.PI },
+  { id: 'vcpd-boat-1', kind: 'boat', x: 102, z: 130, yaw: 0 },
+  { id: 'vcpd-boat-2', kind: 'boat', x: 106, z: -95, yaw: Math.PI },
+];
+
+export const VCPD_PATROL_ROUTES = {
+  'vcpd-1': [
+    { x: 305, z: 78 },
+    { x: 305, z: 222 },
+    { x: 195, z: 222 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 305, z: -165 },
+  ],
+  'vcpd-2': [
+    { x: -195, z: -165 },
+    { x: -195, z: 78 },
+    { x: 0, z: 78 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 0, z: -165 },
+  ],
+  'vcpd-3': [
+    { x: 286, z: 172 },
+    { x: 286, z: 256 },
+  ],
+  'vcpd-4': [
+    { x: -195, z: 222 },
+    { x: -195, z: 78 },
+    { x: -195, z: -165 },
+    { x: -195, z: -295 },
+  ],
+  'vcpd-boat-1': [
+    { x: 108, z: 130 },
+    { x: 116, z: 185 },
+    { x: 0, z: 188 },
+    { x: -108, z: 176 },
+    { x: 0, z: 168 },
+    { x: 106, z: 162 },
+  ],
+  'vcpd-boat-2': [
+    { x: 106, z: -95 },
+    { x: 110, z: -20 },
+    { x: 0, z: -18 },
+    { x: -104, z: -20 },
+    { x: -104, z: -105 },
+    { x: -104, z: -20 },
+    { x: 0, z: -22 },
+    { x: 106, z: -22 },
+  ],
+};
+
+export const SAFE_SPAWNS = [
+  { x: 288, y: 0, z: 148, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
+  { x: 288, y: 0, z: 274, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
+  { x: 288, y: 0, z: -102, yaw: Math.PI / 2 }, // Outside Malibu Club
+  { x: 332, y: 0, z: 148, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
+  { x: 0, y: 0, z: 62, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
+  { x: -32, y: 0, z: 78, yaw: Math.PI / 2 }, // Starfish Causeway
+  { x: -216, y: 0, z: -230, yaw: Math.PI / 2 }, // Downtown VCN Tower
+  { x: -216, y: 0, z: 20, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
+  { x: -322, y: 0, z: 148, yaw: Math.PI / 2 }, // Sunshine Autos
+  { x: 355, y: 0, z: 78, yaw: -Math.PI / 2 }, // Vice Beach
 ];

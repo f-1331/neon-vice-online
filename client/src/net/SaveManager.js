@@ -18,9 +18,16 @@ export const DEFAULT_SAVE = {
   discoveredEggs: [],
   ownedProperties: [],
   stuntsCompleted: 0,
-  graphics: 'high', // 'high' | 'balanced'
+  graphics: 'balanced', // 'low' | 'balanced' | 'high'
   updatedAt: 0,
 };
+
+function sanitizeGraphics(value) {
+  if (value === 'low' || value === 'balanced' || value === 'high') {
+    return value;
+  }
+  return 'balanced';
+}
 
 function sanitizePackages(list) {
   if (!Array.isArray(list)) return [];
@@ -78,7 +85,7 @@ export function loadSaveData() {
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
-      graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
+      graphics: sanitizeGraphics(parsed.graphics),
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
@@ -94,6 +101,7 @@ export function writeSaveData(patch) {
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
+  next.graphics = sanitizeGraphics(next.graphics);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
   } catch {
@@ -134,6 +142,6 @@ export function importSaveJson(text) {
     discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
     ownedProperties: sanitizeProperties(parsed.ownedProperties),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
-    graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
+    graphics: sanitizeGraphics(parsed.graphics),
   });
 }

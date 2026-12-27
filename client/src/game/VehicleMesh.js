@@ -1435,7 +1435,6 @@ export class VehicleRig {
       const flare = new THREE.Mesh(fenderFlareGeo, fenderFlareMat);
       const rearHipBoost = isCheetah && az < 0 ? 0.088 : 0;
       flare.position.set(side * ((isOceanic || isSedan ? 0.985 : 0.988) + rearHipBoost), 0.375, az);
-      flare.castShadow = true;
       this.chassisGroup.add(liner, flare);
     }
 
@@ -1593,7 +1592,6 @@ export class VehicleRig {
 
       const housing = new THREE.Mesh(mirHousingGeo, isOceanic || isAdmiral ? chromeMat : paintMat);
       housing.position.set(side * 1.095, mirY, mirZ);
-      housing.castShadow = true;
 
       const mirrorPane = new THREE.Mesh(mirGlassGeo, mirrorGlassMat);
       mirrorPane.rotation.y = Math.PI + side * 0.12;
@@ -2088,7 +2086,6 @@ export class VehicleRig {
         track(createGreenhouseVolume(roofShape, glassW + 0.024, { thickness: 0.045, size: 0.022, segments: 3 }, deformCfg)),
         paintMat
       );
-      roofMesh.castShadow = true;
 
       const aShape = createSubdividedShape(
         [
@@ -2116,8 +2113,6 @@ export class VehicleRig {
       const [cGeoL, cGeoR] = createFlushSidePair(cShape, halfGlassOuter - 0.16, halfGlassOuter + 0.026, deformCfg, 0.012);
       const cL = new THREE.Mesh(track(cGeoL), paintMat);
       const cR = new THREE.Mesh(track(cGeoR), paintMat);
-      cL.castShadow = true;
-      cR.castShadow = true;
 
       // Recessed dark engine louver bay between Testarossa flying buttresses
       const engineBay = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 0.055, 0.98)), wheelWellMat);
@@ -2153,7 +2148,6 @@ export class VehicleRig {
           const blade = new THREE.Mesh(track(new THREE.BoxGeometry(0.115, 0.022, strakeLen)), paintMat);
           blade.position.set(side * 1.042, sy, strakeZ);
           blade.rotation.y = side * -0.058;
-          blade.castShadow = true;
           this.chassisGroup.add(blade);
         }
       }
@@ -2210,7 +2204,6 @@ export class VehicleRig {
         track(createGreenhouseVolume(roofShape, glassW + 0.024, { thickness: 0.045, size: 0.022, segments: 3 }, deformCfg)),
         paintMat
       );
-      roofMesh.castShadow = true;
 
       const aShape = createSubdividedShape(
         [
@@ -2250,8 +2243,6 @@ export class VehicleRig {
       const [cGeoL, cGeoR] = createFlushSidePair(cShape, halfGlassOuter - 0.16, halfGlassOuter + 0.022, deformCfg, 0.012);
       const cL = new THREE.Mesh(track(cGeoL), paintMat);
       const cR = new THREE.Mesh(track(cGeoR), paintMat);
-      cL.castShadow = true;
-      cR.castShadow = true;
 
       // Louvered black mid-engine cover nestled between Countach flying buttresses
       const engineRecess = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.06, 0.96)), wheelWellMat);
@@ -2284,7 +2275,6 @@ export class VehicleRig {
       const wingBlade = new THREE.Mesh(track(new THREE.BoxGeometry(2.12, 0.07, 0.44)), paintMat);
       wingBlade.position.set(0, 1.35, -1.96);
       wingBlade.rotation.x = -0.10;
-      wingBlade.castShadow = true;
 
       const endPlateGeo = track(new THREE.BoxGeometry(0.055, 0.30, 0.48));
       const epL = new THREE.Mesh(endPlateGeo, paintMat);
@@ -2369,7 +2359,6 @@ export class VehicleRig {
         track(createGreenhouseVolume(roofShape, glassW + 0.045, { thickness: 0.05, size: 0.026, segments: 3 }, deformCfg)),
         creamPaintMat
       );
-      roofMesh.castShadow = true;
 
       const dripShape = createSubdividedShape(
         [
@@ -2459,10 +2448,8 @@ export class VehicleRig {
 
       const finL = new THREE.Mesh(finGeo, paintMat);
       finL.position.set(-0.88, 0, 0);
-      finL.castShadow = true;
       const finR = new THREE.Mesh(finGeo, paintMat);
       finR.position.set(0.88, 0, 0);
-      finR.castShadow = true;
 
       const finTrimGeo = track(new THREE.BoxGeometry(0.038, 0.026, 1.72));
       const ftL = new THREE.Mesh(finTrimGeo, chromeMat);
@@ -2555,7 +2542,6 @@ export class VehicleRig {
         track(createGreenhouseVolume(roofShape, glassW + 0.036, { thickness: 0.046, size: 0.022, segments: 3 }, deformCfg)),
         paintMat
       );
-      roofMesh.castShadow = true;
 
       // Formal Sedan A-pillars, B-pillars & wide formal C-pillars
       const aShape = createSubdividedShape(
@@ -2596,8 +2582,6 @@ export class VehicleRig {
       const [cGeoL, cGeoR] = createFlushSidePair(cShape, halfGlassOuter - 0.08, halfGlassOuter + 0.022, deformCfg, 0.009);
       const cL = new THREE.Mesh(track(cGeoL), paintMat);
       const cR = new THREE.Mesh(track(cGeoR), paintMat);
-      cL.castShadow = true;
-      cR.castShadow = true;
 
       // Chrome roof drip rails & side beltline trim
       const beltTrimShape = createSubdividedShape(
@@ -2990,7 +2974,7 @@ export class VehicleRig {
       contactShadowMat
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = 0.022;
+    shadowPlane.position.y = 0.03;
     this.contactShadow = shadowPlane;
     this.group.add(shadowPlane);
 
@@ -2999,7 +2983,7 @@ export class VehicleRig {
       this.underglowMat
     );
     glowPlane.rotation.x = -Math.PI / 2;
-    glowPlane.position.y = 0.032;
+    glowPlane.position.y = 0.038;
     glowPlane.visible = false;
     this.underglowPlane = glowPlane;
     this.group.add(glowPlane);
@@ -3114,7 +3098,6 @@ export class VehicleRig {
 
       const wheelGroup = new THREE.Group();
       const tire = new THREE.Mesh(wp.front ? frontTireGeo : rearTireGeo, tireMat);
-      tire.castShadow = true;
       const barrel = new THREE.Mesh(
         wp.front ? barrelFrontGeo : barrelRearGeo,
         isOceanic ? paintMat : isAdmiral ? alloyMat : darkTrimMat
@@ -3308,7 +3291,6 @@ export class VehicleRig {
     const buildBikeWheel = (tireW, isFront) => {
       const wg = new THREE.Group();
       const tire = new THREE.Mesh(track(createTireGeometry(bikeWheelR, tireW)), tireMat);
-      tire.castShadow = true;
 
       const rimRing = new THREE.Mesh(
         track(new THREE.TorusGeometry(bikeWheelR * 0.65, 0.028, 10, 24)),
@@ -3378,7 +3360,6 @@ export class VehicleRig {
       const muffler = new THREE.Mesh(mufflerGeo, chromeMat);
       muffler.position.set(side * 0.195, 0.44, -0.62);
       muffler.rotation.x = -0.26;
-      muffler.castShadow = true;
       const tipInner = new THREE.Mesh(tipInnerGeo, wheelWellMat);
       tipInner.position.set(side * 0.195, 0.53, -0.95);
       tipInner.rotation.x = -0.26;
@@ -3388,7 +3369,6 @@ export class VehicleRig {
     // === 2. PERIMETER FRAME, INLINE-4 ENGINE, SCULPTED FUEL TANK, SEAT & RACING TAIL COWL ===
     const engineBlock = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.32, 0.48)), engineMat);
     engineBlock.position.set(0, 0.48, 0.06);
-    engineBlock.castShadow = true;
 
     const crankcase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.13, 0.13, 0.38, 12)), darkTrimMat);
     crankcase.rotation.z = Math.PI / 2;
@@ -3418,12 +3398,10 @@ export class VehicleRig {
     const bellyPan = new THREE.Mesh(track(new THREE.BoxGeometry(0.34, 0.20, 0.72)), paintMat);
     bellyPan.position.set(0, 0.34, 0.24);
     bellyPan.rotation.x = 0.10;
-    bellyPan.castShadow = true;
 
     // Sculpted Fuel Tank (metallic clearcoat paintMat) + chrome gas cap
     const fuelTank = new THREE.Mesh(track(createBikeFuelTankGeometry()), paintMat);
     fuelTank.position.set(0, 0.72, 0.16);
-    fuelTank.castShadow = true;
     const gasCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.044, 0.044, 0.016, 12)), chromeMat);
     gasCap.position.set(0, 0.965, 0.22);
 
@@ -3439,7 +3417,6 @@ export class VehicleRig {
     const tailCowl = new THREE.Mesh(track(new THREE.BoxGeometry(0.29, 0.16, 0.68)), paintMat);
     tailCowl.position.set(0, 0.80, -0.64);
     tailCowl.rotation.x = -0.18;
-    tailCowl.castShadow = true;
 
     const tailLight = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.075, 0.06)), this.taillightMat);
     tailLight.position.set(0, 0.84, -0.98);
@@ -3523,7 +3500,6 @@ export class VehicleRig {
     // Angled Aerodynamic Front Fairing + Tinted Windscreen + Glowing Dual/Round Sportbike Headlight!
     const fairing = new THREE.Mesh(track(createBikeFairingGeometry()), paintMat);
     fairing.position.set(0, 0.86, 0.06);
-    fairing.castShadow = true;
 
     const windscreen = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.24, 0.035)), glassMat);
     windscreen.position.set(0, 1.07, 0.07);
@@ -3600,13 +3576,13 @@ export class VehicleRig {
 
     const shadowPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(1.15, 2.55)), contactShadowMat);
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = 0.02;
+    shadowPlane.position.y = 0.03;
     this.contactShadow = shadowPlane;
     this.group.add(shadowPlane);
 
     const glowPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(1.10, 2.40)), this.underglowMat);
     glowPlane.rotation.x = -Math.PI / 2;
-    glowPlane.position.y = 0.03;
+    glowPlane.position.y = 0.038;
     glowPlane.visible = false;
     this.underglowPlane = glowPlane;
     this.group.add(glowPlane);
@@ -3690,7 +3666,6 @@ export class VehicleRig {
     const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.40, 12)), hawaiianMat);
     torso.scale.set(1.16, 1.0, 0.72);
     torso.position.set(0, 0.20, 0);
-    torso.castShadow = true;
 
     const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.26, 6, 10)), hawaiianMat);
     shoulders.rotation.z = Math.PI / 2;
@@ -3804,7 +3779,6 @@ export class VehicleRig {
     const glacisPlate = new THREE.Mesh(track(new THREE.BoxGeometry(1.76, 0.1, 0.88)), darkOliveMat);
     glacisPlate.position.set(0, 1.24, 2.16);
     glacisPlate.rotation.x = 0.54;
-    glacisPlate.castShadow = true;
     const driverVisor = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.14, 0.22)), gunSteelMat);
     driverVisor.position.set(0, 1.50, 1.54);
     const driverSlit = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.04, 0.24)), wheelWellMat);
@@ -3843,11 +3817,9 @@ export class VehicleRig {
     for (const side of [-1, 1]) {
       const fender = new THREE.Mesh(fenderGeo, paintMat);
       fender.position.set(side * 1.28, 1.14, 0.02);
-      fender.castShadow = true;
 
       const skirt = new THREE.Mesh(skirtBackGeo, darkOliveMat);
       skirt.position.set(side * 1.56, 0.88, 0.0);
-      skirt.castShadow = true;
 
       const decal = new THREE.Mesh(insigniaPlaneGeo, insigniaMat);
       decal.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -3960,7 +3932,6 @@ export class VehicleRig {
 
     const turretBody = new THREE.Mesh(track(createRhinoTurretGeometry()), paintMat);
     turretBody.position.y = 0.08;
-    turretBody.castShadow = true;
     turretBody.receiveShadow = true;
 
     // Turret rear stowage rack & twin side smoke-grenade launchers
@@ -4004,7 +3975,6 @@ export class VehicleRig {
     // Armored Gun Mantlet + Long Thick Steel Tank Cannon Barrel + Bore Evacuator + Muzzle Brake!
     const mantlet = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.44, 0.46)), darkOliveMat);
     mantlet.position.set(0, 0.48, 1.08);
-    mantlet.castShadow = true;
 
     const barrelRoot = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.165, 0.85, 14)), gunSteelMat);
     barrelRoot.rotation.x = Math.PI / 2;
@@ -4013,7 +3983,6 @@ export class VehicleRig {
     const mainBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.105, 0.128, 2.65, 16)), gunSteelMat);
     mainBarrel.rotation.x = Math.PI / 2;
     mainBarrel.position.set(0, 0.48, 2.88);
-    mainBarrel.castShadow = true;
 
     const boreEvacuator = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 0.62, 14)), darkOliveMat);
     boreEvacuator.rotation.x = Math.PI / 2;
@@ -4113,13 +4082,13 @@ export class VehicleRig {
 
     const shadowPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(3.45, 5.65)), contactShadowMat);
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = 0.02;
+    shadowPlane.position.y = 0.03;
     this.contactShadow = shadowPlane;
     this.group.add(shadowPlane);
 
     const glowPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(3.2, 5.2)), this.underglowMat);
     glowPlane.rotation.x = -Math.PI / 2;
-    glowPlane.position.y = 0.03;
+    glowPlane.position.y = 0.038;
     glowPlane.visible = false;
     this.underglowPlane = glowPlane;
     this.group.add(glowPlane);
@@ -4255,10 +4224,8 @@ export class VehicleRig {
     // Sleek Roof Canopy Cap & Turbine Engine Doghouse
     const roofCap = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.12, 1.56)), paintMat);
     roofCap.position.set(0, 2.08, -0.34);
-    roofCap.castShadow = true;
     const doghouse = new THREE.Mesh(track(new THREE.BoxGeometry(0.84, 0.36, 1.88)), paintMat);
     doghouse.position.set(0, 2.24, -0.58);
-    doghouse.castShadow = true;
     const doghouseNose = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.36, 0.56, 12)), paintMat);
     doghouseNose.rotation.x = Math.PI / 2;
     doghouseNose.scale.set(1.15, 1.0, 0.52);
@@ -4444,7 +4411,6 @@ export class VehicleRig {
         track(new THREE.TubeGeometry(skidCurve, 22, skidRadius, 10, false)),
         skidSteelMat
       );
-      skidTube.castShadow = true;
 
       // Rear skid cap & boarding step plate
       const endCap = new THREE.Mesh(track(new THREE.SphereGeometry(skidRadius, 8, 8)), chromeMat);
@@ -4466,7 +4432,6 @@ export class VehicleRig {
         const leg = new THREE.Mesh(strutGeo, skidSteelMat);
         leg.position.set(side * 0.77, 0.36, sz);
         leg.rotation.z = side * 0.44;
-        leg.castShadow = true;
         const clamp = new THREE.Mesh(track(new THREE.CylinderGeometry(0.062, 0.062, 0.11, 10)), chromeMat);
         clamp.rotation.x = Math.PI / 2;
         clamp.position.set(side * 0.92, skidRadius, sz);
@@ -4478,7 +4443,6 @@ export class VehicleRig {
     const tailBoom = new THREE.Mesh(track(new THREE.CylinderGeometry(0.115, 0.31, 4.35, 14)), paintMat);
     tailBoom.rotation.x = Math.PI / 2 - 0.022;
     tailBoom.position.set(0, 1.56, -3.72);
-    tailBoom.castShadow = true;
 
     // Vice City racing accent stripe rings wrapping around the tail boom
     const boomBand1 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.242, 0.252, 0.24, 14)), accentStripeMat);
@@ -4491,7 +4455,6 @@ export class VehicleRig {
     // Horizontal Stabilizer Wings + Twin Bell 206 Endplate Winglets
     const hStab = new THREE.Mesh(track(new THREE.BoxGeometry(1.94, 0.055, 0.44)), paintMat);
     hStab.position.set(0, 1.59, -4.22);
-    hStab.castShadow = true;
     const wingletGeo = track(new THREE.BoxGeometry(0.045, 0.46, 0.42));
     for (const side of [-1, 1]) {
       const wl = new THREE.Mesh(wingletGeo, accentStripeMat);
@@ -4501,7 +4464,6 @@ export class VehicleRig {
 
     // Swept Vertical Tail Fin + Protective Wire Tail Bumper + Red Top Strobe Beacon
     const tailFin = new THREE.Mesh(track(createMaverickTailFinGeometry()), paintMat);
-    tailFin.castShadow = true;
     const finAccent = new THREE.Mesh(track(new THREE.BoxGeometry(0.125, 0.24, 0.42)), accentStripeMat);
     finAccent.position.set(0, 2.38, -5.88);
     const tailSkidGuard = new THREE.Mesh(track(new THREE.CylinderGeometry(0.016, 0.016, 0.62, 6)), chromeMat);
@@ -4569,7 +4531,6 @@ export class VehicleRig {
       const blade = new THREE.Mesh(mainBladeGeo, bladeMat);
       blade.position.set(0, 0, dir * 2.26);
       blade.rotation.z = dir * 0.06; // Authentic collective airfoil pitch angle
-      blade.castShadow = true;
 
       const tip = new THREE.Mesh(mainTipGeo, bladeTipMat);
       tip.position.set(0, 0, dir * 4.24);
@@ -4976,7 +4937,6 @@ export class VehicleRig {
     const bTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.34, 12)), hawaiianMat);
     bTorso.scale.set(1.16, 1.0, 0.72);
     bTorso.position.set(helmX, 0.92, -0.64);
-    bTorso.castShadow = true;
     const bShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.25, 6, 10)), hawaiianMat);
     bShoulders.rotation.z = Math.PI / 2;
     bShoulders.position.set(helmX, 1.06, -0.64);
@@ -5057,7 +5017,6 @@ export class VehicleRig {
       // Sculpted V8 Outboard Cowling Hood + Chrome Accent & Hot-Pink/Cyan Racing Band
       const cowl = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.52, 0.54)), outboardCowlMat);
       cowl.position.set(0, 0.52, -0.04);
-      cowl.castShadow = true;
       const cowlCap = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.08, 0.48)), chromeMat);
       cowlCap.position.set(0, 0.80, -0.04);
       const cowlBand = new THREE.Mesh(track(new THREE.BoxGeometry(0.37, 0.075, 0.55)), pinkStripeMat);
@@ -5541,6 +5500,16 @@ export class VehicleRig {
       const flicker = 0.8 + Math.random() * 0.55;
       this.nitroFlames.scale.set(0.92 + Math.random() * 0.16, 0.92 + Math.random() * 0.16, flicker);
     }
+  }
+
+  getHitMeshes() {
+    const meshes = [];
+    this.chassisGroup.traverse((obj) => {
+      if (obj.isMesh && obj !== this.contactShadow && obj !== this.underglowPlane) {
+        meshes.push(obj);
+      }
+    });
+    return meshes;
   }
 
   dispose() {
