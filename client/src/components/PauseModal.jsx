@@ -118,7 +118,7 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">Space</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Enter / Exit Car & Horn</span>
+                <span className="text-white/70">Drive / Carjack / Exit &amp; Horn</span>
                 <span className="font-mono text-cyan-300">F or E / H</span>
               </div>
               <div className="flex justify-between">
@@ -126,8 +126,12 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">1 / 2 / 3</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/70">Attack / Shoot & Reload</span>
+                <span className="text-white/70">Attack / Shoot &amp; Reload</span>
                 <span className="font-mono text-cyan-300">Left Click / R</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Drive-By / Tank Cannon</span>
+                <span className="font-mono text-cyan-300">Click (Driving)</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/70">Camera Mode / Look Behind</span>
@@ -354,6 +358,22 @@ export default function PauseModal({
                 players.
               </div>
             )}
+
+            {/* Compact Classic Cheats Reference Strip */}
+            <div
+              className="rounded-xl border border-[#ff5fa2]/40 p-3.5 space-y-1.5"
+              style={{ backgroundColor: 'rgba(18, 10, 36, 0.90)' }}
+            >
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-display font-bold uppercase tracking-widest text-[#ffd84d]">
+                  Classic Cheats
+                </span>
+                <span className="text-[10px] text-white/60">Type anytime while playing</span>
+              </div>
+              <div className="font-mono text-[11px] font-bold tracking-wide text-[#80ecff] leading-relaxed">
+                PANZER &bull; SEAWAYS &bull; ASPIRINE &bull; LEAVEMEALONE &bull; BIGBANG &bull; COMEFLYWITHME
+              </div>
+            </div>
           </div>
         </div>
       </div>

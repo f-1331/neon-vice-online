@@ -13,6 +13,7 @@ export const DEFAULT_SAVE = {
   kills: 0,
   deaths: 0,
   collectedPackages: [],
+  discoveredEggs: [],
   stuntsCompleted: 0,
   graphics: 'high', // 'high' | 'balanced'
   updatedAt: 0,
@@ -30,10 +31,25 @@ function sanitizePackages(list) {
   return [...seen];
 }
 
+function sanitizeEggs(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const item of list) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (clean.length > 0 && clean.length <= 48) {
+        seen.add(clean);
+        if (seen.size >= 20) break;
+      }
+    }
+  }
+  return [...seen];
+}
+
 export function loadSaveData() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [] };
+    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
     const parsed = JSON.parse(raw);
     return {
       ...DEFAULT_SAVE,
@@ -42,12 +58,13 @@ export function loadSaveData() {
       kills: Math.max(0, Number(parsed.kills) || 0),
       deaths: Math.max(0, Number(parsed.deaths) || 0),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
+      discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
-    return { ...DEFAULT_SAVE, collectedPackages: [] };
+    return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
   }
 }
 
@@ -56,6 +73,8 @@ export function writeSaveData(patch) {
   const next = { ...current, ...patch, updatedAt: Date.now() };
   next.storyIndex = Math.max(0, Math.min(MAX_STORY_INDEX, Number(next.storyIndex) || 0));
   next.cash = Math.max(0, Math.min(999999, Number(next.cash) || 0));
+  next.collectedPackages = sanitizePackages(next.collectedPackages);
+  next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
   } catch {
@@ -70,7 +89,7 @@ export function resetSaveData() {
   } catch {
     // ignore
   }
-  return { ...DEFAULT_SAVE };
+  return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
 }
 
 export function exportSaveJson() {
@@ -93,6 +112,7 @@ export function importSaveJson(text) {
     kills: Number(parsed.kills) || 0,
     deaths: Number(parsed.deaths) || 0,
     collectedPackages: sanitizePackages(parsed.collectedPackages),
+    discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
   });

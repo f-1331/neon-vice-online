@@ -1,6 +1,8 @@
-import React from 'react';
-import { BookOpen, CheckCircle2, Compass, Play, Sparkles, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpen, CheckCircle2, Compass, KeyRound, MapPin, Play, Sparkles, X } from 'lucide-react';
 import { STORY_CHAPTERS } from '../config/storyMissions';
+import { CHEAT_CODES, EASTER_EGGS } from '../config/easterEggs';
+import { loadSaveData } from '../net/SaveManager';
 
 export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
   const dim = size === 'sm' ? 'w-12 h-12' : 'w-14 h-14';
@@ -158,11 +160,24 @@ export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
 export default function StoryModal({
   currentChapterIndex = 0,
   storyCompletedAll = false,
+  discoveredEggIds,
+  discoveredEggs,
+  secrets,
   onSelectChapter,
   onOpenMap,
   onReplayIntro,
   onClose,
 }) {
+  const [activeTab, setActiveTab] = useState('story');
+  const resolvedEggs =
+    discoveredEggIds ||
+    discoveredEggs ||
+    secrets?.ids ||
+    loadSaveData().discoveredEggs ||
+    [];
+  const discoveredSet = new Set(Array.isArray(resolvedEggs) ? resolvedEggs : []);
+  const foundCount = EASTER_EGGS.filter((egg) => discoveredSet.has(egg.id)).length;
+
   return (
     <div
       className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
@@ -174,130 +189,267 @@ export default function StoryModal({
       >
         {/* Header */}
         <div
-          className="px-6 py-4 border-b border-white/15 flex items-center justify-between gap-3"
+          className="px-6 py-4 border-b border-white/15 flex flex-col gap-3"
           style={{ background: 'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(255,216,77,0.18) 100%)' }}
         >
-          <div className="flex items-center gap-3">
-            <BookOpen className="w-6 h-6 text-[#ffd84d] shrink-0" />
-            <div>
-              <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-snug">
-                Vice City — Story Campaign
-              </h2>
-              <p className="text-xs text-cyan-200/90 mt-1">
-                7 Canonical 1986 Tommy Vercetti Missions &bull; Press{' '}
-                <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
-                <span className="font-mono text-[#ffd84d]">ESC</span> to close
-              </p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <BookOpen className="w-6 h-6 text-[#ffd84d] shrink-0" />
+              <div>
+                <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-snug">
+                  Vice City — Story &amp; Secrets
+                </h2>
+                <p className="text-xs text-cyan-200/90 mt-1">
+                  7 Canonical 1986 Missions, 7 Pashalkalar &amp; 8 Classic Cheat Codes &bull; Press{' '}
+                  <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
+                  <span className="font-mono text-[#ffd84d]">ESC</span> to close
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onReplayIntro?.();
+                  onClose?.();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 border border-[#00f0ff]/60 text-[#80ecff] text-xs font-display font-bold uppercase tracking-wider transition"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Intro Cutscene
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-lg bg-white/10 hover:bg-[#ff2a85]/30 text-white transition"
+                aria-label="Close Story Journal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           </div>
+
+          {/* 2-Tab Switcher: STORY (7) | SECRETS & CHEATS (X/7) */}
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onReplayIntro?.();
-                onClose?.();
+              onClick={() => setActiveTab('story')}
+              className={`px-4 py-1.5 rounded-lg font-display text-xs font-bold uppercase tracking-wider border transition ${
+                activeTab === 'story'
+                  ? 'border-[#ffd84d] text-[#ffd84d] shadow-md'
+                  : 'border-white/15 text-white/70 hover:text-white'
+              }`}
+              style={{
+                backgroundColor:
+                  activeTab === 'story' ? 'rgba(255, 216, 77, 0.20)' : 'rgba(9, 6, 22, 0.70)',
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 border border-[#00f0ff]/60 text-[#80ecff] text-xs font-display font-bold uppercase tracking-wider transition"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Intro Cutscene
+              STORY ({STORY_CHAPTERS.length})
             </button>
             <button
               type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg bg-white/10 hover:bg-[#ff2a85]/30 text-white transition"
-              aria-label="Close Story Journal"
+              onClick={() => setActiveTab('secrets')}
+              className={`px-4 py-1.5 rounded-lg font-display text-xs font-bold uppercase tracking-wider border transition ${
+                activeTab === 'secrets'
+                  ? 'border-[#c084fc] text-purple-200 shadow-md'
+                  : 'border-white/15 text-white/70 hover:text-white'
+              }`}
+              style={{
+                backgroundColor:
+                  activeTab === 'secrets' ? 'rgba(168, 85, 247, 0.28)' : 'rgba(9, 6, 22, 0.70)',
+              }}
             >
-              <X className="w-4 h-4" />
+              SECRETS &amp; CHEATS ({foundCount}/{EASTER_EGGS.length})
             </button>
           </div>
         </div>
 
-        {/* Chapters List */}
-        <div className="p-4 overflow-y-auto space-y-2.5">
-          {STORY_CHAPTERS.map((ch, idx) => {
-            const isCompleted = storyCompletedAll || idx < currentChapterIndex;
-            const isActive = !storyCompletedAll && idx === currentChapterIndex;
-            return (
-              <div
-                key={ch.id}
-                className={`rounded-xl p-3 border transition flex flex-col sm:flex-row sm:items-center gap-3.5 ${
-                  isActive
-                    ? 'border-[#ffd84d] shadow-lg'
-                    : isCompleted
-                    ? 'border-emerald-400/50'
-                    : 'border-white/15 hover:border-white/30'
-                }`}
-                style={{
-                  backgroundColor: isActive
-                    ? 'rgba(42, 22, 18, 0.96)'
-                    : isCompleted
-                    ? 'rgba(11, 34, 28, 0.94)'
-                    : 'rgba(20, 14, 42, 0.94)',
-                }}
-              >
-                <CharacterPortrait portrait={ch.portrait} size="sm" />
+        {/* Body */}
+        {activeTab === 'story' ? (
+          <div className="p-4 overflow-y-auto space-y-2.5">
+            {STORY_CHAPTERS.map((ch, idx) => {
+              const isCompleted = storyCompletedAll || idx < currentChapterIndex;
+              const isActive = !storyCompletedAll && idx === currentChapterIndex;
+              return (
+                <div
+                  key={ch.id}
+                  className={`rounded-xl p-3 border transition flex flex-col sm:flex-row sm:items-center gap-3.5 ${
+                    isActive
+                      ? 'border-[#ffd84d] shadow-lg'
+                      : isCompleted
+                      ? 'border-emerald-400/50'
+                      : 'border-white/15 hover:border-white/30'
+                  }`}
+                  style={{
+                    backgroundColor: isActive
+                      ? 'rgba(42, 22, 18, 0.96)'
+                      : isCompleted
+                      ? 'rgba(11, 34, 28, 0.94)'
+                      : 'rgba(20, 14, 42, 0.94)',
+                  }}
+                >
+                  <CharacterPortrait portrait={ch.portrait} size="sm" />
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-[#ffd84d] font-bold">
-                      CHAPTER {ch.number}/{STORY_CHAPTERS.length}
-                    </span>
-                    <h3 className="font-display text-sm font-black text-white uppercase tracking-wide">
-                      {ch.title}
-                    </h3>
-                    {isActive && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#ff2a85] text-[10px] font-bold uppercase text-white">
-                        ACTIVE
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-[#ffd84d] font-bold">
+                        CHAPTER {ch.number}/{STORY_CHAPTERS.length}
                       </span>
-                    )}
-                    {isCompleted && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Passed
-                      </span>
-                    )}
+                      <h3 className="font-display text-sm font-black text-white uppercase tracking-wide">
+                        {ch.title}
+                      </h3>
+                      {isActive && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#ff2a85] text-[10px] font-bold uppercase text-white">
+                          ACTIVE
+                        </span>
+                      )}
+                      {isCompleted && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Passed
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-semibold mt-0.5" style={{ color: ch.giverColor }}>
+                      {ch.giver} &bull; {ch.giverRole}
+                    </div>
+                    <p className="text-xs text-white/80 mt-1 leading-relaxed">{ch.briefing}</p>
                   </div>
-                  <div className="text-[11px] font-semibold mt-0.5" style={{ color: ch.giverColor }}>
-                    {ch.giver} &bull; {ch.giverRole}
-                  </div>
-                  <p className="text-xs text-white/80 mt-1 leading-relaxed">{ch.briefing}</p>
-                </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                  <div className="font-mono text-sm font-black text-[#52e685]">
-                    +${ch.rewardCash}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectChapter?.(idx);
-                        onClose?.();
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      {isActive ? 'Restart' : isCompleted ? 'Replay' : 'Start'}
-                    </button>
-                    {isActive && onOpenMap && (
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                    <div className="font-mono text-sm font-black text-[#52e685]">
+                      +${ch.rewardCash}
+                    </div>
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
+                          onSelectChapter?.(idx);
                           onClose?.();
-                          onOpenMap?.();
                         }}
-                        className="p-1.5 rounded-lg bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 border border-[#00f0ff]/60 text-[#00f0ff] transition"
-                        title="View objective on Full Map"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
                       >
-                        <Compass className="w-3.5 h-3.5" />
+                        <Play className="w-3 h-3 fill-current" />
+                        {isActive ? 'Restart' : isCompleted ? 'Replay' : 'Start'}
                       </button>
-                    )}
+                      {isActive && onOpenMap && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose?.();
+                            onOpenMap?.();
+                          }}
+                          className="p-1.5 rounded-lg bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 border border-[#00f0ff]/60 text-[#00f0ff] transition"
+                          title="View objective on Full Map"
+                        >
+                          <Compass className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-4 overflow-y-auto space-y-5">
+            {/* Section 1: 7 Famous Vice City Easter Eggs (Pashalkalar) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xs font-black uppercase tracking-widest text-purple-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#ffd84d]" />
+                  7 Famous Vice City Easter Eggs (Pashalkalar)
+                </h3>
+                <span className="font-mono text-xs font-bold text-[#ffd84d]">
+                  🥚 {foundCount}/{EASTER_EGGS.length} Found
+                </span>
               </div>
-            );
-          })}
-        </div>
+
+              <div className="space-y-2">
+                {EASTER_EGGS.map((egg, index) => {
+                  const found = discoveredSet.has(egg.id);
+                  return (
+                    <div
+                      key={egg.id}
+                      className={`rounded-xl p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                        found ? 'border-emerald-400/60' : 'border-purple-400/30'
+                      }`}
+                      style={{
+                        backgroundColor: found
+                          ? 'rgba(11, 34, 28, 0.94)'
+                          : 'rgba(22, 14, 44, 0.94)',
+                      }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-purple-200 font-bold">
+                            SECRET #{index + 1}
+                          </span>
+                          <h4 className="font-display text-sm font-black text-white">
+                            {egg.name}
+                          </h4>
+                          {found ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-[10px] font-display font-black uppercase text-emerald-300">
+                              <CheckCircle2 className="w-3 h-3" /> FOUND
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-[10px] font-mono uppercase text-purple-200">
+                              RUMOR
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#80ecff]">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>{egg.area}</span>
+                        </div>
+                        <p className="text-xs text-white/80 mt-1 leading-relaxed">{egg.hint}</p>
+                      </div>
+
+                      <div className="font-mono text-sm font-black text-[#52e685] shrink-0">
+                        +${egg.reward}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Section 2: 8 Classic GTA Vice City Cheat Codes */}
+            <div className="space-y-2.5 pt-2 border-t border-white/15">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+                  <KeyRound className="w-4 h-4 text-[#00f0ff]" />
+                  8 Classic GTA Vice City Cheat Codes
+                </h3>
+                <span className="text-[11px] font-semibold text-[#ffd84d]">
+                  Type these directly on your keyboard anytime while playing!
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {CHEAT_CODES.map((cheat) => (
+                  <div
+                    key={cheat.code}
+                    className="rounded-xl p-3 border border-[#00f0ff]/30 space-y-1"
+                    style={{ backgroundColor: 'rgba(18, 12, 38, 0.95)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="font-mono text-xs font-black tracking-wider px-2 py-0.5 rounded border border-[#ff5fa2]/70 text-[#ffd84d]"
+                        style={{ backgroundColor: 'rgba(255, 42, 133, 0.22)' }}
+                      >
+                        {cheat.code}
+                      </span>
+                      <span className="text-[11px] font-display font-bold text-[#80ecff] truncate">
+                        {cheat.label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-white/80 leading-snug">{cheat.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -21,11 +21,12 @@ import {
 } from '../src/config/worldData.js';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
+import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
-import { importSaveJson, loadSaveData, resetSaveData } from '../src/net/SaveManager.js';
+import { importSaveJson, loadSaveData, resetSaveData, writeSaveData } from '../src/net/SaveManager.js';
 
 function overlapsBuilding(x, z, pad = 0.6) {
   for (const b of BUILDING_AABBS) {
@@ -236,4 +237,55 @@ test('SaveManager sanitizes, clamps storyIndex to 7, and round-trips JSON save d
   const clampedLow = importSaveJson(JSON.stringify({ storyIndex: -3 }));
   assert.equal(clampedLow.storyIndex, 0);
   assert.equal(loadSaveData().storyIndex, 0);
+});
+
+test('All 7 Vice City Easter Eggs, 8 Classic Cheat Codes & SaveManager discoveredEggs persistence are valid', () => {
+  assert.equal(EASTER_EGGS.length, 7);
+  const eggIds = new Set();
+  for (const egg of EASTER_EGGS) {
+    assert.ok(typeof egg.id === 'string' && egg.id.length > 0, 'Easter egg must have id');
+    assert.ok(!eggIds.has(egg.id), `Duplicate easter egg id: ${egg.id}`);
+    eggIds.add(egg.id);
+    assert.ok(typeof egg.name === 'string' && egg.name.length > 0, `Egg ${egg.id} missing name`);
+    assert.ok(typeof egg.hint === 'string' && egg.hint.length > 0, `Egg ${egg.id} missing hint`);
+    assert.ok(typeof egg.reward === 'number' && egg.reward > 0, `Egg ${egg.id} must have reward > 0`);
+
+    if (egg.trigger === 'proximity' || egg.trigger === 'beachball') {
+      assert.ok(egg.x > WORLD_BOUNDS.minX && egg.x < WORLD_BOUNDS.maxX, `Egg ${egg.id} X bounds`);
+      assert.ok(egg.z > WORLD_BOUNDS.minZ && egg.z < WORLD_BOUNDS.maxZ, `Egg ${egg.id} Z bounds`);
+      assert.equal(overlapsBuilding(egg.x, egg.z, 0.2), null, `Egg ${egg.id} overlaps building`);
+    }
+  }
+
+  assert.equal(CHEAT_CODES.length, 8);
+  const codes = new Set(CHEAT_CODES.map((c) => c.code));
+  for (const requiredCode of ['PANZER', 'SEAWAYS', 'ASPIRINE', 'BIGBANG']) {
+    assert.ok(codes.has(requiredCode), `Missing required cheat code: ${requiredCode}`);
+  }
+  for (const c of CHEAT_CODES) {
+    assert.ok(typeof c.label === 'string' && c.label.length > 0, `Cheat ${c.code} missing label`);
+    assert.ok(typeof c.desc === 'string' && c.desc.length > 0, `Cheat ${c.code} missing desc`);
+  }
+
+  // SaveManager discoveredEggs sanitization & round-trip
+  resetSaveData();
+  assert.deepEqual(loadSaveData().discoveredEggs, []);
+
+  const manyEggs = Array.from({ length: 25 }, (_, i) => `egg-extra-${i}`);
+  const written = writeSaveData({
+    discoveredEggs: ['egg-chocolate', 'egg-chocolate', '', null, 42, '  egg-shark  ', ...manyEggs],
+  });
+  assert.equal(written.discoveredEggs.length, 20, 'discoveredEggs capped at 20 unique string IDs');
+  assert.equal(written.discoveredEggs[0], 'egg-chocolate');
+  assert.equal(written.discoveredEggs[1], 'egg-shark');
+  assert.deepEqual(loadSaveData().discoveredEggs, written.discoveredEggs);
+
+  const imported = importSaveJson(
+    JSON.stringify({
+      cash: 1500,
+      discoveredEggs: ['egg-apt3c', 'egg-apt3c', 'egg-shoot-moon', 99, '   '],
+    })
+  );
+  assert.deepEqual(imported.discoveredEggs, ['egg-apt3c', 'egg-shoot-moon']);
+  assert.deepEqual(loadSaveData().discoveredEggs, ['egg-apt3c', 'egg-shoot-moon']);
 });

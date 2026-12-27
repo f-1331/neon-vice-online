@@ -3,16 +3,27 @@ import * as THREE from 'three';
 const TRACER_POOL_SIZE = 24;
 const FLASH_ORB_POOL_SIZE = 16;
 const MUZZLE_LIGHT_POOL_SIZE = 2;
-const SPARK_POOL_SIZE = 96;
+const EXPLOSION_LIGHT_POOL_SIZE = 2;
+const SPARK_POOL_SIZE = 128;
 const SMOKE_POOL_SIZE = 48;
-const SKID_POOL_SIZE = 90;
+const FIRE_SMOKE_POOL_SIZE = 72;
+const FLAME_POOL_SIZE = 48;
+const SKID_POOL_SIZE = 90; // 45 twin tire skid marks (90 planes)
 const FLOAT_TEXT_POOL_SIZE = 16;
+const EXPLOSION_POOL_SIZE = 6;
+const GEYSER_POOL_SIZE = 6;
+const WATER_DROPLET_POOL_SIZE = 64;
 
 const MUZZLE_LIGHT_INTENSITY = 16;
 const MUZZLE_LIGHT_DISTANCE = 12;
 const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp muzzle flash illumination
+const EXPLOSION_LIGHT_INTENSITY = 34;
+const EXPLOSION_LIGHT_DISTANCE = 30;
+const EXPLOSION_LIGHT_DURATION = 0.52;
 const SKID_LIFETIME = 8.0; // Fades smoothly over 8s
+const TIRE_SKID_LIFETIME = 4.5; // Twin tire skid fades over 4.5s
 const SKID_Y = 0.055;
+const GEYSER_DURATION = 6.0;
 
 function normalizeColorHex(colorHex, fallback = '#ffd166') {
   if (typeof colorHex === 'number' && Number.isFinite(colorHex)) {
@@ -68,9 +79,10 @@ function createSoftPuffTexture() {
   return tex;
 }
 
-// Fully pooled GPU-light 60 FPS combat & vehicle VFX:
-// neon tracers, muzzle flash orbs + real PointLight illumination, impact & wall scrape sparks,
-// drift smoke puffs, fading asphalt skid marks, and rising CanvasTexture floating text popups.
+// Fully pooled GPU-light 60 FPS combat, explosion & Vice City sandbox VFX:
+// neon tracers, muzzle flash orbs + PointLights, impact/bumper/wall sparks,
+// multi-layered 3D explosions, vehicle fire & dark smoke, hydrant water geysers,
+// drift smoke puffs, fading twin asphalt skid marks, and floating arcade popups.
 export class CombatEffects {
   constructor(scene) {
     this.scene = scene;
@@ -86,13 +98,32 @@ export class CombatEffects {
     this.skidGeo.rotateX(-Math.PI / 2);
     this.skidTex = createSkidTexture();
 
+    // Shared Explosion & Water Geyser geometries
+    this.explosionSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
+    this.shockwaveGeo = new THREE.RingGeometry(0.66, 1.0, 24);
+    this.shockwaveGeo.rotateX(-Math.PI / 2);
+
+    // Geyser column geometries with pivot at y = 0 (base on street)
+    this.geyserOuterGeo = new THREE.CylinderGeometry(0.2, 0.36, 1.0, 10, 1, true);
+    this.geyserOuterGeo.translate(0, 0.5, 0);
+    this.geyserInnerGeo = new THREE.CylinderGeometry(0.08, 0.17, 1.0, 8, 1, true);
+    this.geyserInnerGeo.translate(0, 0.5, 0);
+    this.geyserRingGeo = new THREE.RingGeometry(0.18, 0.92, 16);
+    this.geyserRingGeo.rotateX(-Math.PI / 2);
+
     this._initMuzzleLights();
+    this._initExplosionLights();
     this._initTracerPool();
     this._initFlashOrbPool();
     this._initSparkPool();
     this._initSmokePool();
+    this._initFireSmokePool();
+    this._initFlamePool();
     this._initSkidPool();
     this._initFloatingTextPool();
+    this._initExplosionPool();
+    this._initWaterGeyserPool();
+    this._initWaterDropletPool();
   }
 
   _initMuzzleLights() {
@@ -108,6 +139,23 @@ export class CombatEffects {
         active: false,
         life: 0,
         maxLife: MUZZLE_LIGHT_DURATION,
+      });
+    }
+  }
+
+  _initExplosionLights() {
+    this.explosionLights = [];
+    this.explosionLightCursor = 0;
+
+    for (let i = 0; i < EXPLOSION_LIGHT_POOL_SIZE; i++) {
+      const light = new THREE.PointLight(0xff7b29, 0, EXPLOSION_LIGHT_DISTANCE, 1.8);
+      light.position.set(0, -100, 0);
+      this.scene.add(light);
+      this.explosionLights.push({
+        light,
+        active: false,
+        life: 0,
+        maxLife: EXPLOSION_LIGHT_DURATION,
       });
     }
   }
@@ -236,6 +284,71 @@ export class CombatEffects {
     }
   }
 
+  _initFireSmokePool() {
+    this.fireSmokes = [];
+    this.fireSmokeCursor = 0;
+
+    for (let i = 0; i < FIRE_SMOKE_POOL_SIZE; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0x334155,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
+
+      this.fireSmokes.push({
+        mesh: sprite,
+        mat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        startScale: 0.7,
+        endScale: 2.4,
+        startOpacity: 0.72,
+        life: 0,
+        maxLife: 1.15,
+      });
+    }
+  }
+
+  _initFlamePool() {
+    this.flames = [];
+    this.flameCursor = 0;
+
+    for (let i = 0; i < FLAME_POOL_SIZE; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0xff6b00,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
+
+      this.flames.push({
+        mesh: sprite,
+        mat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        baseScale: 0.9,
+        phase: 0,
+        life: 0,
+        maxLife: 0.42,
+      });
+    }
+  }
+
   _initSkidPool() {
     this.skids = [];
     this.skidCursor = 0;
@@ -309,6 +422,178 @@ export class CombatEffects {
     }
   }
 
+  _initExplosionPool() {
+    this.explosions = [];
+    this.explosionCursor = 0;
+
+    const lobeColors = [0xff7b00, 0xff3b1f, 0xffb300];
+    const lobeDirs = [
+      { x: 0.55, y: 0.72, z: 0.35 },
+      { x: -0.58, y: 0.65, z: 0.42 },
+      { x: 0.08, y: 0.92, z: -0.56 },
+    ];
+
+    for (let i = 0; i < EXPLOSION_POOL_SIZE; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xfff8c4,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const core = new THREE.Mesh(this.explosionSphereGeo, coreMat);
+      group.add(core);
+
+      const lobes = [];
+      for (let j = 0; j < 3; j++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: lobeColors[j],
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(this.explosionSphereGeo, mat);
+        group.add(mesh);
+        lobes.push({ mesh, mat, dir: lobeDirs[j] });
+      }
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(this.shockwaveGeo, ringMat);
+      ring.position.y = 0.14;
+      group.add(ring);
+
+      this.root.add(group);
+      this.explosions.push({
+        group,
+        core,
+        coreMat,
+        lobes,
+        ring,
+        ringMat,
+        active: false,
+        life: 0,
+        maxLife: 0.88,
+      });
+    }
+  }
+
+  _initWaterGeyserPool() {
+    this.geysers = [];
+    this.geyserCursor = 0;
+
+    for (let i = 0; i < GEYSER_POOL_SIZE; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const outer = new THREE.Mesh(this.geyserOuterGeo, outerMat);
+      group.add(outer);
+
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xf0f9ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const inner = new THREE.Mesh(this.geyserInnerGeo, innerMat);
+      group.add(inner);
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(this.geyserRingGeo, ringMat);
+      ring.position.y = 0.08;
+      group.add(ring);
+
+      const crownMat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const crown = new THREE.Sprite(crownMat);
+      group.add(crown);
+
+      this.root.add(group);
+      this.geysers.push({
+        group,
+        outer,
+        outerMat,
+        inner,
+        innerMat,
+        ring,
+        ringMat,
+        crown,
+        crownMat,
+        x: 0,
+        z: 0,
+        active: false,
+        life: 0,
+        maxLife: GEYSER_DURATION,
+        sprayAccum: 0,
+        phase: 0,
+      });
+    }
+  }
+
+  _initWaterDropletPool() {
+    this.waterDroplets = [];
+    this.waterDropletCursor = 0;
+
+    for (let i = 0; i < WATER_DROPLET_POOL_SIZE; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.puffTex,
+        color: 0x67e8f9,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
+
+      this.waterDroplets.push({
+        mesh: sprite,
+        mat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        baseScale: 0.45,
+        life: 0,
+        maxLife: 0.72,
+      });
+    }
+  }
+
   _triggerMuzzleLight(origin, weaponId) {
     const slot = this.muzzleLights[this.muzzleLightCursor];
     this.muzzleLightCursor = (this.muzzleLightCursor + 1) % MUZZLE_LIGHT_POOL_SIZE;
@@ -320,6 +605,19 @@ export class CombatEffects {
     slot.light.intensity = MUZZLE_LIGHT_INTENSITY;
     slot.life = MUZZLE_LIGHT_DURATION;
     slot.maxLife = MUZZLE_LIGHT_DURATION;
+    slot.active = true;
+  }
+
+  _triggerExplosionLight(x, y, z) {
+    const slot = this.explosionLights[this.explosionLightCursor];
+    this.explosionLightCursor = (this.explosionLightCursor + 1) % EXPLOSION_LIGHT_POOL_SIZE;
+
+    slot.light.color.setHex(0xff7b29);
+    slot.light.position.set(x, y + 1.8, z);
+    slot.light.distance = EXPLOSION_LIGHT_DISTANCE;
+    slot.light.intensity = EXPLOSION_LIGHT_INTENSITY;
+    slot.life = EXPLOSION_LIGHT_DURATION;
+    slot.maxLife = EXPLOSION_LIGHT_DURATION;
     slot.active = true;
   }
 
@@ -342,6 +640,80 @@ export class CombatEffects {
     slot.maxLife = life;
     slot.active = true;
   }
+
+  _spawnFireSmokeSprite(x, y, z, vx, vy, vz, colorHex, startScale, endScale, startOpacity, maxLife) {
+    const slot = this.fireSmokes[this.fireSmokeCursor];
+    this.fireSmokeCursor = (this.fireSmokeCursor + 1) % FIRE_SMOKE_POOL_SIZE;
+
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.set(startScale, startScale, 1);
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = startOpacity;
+    slot.mesh.visible = true;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.startScale = startScale;
+    slot.endScale = endScale;
+    slot.startOpacity = startOpacity;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.active = true;
+  }
+
+  _spawnFlameSprite(x, y, z, vx, vy, vz, colorHex, baseScale, maxLife) {
+    const slot = this.flames[this.flameCursor];
+    this.flameCursor = (this.flameCursor + 1) % FLAME_POOL_SIZE;
+
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.set(baseScale, baseScale * 1.2, 1);
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.92;
+    slot.mesh.visible = true;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.baseScale = baseScale;
+    slot.phase = Math.random() * Math.PI * 2;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.active = true;
+  }
+
+  _spawnWaterDroplet(x, y, z, vx, vy, vz, isWhite, scale, maxLife) {
+    const slot = this.waterDroplets[this.waterDropletCursor];
+    this.waterDropletCursor = (this.waterDropletCursor + 1) % WATER_DROPLET_POOL_SIZE;
+
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.set(scale, scale, 1);
+    slot.mat.color.setHex(isWhite ? 0xf0f9ff : 0x38bdf8);
+    slot.mat.opacity = 0.85;
+    slot.mesh.visible = true;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.baseScale = scale;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.active = true;
+  }
+
+  _spawnSkidPlane(x, z, yaw, maxLife) {
+    const slot = this.skids[this.skidCursor];
+    this.skidCursor = (this.skidCursor + 1) % SKID_POOL_SIZE;
+
+    slot.mesh.position.set(x, SKID_Y, z);
+    slot.mesh.rotation.set(0, yaw, 0);
+    slot.mat.opacity = 0.62;
+    slot.mesh.visible = true;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.active = true;
+  }
+
+  // =========================================================================
+  // EXISTING + COMPATIBLE PUBLIC METHODS
+  // =========================================================================
 
   spawnTracer(origin, hitPoint, weaponId) {
     if (weaponId === 'fists' || !origin || !hitPoint) return;
@@ -400,6 +772,18 @@ export class CombatEffects {
     }
   }
 
+  spawnShot(origin, hitPoint, weaponId) {
+    this.spawnTracer(origin, hitPoint, weaponId);
+  }
+
+  spawnImpact(x, y = 0.9, z = 0) {
+    if (x && typeof x === 'object') {
+      this.spawnSparks(x.x, Number.isFinite(x.y) ? x.y : 0.9, x.z);
+      return;
+    }
+    this.spawnSparks(x, y, z);
+  }
+
   spawnDriftPuff(x, z, neonHex = '#ff2a85') {
     const slot = this.smokes[this.smokeCursor];
     this.smokeCursor = (this.smokeCursor + 1) % SMOKE_POOL_SIZE;
@@ -418,17 +802,12 @@ export class CombatEffects {
     slot.active = true;
   }
 
-  spawnSkidMark(x, z, yaw = 0) {
-    const slot = this.skids[this.skidCursor];
-    this.skidCursor = (this.skidCursor + 1) % SKID_POOL_SIZE;
+  spawnDriftSmoke(x, z, neonHex = '#ff2a85') {
+    this.spawnDriftPuff(x, z, neonHex);
+  }
 
-    slot.mesh.position.set(x, SKID_Y, z);
-    slot.mesh.rotation.set(0, yaw, 0);
-    slot.mat.opacity = 0.62;
-    slot.mesh.visible = true;
-    slot.life = SKID_LIFETIME;
-    slot.maxLife = SKID_LIFETIME;
-    slot.active = true;
+  spawnSkidMark(x, z, yaw = 0) {
+    this._spawnSkidPlane(x, z, yaw, SKID_LIFETIME);
   }
 
   spawnWallSparks(x, y = 0.65, z = 0) {
@@ -487,7 +866,7 @@ export class CombatEffects {
     // Subtle white inner specular highlight
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.50);
+    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.5);
 
     slot.tex.needsUpdate = true;
 
@@ -507,6 +886,196 @@ export class CombatEffects {
     slot.active = true;
   }
 
+  // =========================================================================
+  // NEW 60 FPS VICE CITY ARCADE MAYHEM VFX METHODS
+  // =========================================================================
+
+  spawnExplosion(x, y = 0.9, z = 0) {
+    const sy = Number.isFinite(y) ? y : 0.9;
+
+    // 1. Multi-layered 3D fireball + shockwave ring
+    const slot = this.explosions[this.explosionCursor];
+    this.explosionCursor = (this.explosionCursor + 1) % EXPLOSION_POOL_SIZE;
+
+    slot.group.position.set(x, Math.max(0.2, sy), z);
+    slot.group.rotation.y = Math.random() * Math.PI * 2;
+    slot.group.visible = true;
+    slot.core.scale.setScalar(0.5);
+    slot.coreMat.opacity = 1.0;
+
+    for (let i = 0; i < slot.lobes.length; i++) {
+      const lobe = slot.lobes[i];
+      lobe.mesh.position.set(0, 0, 0);
+      lobe.mesh.scale.setScalar(0.6);
+      lobe.mat.opacity = 0.95;
+    }
+
+    slot.ring.position.y = Math.max(0.14 - sy, -sy + 0.14);
+    slot.ring.scale.setScalar(0.8);
+    slot.ringMat.opacity = 0.95;
+
+    slot.life = slot.maxLife;
+    slot.active = true;
+
+    // 2. Brief intense orange PointLight flash
+    this._triggerExplosionLight(x, sy, z);
+
+    // 3. Rising dark charcoal smoke plumes
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+      const spread = 0.8 + Math.random() * 1.4;
+      this._spawnFireSmokeSprite(
+        x + Math.cos(ang) * spread * 0.55,
+        sy + 0.4 + Math.random() * 0.8,
+        z + Math.sin(ang) * spread * 0.55,
+        Math.cos(ang) * (1.2 + Math.random() * 1.4),
+        2.8 + Math.random() * 2.2,
+        Math.sin(ang) * (1.2 + Math.random() * 1.4),
+        i % 2 === 0 ? 0x1c1917 : 0x334155,
+        1.25 + Math.random() * 0.45,
+        3.8 + Math.random() * 1.2,
+        0.78,
+        1.35 + Math.random() * 0.5
+      );
+    }
+
+    // 4. Flying hot embers & sparks
+    const emberColors = [0xfff8c4, 0xffd166, 0xff7b00, 0xff3b1f];
+    for (let i = 0; i < 16; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const horiz = 4.5 + Math.random() * 10.5;
+      const vy = 4.2 + Math.random() * 9.0;
+      this._spawnSparkInternal(
+        x + (Math.random() - 0.5) * 0.8,
+        sy + 0.3 + Math.random() * 0.6,
+        z + (Math.random() - 0.5) * 0.8,
+        Math.cos(ang) * horiz,
+        vy,
+        Math.sin(ang) * horiz,
+        emberColors[i % emberColors.length],
+        0.48 + Math.random() * 0.38,
+        17,
+        0.42,
+        1.15 + Math.random() * 0.65
+      );
+    }
+  }
+
+  spawnFireSmoke(x, y = 1.1, z = 0, burning = false) {
+    const sy = Number.isFinite(y) ? y : 1.1;
+
+    // Soft rising gray/charcoal smoke sprite
+    this._spawnFireSmokeSprite(
+      x + (Math.random() - 0.5) * 0.55,
+      sy + (Math.random() - 0.5) * 0.2,
+      z + (Math.random() - 0.5) * 0.55,
+      (Math.random() - 0.5) * 0.9,
+      1.85 + Math.random() * 1.2,
+      (Math.random() - 0.5) * 0.9,
+      burning ? 0x1f2937 : 0x64748b,
+      0.58 + Math.random() * 0.25,
+      2.15 + Math.random() * 0.65,
+      burning ? 0.68 : 0.48,
+      0.95 + Math.random() * 0.35
+    );
+
+    // Flickering bright orange/gold flames when burning
+    if (burning) {
+      const count = 2;
+      for (let i = 0; i < count; i++) {
+        this._spawnFlameSprite(
+          x + (Math.random() - 0.5) * 0.65,
+          sy - 0.1 + Math.random() * 0.35,
+          z + (Math.random() - 0.5) * 0.65,
+          (Math.random() - 0.5) * 0.6,
+          1.6 + Math.random() * 1.3,
+          (Math.random() - 0.5) * 0.6,
+          i === 0 ? 0xff5500 : 0xffbe0b,
+          0.85 + Math.random() * 0.45,
+          0.32 + Math.random() * 0.16
+        );
+      }
+    }
+  }
+
+  spawnSparks(x, y = 0.65, z = 0) {
+    const sy = Number.isFinite(y) ? y : 0.65;
+    const palette = [0xffffff, 0xfff3b0, 0xffd166, 0xff9f1c];
+
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const horiz = 3.8 + Math.random() * 6.4;
+      const vy = 2.4 + Math.random() * 4.8;
+      this._spawnSparkInternal(
+        x + (Math.random() - 0.5) * 0.2,
+        sy,
+        z + (Math.random() - 0.5) * 0.2,
+        Math.cos(angle) * horiz,
+        vy,
+        Math.sin(angle) * horiz,
+        palette[i % palette.length],
+        0.24 + Math.random() * 0.2,
+        18,
+        0.48,
+        0.85 + Math.random() * 0.5
+      );
+    }
+  }
+
+  spawnWaterGeyser(x, z) {
+    const slot = this.geysers[this.geyserCursor];
+    this.geyserCursor = (this.geyserCursor + 1) % GEYSER_POOL_SIZE;
+
+    slot.x = x;
+    slot.z = z;
+    slot.group.position.set(x, 0, z);
+    slot.group.visible = true;
+    slot.outer.scale.set(1, 0.2, 1);
+    slot.inner.scale.set(1, 0.2, 1);
+    slot.outerMat.opacity = 0.65;
+    slot.innerMat.opacity = 0.85;
+    slot.ring.scale.setScalar(0.5);
+    slot.ringMat.opacity = 0.72;
+    slot.crown.position.set(0, 0.4, 0);
+    slot.crown.scale.set(1.2, 1.2, 1);
+    slot.crownMat.opacity = 0.85;
+    slot.life = GEYSER_DURATION;
+    slot.maxLife = GEYSER_DURATION;
+    slot.sprayAccum = 0;
+    slot.phase = Math.random() * Math.PI * 2;
+    slot.active = true;
+
+    // Immediate opening burst of turquoise/white hydrant spray
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 1.6 + Math.random() * 2.4;
+      this._spawnWaterDroplet(
+        x,
+        1.2 + Math.random() * 2.5,
+        z,
+        Math.cos(ang) * spd,
+        5.5 + Math.random() * 3.8,
+        Math.sin(ang) * spd,
+        i % 2 === 0,
+        0.42 + Math.random() * 0.28,
+        0.65 + Math.random() * 0.25
+      );
+    }
+  }
+
+  spawnTireSkid(x, z, yaw = 0) {
+    // Twin left & right rear tire marks fading out smoothly over 4.5s (capped at 45 twin marks = 90 planes)
+    const trackHalf = 0.72;
+    const sideX = Math.cos(yaw) * trackHalf;
+    const sideZ = -Math.sin(yaw) * trackHalf;
+    this._spawnSkidPlane(x + sideX, z + sideZ, yaw, TIRE_SKID_LIFETIME);
+    this._spawnSkidPlane(x - sideX, z - sideZ, yaw, TIRE_SKID_LIFETIME);
+  }
+
+  // =========================================================================
+  // MAIN VFX UPDATE LOOP (60 FPS, ZERO PER-FRAME ALLOCATION)
+  // =========================================================================
+
   update(dt) {
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
     if (safeDt <= 0) return;
@@ -522,6 +1091,20 @@ export class CombatEffects {
       } else {
         const ratio = m.life / m.maxLife;
         m.light.intensity = MUZZLE_LIGHT_INTENSITY * ratio * ratio;
+      }
+    }
+
+    // 1b. Explosion PointLights
+    for (let i = 0; i < EXPLOSION_LIGHT_POOL_SIZE; i++) {
+      const l = this.explosionLights[i];
+      if (!l.active) continue;
+      l.life -= safeDt;
+      if (l.life <= 0) {
+        l.active = false;
+        l.light.intensity = 0;
+      } else {
+        const ratio = l.life / l.maxLife;
+        l.light.intensity = EXPLOSION_LIGHT_INTENSITY * ratio * ratio;
       }
     }
 
@@ -554,7 +1137,7 @@ export class CombatEffects {
       }
     }
 
-    // 4. Bullet impact + wall scrape sparks
+    // 4. Bullet impact + bumper + explosion sparks
     for (let i = 0; i < SPARK_POOL_SIZE; i++) {
       const s = this.sparks[i];
       if (!s.active) continue;
@@ -612,7 +1195,48 @@ export class CombatEffects {
       p.mat.opacity = ratio * ratio * p.startOpacity;
     }
 
-    // 6. Tire skid marks (fade smoothly over 8s)
+    // 5b. Vehicle & Explosion Dark Smoke Plumes (NormalBlending)
+    for (let i = 0; i < FIRE_SMOKE_POOL_SIZE; i++) {
+      const p = this.fireSmokes[i];
+      if (!p.active) continue;
+      p.life -= safeDt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.mesh.visible = false;
+        continue;
+      }
+      const progress = 1 - p.life / p.maxLife;
+      p.mesh.position.x += p.vx * safeDt;
+      p.mesh.position.y += p.vy * safeDt;
+      p.mesh.position.z += p.vz * safeDt;
+      p.vx *= Math.max(0, 1 - 1.2 * safeDt);
+      p.vz *= Math.max(0, 1 - 1.2 * safeDt);
+      const sc = p.startScale + (p.endScale - p.startScale) * progress;
+      p.mesh.scale.set(sc, sc, 1);
+      p.mat.opacity = p.startOpacity * (1 - progress) * (1 - progress * 0.4);
+    }
+
+    // 5c. Burning Flickering Flame Sprites (AdditiveBlending)
+    for (let i = 0; i < FLAME_POOL_SIZE; i++) {
+      const fl = this.flames[i];
+      if (!fl.active) continue;
+      fl.life -= safeDt;
+      if (fl.life <= 0) {
+        fl.active = false;
+        fl.mesh.visible = false;
+        continue;
+      }
+      const ratio = fl.life / fl.maxLife;
+      fl.mesh.position.x += fl.vx * safeDt;
+      fl.mesh.position.y += fl.vy * safeDt;
+      fl.mesh.position.z += fl.vz * safeDt;
+      const flicker = 0.82 + Math.sin(fl.life * 45 + fl.phase) * 0.24;
+      const sc = fl.baseScale * (0.45 + ratio * 0.75) * flicker;
+      fl.mesh.scale.set(sc, sc * 1.25, 1);
+      fl.mat.opacity = ratio * 0.92;
+    }
+
+    // 6. Tire skid marks (fade smoothly over maxLife: 4.5s for twin skids, 8s for single)
     for (let i = 0; i < SKID_POOL_SIZE; i++) {
       const k = this.skids[i];
       if (!k.active) continue;
@@ -623,8 +1247,7 @@ export class CombatEffects {
         continue;
       }
       const ratio = k.life / k.maxLife;
-      // Hold strong rubber contrast briefly, then fade smoothly to 0
-      const fade = ratio > 0.75 ? 1 : ratio / 0.75;
+      const fade = ratio > 0.72 ? 1 : ratio / 0.72;
       k.mat.opacity = 0.62 * fade;
     }
 
@@ -657,6 +1280,131 @@ export class CombatEffects {
       // Crisp hold then smooth fade out in last 40%
       ft.mat.opacity = progress < 0.6 ? 1 : Math.max(0, (1 - progress) / 0.4);
     }
+
+    // 8. Multi-layered 3D Fireball Explosions
+    for (let i = 0; i < EXPLOSION_POOL_SIZE; i++) {
+      const ex = this.explosions[i];
+      if (!ex.active) continue;
+      ex.life -= safeDt;
+      if (ex.life <= 0) {
+        ex.active = false;
+        ex.group.visible = false;
+        continue;
+      }
+
+      const p = 1 - ex.life / ex.maxLife; // 0 -> 1
+
+      // Bright yellow-white core expands & burns out quickly (first 50%)
+      const coreP = Math.min(1, p / 0.5);
+      const coreEase = 1 - Math.pow(1 - coreP, 2.5);
+      ex.core.scale.setScalar(0.55 + coreEase * 2.85);
+      ex.coreMat.opacity = Math.max(0, (1 - coreP) * (1 - coreP));
+
+      // 3 billowing orange/red flame spheres expand & rise
+      const lobeEase = 1 - Math.pow(1 - p, 2.2);
+      for (let j = 0; j < ex.lobes.length; j++) {
+        const lobe = ex.lobes[j];
+        const dist = lobeEase * 2.15;
+        lobe.mesh.position.set(
+          lobe.dir.x * dist,
+          lobe.dir.y * dist * 1.15,
+          lobe.dir.z * dist
+        );
+        const sc = 0.65 + lobeEase * (2.6 + j * 0.35);
+        lobe.mesh.scale.setScalar(sc);
+        lobe.mat.opacity = Math.max(0, (1 - p) * 0.92);
+      }
+
+      // Ground shockwave ring blasts outward in first 60%
+      const ringP = Math.min(1, p / 0.6);
+      const ringEase = 1 - Math.pow(1 - ringP, 2.0);
+      ex.ring.scale.setScalar(0.9 + ringEase * 11.2);
+      ex.ringMat.opacity = Math.max(0, (1 - ringP) * 0.92);
+    }
+
+    // 9. Persistent Fire Hydrant Water Geysers (6s roaring vertical column)
+    for (let i = 0; i < GEYSER_POOL_SIZE; i++) {
+      const g = this.geysers[i];
+      if (!g.active) continue;
+      g.life -= safeDt;
+      if (g.life <= 0) {
+        g.active = false;
+        g.group.visible = false;
+        continue;
+      }
+
+      const elapsed = g.maxLife - g.life;
+      const rampUp = Math.min(1, elapsed / 0.24);
+      const rampDown = Math.min(1, g.life / 0.85);
+      const pressure = rampUp * rampDown;
+      const shimmer = 0.92 + Math.sin(elapsed * 26 + g.phase) * 0.1;
+      const colHeight = (6.8 * pressure + 0.35) * shimmer;
+      const widthPulse = 0.92 + Math.cos(elapsed * 20 + g.phase) * 0.14;
+
+      g.outer.scale.set(widthPulse * pressure, colHeight, widthPulse * pressure);
+      g.inner.scale.set(widthPulse * pressure, colHeight * 1.04, widthPulse * pressure);
+      g.outer.rotation.y += safeDt * 6.5;
+      g.inner.rotation.y -= safeDt * 9.0;
+
+      g.outerMat.opacity = 0.55 * pressure;
+      g.innerMat.opacity = 0.82 * pressure;
+
+      const ringScale = 0.75 + (0.45 + Math.sin(elapsed * 16 + g.phase) * 0.2) * pressure;
+      g.ring.scale.setScalar(ringScale);
+      g.ringMat.opacity = 0.68 * pressure;
+
+      g.crown.position.set(0, colHeight, 0);
+      const crownScale = (1.35 + Math.sin(elapsed * 18 + g.phase) * 0.32) * pressure;
+      g.crown.scale.set(crownScale * 1.25, crownScale, 1);
+      g.crownMat.opacity = 0.85 * pressure;
+
+      // Emit continuous spraying water droplet sprites from geyser apex
+      g.sprayAccum += safeDt;
+      if (g.sprayAccum >= 0.065 && pressure > 0.25) {
+        g.sprayAccum = 0;
+        for (let k = 0; k < 2; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const horiz = 1.2 + Math.random() * 2.5;
+          this._spawnWaterDroplet(
+            g.x + (Math.random() - 0.5) * 0.25,
+            colHeight * (0.85 + Math.random() * 0.18),
+            g.z + (Math.random() - 0.5) * 0.25,
+            Math.cos(ang) * horiz,
+            1.8 + Math.random() * 2.8,
+            Math.sin(ang) * horiz,
+            k === 0,
+            0.38 + Math.random() * 0.3,
+            0.7 + Math.random() * 0.28
+          );
+        }
+      }
+    }
+
+    // 10. Hydrant Spray Water Droplet Sprites
+    for (let i = 0; i < WATER_DROPLET_POOL_SIZE; i++) {
+      const d = this.waterDroplets[i];
+      if (!d.active) continue;
+      d.life -= safeDt;
+      if (d.life <= 0) {
+        d.active = false;
+        d.mesh.visible = false;
+        continue;
+      }
+      const ratio = d.life / d.maxLife;
+      d.vy -= 14.5 * safeDt;
+      d.mesh.position.x += d.vx * safeDt;
+      d.mesh.position.y += d.vy * safeDt;
+      d.mesh.position.z += d.vz * safeDt;
+      if (d.mesh.position.y < 0.08) {
+        d.mesh.position.y = 0.08;
+        d.vy = Math.abs(d.vy) * 0.18;
+        d.vx *= 0.65;
+        d.vz *= 0.65;
+      }
+      const sc = d.baseScale * (0.65 + (1 - ratio) * 0.75);
+      d.mesh.scale.set(sc, sc, 1);
+      d.mat.opacity = ratio * 0.8;
+    }
   }
 
   dispose() {
@@ -666,6 +1414,11 @@ export class CombatEffects {
       this.scene.remove(m.light);
     }
     this.muzzleLights = [];
+
+    for (const l of this.explosionLights) {
+      this.scene.remove(l.light);
+    }
+    this.explosionLights = [];
 
     for (const t of this.tracers) {
       t.geo.dispose();
@@ -682,6 +1435,12 @@ export class CombatEffects {
     for (const p of this.smokes) p.mat.dispose();
     this.smokes = [];
 
+    for (const p of this.fireSmokes) p.mat.dispose();
+    this.fireSmokes = [];
+
+    for (const fl of this.flames) fl.mat.dispose();
+    this.flames = [];
+
     for (const k of this.skids) k.mat.dispose();
     this.skids = [];
 
@@ -691,10 +1450,33 @@ export class CombatEffects {
     }
     this.floatingTexts = [];
 
+    for (const ex of this.explosions) {
+      ex.coreMat.dispose();
+      for (const lobe of ex.lobes) lobe.mat.dispose();
+      ex.ringMat.dispose();
+    }
+    this.explosions = [];
+
+    for (const g of this.geysers) {
+      g.outerMat.dispose();
+      g.innerMat.dispose();
+      g.ringMat.dispose();
+      g.crownMat.dispose();
+    }
+    this.geysers = [];
+
+    for (const d of this.waterDroplets) d.mat.dispose();
+    this.waterDroplets = [];
+
     this.flashGeo.dispose();
     this.sparkGeo.dispose();
     this.puffTex.dispose();
     this.skidGeo.dispose();
     this.skidTex.dispose();
+    this.explosionSphereGeo.dispose();
+    this.shockwaveGeo.dispose();
+    this.geyserOuterGeo.dispose();
+    this.geyserInnerGeo.dispose();
+    this.geyserRingGeo.dispose();
   }
 }

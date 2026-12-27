@@ -613,6 +613,224 @@ function createVcpdCrestTexture() {
   return tex;
 }
 
+function createEasterPlaqueTexture(text = 'HAPPY EASTER!') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, 512, 160);
+  grad.addColorStop(0, '#2a0f45');
+  grad.addColorStop(0.5, '#3b1560');
+  grad.addColorStop(1, '#240b3b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 160);
+
+  ctx.strokeStyle = '#ffd84d';
+  ctx.lineWidth = 8;
+  ctx.shadowColor = '#ffd84d';
+  ctx.shadowBlur = 16;
+  ctx.strokeRect(10, 10, 492, 140);
+
+  ctx.strokeStyle = '#d946ef';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20, 20, 472, 120);
+
+  ctx.font = '900 44px Orbitron, "Arial Black", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff9db';
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 18;
+  ctx.fillText(text, 256, 74);
+
+  ctx.font = '700 18px Orbitron, sans-serif';
+  ctx.fillStyle = '#fde047';
+  ctx.shadowBlur = 8;
+  ctx.fillText('VCN SECRET ALCOVE • 1986', 256, 120);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createLunarSurfaceTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#8b9099';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 3200; i++) {
+    const x = (i * 97) % 512;
+    const y = (i * 151) % 512;
+    const v = 120 + ((i * 29) % 42);
+    ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+    ctx.fillRect(x, y, 3, 3);
+  }
+
+  const craters = [
+    [130, 145, 42],
+    [355, 160, 56],
+    [248, 295, 62],
+    [140, 360, 34],
+    [390, 345, 40],
+    [235, 120, 26],
+    [315, 240, 22],
+  ];
+  for (const [cx, cy, r] of craters) {
+    const g = ctx.createRadialGradient(cx - r * 0.18, cy - r * 0.18, r * 0.12, cx, cy, r);
+    g.addColorStop(0, '#686d76');
+    g.addColorStop(0.74, '#737882');
+    g.addColorStop(0.92, '#b0b5be');
+    g.addColorStop(1, 'rgba(139,144,153,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createViceMoonFlagTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, 0, 160);
+  bg.addColorStop(0, '#1e1b4b');
+  bg.addColorStop(0.5, '#ff2a85');
+  bg.addColorStop(1, '#ffb347');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 160);
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(128, 84, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ff2a85';
+  for (let y = 84; y < 116; y += 8) {
+    ctx.fillRect(92, y, 72, 3);
+  }
+
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(0, 118, 256, 42);
+
+  ctx.font = '900 26px Orbitron, "Arial Black", sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('VICE CITY', 128, 34);
+  ctx.font = '800 18px Orbitron, sans-serif';
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('STAGE 3 • 1986', 128, 139);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBeachBallTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  const panels = ['#ef4444', '#ffffff', '#facc15', '#2563eb', '#ff2e97', '#00e5ff'];
+  const pw = 512 / panels.length;
+  for (let i = 0; i < panels.length; i++) {
+    ctx.fillStyle = panels[i];
+    ctx.fillRect(i * pw, 0, pw + 1, 256);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(i * pw, 0, 2, 256);
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 512, 26);
+  ctx.fillRect(0, 230, 512, 26);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 26, 512, 3);
+  ctx.fillRect(0, 227, 512, 3);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTurquoiseTileTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0f766e';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const size = 32;
+  for (let y = 0; y < 256; y += size) {
+    for (let x = 0; x < 256; x += size) {
+      const alt = ((x / size) + (y / size)) % 2 === 0;
+      ctx.fillStyle = alt ? '#2dd4bf' : '#14b8a6';
+      ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(x + 3, y + 3, size - 6, 4);
+    }
+  }
+  ctx.fillStyle = '#ff2a85';
+  ctx.fillRect(0, 118, 256, 18);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSaveCassetteLabelTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#fff5fa';
+  ctx.fillRect(0, 0, 512, 256);
+
+  ctx.fillStyle = '#ff2e97';
+  ctx.fillRect(0, 0, 512, 54);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(0, 54, 512, 12);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(0, 66, 512, 8);
+
+  ctx.font = '900 32px Orbitron, "Arial Black", sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('VICE CITY SAVE', 256, 28);
+
+  ctx.font = '800 22px Orbitron, sans-serif';
+  ctx.fillStyle = '#1e1b4b';
+  ctx.fillText('OCEAN VIEW • SIDE A • 86', 256, 224);
+
+  ctx.fillStyle = '#140c24';
+  ctx.fillRect(108, 94, 296, 94);
+  ctx.strokeStyle = '#ff2e97';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(108, 94, 296, 94);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createVolumetricBeamMaterial(hexColor, opacity = 0.24) {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -679,6 +897,28 @@ export class ViceCityWorld {
     this.gpsBeacon = null;
     this._gpsBeaconParts = null;
     this.payNSprayRing = null;
+    this.sunSprite = null;
+    this.sunBaseScale = 126;
+    this.moonSizeIndex = 0;
+    this.moonScales = [1.0, 1.65, 2.4, 3.3, 4.4];
+    this._sunPopTimer = 0;
+
+    this.hydrants = [];
+    this.saveCassette = null;
+    this.chocolateEgg = null;
+    this.sharkRig = null;
+    this.apt3cChainsaw = null;
+    this.starPoolWater = null;
+    this.beachBallMesh = null;
+    this.beachBallShadow = null;
+    this.beachBallPos = new THREE.Vector3(162, 0.55, 46);
+    this.beachBallVel = new THREE.Vector3(0, 0, 0);
+    this.beachBallCombo = 0;
+    this.beachBallLastBounceTime = 0;
+    this.beachBallLastKickTime = -10;
+    this.beachBallGroundBounces = 0;
+    this.beachBallSandRestTime = 0;
+    this._elapsedSec = 0;
     this.disposables = [];
 
     this._buildSkyAndLighting();
@@ -697,6 +937,9 @@ export class ViceCityWorld {
     this._buildCustomGpsBeacon();
     this._buildInstancedPalms();
     this._buildInstancedStreetLamps();
+    this._buildEasterEggs();
+    this._buildFireHydrants();
+    this._buildOceanViewSaveCassette();
   }
 
   _track(obj) {
@@ -816,7 +1059,8 @@ export class ViceCityWorld {
       this._track(new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }))
     );
     sunSprite.position.set(390, 82, -135);
-    sunSprite.scale.set(126, 126, 1);
+    sunSprite.scale.set(this.sunBaseScale, this.sunBaseScale, 1);
+    this.sunSprite = sunSprite;
     this.group.add(sunSprite);
 
     this.scene.fog = new THREE.FogExp2('#f4b496', 0.00165);
@@ -3614,6 +3858,1086 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
+  // 12B. 7 ICONIC 1986 GTA VICE CITY EASTER EGGS (PASHALKALAR)
+  // =========================================================================
+  _buildEasterEggs() {
+    this._buildChocolateEasterEgg();
+    this._buildFakeMoonLandingSet();
+    this._buildGreatWhiteSharkAndShipwreck();
+    this._buildInteractiveBeachBall();
+    this._buildApartment3CAlcove();
+    this._buildVercettiStarPoolAndFlamingo();
+  }
+
+  // Easter Egg #1 — Famous Chocolate Easter Egg beside VCN Tower (-87.5, -16)
+  _buildChocolateEasterEgg() {
+    const g = new THREE.Group();
+    g.position.set(-87.5, 0, -16);
+
+    const marbleMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f6efe4', roughness: 0.34, metalness: 0.08 })
+    );
+    const goldNeonMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffd84d',
+        emissive: '#ffb703',
+        emissiveIntensity: 1.8,
+        roughness: 0.25,
+        metalness: 0.7,
+      })
+    );
+    const purpleNeonMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#d946ef',
+        emissive: '#a855f7',
+        emissiveIntensity: 2.1,
+        roughness: 0.2,
+      })
+    );
+    const chocMat = this._track(
+      new THREE.MeshPhysicalMaterial({
+        color: '#4a2311',
+        roughness: 0.14,
+        metalness: 0.16,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+      })
+    );
+    const foilGoldMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffd166',
+        emissive: '#d97706',
+        emissiveIntensity: 0.55,
+        metalness: 0.92,
+        roughness: 0.18,
+      })
+    );
+
+    // Cream marble stepped pedestal
+    const baseStep = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.1, 0.22, 2.3)), marbleMat);
+    baseStep.position.y = 0.11;
+    baseStep.receiveShadow = true;
+    const plinth = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.68, 0.82, 0.96, 16)), marbleMat);
+    plinth.position.y = 0.68;
+    plinth.castShadow = true;
+    const cap = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.86, 0.72, 0.16, 16)), marbleMat);
+    cap.position.y = 1.22;
+    g.add(baseStep, plinth, cap);
+
+    // Glowing purple & gold neon alcove frame behind and overhead
+    const backWall = new THREE.Mesh(
+      this._track(new THREE.BoxGeometry(0.28, 3.8, 3.0)),
+      this._track(new THREE.MeshStandardMaterial({ color: '#1b102f', roughness: 0.65 }))
+    );
+    backWall.position.set(-1.15, 1.9, 0);
+    g.add(backWall);
+
+    const colGeo = this._track(new THREE.CylinderGeometry(0.075, 0.075, 3.55, 10));
+    for (const sz of [-1.28, 1.28]) {
+      const pCol = new THREE.Mesh(colGeo, purpleNeonMat);
+      pCol.position.set(-0.92, 1.82, sz);
+      const gCap = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.14, 10, 8)), goldNeonMat);
+      gCap.position.set(-0.92, 3.62, sz);
+      g.add(pCol, gCap);
+    }
+    const topBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.16, 0.16, 2.72)), goldNeonMat);
+    topBar.position.set(-0.92, 3.62, 0);
+    const archGlow = new THREE.Mesh(this._track(new THREE.TorusGeometry(1.28, 0.06, 8, 24, Math.PI)), purpleNeonMat);
+    archGlow.rotation.y = Math.PI / 2;
+    archGlow.position.set(-0.92, 2.35, 0);
+    g.add(topBar, archGlow);
+
+    // Crisp CanvasTexture plaque reading "HAPPY EASTER!" facing +X
+    const plaqueTex = this._track(createEasterPlaqueTexture('HAPPY EASTER!'));
+    const plaqueMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: plaqueTex,
+        emissiveMap: plaqueTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 0.95,
+        roughness: 0.3,
+      })
+    );
+    const plaqueBacking = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.08, 0.62, 1.75)), goldNeonMat);
+    plaqueBacking.position.set(0.76, 0.72, 0);
+    const plaqueFace = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.66, 0.54)), plaqueMat);
+    plaqueFace.rotation.y = Math.PI / 2;
+    plaqueFace.position.set(0.81, 0.72, 0);
+    g.add(plaqueBacking, plaqueFace);
+
+    // Sculpted glossy rich chocolate-brown egg (scaled 0.85, 1.35, 0.85) with golden foil band
+    const eggPivot = new THREE.Group();
+    eggPivot.position.set(0, 2.18, 0);
+    const eggMesh = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.68, 24, 18)), chocMat);
+    eggMesh.scale.set(0.85, 1.35, 0.85);
+    eggMesh.castShadow = true;
+    const foilBand = new THREE.Mesh(this._track(new THREE.TorusGeometry(0.585, 0.036, 10, 24)), foilGoldMat);
+    foilBand.rotation.x = Math.PI / 2;
+    foilBand.position.y = -0.02;
+    const glintRing = new THREE.Mesh(
+      this._track(new THREE.TorusGeometry(0.82, 0.028, 8, 28)),
+      goldNeonMat
+    );
+    glintRing.rotation.x = Math.PI / 2;
+    glintRing.position.y = -0.78;
+    eggPivot.add(eggMesh, foilBand, glintRing);
+    g.add(eggPivot);
+
+    this.chocolateEgg = { pivot: eggPivot, glintRing };
+    this.group.add(g);
+  }
+
+  // Easter Egg #2 — InterGlobal Films Fake Moon Landing Set (0, -171) on Prawn Island
+  _buildFakeMoonLandingSet() {
+    const g = new THREE.Group();
+    g.position.set(0, 0, -171);
+
+    const lunarTex = this._track(createLunarSurfaceTexture());
+    const lunarMat = this._track(new THREE.MeshStandardMaterial({ map: lunarTex, roughness: 0.94 }));
+    const craterMat = this._track(new THREE.MeshStandardMaterial({ color: '#7d838d', roughness: 0.96 }));
+    const goldFoilMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.88, roughness: 0.24 })
+    );
+    const silverMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.82, roughness: 0.26 })
+    );
+    const studioBlackMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.45, roughness: 0.52 })
+    );
+    const floodLensMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#fffbeb',
+        emissive: '#fef08a',
+        emissiveIntensity: 2.6,
+      })
+    );
+
+    // Cratered gray lunar surface disc
+    const moonDisc = new THREE.Mesh(this._track(new THREE.CylinderGeometry(4.2, 4.5, 0.16, 28)), lunarMat);
+    moonDisc.position.y = 0.08;
+    moonDisc.receiveShadow = true;
+    g.add(moonDisc);
+
+    // 3D lunar crater rims & scattered moon boulders
+    for (const [cx, cz, cr] of [
+      [-1.7, 1.5, 0.72],
+      [1.8, -1.3, 0.85],
+      [-2.3, -1.6, 0.55],
+      [0.4, 2.2, 0.62],
+    ]) {
+      const rim = new THREE.Mesh(this._track(new THREE.TorusGeometry(cr, 0.12, 8, 18)), craterMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(cx, 0.17, cz);
+      g.add(rim);
+    }
+    const rockGeo = this._track(new THREE.DodecahedronGeometry(0.28, 0));
+    for (const [rx, rz, rs] of [
+      [-2.8, 0.4, 1.1],
+      [2.6, 0.8, 0.9],
+      [0.2, -2.6, 1.3],
+      [-0.9, 2.7, 0.8],
+      [2.1, 2.0, 0.7],
+    ]) {
+      const rock = new THREE.Mesh(rockGeo, craterMat);
+      rock.position.set(rx, 0.22 * rs, rz);
+      rock.scale.set(rs * 1.2, rs * 0.75, rs);
+      rock.rotation.set(rx, rz, 0.4);
+      g.add(rock);
+    }
+
+    // Mini gold-foil & silver 4-wheeled Lunar Rover
+    const rover = new THREE.Group();
+    rover.position.set(-1.1, 0.16, -0.35);
+    rover.rotation.y = 0.42;
+
+    const chassis = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.15, 0.34, 1.85)), goldFoilMat);
+    chassis.position.y = 0.44;
+    chassis.castShadow = true;
+    const rearPack = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.96, 0.38, 0.52)), goldFoilMat);
+    rearPack.position.set(0, 0.68, -0.62);
+    const frameBarGeo = this._track(new THREE.CylinderGeometry(0.03, 0.03, 1.65, 8));
+    frameBarGeo.rotateX(Math.PI / 2);
+    for (const side of [-0.52, 0.52]) {
+      const rail = new THREE.Mesh(frameBarGeo, silverMat);
+      rail.position.set(side, 0.68, 0.02);
+      rover.add(rail);
+    }
+    // 4 wire-mesh wheels
+    const rWheelGeo = this._track(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 14));
+    rWheelGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [
+      [-0.68, 0.65],
+      [0.68, 0.65],
+      [-0.68, -0.65],
+      [0.68, -0.65],
+    ]) {
+      const w = new THREE.Mesh(rWheelGeo, silverMat);
+      w.position.set(wx, 0.28, wz);
+      w.castShadow = true;
+      rover.add(w);
+    }
+    // Parabolic high-gain silver dish antenna (LatheGeometry ordered bottom-to-top for outward normals!)
+    const dishPts = [
+      new THREE.Vector2(0.02, 0.0),
+      new THREE.Vector2(0.14, 0.03),
+      new THREE.Vector2(0.28, 0.09),
+      new THREE.Vector2(0.38, 0.18),
+    ];
+    const dish = new THREE.Mesh(this._track(new THREE.LatheGeometry(dishPts, 16)), silverMat);
+    dish.position.set(0.34, 1.12, 0.48);
+    dish.rotation.set(0.55, 0, -0.25);
+    const dishMast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.025, 0.03, 0.65, 8)), silverMat);
+    dishMast.position.set(0.34, 0.84, 0.48);
+    const camHead = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.16, 0.22)), silverMat);
+    camHead.position.set(-0.28, 0.96, 0.68);
+    const camMast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8)), silverMat);
+    camMast.position.set(-0.28, 0.72, 0.68);
+    rover.add(chassis, rearPack, dish, dishMast, camHead, camMast);
+    g.add(rover);
+
+    // Planted retro Vice City Moon Flag
+    const flagPole = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.032, 0.038, 2.55, 8)), silverMat);
+    flagPole.position.set(1.45, 1.38, 0.25);
+    const flagTopRod = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.018, 0.018, 1.22, 6)), silverMat);
+    flagTopRod.rotation.z = Math.PI / 2;
+    flagTopRod.position.set(2.04, 2.6, 0.25);
+    const flagTex = this._track(createViceMoonFlagTexture());
+    const flagCloth = new THREE.Mesh(
+      this._track(new THREE.PlaneGeometry(1.18, 0.76)),
+      this._track(new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.52, side: THREE.DoubleSide }))
+    );
+    flagCloth.position.set(2.04, 2.22, 0.25);
+    g.add(flagPole, flagTopRod, flagCloth);
+
+    // Twin black movie-studio tripod floodlights pointing at the lunar set
+    const beamMat = this._track(createVolumetricBeamMaterial('#fff4c2', 0.14));
+    const beamGeo = this._track(new THREE.CylinderGeometry(0.28, 1.55, 4.4, 14, 1, true));
+    beamGeo.rotateX(Math.PI / 2);
+    beamGeo.translate(0, 0, 2.2);
+
+    const buildStudioFloodlight = (lx, lz) => {
+      const fl = new THREE.Group();
+      fl.position.set(lx, 0, lz);
+
+      // 3 splayed black tripod legs
+      const legGeo = this._track(new THREE.CylinderGeometry(0.032, 0.042, 1.95, 6));
+      for (let i = 0; i < 3; i++) {
+        const ang = (i / 3) * Math.PI * 2 + 0.4;
+        const leg = new THREE.Mesh(legGeo, studioBlackMat);
+        leg.position.set(Math.cos(ang) * 0.34, 0.85, Math.sin(ang) * 0.34);
+        leg.rotation.z = Math.cos(ang) * 0.34;
+        leg.rotation.x = -Math.sin(ang) * 0.34;
+        fl.add(leg);
+      }
+      const mast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.042, 0.052, 1.55, 8)), studioBlackMat);
+      mast.position.y = 2.05;
+      fl.add(mast);
+
+      const head = new THREE.Group();
+      head.position.set(0, 2.85, 0);
+      head.rotation.order = 'YXZ';
+      head.rotation.y = Math.atan2(-lx, -lz);
+      head.rotation.x = 0.48;
+
+      const lampBox = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.56, 0.5, 0.62)), studioBlackMat);
+      const lens = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 14)), floodLensMat);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.z = 0.31;
+      // 4 studio barn-door flaps around lens
+      const flapGeoH = this._track(new THREE.BoxGeometry(0.58, 0.03, 0.28));
+      const flapT = new THREE.Mesh(flapGeoH, studioBlackMat);
+      flapT.position.set(0, 0.32, 0.42);
+      flapT.rotation.x = -0.45;
+      const flapB = new THREE.Mesh(flapGeoH, studioBlackMat);
+      flapB.position.set(0, -0.32, 0.42);
+      flapB.rotation.x = 0.45;
+      const cone = new THREE.Mesh(beamGeo, beamMat);
+      cone.position.z = 0.35;
+
+      head.add(lampBox, lens, flapT, flapB, cone);
+      fl.add(head);
+      g.add(fl);
+    };
+
+    buildStudioFloodlight(-3.35, 2.6);
+    buildStudioFloodlight(3.35, 2.6);
+
+    this.group.add(g);
+  }
+
+  // Easter Egg #3 — Swimming 3D Great White Shark & Sunken Shipwreck orbiting (28, -0.55, 122)
+  _buildGreatWhiteSharkAndShipwreck() {
+    const center = { x: 28, y: -0.55, z: 122 };
+
+    // Sunken wooden shipwreck hull + broken mast + reef rocks visible above the turquoise bay waves
+    const wreck = new THREE.Group();
+    wreck.position.set(center.x, center.y, center.z);
+    wreck.rotation.set(0.16, 0.55, -0.26);
+
+    const woodTex = this._track(createWoodPlankTexture());
+    const darkTimberMat = this._track(
+      new THREE.MeshStandardMaterial({ map: woodTex, color: '#6b4c36', roughness: 0.92 })
+    );
+    const weatheredWoodMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#4c3526', roughness: 0.94 })
+    );
+    const reefRockMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#5b6770', roughness: 0.92 })
+    );
+    const coralMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.75 })
+    );
+
+    const hullBody = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.1, 1.45, 7.6)), darkTimberMat);
+    hullBody.position.set(0, 0.15, 0);
+    const hullProw = new THREE.Mesh(this._track(new THREE.ConeGeometry(2.1, 3.2, 4)), darkTimberMat);
+    hullProw.rotation.x = Math.PI / 2;
+    hullProw.rotation.z = Math.PI / 4;
+    hullProw.scale.set(0.76, 0.6, 1.0);
+    hullProw.position.set(0, 0.35, 5.2);
+
+    // Broken curved timber ribs jutting above waterline
+    const ribGeo = this._track(new THREE.BoxGeometry(0.22, 1.55, 0.24));
+    for (let rz = -2.8; rz <= 2.4; rz += 1.3) {
+      for (const side of [-1, 1]) {
+        const rib = new THREE.Mesh(ribGeo, weatheredWoodMat);
+        rib.position.set(side * 1.48, 0.82, rz);
+        rib.rotation.z = side * -0.22;
+        wreck.add(rib);
+      }
+    }
+
+    // Splintered broken wooden mast + angled cross-yard
+    const mast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.14, 0.22, 4.1, 8)), weatheredWoodMat);
+    mast.position.set(0, 1.65, 0.8);
+    mast.rotation.z = 0.24;
+    const crossSpar = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.08, 0.1, 2.8, 8)), weatheredWoodMat);
+    crossSpar.rotation.z = Math.PI / 2 + 0.32;
+    crossSpar.position.set(0.35, 2.55, 0.8);
+    wreck.add(hullBody, hullProw, mast, crossSpar);
+
+    // Reef boulders & tropical coral accents encircling wreck
+    const boulderGeo = this._track(new THREE.DodecahedronGeometry(0.85, 0));
+    for (const [bx, by, bz, bs] of [
+      [-2.3, -0.05, 1.8, 1.25],
+      [2.2, 0.08, -1.6, 1.15],
+      [-1.8, 0.12, -2.8, 0.95],
+      [2.5, -0.1, 2.4, 1.05],
+    ]) {
+      const b = new THREE.Mesh(boulderGeo, reefRockMat);
+      b.position.set(bx, by, bz);
+      b.scale.set(bs, bs * 0.72, bs);
+      wreck.add(b);
+    }
+    const coral = new THREE.Mesh(this._track(new THREE.DodecahedronGeometry(0.45, 0)), coralMat);
+    coral.position.set(2.0, 0.42, -1.4);
+    wreck.add(coral);
+    this.group.add(wreck);
+
+    // Sculpted 3D Great White Shark swimming in a smooth circle around the shipwreck!
+    const sharkRoot = new THREE.Group();
+    const sharkBody = new THREE.Group();
+    sharkRoot.add(sharkBody);
+
+    const sharkGrayMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.32, metalness: 0.18 })
+    );
+    const sharkBellyMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.36, metalness: 0.08 })
+    );
+    const eyeMat = this._track(new THREE.MeshBasicMaterial({ color: '#09090b' }));
+
+    // Torpedo body along +Z
+    const torso = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.58, 18, 14)), sharkGrayMat);
+    torso.scale.set(0.92, 0.85, 3.25);
+    const belly = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.52, 14, 12)), sharkBellyMat);
+    belly.scale.set(0.86, 0.56, 2.85);
+    belly.position.set(0, -0.16, 0.05);
+
+    const snout = new THREE.Mesh(this._track(new THREE.ConeGeometry(0.44, 1.25, 12)), sharkGrayMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.scale.set(1.0, 1.0, 0.78);
+    snout.position.set(0, 0.02, 2.15);
+
+    // Eyes & gill slits
+    const eyeGeo = this._track(new THREE.SphereGeometry(0.055, 8, 8));
+    const gillGeo = this._track(new THREE.BoxGeometry(0.03, 0.22, 0.05));
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      eye.position.set(side * 0.32, 0.08, 1.65);
+      sharkBody.add(eye);
+      for (let gi = 0; gi < 3; gi++) {
+        const gill = new THREE.Mesh(gillGeo, eyeMat);
+        gill.position.set(side * 0.49, 0.0, 0.85 - gi * 0.14);
+        sharkBody.add(gill);
+      }
+    }
+
+    // Prominent iconic triangular Dorsal Fin slicing boldly above turquoise Vice Bay!
+    const dorsalShape = new THREE.Shape();
+    dorsalShape.moveTo(-0.48, 0);
+    dorsalShape.lineTo(0.45, 0);
+    dorsalShape.quadraticCurveTo(0.1, 0.58, -0.34, 0.96);
+    dorsalShape.quadraticCurveTo(-0.24, 0.42, -0.48, 0);
+    const dorsalGeo = this._track(
+      new THREE.ExtrudeGeometry(dorsalShape, {
+        depth: 0.1,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: 2,
+      })
+    );
+    dorsalGeo.translate(0, 0, -0.05);
+    dorsalGeo.rotateY(-Math.PI / 2);
+    const dorsalFin = new THREE.Mesh(dorsalGeo, sharkGrayMat);
+    dorsalFin.position.set(0, 0.34, 0.12);
+    dorsalFin.castShadow = true;
+
+    // Swept left & right Pectoral Fins (distinct positive-scale shapes for clean outward normals)
+    const pecShapeR = new THREE.Shape();
+    pecShapeR.moveTo(0, 0.34);
+    pecShapeR.lineTo(1.22, -0.38);
+    pecShapeR.lineTo(0.42, -0.48);
+    pecShapeR.lineTo(0, -0.2);
+    pecShapeR.closePath();
+    const pecGeoR = this._track(new THREE.ExtrudeGeometry(pecShapeR, { depth: 0.06, bevelEnabled: false }));
+    pecGeoR.rotateX(Math.PI / 2);
+    const pecR = new THREE.Mesh(pecGeoR, sharkGrayMat);
+    pecR.position.set(0.36, -0.1, 0.65);
+    pecR.rotation.z = -0.22;
+
+    const pecShapeL = new THREE.Shape();
+    pecShapeL.moveTo(0, -0.2);
+    pecShapeL.lineTo(-0.42, -0.48);
+    pecShapeL.lineTo(-1.22, -0.38);
+    pecShapeL.lineTo(0, 0.34);
+    pecShapeL.closePath();
+    const pecGeoL = this._track(new THREE.ExtrudeGeometry(pecShapeL, { depth: 0.06, bevelEnabled: false }));
+    pecGeoL.rotateX(Math.PI / 2);
+    const pecL = new THREE.Mesh(pecGeoL, sharkGrayMat);
+    pecL.position.set(-0.36, -0.1, 0.65);
+    pecL.rotation.z = 0.22;
+
+    // Articulated Swinging Tail Pivot + Crescent Caudal Tail Fin!
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.02, -1.65);
+    const peduncle = new THREE.Mesh(this._track(new THREE.ConeGeometry(0.32, 1.25, 10)), sharkGrayMat);
+    peduncle.rotation.x = -Math.PI / 2;
+    peduncle.position.set(0, 0, -0.52);
+
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0, 0.18);
+    tailShape.lineTo(-0.92, 0.88);
+    tailShape.quadraticCurveTo(-0.55, 0.25, -0.44, 0);
+    tailShape.quadraticCurveTo(-0.55, -0.22, -0.78, -0.58);
+    tailShape.lineTo(0, -0.16);
+    tailShape.closePath();
+    const tailGeo = this._track(new THREE.ExtrudeGeometry(tailShape, { depth: 0.08, bevelEnabled: false }));
+    tailGeo.translate(0, 0, -0.04);
+    tailGeo.rotateY(-Math.PI / 2);
+    const tailFin = new THREE.Mesh(tailGeo, sharkGrayMat);
+    tailFin.position.set(0, 0.05, -0.95);
+    tailPivot.add(peduncle, tailFin);
+
+    // Subtle white water wake ring around dorsal fin waterline
+    const wakeRing = new THREE.Mesh(
+      this._track(new THREE.RingGeometry(0.45, 0.88, 20)),
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#e0f7fa',
+          transparent: true,
+          opacity: 0.48,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      )
+    );
+    wakeRing.rotation.x = -Math.PI / 2;
+    wakeRing.position.set(0, 0.25, 0.15);
+
+    sharkBody.add(torso, belly, snout, dorsalFin, pecR, pecL, tailPivot, wakeRing);
+    sharkRoot.position.set(center.x + 6.4, -0.42, center.z);
+    this.group.add(sharkRoot);
+
+    this.sharkRig = {
+      root: sharkRoot,
+      tailPivot,
+      centerX: center.x,
+      centerZ: center.z,
+      radius: 6.4,
+    };
+  }
+
+  // Easter Egg #4 — Interactive Keepy-Uppy Beach Ball (162, 46) on Vice Beach
+  _buildInteractiveBeachBall() {
+    const ballTex = this._track(createBeachBallTexture());
+    const ballMat = this._track(
+      new THREE.MeshPhysicalMaterial({
+        map: ballTex,
+        roughness: 0.12,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+      })
+    );
+    const ball = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.55, 24, 18)), ballMat);
+    ball.position.copy(this.beachBallPos);
+    ball.castShadow = true;
+    this.beachBallMesh = ball;
+    this.group.add(ball);
+
+    const shadow = new THREE.Mesh(
+      this._track(new THREE.CircleGeometry(0.52, 18)),
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#0f172a',
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        })
+      )
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(this.beachBallPos.x, 0.02, this.beachBallPos.z);
+    this.beachBallShadow = shadow;
+    this.group.add(shadow);
+  }
+
+  getBeachBallPos() {
+    return {
+      x: this.beachBallPos.x,
+      y: this.beachBallPos.y,
+      z: this.beachBallPos.z,
+    };
+  }
+
+  kickBeachBall(px, pz, vx = 0, vz = 0) {
+    const dx = this.beachBallPos.x - px;
+    const dz = this.beachBallPos.z - pz;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1.65 || this._elapsedSec - this.beachBallLastKickTime < 0.32) {
+      return {
+        bounced: false,
+        combo: this.beachBallCombo,
+        x: this.beachBallPos.x,
+        z: this.beachBallPos.z,
+      };
+    }
+
+    let pushX = dx;
+    let pushZ = dz;
+    const len = Math.hypot(pushX, pushZ);
+    if (len > 0.01) {
+      pushX = (pushX / len) * 2.6 + (Number(vx) || 0) * 0.45;
+      pushZ = (pushZ / len) * 2.6 + (Number(vz) || 0) * 0.45;
+    } else {
+      pushX = (Number(vx) || 0) * 0.5 + 1.8;
+      pushZ = (Number(vz) || 0) * 0.5;
+    }
+    const hSpeed = Math.hypot(pushX, pushZ);
+    if (hSpeed > 6.2) {
+      pushX = (pushX / hSpeed) * 6.2;
+      pushZ = (pushZ / hSpeed) * 6.2;
+    }
+
+    this.beachBallVel.set(pushX, 6.8, pushZ);
+    if (this.beachBallGroundBounces < 2 && this.beachBallSandRestTime <= 1.8 && this.beachBallCombo > 0) {
+      this.beachBallCombo += 1;
+    } else {
+      this.beachBallCombo = 1;
+    }
+    this.beachBallGroundBounces = 0;
+    this.beachBallSandRestTime = 0;
+    this.beachBallLastKickTime = this._elapsedSec;
+    this.beachBallLastBounceTime = this._elapsedSec;
+
+    return {
+      bounced: true,
+      combo: this.beachBallCombo,
+      x: this.beachBallPos.x,
+      z: this.beachBallPos.z,
+    };
+  }
+
+  // Easter Egg #5 — Apartment 3C Retro Neon Homage (118, 65) in Ocean Beach alley
+  _buildApartment3CAlcove() {
+    const g = new THREE.Group();
+    g.position.set(118, 0, 65);
+
+    const tileTex = this._track(createTurquoiseTileTexture());
+    const tileMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: tileTex,
+        emissive: new THREE.Color('#0d9488'),
+        emissiveIntensity: 0.25,
+        roughness: 0.28,
+        metalness: 0.12,
+      })
+    );
+    const chromeMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.9, roughness: 0.18 })
+    );
+    const cyanGlowMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#00f0ff',
+        emissive: '#00f0ff',
+        emissiveIntensity: 2.2,
+      })
+    );
+    const neonOrangeMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ff6b00',
+        emissive: '#ff4500',
+        emissiveIntensity: 1.35,
+        roughness: 0.25,
+        metalness: 0.25,
+      })
+    );
+    const darkGripMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.55, metalness: 0.35 })
+    );
+
+    // Turquoise-tiled doorway alcove facing East (+X)
+    const backWall = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 3.6, 3.0)), tileMat);
+    backWall.position.set(-1.15, 1.8, 0);
+    const northWall = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.5, 3.6, 0.22)), tileMat);
+    northWall.position.set(-0.45, 1.8, -1.4);
+    const southWall = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.5, 3.6, 0.22)), tileMat);
+    southWall.position.set(-0.45, 1.8, 1.4);
+    const ceiling = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.6, 0.22, 3.0)), tileMat);
+    ceiling.position.set(-0.45, 3.55, 0);
+    const floorStep = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.65, 0.14, 3.0)), tileMat);
+    floorStep.position.set(-0.42, 0.07, 0);
+    g.add(backWall, northWall, southWall, ceiling, floorStep);
+
+    // Chrome doorframe trim
+    const framePostGeo = this._track(new THREE.BoxGeometry(0.14, 3.5, 0.14));
+    for (const sz of [-1.32, 1.32]) {
+      const post = new THREE.Mesh(framePostGeo, chromeMat);
+      post.position.set(0.28, 1.75, sz);
+      g.add(post);
+    }
+    const frameHeader = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.16, 0.14, 2.78)), chromeMat);
+    frameHeader.position.set(0.28, 3.52, 0);
+    g.add(frameHeader);
+
+    // Neon "APT 3C" sign above doorway
+    const signTex = this._track(createNeonSignTexture('APT 3C', '#ff2a85', '#0f172a'));
+    const signMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: signTex,
+        emissiveMap: signTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.75,
+        side: THREE.DoubleSide,
+      })
+    );
+    const signBoard = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.5, 0.85)), signMat);
+    signBoard.rotation.y = Math.PI / 2;
+    signBoard.position.set(0.38, 4.12, 0);
+    g.add(signBoard);
+
+    // Glowing cyan halo ring on alcove floor + floating display ring
+    const floorHalo = new THREE.Mesh(
+      this._track(new THREE.RingGeometry(0.62, 0.86, 26)),
+      this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#00f0ff',
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.88,
+        })
+      )
+    );
+    floorHalo.rotation.x = -Math.PI / 2;
+    floorHalo.position.set(0.05, 0.16, 0);
+    g.add(floorHalo);
+
+    // Gently spinning glowing neon-orange Retro Stylized Chainsaw display prop!
+    const propPivot = new THREE.Group();
+    propPivot.position.set(0.05, 1.42, 0);
+
+    const haloTorus = new THREE.Mesh(this._track(new THREE.TorusGeometry(0.66, 0.036, 10, 28)), cyanGlowMat);
+    haloTorus.rotation.x = Math.PI / 2;
+    haloTorus.position.y = -0.45;
+    propPivot.add(haloTorus);
+
+    const saw = new THREE.Group();
+    saw.rotation.z = 0.22;
+    const engineBody = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.54, 0.34, 0.32)), neonOrangeMat);
+    engineBody.position.set(-0.22, 0, 0);
+    const rearGrip = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.28, 0.24, 0.12)), darkGripMat);
+    rearGrip.position.set(-0.58, -0.02, 0);
+    const topHandle = new THREE.Mesh(
+      this._track(new THREE.TorusGeometry(0.22, 0.028, 8, 16, Math.PI)),
+      darkGripMat
+    );
+    topHandle.position.set(-0.14, 0.14, 0);
+    const guideBar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.86, 0.16, 0.05)), chromeMat);
+    guideBar.position.set(0.42, -0.02, 0);
+    const tipNose = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12)), chromeMat);
+    tipNose.rotation.x = Math.PI / 2;
+    tipNose.position.set(0.85, -0.02, 0);
+    const chainTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.88, 0.20, 0.03)), cyanGlowMat);
+    chainTrim.position.set(0.42, -0.02, 0);
+    saw.add(engineBody, rearGrip, topHandle, guideBar, tipNose, chainTrim);
+
+    propPivot.add(saw);
+    g.add(propPivot);
+    this.apt3cChainsaw = { pivot: propPivot, haloTorus };
+    this.group.add(g);
+  }
+
+  // Easter Egg #6 — Vercetti Star-Shaped Pool & Golden Flamingo (0, -23.5) on Starfish Island
+  _buildVercettiStarPoolAndFlamingo() {
+    const g = new THREE.Group();
+    g.position.set(0, 0, -23.5);
+
+    const makeStarShape = (outerR, innerR) => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI) / 5 + Math.PI / 2;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        if (i === 0) shape.moveTo(px, py);
+        else shape.lineTo(px, py);
+      }
+      shape.closePath();
+      return shape;
+    };
+
+    const rimOuter = makeStarShape(2.38, 1.08);
+    const rimHole = new THREE.Path();
+    for (let i = 0; i < 10; i++) {
+      const ang = (i * Math.PI) / 5 + Math.PI / 2;
+      const r = i % 2 === 0 ? 1.98 : 0.84;
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      if (i === 0) rimHole.moveTo(px, py);
+      else rimHole.lineTo(px, py);
+    }
+    rimHole.closePath();
+    rimOuter.holes.push(rimHole);
+
+    const rimGeo = this._track(
+      new THREE.ExtrudeGeometry(rimOuter, {
+        depth: 0.26,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.04,
+        bevelSegments: 2,
+      })
+    );
+    rimGeo.rotateX(-Math.PI / 2);
+
+    const marbleMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f7efe3', roughness: 0.42, metalness: 0.08 })
+    );
+    const rimMesh = new THREE.Mesh(rimGeo, marbleMat);
+    rimMesh.scale.set(1.36, 1.0, 0.9);
+    rimMesh.position.y = 0.02;
+    rimMesh.receiveShadow = true;
+    g.add(rimMesh);
+
+    // Glowing turquoise star-shaped water surface
+    const waterShape = makeStarShape(2.02, 0.86);
+    const waterGeo = this._track(new THREE.ExtrudeGeometry(waterShape, { depth: 0.14, bevelEnabled: false }));
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#22e0dc',
+        emissive: '#06b6d4',
+        emissiveIntensity: 1.35,
+        roughness: 0.12,
+        metalness: 0.25,
+      })
+    );
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.scale.set(1.36, 1.0, 0.9);
+    waterMesh.position.y = 0.08;
+    g.add(waterMesh);
+    this.starPoolWater = waterMat;
+
+    // Sculpted Golden Flamingo statue standing on the east rim!
+    const flam = new THREE.Group();
+    flam.position.set(2.55, 0.28, 0.25);
+    flam.rotation.y = -Math.PI * 0.62;
+
+    const goldMat = this._track(
+      new THREE.MeshPhysicalMaterial({
+        color: '#ffd700',
+        emissive: '#b45309',
+        emissiveIntensity: 0.22,
+        metalness: 0.96,
+        roughness: 0.14,
+        clearcoat: 0.65,
+      })
+    );
+    const plinth = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.36, 0.42, 0.16, 14)), marbleMat);
+    plinth.position.y = 0.08;
+    const leg1 = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.028, 0.024, 0.95, 8)), goldMat);
+    leg1.position.set(0, 0.62, 0);
+    // Iconic tucked flamingo leg
+    const leg2Upper = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.025, 0.022, 0.44, 8)), goldMat);
+    leg2Upper.position.set(0.09, 0.88, 0.08);
+    leg2Upper.rotation.x = 0.55;
+    const leg2Lower = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.022, 0.02, 0.42, 8)), goldMat);
+    leg2Lower.position.set(0.09, 0.64, 0.06);
+    leg2Lower.rotation.x = -0.65;
+
+    const body = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.28, 16, 12)), goldMat);
+    body.scale.set(0.76, 0.82, 1.42);
+    body.position.set(0, 1.18, 0);
+    body.castShadow = true;
+
+    const tail = new THREE.Mesh(this._track(new THREE.ConeGeometry(0.14, 0.42, 10)), goldMat);
+    tail.rotation.x = -Math.PI / 2 - 0.35;
+    tail.position.set(0, 1.12, -0.42);
+
+    const neckCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.24, 0.28),
+      new THREE.Vector3(0, 1.52, 0.48),
+      new THREE.Vector3(0, 1.88, 0.32),
+      new THREE.Vector3(0, 2.08, 0.46),
+    ]);
+    const neck = new THREE.Mesh(this._track(new THREE.TubeGeometry(neckCurve, 14, 0.052, 8, false)), goldMat);
+    const head = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.1, 12, 10)), goldMat);
+    head.position.set(0, 2.08, 0.48);
+    const beak = new THREE.Mesh(this._track(new THREE.ConeGeometry(0.055, 0.24, 8)), goldMat);
+    beak.rotation.x = Math.PI * 0.72;
+    beak.position.set(0, 2.0, 0.61);
+
+    flam.add(plinth, leg1, leg2Upper, leg2Lower, body, tail, neck, head, beak);
+    g.add(flam);
+
+    this.group.add(g);
+  }
+
+  // Easter Egg #7 — Classic GTA Shootable Sky Sun/Moon Orb Size Secret!
+  hitSkyMoon(origin, dir) {
+    if (!dir) {
+      return { hit: false, sizeIndex: this.moonSizeIndex, scale: this.moonScales[this.moonSizeIndex] };
+    }
+    const ox = origin?.x ?? 0;
+    const oy = origin?.y ?? 1.5;
+    const oz = origin?.z ?? 0;
+    const rayDir = new THREE.Vector3(dir.x ?? 0, dir.y ?? 0, dir.z ?? 0);
+    if (rayDir.lengthSq() < 1e-6) {
+      return { hit: false, sizeIndex: this.moonSizeIndex, scale: this.moonScales[this.moonSizeIndex] };
+    }
+    rayDir.normalize();
+
+    let bestDot = -1;
+    if (this.sunSprite) {
+      const toSprite = new THREE.Vector3(
+        this.sunSprite.position.x - ox,
+        this.sunSprite.position.y - oy,
+        this.sunSprite.position.z - oz
+      ).normalize();
+      bestDot = Math.max(bestDot, rayDir.dot(toSprite));
+    }
+    if (this.skyUniforms?.sunDir?.value) {
+      bestDot = Math.max(bestDot, rayDir.dot(this.skyUniforms.sunDir.value));
+    }
+
+    if (bestDot > 0.965) {
+      this.moonSizeIndex = (this.moonSizeIndex + 1) % this.moonScales.length;
+      const scale = this.moonScales[this.moonSizeIndex];
+      this._sunPopTimer = 0.26;
+      if (this.sunSprite) {
+        const s = this.sunBaseScale * scale;
+        this.sunSprite.scale.set(s, s, 1);
+      }
+      return { hit: true, sizeIndex: this.moonSizeIndex, scale };
+    }
+
+    return { hit: false, sizeIndex: this.moonSizeIndex, scale: this.moonScales[this.moonSizeIndex] };
+  }
+
+  // =========================================================================
+  // 12C. 12 SMASHABLE RED FIRE HYDRANTS ALONG VICE CITY CURBS
+  // =========================================================================
+  _buildFireHydrants() {
+    const spots = [
+      // Ocean Drive curbs
+      { x: 124.2, z: 58 },
+      { x: 124.2, z: -32 },
+      { x: 139.8, z: 42 },
+      { x: 139.8, z: -60 },
+      { x: 124.2, z: 124 },
+      // Washington Ave curbs
+      { x: 79.8, z: 46 },
+      { x: 79.8, z: -50 },
+      { x: 64.2, z: 86 },
+      // Starfish Island Causeway curbs
+      { x: -24, z: 7.4 },
+      { x: 24, z: 22.6 },
+      // Downtown Bayshore curbs
+      { x: -80.0, z: -48 },
+      { x: -80.0, z: -116 },
+    ];
+
+    const redMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.35, metalness: 0.35 })
+    );
+    const capMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.28, metalness: 0.8 })
+    );
+    const brassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.32, metalness: 0.72 })
+    );
+
+    const baseGeo = this._track(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 10));
+    const barrelGeo = this._track(new THREE.CylinderGeometry(0.15, 0.17, 0.72, 10));
+    const flangeGeo = this._track(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10));
+    const domeGeo = this._track(new THREE.SphereGeometry(0.15, 10, 8));
+    const nutGeo = this._track(new THREE.CylinderGeometry(0.045, 0.055, 0.08, 6));
+    const sideNozzleGeo = this._track(new THREE.CylinderGeometry(0.055, 0.06, 0.38, 8));
+    sideNozzleGeo.rotateZ(Math.PI / 2);
+    const frontNozzleGeo = this._track(new THREE.CylinderGeometry(0.072, 0.078, 0.16, 8));
+    frontNozzleGeo.rotateX(Math.PI / 2);
+
+    for (const s of spots) {
+      const h = new THREE.Group();
+      h.position.set(s.x, 0, s.z);
+
+      const base = new THREE.Mesh(baseGeo, redMat);
+      base.position.y = 0.07;
+      const barrel = new THREE.Mesh(barrelGeo, redMat);
+      barrel.position.y = 0.48;
+      barrel.castShadow = true;
+      const flange = new THREE.Mesh(flangeGeo, redMat);
+      flange.position.y = 0.82;
+      const dome = new THREE.Mesh(domeGeo, capMat);
+      dome.position.y = 0.86;
+      const nut = new THREE.Mesh(nutGeo, capMat);
+      nut.position.y = 1.02;
+      const sideNozzle = new THREE.Mesh(sideNozzleGeo, brassMat);
+      sideNozzle.position.y = 0.64;
+      const frontNozzle = new THREE.Mesh(frontNozzleGeo, brassMat);
+      frontNozzle.position.set(0, 0.56, 0.15);
+
+      h.add(base, barrel, flange, dome, nut, sideNozzle, frontNozzle);
+      this.group.add(h);
+      this.hydrants.push({
+        mesh: h,
+        x: s.x,
+        z: s.z,
+        broken: false,
+        respawnTimer: 0,
+      });
+    }
+  }
+
+  hitBreakableProps(x, z, radius = 2.1) {
+    const hits = [];
+    for (const h of this.hydrants) {
+      if (h.broken) continue;
+      const dx = h.x - x;
+      const dz = h.z - z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= radius) {
+        h.broken = true;
+        h.respawnTimer = 25;
+        const yaw = dist > 0.001 ? Math.atan2(dx, dz) : 0;
+        h.mesh.rotation.set(0, yaw, 0);
+        h.mesh.rotateX(Math.PI * 0.46);
+        h.mesh.position.y = 0.18;
+        hits.push({ x: h.x, z: h.z, kind: 'hydrant' });
+      }
+    }
+    return hits;
+  }
+
+  // =========================================================================
+  // 12D. SPINNING PINK OCEAN VIEW HOTEL SAVE CASSETTE (118.5, 46)
+  // =========================================================================
+  _buildOceanViewSaveCassette() {
+    const pos = { x: 118.5, z: 46 };
+    const root = new THREE.Group();
+    root.position.set(pos.x, 0, pos.z);
+
+    // Glowing hot-pink ground ring right outside Ocean View entrance
+    const ringMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#ff2e97',
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.88,
+      })
+    );
+    const groundRing = new THREE.Mesh(this._track(new THREE.RingGeometry(0.78, 1.08, 28)), ringMat);
+    groundRing.rotation.x = -Math.PI / 2;
+    groundRing.position.y = 0.12;
+    root.add(groundRing);
+
+    const cassettePivot = new THREE.Group();
+    cassettePivot.position.y = 1.32;
+
+    const shellMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ff2e97',
+        emissive: '#ff1f8e',
+        emissiveIntensity: 1.55,
+        roughness: 0.22,
+        metalness: 0.25,
+      })
+    );
+    const darkReelMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#140c24', roughness: 0.45 })
+    );
+    const hubMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#00f0ff', emissiveIntensity: 0.8 })
+    );
+    const labelTex = this._track(createSaveCassetteLabelTexture());
+    const labelMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: labelTex,
+        emissiveMap: labelTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 0.72,
+        roughness: 0.28,
+      })
+    );
+
+    const body = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.16, 0.72, 0.16)), shellMat);
+    body.castShadow = true;
+    const frontLabel = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.02, 0.52)), labelMat);
+    frontLabel.position.set(0, 0.04, 0.084);
+    const backLabel = new THREE.Mesh(this._track(new THREE.PlaneGeometry(1.02, 0.52)), labelMat);
+    backLabel.rotation.y = Math.PI;
+    backLabel.position.set(0, 0.04, -0.084);
+
+    // Bottom trapezoid tape head bridge
+    const bridge = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.76, 0.16, 0.2)), shellMat);
+    bridge.position.set(0, -0.30, 0);
+
+    // Dual visible tape reels
+    const reelGeo = this._track(new THREE.CylinderGeometry(0.11, 0.11, 0.19, 12));
+    reelGeo.rotateX(Math.PI / 2);
+    const hubGeo = this._track(new THREE.CylinderGeometry(0.05, 0.05, 0.21, 8));
+    hubGeo.rotateX(Math.PI / 2);
+    for (const rx of [-0.25, 0.25]) {
+      const reel = new THREE.Mesh(reelGeo, darkReelMat);
+      reel.position.set(rx, 0.02, 0);
+      const hub = new THREE.Mesh(hubGeo, hubMat);
+      hub.position.set(rx, 0.02, 0);
+      cassettePivot.add(reel, hub);
+    }
+
+    cassettePivot.add(body, frontLabel, backLabel, bridge);
+    root.add(cassettePivot);
+    this.group.add(root);
+    this.saveCassette = { pivot: cassettePivot, groundRing, pos };
+  }
+
+  getSaveCassettePos() {
+    return { x: 118.5, z: 46 };
+  }
+
+  // =========================================================================
   // 13. ATMOSPHERE CYCLING & 60 FPS PER-FRAME UPDATE
   // =========================================================================
   cycleAtmosphere() {
@@ -3682,9 +5006,128 @@ export class ViceCityWorld {
   }
 
   update(elapsedSec, dt = 0.016) {
+    this._elapsedSec = elapsedSec;
     if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = elapsedSec;
     if (this.oceanUniforms) this.oceanUniforms.uTime.value = elapsedSec;
     if (this.palmUniforms) this.palmUniforms.uPalmTime.value = elapsedSec;
+
+    // Easter Egg #1: Chocolate Easter Egg gentle bob, spin & glint
+    if (this.chocolateEgg) {
+      this.chocolateEgg.pivot.rotation.y = elapsedSec * 1.15;
+      this.chocolateEgg.pivot.position.y = 2.18 + Math.sin(elapsedSec * 2.6) * 0.1;
+      const gs = 1 + Math.sin(elapsedSec * 4.0) * 0.07;
+      this.chocolateEgg.glintRing.scale.set(gs, gs, 1);
+    }
+
+    // Easter Egg #3: Great White Shark swimming circle + swinging tail fin
+    if (this.sharkRig) {
+      const sr = this.sharkRig;
+      const ang = elapsedSec * 0.42;
+      const sx = sr.centerX + Math.cos(ang) * sr.radius;
+      const sz = sr.centerZ + Math.sin(ang) * sr.radius;
+      sr.root.position.set(sx, -0.42 + Math.sin(elapsedSec * 2.2) * 0.08, sz);
+      // Tangent direction of clockwise orbit (+Z forward)
+      sr.root.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang));
+      sr.tailPivot.rotation.y = Math.sin(elapsedSec * 5.8) * 0.36;
+    }
+
+    // Easter Egg #4: Interactive Keepy-Uppy Beach Ball arcade bounce physics
+    if (this.beachBallMesh) {
+      const stepDt = Math.min(dt, 0.05);
+      const radius = 0.55;
+      this.beachBallVel.y -= 14.5 * stepDt;
+      this.beachBallPos.addScaledVector(this.beachBallVel, stepDt);
+
+      // Keep ball on Vice Beach shoreline bounds
+      if (this.beachBallPos.x < 155.2) {
+        this.beachBallPos.x = 155.2;
+        this.beachBallVel.x = Math.abs(this.beachBallVel.x) * 0.65;
+      } else if (this.beachBallPos.x > 195.5) {
+        this.beachBallPos.x = 195.5;
+        this.beachBallVel.x = -Math.abs(this.beachBallVel.x) * 0.65;
+      }
+      if (this.beachBallPos.z < -180) {
+        this.beachBallPos.z = -180;
+        this.beachBallVel.z = Math.abs(this.beachBallVel.z) * 0.65;
+      } else if (this.beachBallPos.z > 180) {
+        this.beachBallPos.z = 180;
+        this.beachBallVel.z = -Math.abs(this.beachBallVel.z) * 0.65;
+      }
+
+      if (this.beachBallPos.y <= radius) {
+        this.beachBallPos.y = radius;
+        if (this.beachBallVel.y < -0.95) {
+          this.beachBallVel.y = -this.beachBallVel.y * 0.62;
+          this.beachBallVel.x *= 0.88;
+          this.beachBallVel.z *= 0.88;
+          this.beachBallGroundBounces += 1;
+          this.beachBallLastBounceTime = elapsedSec;
+        } else {
+          this.beachBallVel.y = 0;
+          const drag = Math.max(0, 1 - stepDt * 2.2);
+          this.beachBallVel.x *= drag;
+          this.beachBallVel.z *= drag;
+          this.beachBallSandRestTime += stepDt;
+          if (this.beachBallSandRestTime > 1.8) {
+            this.beachBallCombo = 0;
+          }
+        }
+      }
+
+      this.beachBallMesh.position.copy(this.beachBallPos);
+      this.beachBallMesh.rotation.x += this.beachBallVel.z * stepDt * 1.8;
+      this.beachBallMesh.rotation.z -= this.beachBallVel.x * stepDt * 1.8;
+      if (this.beachBallPos.y > radius + 0.05) {
+        this.beachBallMesh.rotation.y += stepDt * 2.4;
+      }
+
+      if (this.beachBallShadow) {
+        this.beachBallShadow.position.set(this.beachBallPos.x, 0.02, this.beachBallPos.z);
+        const hFactor = Math.max(0.35, 1 - (this.beachBallPos.y - radius) * 0.14);
+        this.beachBallShadow.scale.set(hFactor, hFactor, 1);
+      }
+    }
+
+    // Easter Egg #5: Apartment 3C spinning retro neon chainsaw prop
+    if (this.apt3cChainsaw) {
+      this.apt3cChainsaw.pivot.rotation.y = elapsedSec * 1.65;
+      this.apt3cChainsaw.pivot.position.y = 1.42 + Math.sin(elapsedSec * 2.9) * 0.1;
+      const hs = 1 + Math.sin(elapsedSec * 4.2) * 0.06;
+      this.apt3cChainsaw.haloTorus.scale.set(hs, hs, 1);
+    }
+
+    // Easter Egg #6: Star Pool glowing turquoise water pulse
+    if (this.starPoolWater) {
+      this.starPoolWater.emissiveIntensity = 1.2 + Math.sin(elapsedSec * 2.8) * 0.25;
+    }
+
+    // Easter Egg #7: Sky Sun/Moon shoot pop feedback
+    if (this._sunPopTimer > 0 && this.sunSprite) {
+      this._sunPopTimer = Math.max(0, this._sunPopTimer - dt);
+      const baseScale = this.sunBaseScale * this.moonScales[this.moonSizeIndex];
+      const pop = 1 + Math.sin((this._sunPopTimer / 0.26) * Math.PI) * 0.16;
+      this.sunSprite.scale.set(baseScale * pop, baseScale * pop, 1);
+    }
+
+    // Smashable Fire Hydrants respawn countdown
+    for (const h of this.hydrants) {
+      if (!h.broken) continue;
+      h.respawnTimer -= dt;
+      if (h.respawnTimer <= 0) {
+        h.broken = false;
+        h.respawnTimer = 0;
+        h.mesh.rotation.set(0, 0, 0);
+        h.mesh.position.set(h.x, 0, h.z);
+      }
+    }
+
+    // Spinning Pink Ocean View Save Cassette
+    if (this.saveCassette) {
+      this.saveCassette.pivot.rotation.y = elapsedSec * 2.1;
+      this.saveCassette.pivot.position.y = 1.32 + Math.sin(elapsedSec * 3.1) * 0.14;
+      const rs = 1 + Math.sin(elapsedSec * 3.8) * 0.09;
+      this.saveCassette.groundRing.scale.set(rs, rs, 1);
+    }
 
     if (this.lighthouse) {
       this.lighthouse.beaconPivot.rotation.y = elapsedSec * 0.65;

@@ -308,6 +308,38 @@ export default function HUD({
           </div>
         )}
 
+        {/* Active Cheat Code Pills */}
+        {(radarData?.activeCheats?.seaways ||
+          radarData?.activeCheats?.flyingCars ||
+          radarData?.activeCheats?.nutterTools) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {radarData.activeCheats.seaways && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md"
+                style={{ backgroundColor: 'rgba(6, 26, 46, 0.90)' }}
+              >
+                SEAWAYS
+              </span>
+            )}
+            {radarData.activeCheats.flyingCars && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#ff5fa2]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#ffb3d9] shadow-neon-pink backdrop-blur-md"
+                style={{ backgroundColor: 'rgba(38, 10, 44, 0.90)' }}
+              >
+                FLYING CARS
+              </span>
+            )}
+            {radarData.activeCheats.nutterTools && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#ffd84d]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#ffd84d] shadow-lg backdrop-blur-md"
+                style={{ backgroundColor: 'rgba(42, 26, 8, 0.90)' }}
+              >
+                NUTTERTOOLS
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Kill Feed */}
         {killFeed.length > 0 && (
           <div className="space-y-1">
@@ -751,6 +783,13 @@ export default function HUD({
                 <span>[C] Rear</span>
                 <span>[H] Horn</span>
               </div>
+              <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-center text-[10px] font-mono font-bold">
+                {driving.model === 'rhino' ? (
+                  <span className="text-[#ffd84d]">[Click] Tank Cannon</span>
+                ) : (
+                  <span className="text-[#80ecff]">[Click] Drive-By</span>
+                )}
+              </div>
             </div>
           </>
         ) : (
@@ -766,6 +805,12 @@ export default function HUD({
                     &bull; Pkgs {radarData.packages.collected}/{radarData.packages.total}
                   </span>
                 )}
+                {radarData.secrets && (
+                  <span className="ml-2 text-purple-300">
+                    &bull; 🥚 {radarData.secrets.found ?? radarData.secrets.discovered ?? radarData.secrets.ids?.length ?? 0}/
+                    {radarData.secrets.total ?? 7}
+                  </span>
+                )}
               </div>
             </div>
           )
@@ -777,15 +822,30 @@ export default function HUD({
       {nearbyVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div className="absolute inset-x-0 bottom-20 flex justify-center">
           <div
-            className="flex items-center gap-2 px-4 py-2 rounded-full border border-[#00f0ff]/80 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md"
+            className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-medium text-white backdrop-blur-md ${
+              nearbyVehicle.isTraffic
+                ? 'border-[#ff2a85]/90 shadow-neon-pink'
+                : 'border-[#00f0ff]/80 shadow-neon-cyan'
+            }`}
             style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
           >
-            <Car className="w-4 h-4 text-[#00f0ff]" />
-            <span>
-              Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
-              <span className="font-mono font-bold text-[#ffb347]">E</span> to drive{' '}
-              <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
-            </span>
+            <Car className={`w-4 h-4 ${nearbyVehicle.isTraffic ? 'text-[#ff5fa2]' : 'text-[#00f0ff]'}`} />
+            {nearbyVehicle.isTraffic ? (
+              <span>
+                Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
+                <span className="font-mono font-bold text-[#ffb347]">E</span> to{' '}
+                <strong className="font-display font-black uppercase tracking-wider text-[#ff5fa2]">
+                  CARJACK
+                </strong>{' '}
+                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
+              </span>
+            ) : (
+              <span>
+                Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
+                <span className="font-mono font-bold text-[#ffb347]">E</span> to drive{' '}
+                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
+              </span>
+            )}
           </div>
         </div>
       )}

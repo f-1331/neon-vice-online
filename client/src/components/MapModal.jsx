@@ -8,6 +8,7 @@ import {
   getDistrictAt,
 } from '../config/worldData';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../config/sideActivities';
+import { EASTER_EGGS } from '../config/easterEggs';
 
 // Map world projection bounds covering the entire 1986 Two-Island + Starfish + Leaf Links + Prawn archipelago
 const MAP_MIN_X = -212;
@@ -411,6 +412,30 @@ export default function MapModal({
         ctx.arc(pt.x, pt.y, 2.7, 0, Math.PI * 2);
         ctx.fill();
       }
+      const discoveredEggs = new Set(radarData?.secrets?.ids || []);
+      for (const egg of EASTER_EGGS) {
+        if (egg.trigger === 'shoot_moon') continue;
+        const pt = worldToCanvas(egg.x, egg.z);
+        const found = discoveredEggs.has(egg.id);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = found ? 'rgba(255, 216, 77, 0.25)' : 'rgba(192, 132, 252, 0.28)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.8, 0, Math.PI * 2);
+        ctx.fillStyle = found ? '#291c05' : '#24103a';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = found ? '#ffd84d' : '#c084fc';
+        ctx.stroke();
+        ctx.fillStyle = found ? '#ffd84d' : '#e9d5ff';
+        ctx.font = '900 8.5px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(found ? '✓' : '?', pt.x, pt.y + 0.5);
+        ctx.restore();
+      }
     }
 
     // 8. Pay 'n' Spray Marker ("P")
@@ -678,6 +703,12 @@ export default function MapModal({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Packages ({radarData?.packages?.collected || 0}/20)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rounded-full bg-purple-950 border border-purple-400 text-[9px] font-bold text-purple-200 inline-flex items-center justify-center">
+                  ?
+                </span>{' '}
+                Secrets ({radarData?.secrets?.found ?? radarData?.secrets?.discovered ?? radarData?.secrets?.ids?.length ?? 0}/{radarData?.secrets?.total ?? EASTER_EGGS.length})
               </span>
             </div>
           </div>

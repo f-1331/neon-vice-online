@@ -370,6 +370,275 @@ export class SoundFX {
     osc.stop(now + 0.74);
   }
 
+  playCrash(intensity = 0.7) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const lvl = Math.max(0.2, Math.min(1.4, Number(intensity) || 0.7));
+
+    // Metallic crunch noise burst
+    const dur = 0.24 + lvl * 0.1;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.32));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+    filter.Q.value = 1.4;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.24 * lvl, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(filter).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Metallic chassis clank overtone
+    const clank = ctx.createOscillator();
+    const cGain = ctx.createGain();
+    clank.type = 'square';
+    clank.frequency.setValueAtTime(520, now);
+    clank.frequency.exponentialRampToValueAtTime(145, now + 0.14);
+    cGain.gain.setValueAtTime(0.08 * lvl, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    clank.connect(cGain).connect(ctx.destination);
+    clank.start(now);
+    clank.stop(now + 0.16);
+
+    // Low bass impact thud
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(130, now);
+    thud.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+    tGain.gain.setValueAtTime(0.26 * lvl, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    thud.connect(tGain).connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.21);
+  }
+
+  playExplosion() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // White-noise blast wave with sweeping lowpass roar
+    const dur = 0.88;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.38));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1650, now);
+    lp.frequency.exponentialRampToValueAtTime(130, now + dur);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.36, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(lp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Deep sub-bass rumbling boom
+    const sub = ctx.createOscillator();
+    const sGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(98, now);
+    sub.frequency.exponentialRampToValueAtTime(24, now + 0.72);
+    sGain.gain.setValueAtTime(0.42, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+    sub.connect(sGain).connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.78);
+
+    // Gritty low sawtooth rumble
+    const rumble = ctx.createOscillator();
+    const rFilter = ctx.createBiquadFilter();
+    const rGain = ctx.createGain();
+    rumble.type = 'sawtooth';
+    rumble.frequency.setValueAtTime(64, now);
+    rumble.frequency.exponentialRampToValueAtTime(28, now + 0.62);
+    rFilter.type = 'lowpass';
+    rFilter.frequency.setValueAtTime(240, now);
+    rFilter.frequency.exponentialRampToValueAtTime(65, now + 0.62);
+    rGain.gain.setValueAtTime(0.18, now);
+    rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    rumble.connect(rFilter).connect(rGain).connect(ctx.destination);
+    rumble.start(now);
+    rumble.stop(now + 0.68);
+  }
+
+  playPedHit() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Snappy arcade thud
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(215, now);
+    thud.frequency.exponentialRampToValueAtTime(56, now + 0.11);
+    tGain.gain.setValueAtTime(0.22, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    thud.connect(tGain).connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.13);
+
+    // Quick swoosh
+    const dur = 0.13;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1150, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + dur);
+    bp.Q.value = 1.6;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(bp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+  }
+
+  playHydrantSplash() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Bright pressurized water spray hiss
+    const dur = 0.85;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.min(1, i / (bufSize * 0.06)) * Math.exp(-i / (bufSize * 0.55));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1250, now);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2800, now);
+    bp.frequency.exponentialRampToValueAtTime(1650, now + dur);
+    bp.Q.value = 0.85;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(hp).connect(bp).connect(gain).connect(ctx.destination);
+    noise.start(now);
+  }
+
+  playCheatChime() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Iconic 1986 Vice City synth 4-note celebratory arpeggio
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.075;
+      const dur = i === notes.length - 1 ? 0.52 : 0.24;
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * 1.005, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3200, t);
+      filter.frequency.exponentialRampToValueAtTime(950, t + dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain).connect(ctx.destination);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + dur + 0.02);
+      osc2.stop(t + dur + 0.02);
+    });
+  }
+
+  playTankCannon() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Massive cannon muzzle blast noise
+    const dur = 0.62;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.26));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'lowpass';
+    bp.frequency.setValueAtTime(1400, now);
+    bp.frequency.exponentialRampToValueAtTime(140, now + dur);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.4, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(bp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Heavy booming barrel punch
+    const boom = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(125, now);
+    boom.frequency.exponentialRampToValueAtTime(26, now + 0.56);
+    bGain.gain.setValueAtTime(0.44, now);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    boom.connect(bGain).connect(ctx.destination);
+    boom.start(now);
+    boom.stop(now + 0.62);
+
+    // Steel breech recoil ring
+    const breech = ctx.createOscillator();
+    const brGain = ctx.createGain();
+    breech.type = 'sawtooth';
+    breech.frequency.setValueAtTime(290, now);
+    breech.frequency.exponentialRampToValueAtTime(72, now + 0.16);
+    brGain.gain.setValueAtTime(0.16, now);
+    brGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    breech.connect(brGain).connect(ctx.destination);
+    breech.start(now);
+    breech.stop(now + 0.2);
+  }
+
   updateEngine(active, speedAbs, drifting) {
     if (!active || this.muted) {
       this.stopEngine();

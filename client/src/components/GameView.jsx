@@ -605,6 +605,7 @@ export default function GameView({ session, onExitToMenu }) {
         <StoryModal
           currentChapterIndex={radarData?.storyIndex ?? 0}
           storyCompletedAll={Boolean(radarData?.storyCompletedAll)}
+          discoveredEggIds={radarData?.secrets?.ids}
           onSelectChapter={handleSelectChapter}
           onOpenMap={handleOpenMap}
           onReplayIntro={handleReplayIntro}
