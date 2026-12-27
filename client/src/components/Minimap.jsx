@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { BUILDINGS, PAY_N_SPRAY, ROADS } from '../config/worldData';
+import { BRIDGES, BUILDINGS, LAND_ZONES, PAY_N_SPRAY, ROADS } from '../config/worldData';
 
 const SIZE = 176;
 const RADIUS = SIZE / 2;
@@ -213,8 +213,8 @@ export default function Minimap({ radarData }) {
       ctx.arc(RADIUS, RADIUS, RADIUS - 3, 0, Math.PI * 2);
       ctx.clip();
 
-      // Deep Vice Night Water/Base
-      ctx.fillStyle = '#0f6a96';
+      // Deep Vice Bay & Atlantic Turquoise Water Backdrop
+      ctx.fillStyle = '#11799e';
       ctx.fillRect(0, 0, SIZE, SIZE);
 
       // World-space geometry layer
@@ -224,19 +224,97 @@ export default function Minimap({ radarData }) {
       ctx.scale(scale, scale);
       ctx.translate(-self.x, -self.z);
 
-      // Sunlit Miami Land, Grass Park, Golden Beach, Caribbean Ocean & Bay
-      ctx.fillStyle = '#b9ad9e';
-      ctx.fillRect(-146, -260, 206, 520);
-      ctx.fillStyle = '#53a646';
-      ctx.fillRect(56, -260, 7, 520);
-      ctx.fillStyle = '#e8ca92';
-      ctx.fillRect(63, -260, 47, 520);
-      ctx.fillStyle = '#189ec4';
-      ctx.fillRect(108, -260, 220, 520);
-      ctx.fillStyle = '#125a88';
-      ctx.fillRect(-340, -260, 195, 520);
+      // Authentic 1986 Two-Island + Starfish Island + Leaf Links + Prawn Island + Marina Pier from LAND_ZONES
+      const shorelineW = 1.4 / scale;
+      for (let i = 0; i < LAND_ZONES.length; i++) {
+        const lz = LAND_ZONES[i];
+        if (lz.id.startsWith('bridge-')) continue; // Drawn explicitly via BRIDGES below
+        const w = lz.maxX - lz.minX;
+        const d = lz.maxZ - lz.minZ;
 
-      // Roads (classic sunlit Miami asphalt)
+        if (lz.id === 'east-island') {
+          // Warm Vice City East Island + Emerald Lummus Park + Golden Vice Beach Sand
+          ctx.fillStyle = '#c5b7a3';
+          ctx.fillRect(lz.minX, lz.minZ, 146 - lz.minX, d);
+          ctx.fillStyle = '#4ca649';
+          ctx.fillRect(146, lz.minZ, 8, d);
+          ctx.fillStyle = '#ebd09a';
+          ctx.fillRect(154, lz.minZ, lz.maxX - 154, d);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+        } else if (lz.id === 'west-island') {
+          // West Island Mainland
+          ctx.fillStyle = '#c5b7a3';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+          // Escobar International Airport Tarmac Runway (-196..-120, 154..186)
+          ctx.fillStyle = '#2b303a';
+          ctx.fillRect(-196, 154, 76, 32);
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.6 / scale;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(-192, 170);
+          ctx.lineTo(-124, 170);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (lz.id === 'starfish-island') {
+          // Starfish Island — Lush Estate Park
+          ctx.fillStyle = '#56a852';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+          ctx.fillStyle = '#79bf6c';
+          ctx.fillRect(-24, -22, 48, 46);
+          ctx.strokeStyle = '#3a7038';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+        } else if (lz.id === 'leaf-links') {
+          // Leaf Links Golf Course — Emerald Fairway + Tiny Sand Traps
+          ctx.fillStyle = '#3ab556';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+          ctx.fillStyle = '#f3dca8';
+          ctx.fillRect(-19, -104, 8, 5);
+          ctx.fillRect(14, -102, 8, 5);
+          ctx.fillRect(-16, -68, 8, 5);
+          ctx.fillRect(12, -70, 8, 5);
+          ctx.strokeStyle = '#2a7a3e';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+        } else if (lz.id === 'prawn-island') {
+          // Prawn Island — InterGlobal Film Studios
+          ctx.fillStyle = '#c8b49e';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+          ctx.strokeStyle = '#746455';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+        } else if (lz.id === 'cortez-pier') {
+          // Ocean Beach Marina Pier 2 + Docked White Yacht
+          ctx.fillStyle = '#9b7250';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+          ctx.strokeStyle = '#5e432c';
+          ctx.lineWidth = shorelineW;
+          ctx.strokeRect(lz.minX, lz.minZ, w, d);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(26, 150, 18, 6);
+        } else {
+          ctx.fillStyle = '#c5b7a3';
+          ctx.fillRect(lz.minX, lz.minZ, w, d);
+        }
+      }
+
+      // 4 Iconic Vice Bay Causeway Bridges over turquoise water
+      for (let i = 0; i < BRIDGES.length; i++) {
+        const br = BRIDGES[i];
+        const span = br.maxX - br.minX;
+        ctx.fillStyle = '#d6cfc2';
+        ctx.fillRect(br.minX, br.z - br.width / 2 - 1.2, span, br.width + 2.4);
+        ctx.fillStyle = '#3d414b';
+        ctx.fillRect(br.minX, br.z - br.width / 2 + 1, span, br.width - 2);
+      }
+
+      // Roads (classic sunlit Vice City asphalt)
       ctx.fillStyle = '#42454e';
       for (let i = 0; i < ROADS.vertical.length; i++) {
         const r = ROADS.vertical[i];
@@ -247,12 +325,17 @@ export default function Minimap({ radarData }) {
         ctx.fillRect(r.minX, r.z - r.width / 2, r.maxX - r.minX, r.width);
       }
 
-      // Art Deco Buildings (classic GTA Vice City warm cream/beige footprints with crisp dark outlines)
-      ctx.fillStyle = '#e4d6c4';
+      // Art Deco Buildings & Landmark Footprints
       ctx.strokeStyle = '#2d2638';
       ctx.lineWidth = 1.4 / scale;
       for (let i = 0; i < BUILDINGS.length; i++) {
         const b = BUILDINGS[i];
+        if (b.id === 'si-vercetti') ctx.fillStyle = '#ffe8b8';
+        else if (b.id === 'ei-oceanview') ctx.fillStyle = '#ffd4e5';
+        else if (b.id === 'wi-vcpd') ctx.fillStyle = '#dcfce7';
+        else if (b.id === 'wi-stadium') ctx.fillStyle = '#bae6fd';
+        else if (b.deco === 'skyscraper') ctx.fillStyle = '#64748b';
+        else ctx.fillStyle = '#e8dac8';
         ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
         ctx.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
       }
@@ -269,15 +352,15 @@ export default function Minimap({ radarData }) {
         ctx.strokeRect(v.x - vehHalf, v.z - vehHalf, vehSize, vehSize);
       }
 
-      // VCPD Police Units (flashing Red/Blue when chasing)
+      // Green & White VCPD Police Units (flashing Red/Blue when chasing)
       const policeBlink = Math.floor(now / 200) % 2 === 0;
       for (let i = 0; i < police.length; i++) {
         const cop = police[i];
         ctx.beginPath();
         ctx.arc(cop.x, cop.z, 4.8 / Math.max(0.7, scale * 1.1), 0, Math.PI * 2);
-        ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#3b82f6';
+        ctx.fillStyle = cop.sirenOn ? (policeBlink ? '#ff1e42' : '#00a2ff') : '#16a34a';
         ctx.fill();
-        ctx.lineWidth = 1.5 / scale;
+        ctx.lineWidth = 1.6 / scale;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
       }
@@ -350,12 +433,17 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(mx, my, clamped ? 4.8 : 5.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffb347';
+        ctx.arc(mx, my, clamped ? 5.6 : 6.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd84d';
         ctx.fill();
         ctx.lineWidth = 1.8;
         ctx.strokeStyle = '#ff2a85';
         ctx.stroke();
+        ctx.fillStyle = '#090616';
+        ctx.font = '900 8px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', mx, my + 0.4);
       }
 
       // Custom GPS Waypoint (pulsing hot-pink #ff2e97 diamond/pin + rim-clamping arrow when outside radar)
@@ -535,11 +623,12 @@ export default function Minimap({ radarData }) {
   return (
     <div className="relative select-none pointer-events-none">
       <div
-        className={`rounded-full p-1 bg-black/55 backdrop-blur-md transition-shadow duration-200 ${
+        className={`rounded-full p-1 backdrop-blur-md transition-shadow duration-200 ${
           isWanted
             ? 'shadow-[0_0_22px_rgba(255,30,66,0.55),0_0_12px_rgba(0,162,255,0.45)]'
             : 'shadow-neon-cyan'
         }`}
+        style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
       >
         <canvas
           ref={canvasRef}
@@ -547,9 +636,12 @@ export default function Minimap({ radarData }) {
           className="block rounded-full"
         />
       </div>
-      <div className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 bg-black/60 px-2.5 py-0.5 rounded-full border border-white/10">
+      <div
+        className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 px-2.5 py-0.5 rounded-full border border-white/10"
+        style={{ backgroundColor: 'rgba(0, 0, 0, 0.65)' }}
+      >
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#ffb347]" /> Mission
+          <span className="text-[#ffd84d] leading-none">★</span> Mission
         </span>
         {radarData?.customWaypoint && (
           <span className="inline-flex items-center gap-1 text-pink-200">
@@ -557,7 +649,7 @@ export default function Minimap({ radarData }) {
           </span>
         )}
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#3b82f6]" /> VCPD
+          <span className="w-2 h-2 rounded-full bg-[#16a34a] border border-white" /> VCPD
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="font-bold text-[#ffd166]">P</span> Spray

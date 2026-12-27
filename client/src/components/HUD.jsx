@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import Minimap from './Minimap';
 import { CharacterPortrait } from './StoryModal';
+import { getDistrictAt } from '../config/worldData';
 
 const WEAPON_SLOTS = [
   { id: 'fists', key: '1', label: 'Fists' },
@@ -550,9 +551,12 @@ export default function HUD({
             </div>
           </div>
 
-          {/* Right Square Weapon Icon Box (Signature GTA Vice City Square) */}
+            {/* Right Square Weapon Icon Box (Signature GTA Vice City Square) */}
           <div className="flex flex-col items-center">
-            <div className="w-[78px] h-[78px] rounded-xl bg-[#0b0718]/65 border-2 border-[#ff5fa2] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-xs flex flex-col items-center justify-center relative">
+            <div
+              className="w-[78px] h-[78px] rounded-xl border-2 border-[#ff5fa2] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-sm flex flex-col items-center justify-center relative"
+              style={{ backgroundColor: 'rgba(11, 7, 24, 0.72)' }}
+            >
               <ViceWeaponIcon weaponId={weapon.id} driving={Boolean(driving)} />
               {!driving && (
                 <div className="absolute -bottom-2.5 px-2 py-0.5 rounded bg-[#090612]/90 border border-[#7ee8fa]/60 font-mono text-[10px] font-bold text-[#80ecff]">
@@ -581,7 +585,7 @@ export default function HUD({
                     className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
                       active
                         ? 'bg-[#ff5fa2] border-white text-white shadow'
-                        : 'bg-black/55 border-white/15 text-white/60'
+                        : 'bg-black/60 border-white/20 text-white/60'
                     }`}
                   >
                     {slot.key}
@@ -658,96 +662,102 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) OR District Tag */}
+      {/* BOTTOM-RIGHT: Speedometer + Nitro Bar (Driving) & Real Vice City District Tag */}
       {!introActive && (
-      <div className="absolute bottom-5 right-5">
+      <div className="absolute bottom-5 right-5 flex flex-col items-end gap-2">
         {driving ? (
-          <div
-            className="w-64 rounded-2xl border border-[#ff2a85]/55 backdrop-blur-md p-4 shadow-neon-pink"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff]">
-                <Car className="w-3.5 h-3.5" />
-                {driving.name}
-              </span>
-              {driving.nitroActive ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse">
-                  <Zap className="w-3 h-3" /> NITRO
-                </span>
-              ) : driving.drifting ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse">
-                  <Flame className="w-3 h-3" /> DRIFT
-                </span>
-              ) : (
-                <span className="text-[10px] font-mono text-white/55">
-                  {driving.reverse ? 'REV' : 'DRIVE'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-baseline justify-between my-1">
-              <span className="font-display text-4xl font-black tracking-tight bg-gradient-to-r from-[#00f0ff] via-white to-[#ff70b8] bg-clip-text text-transparent">
-                {String(driving.kmh).padStart(3, '0')}
-              </span>
-              <span className="font-mono text-xs text-white/60 uppercase">KM/H</span>
-            </div>
-
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-2">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] via-[#ffb347] to-[#ff2a85] transition-all duration-75"
-                style={{ width: `${speedPct}%` }}
-              />
-            </div>
-
-            {/* Nitro Fuel Bar */}
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-[9px] font-mono uppercase text-cyan-300">NOS</span>
-              <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-[#00f0ff] transition-all duration-75"
-                  style={{ width: `${driving.nitroPct}%` }}
-                />
-              </div>
-              <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
-            </div>
-
-            {/* Vehicle Armor / Condition bar (when damaged) */}
-            {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-[9px] font-mono uppercase text-rose-300">HP</span>
-                <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-150 ${
-                      driving.hp > 35 ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
-                    }`}
-                    style={{ width: `${Math.max(0, Math.min(100, Math.round((driving.hp / (driving.maxHp || 100)) * 100)))}%` }}
-                  />
+          <>
+            {radarData?.self && (
+              <div className="text-right pr-1">
+                <div className="font-script text-2xl text-[#ff5fa2] vc-outline leading-none">
+                  {getDistrictAt(radarData.self.x, radarData.self.z)}
                 </div>
-                <span className="text-[9px] font-mono text-white/60">{driving.hp}</span>
               </div>
             )}
+            <div
+              className="w-64 rounded-2xl border border-[#ff2a85]/60 backdrop-blur-md p-4 shadow-neon-pink"
+              style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff]">
+                  <Car className="w-3.5 h-3.5" />
+                  {driving.name}
+                </span>
+                {driving.nitroActive ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse">
+                    <Zap className="w-3 h-3" /> NITRO
+                  </span>
+                ) : driving.drifting ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse">
+                    <Flame className="w-3 h-3" /> DRIFT
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-mono text-white/60">
+                    {driving.reverse ? 'REV' : 'DRIVE'}
+                  </span>
+                )}
+              </div>
 
-            <div className="flex justify-between text-[10px] font-mono text-white/55">
-              <span>[Shift] Nitro</span>
-              <span>[V] Cam</span>
-              <span>[C] Rear</span>
-              <span>[H] Horn</span>
+              <div className="flex items-baseline justify-between my-1">
+                <span className="font-display text-4xl font-black tracking-tight bg-gradient-to-r from-[#00f0ff] via-white to-[#ff70b8] bg-clip-text text-transparent">
+                  {String(driving.kmh).padStart(3, '0')}
+                </span>
+                <span className="font-mono text-xs text-white/60 uppercase">KM/H</span>
+              </div>
+
+              <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-2">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] via-[#ffb347] to-[#ff2a85] transition-all duration-75"
+                  style={{ width: `${speedPct}%` }}
+                />
+              </div>
+
+              {/* Nitro Fuel Bar */}
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-[9px] font-mono uppercase text-cyan-300">NOS</span>
+                <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#00f0ff] transition-all duration-75"
+                    style={{ width: `${driving.nitroPct}%` }}
+                  />
+                </div>
+                <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
+              </div>
+
+              {/* Vehicle Armor / Condition bar (when damaged) */}
+              {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-[9px] font-mono uppercase text-rose-300">HP</span>
+                  <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-150 ${
+                        driving.hp > 35 ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
+                      }`}
+                      style={{
+                        width: `${Math.max(
+                          0,
+                          Math.min(100, Math.round((driving.hp / (driving.maxHp || 100)) * 100))
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-[9px] font-mono text-white/60">{driving.hp}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between text-[10px] font-mono text-white/60">
+                <span>[Shift] Nitro</span>
+                <span>[V] Cam</span>
+                <span>[C] Rear</span>
+                <span>[H] Horn</span>
+              </div>
             </div>
-          </div>
+          </>
         ) : (
           radarData?.self && (
             <div className="text-right pr-1">
               <div className="font-script text-3xl text-[#ff5fa2] vc-outline leading-none">
-                {radarData.self.x > 62
-                  ? 'Vice Beach'
-                  : radarData.self.x > 26
-                  ? 'Ocean Beach'
-                  : radarData.self.x > -34
-                  ? 'Washington Beach'
-                  : radarData.self.x > -90
-                  ? 'Vice Point'
-                  : 'Downtown'}
+                {getDistrictAt(radarData.self.x, radarData.self.z)}
               </div>
               <div className="text-[11px] font-mono font-bold text-white vc-outline-sm mt-1">
                 X {Math.round(radarData.self.x)} &bull; Z {Math.round(radarData.self.z)}
@@ -847,7 +857,10 @@ export default function HUD({
 
       {/* BUSTED / WASTED OVERLAY */}
       {wastedState.seconds > 0 && (
-        <div className="fixed inset-0 z-30 bg-[#1a0518]/65 backdrop-blur-xs flex flex-col items-center justify-center">
+        <div
+          className="fixed inset-0 z-30 backdrop-blur-sm flex flex-col items-center justify-center"
+          style={{ backgroundColor: 'rgba(26, 5, 24, 0.72)' }}
+        >
           <div
             className={`font-display text-5xl sm:text-7xl font-black uppercase tracking-widest ${
               wastedState.busted ? 'text-[#00f0ff] neon-text-cyan' : 'text-[#ff2a85] neon-text-pink'

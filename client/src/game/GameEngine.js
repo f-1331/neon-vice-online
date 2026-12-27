@@ -17,7 +17,7 @@ import { StuntSystem } from './StuntRamps';
 import { SoundFX } from './SoundFX';
 import { createSunsetEnvMap } from './ProceduralTextures';
 import { loadSaveData, writeSaveData } from '../net/SaveManager';
-import { PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS } from '../config/worldData';
+import { PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS, clampToNearestLand } from '../config/worldData';
 import { STORY_CHAPTERS } from '../config/storyMissions';
 import { HIDDEN_PACKAGES, STUNT_BONUS_TEXT, STUNT_REWARD } from '../config/sideActivities';
 
@@ -88,11 +88,11 @@ export class GameEngine {
     this.camDistance = 5.2;
 
     this.localState = {
-      x: 30,
+      x: 122,
       y: 0,
-      z: -10,
+      z: 46,
       vy: 0,
-      yaw: 0,
+      yaw: Math.PI / 2,
       onGround: true,
       anim: 'idle',
       alive: true,
@@ -496,7 +496,8 @@ export class GameEngine {
       WORLD_BOUNDS.minZ + margin,
       WORLD_BOUNDS.maxZ - margin
     );
-    const resolved = this.collision.resolvePlayerCircle(rawX, rawZ, radius);
+    const landed = clampToNearestLand(rawX, rawZ, radius);
+    const resolved = this.collision.resolvePlayerCircle(landed.x, landed.z, radius);
 
     if (this.introActive) {
       this.introActive = false;
@@ -527,6 +528,7 @@ export class GameEngine {
         entry.current.speed = 0;
         entry.rig.group.position.set(resolved.x, 0, resolved.z);
         entry.rig.group.rotation.x = 0;
+        entry.rig.group.rotation.z = 0;
       }
 
       this.socket.emit('vehicle:update', {
@@ -598,6 +600,23 @@ export class GameEngine {
   }
 
   // === STORY CAMPAIGN SYSTEM ===
+  _getChapterWaypoints(chapter) {
+    if (!chapter) return [];
+    if (Array.isArray(chapter.checkpoints) && chapter.checkpoints.length > 0) {
+      return chapter.checkpoints;
+    }
+    if (Array.isArray(chapter.packages) && chapter.packages.length > 0) {
+      return chapter.packages;
+    }
+    if (Array.isArray(chapter.waypoints) && chapter.waypoints.length > 0) {
+      return chapter.waypoints;
+    }
+    if (chapter.waypoint) {
+      return [{ ...chapter.waypoint, label: chapter.objective || chapter.title }];
+    }
+    return [];
+  }
+
   _startStoryChapter(index) {
     clearTimeout(this._chapterNextTimer);
     this._chapterNextTimer = null;
@@ -615,12 +634,15 @@ export class GameEngine {
     const chapter = STORY_CHAPTERS[index];
     this.storyTimerLeft = chapter.timeLimitSec || 0;
 
-    if (chapter.triggerStars) {
-      this.socket.emit('story:heat', { stars: chapter.triggerStars });
+    const heatStars = chapter.grantStars || chapter.triggerStars;
+    if (heatStars) {
+      this.socket.emit('story:heat', { stars: heatStars });
     }
 
-    if (chapter.kind === 'eliminate_guards' && Array.isArray(chapter.guards)) {
+    const chType = chapter.type || chapter.kind;
+    if ((chType === 'eliminate' || chType === 'eliminate_guards') && Array.isArray(chapter.guards)) {
       for (const g of chapter.guards) {
+        const safe = this.collision.resolvePlayerCircle(g.x, g.z, 0.55);
         const rig = new CharacterRig({
           nickname: g.name,
           outfitId: 'midnight-purple',
@@ -628,10 +650,12 @@ export class GameEngine {
           role: 'syndicate',
         });
         rig.setWeapon('smg');
-        rig.group.position.set(g.x, 0, g.z);
+        rig.group.position.set(safe.x, 0, safe.z);
         this.scene.add(rig.group);
         this.missionGuards.set(g.id, {
           ...g,
+          x: safe.x,
+          z: safe.z,
           rig,
           hp: 65,
           alive: true,
@@ -640,7 +664,8 @@ export class GameEngine {
       }
     }
 
-    const firstWp = chapter.waypoints?.[0] || null;
+    const wps = this._getChapterWaypoints(chapter);
+    const firstWp = wps[0] || null;
     this.world.setMissionMarker(firstWp);
 
     this.onStoryEvent?.({
@@ -682,7 +707,7 @@ export class GameEngine {
       speakerColor: chapter.giverColor,
       giverRole: chapter.giverRole,
       portrait: chapter.portrait,
-      text: chapter.outro,
+      text: chapter.completion || chapter.outro,
       rewardCash: chapter.rewardCash,
     });
 
@@ -703,23 +728,28 @@ export class GameEngine {
     if (chapter.timeLimitSec && this.storyTimerLeft > 0) {
       this.storyTimerLeft = Math.max(0, this.storyTimerLeft - dt);
       if (this.storyTimerLeft === 0) {
-        this.onToast?.('Time up! Restarting Sunset Express race...');
+        this.onToast?.(`Time up! Restarting ${chapter.title}...`);
         this._startStoryChapter(this.storyIndex);
         return;
       }
     }
 
-    // Chapter 4: Syndicate Enforcers patrol Malibu Plaza
-    if (chapter.kind === 'eliminate_guards') {
+    const chType = chapter.type || chapter.kind;
+
+    // Elimination chapters (Back Alley Brawl & Rub Out)
+    if (chType === 'eliminate' || chType === 'eliminate_guards') {
       let aliveCount = 0;
       for (const g of this.missionGuards.values()) {
         if (!g.alive) continue;
         aliveCount += 1;
         g.angle += dt * 0.7;
-        const gx = g.x + Math.cos(g.angle) * 2.8;
-        const gz = g.z + Math.sin(g.angle) * 2.8;
-        g.rig.group.position.set(gx, 0, gz);
-        g.rig.group.rotation.y = Math.atan2(this.localState.x - gx, this.localState.z - gz);
+        const safe = this.collision.resolvePlayerCircle(
+          g.x + Math.cos(g.angle) * 2.4,
+          g.z + Math.sin(g.angle) * 2.4,
+          0.55
+        );
+        g.rig.group.position.set(safe.x, 0, safe.z);
+        g.rig.group.rotation.y = Math.atan2(this.localState.x - safe.x, this.localState.z - safe.z);
         g.rig.updateAnimation('walk', dt);
       }
       if (aliveCount === 0 && this.missionGuards.size > 0) {
@@ -729,34 +759,39 @@ export class GameEngine {
       return;
     }
 
-    // Pay 'n' Spray handled directly in _checkPayNSpray
-    if (chapter.kind === 'pay_n_spray') return;
+    // Pay 'n' Spray heat escape handled directly in _checkPayNSpray
+    if (chType === 'heat_escape' || chType === 'pay_n_spray') return;
 
-    // Waypoint reach checks
-    const wp = chapter.waypoints?.[this.storyWaypointIdx];
+    // Waypoint / race checkpoint / vault package reach checks
+    const wps = this._getChapterWaypoints(chapter);
+    const wp = wps[this.storyWaypointIdx];
     if (!wp) return;
 
     const dist = Math.hypot(this.localState.x - wp.x, this.localState.z - wp.z);
-    const triggerR = this.localState.vehicleId ? 6.2 : 3.8;
+    const defaultTriggerR = chType === 'race'
+      ? (this.localState.vehicleId ? 8.0 : 5.0)
+      : (this.localState.vehicleId ? 6.5 : 4.2);
+    const triggerR = wp.radius || defaultTriggerR;
     if (dist <= triggerR) {
-      if (chapter.requireVehicle && !this.localState.vehicleId) {
+      if ((chapter.requireVehicle || chType === 'race') && !this.localState.vehicleId) {
         const now = performance.now();
         if (now - this.lastVehicleHintAt > 3500) {
           this.lastVehicleHintAt = now;
-          this.onToast?.('Grab the nearby sports car (press F) to hit this checkpoint!');
+          this.onToast?.('Grab a nearby vehicle (press F) to hit this race checkpoint!');
         }
         return;
       }
 
       this.storyWaypointIdx += 1;
-      if (this.storyWaypointIdx >= chapter.waypoints.length) {
+      if (this.storyWaypointIdx >= wps.length) {
         this.world.setMissionMarker(null);
         this._completeCurrentChapter();
       } else {
         this.sfx.playHitmarker();
-        const nextWp = chapter.waypoints[this.storyWaypointIdx];
+        const nextWp = wps[this.storyWaypointIdx];
         this.world.setMissionMarker(nextWp);
-        this.onToast?.(`Checkpoint! Next: ${nextWp.label}`);
+        const prefix = chType === 'collect' ? 'Vault secured!' : 'Checkpoint!';
+        this.onToast?.(`${prefix} Next: ${nextWp.label || chapter.title}`);
       }
     }
   }
@@ -775,7 +810,8 @@ export class GameEngine {
               : "Pay 'n' Spray: Fresh neon paint & +35 HP!"
           );
           const chapter = STORY_CHAPTERS[this.storyIndex];
-          if (!this.storyCompletedAll && chapter?.kind === 'pay_n_spray') {
+          const chType = chapter?.type || chapter?.kind;
+          if (!this.storyCompletedAll && (chType === 'heat_escape' || chType === 'pay_n_spray')) {
             this.world.setMissionMarker(null);
             this._completeCurrentChapter();
           }
@@ -828,6 +864,7 @@ export class GameEngine {
           if (prevVehicle) {
             prevVehicle.rig.group.position.y = 0;
             prevVehicle.rig.group.rotation.x = 0;
+            prevVehicle.rig.group.rotation.z = 0;
           }
           this.localState.vehicleId = null;
           this.localState.x = res.player.x;
@@ -1145,6 +1182,7 @@ export class GameEngine {
           if (oldV) {
             oldV.rig.group.position.y = 0;
             oldV.rig.group.rotation.x = 0;
+            oldV.rig.group.rotation.z = 0;
           }
           this.localState.vehicleId = null;
           this.localState.x = p.x;
@@ -1378,15 +1416,24 @@ export class GameEngine {
       wantNitro = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && throttle > 0 && this.nitroCharge > 2;
     }
 
+    const isBike = entry.meta.model === 'pcj600';
+    const accel = isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL;
+    const brakeRate = isBike ? CAR_BRAKE * 1.15 : CAR_BRAKE;
+    const baseMaxSpd = isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED;
+    const nitroMaxSpd = isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED;
+    const steerRate = isBike ? CAR_STEER_RATE * 1.38 : CAR_STEER_RATE;
+    const vehicleRadius = isBike ? 1.15 : 1.85;
+    const minSepCar = isBike ? 2.45 : 3.2;
+
     if (wantNitro) {
       this.nitroCharge = Math.max(0, this.nitroCharge - dt * 28);
-      this.carState.speed += CAR_ACCEL * 1.9 * dt;
+      this.carState.speed += accel * 1.9 * dt;
     } else {
       this.nitroCharge = Math.min(100, this.nitroCharge + dt * 7.5);
       if (throttle > 0) {
-        this.carState.speed += CAR_ACCEL * dt;
+        this.carState.speed += accel * dt;
       } else if (throttle < 0) {
-        const rate = this.carState.speed > 0 ? CAR_BRAKE : CAR_ACCEL * 0.7;
+        const rate = this.carState.speed > 0 ? brakeRate : accel * 0.7;
         this.carState.speed -= rate * dt;
       } else {
         const drag = CAR_DRAG * dt;
@@ -1400,20 +1447,24 @@ export class GameEngine {
       this.carState.speed *= Math.max(0, 1 - 1.15 * dt);
     }
 
-    const maxSpd = wantNitro ? CAR_NITRO_SPEED : CAR_MAX_SPEED;
+    const maxSpd = wantNitro ? nitroMaxSpd : baseMaxSpd;
     this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, maxSpd);
 
-    const speedNorm = Math.min(1, Math.abs(this.carState.speed) / 8);
+    const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
     const turnMult = drifting ? CAR_DRIFT_STEER_MULT : 1.0;
-    this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, steerInput, Math.min(1, dt * 11));
-    this.carState.yaw += this.carState.steer * CAR_STEER_RATE * turnMult * speedNorm * reverseSign * dt;
+    this.carState.steer = THREE.MathUtils.lerp(
+      this.carState.steer,
+      steerInput,
+      Math.min(1, dt * (isBike ? 15 : 11))
+    );
+    this.carState.yaw += this.carState.steer * steerRate * turnMult * speedNorm * reverseSign * dt;
 
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
     const desiredVx = fwdX * this.carState.speed;
     const desiredVz = fwdZ * this.carState.speed;
-    const grip = drifting ? 2.4 : 9.5;
+    const grip = drifting ? 2.4 : isBike ? 12.0 : 9.5;
     const blend = 1 - Math.exp(-grip * dt);
 
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
@@ -1421,7 +1472,7 @@ export class GameEngine {
 
     let nextX = this.carState.x + this.carState.vx * dt;
     let nextZ = this.carState.z + this.carState.vz * dt;
-    const res = this.collision.resolvePlayerCircle(nextX, nextZ, 1.85);
+    const res = this.collision.resolvePlayerCircle(nextX, nextZ, vehicleRadius);
     nextX = res.x;
     nextZ = res.z;
 
@@ -1441,7 +1492,7 @@ export class GameEngine {
       const dx = nextX - other.current.x;
       const dz = nextZ - other.current.z;
       const d = Math.hypot(dx, dz);
-      const minSep = 3.2;
+      const minSep = minSepCar;
       if (d > 0.001 && d < minSep) {
         const push = minSep - d;
         nextX += (dx / d) * push;
@@ -1572,6 +1623,9 @@ export class GameEngine {
         : rampInfo.onRamp
           ? -0.24
           : 0;
+    entry.rig.group.rotation.z = isBike
+      ? THREE.MathUtils.lerp(entry.rig.group.rotation.z, -this.carState.steer * speedNorm * 0.32, Math.min(1, dt * 10))
+      : 0;
     entry.rig.updateVisuals({
       speed: this.carState.speed,
       steer: this.carState.steer,
@@ -1767,16 +1821,16 @@ export class GameEngine {
     const sweepT = smoothstep(0.0, 0.85, u);
     const inv = 1 - sweepT;
 
-    // Smooth quadratic Bezier aerial sweep:
-    // P0: High over Ocean Beach & turquoise Atlantic -> P1: Gliding down Ocean Drive past classic cars -> P2: Approaching Tommy
-    const p0x = 114;
-    const p0y = 34;
-    const p0z = 44;
-    const p1x = 58;
+    // Smooth quadratic Bezier aerial sweep over Ocean Beach & Vice Bay:
+    // P0: High over Ocean Beach & Atlantic looking across Vice Bay -> P1: Gliding along Ocean Drive past the parked Oceanic/Admiral/PCJ-600 -> P2: Behind Tommy at (122, 46)
+    const p0x = 196;
+    const p0y = 36;
+    const p0z = 98;
+    const p1x = 150;
     const p1y = 11.5;
-    const p1z = 16;
+    const p1z = 62;
     const p2x = this._introFollowPos.x + 6;
-    const p2y = this._introFollowPos.y + 3.2;
+    const p2y = this._introFollowPos.y + 3.0;
     const p2z = this._introFollowPos.z + 5;
 
     this._introPos.set(
@@ -1785,12 +1839,12 @@ export class GameEngine {
       inv * inv * p0z + 2 * inv * sweepT * p1z + sweepT * sweepT * p2z
     );
 
-    // Look target glides from Ocean View Hotel (x:10, z:-10) & Ocean Drive palms down to Tommy
-    const lookT = smoothstep(0.12, 0.92, u);
+    // Look target glides from Ocean View Hotel (x:102, z:46) & the turquoise Oceanic/Admiral/PCJ-600 down to Tommy
+    const lookT = smoothstep(0.14, 0.92, u);
     this._introLook.set(
-      THREE.MathUtils.lerp(10, this._introFollowLook.x, lookT),
-      THREE.MathUtils.lerp(9.5, this._introFollowLook.y, lookT),
-      THREE.MathUtils.lerp(-10, this._introFollowLook.z, lookT)
+      THREE.MathUtils.lerp(102, this._introFollowLook.x, lookT),
+      THREE.MathUtils.lerp(10.5, this._introFollowLook.y, lookT),
+      THREE.MathUtils.lerp(46, this._introFollowLook.z, lookT)
     );
 
     // Final blend into exact third-person follow camera for zero jump when cutscene completes
@@ -1888,13 +1942,17 @@ export class GameEngine {
     if (!this.storyCompletedAll) {
       const ch = STORY_CHAPTERS[this.storyIndex];
       if (ch) {
-        let wp = ch.waypoints?.[this.storyWaypointIdx] || ch.waypoints?.[0] || null;
-        let subLabel = wp?.label || ch.title;
-        if (ch.kind === 'eliminate_guards') {
+        const chType = ch.type || ch.kind;
+        const wps = this._getChapterWaypoints(ch);
+        const wp = wps[this.storyWaypointIdx] || wps[0] || null;
+        let subLabel = ch.objective || wp?.label || ch.title;
+        if (chType === 'eliminate' || chType === 'eliminate_guards') {
           let aliveG = 0;
           for (const g of this.missionGuards.values()) if (g.alive) aliveG += 1;
           const totalG = ch.guards?.length || 3;
-          subLabel = `Defeat Syndicate Enforcers (${totalG - aliveG}/${totalG})`;
+          subLabel = `${ch.objective || 'Eliminate targets'} (${totalG - aliveG}/${totalG})`;
+        } else if (wps.length > 1) {
+          subLabel = `${wp?.label || ch.objective || ch.title} (${this.storyWaypointIdx}/${wps.length})`;
         }
         const distMeters = wp ? Math.round(Math.hypot(wp.x - this.localState.x, wp.z - this.localState.z)) : 0;
         mission = {

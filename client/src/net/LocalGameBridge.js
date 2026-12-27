@@ -10,29 +10,79 @@ import {
   SHOP_ITEMS,
   WEAPON_STATS,
   WORLD_BOUNDS,
+  clampToNearestLand,
 } from '../config/worldData.js';
 import { loadSaveData, writeSaveData } from './SaveManager.js';
 
 const RESPRAY_COLORS = [
-  { color: '#00f0ff', neon: '#ff2a85' },
-  { color: '#ff2a85', neon: '#00f0ff' },
-  { color: '#ffb347', neon: '#c84bff' },
-  { color: '#a855f7', neon: '#00f0ff' },
-  { color: '#f8fafc', neon: '#ff2a85' },
-  { color: '#2dd4bf', neon: '#ffb347' },
+  { color: '#22c1c3', neon: '#ff2a85' },
+  { color: '#dc2626', neon: '#ffb347' },
+  { color: '#f8fafc', neon: '#00f0ff' },
+  { color: '#fde047', neon: '#ff2a85' },
+  { color: '#ff3b7f', neon: '#00f0ff' },
+  { color: '#3b82f6', neon: '#ffb347' },
 ];
 
-const POLICE_SPAWNS = [
-  { id: 'vcpd-1', kind: 'cruiser', x: -20, z: -105, yaw: 0 },
-  { id: 'vcpd-2', kind: 'cruiser', x: 40, z: 75, yaw: Math.PI },
-  { id: 'vcpd-3', kind: 'officer', x: 30, z: 24, yaw: 0 },
-  { id: 'vcpd-4', kind: 'swat', x: -80, z: -100, yaw: 0 },
+const SAFE_SPAWNS = [
+  { x: 122, y: 0, z: 46, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
+  { x: 122, y: 0, z: 82, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
+  { x: 122, y: 0, z: -55, yaw: Math.PI / 2 }, // Outside Malibu Club
+  { x: 146, y: 0, z: 46, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
+  { x: 0, y: 0, z: 4, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
+  { x: -12, y: 0, z: 15, yaw: Math.PI / 2 }, // Starfish Causeway
+  { x: -82, y: 0, z: -55, yaw: Math.PI / 2 }, // Downtown El Banco
+  { x: -82, y: 0, z: 46, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
+  { x: -144, y: 0, z: 62, yaw: Math.PI / 2 }, // Sunshine Autos
+  { x: 164, y: 0, z: 15, yaw: -Math.PI / 2 }, // Vice Beach
 ];
 
-function resolveCircle(x, z, radius) {
+const POLICE_PATROL_SPAWNS = [
+  { id: 'vcpd-1', kind: 'cruiser', x: 132, z: -10, yaw: 0 },
+  { id: 'vcpd-2', kind: 'cruiser', x: -72, z: -120, yaw: 0 },
+  { id: 'vcpd-3', kind: 'officer', x: 122, z: 98, yaw: 0 },
+  { id: 'vcpd-4', kind: 'swat', x: -72, z: 20, yaw: Math.PI },
+];
+
+// Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
+const VCPD_PATROL_ROUTES = {
+  'vcpd-1': [
+    { x: 132, z: 15 },
+    { x: 132, z: 110 },
+    { x: 72, z: 110 },
+    { x: 72, z: 15 },
+    { x: 72, z: -85 },
+    { x: 132, z: -85 },
+  ],
+  'vcpd-2': [
+    { x: -72, z: -85 },
+    { x: -72, z: 15 },
+    { x: 0, z: 15 },
+    { x: 72, z: 15 },
+    { x: 72, z: -85 },
+    { x: 0, z: -85 },
+  ],
+  'vcpd-3': [
+    { x: 122, z: 66 },
+    { x: 122, z: 118 },
+  ],
+  'vcpd-4': [
+    { x: -72, z: 110 },
+    { x: -72, z: 15 },
+    { x: -72, z: -85 },
+    { x: -72, z: 15 },
+  ],
+};
+
+function resolveCircleWorldCollision(x, z, radius = 0.55) {
   let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
   let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
-  for (const b of BUILDING_AABBS) {
+
+  const landed = clampToNearestLand(nx, nz, radius);
+  nx = landed.x;
+  nz = landed.z;
+
+  for (let i = 0; i < BUILDING_AABBS.length; i++) {
+    const b = BUILDING_AABBS[i];
     const cx = Math.max(b.minX, Math.min(nx, b.maxX));
     const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
     const dx = nx - cx;
@@ -44,7 +94,15 @@ function resolveCircle(x, z, radius) {
         nx += (dx / d) * (radius - d);
         nz += (dz / d) * (radius - d);
       } else {
-        nx = b.maxX + radius;
+        const dLeft = Math.abs(nx - b.minX);
+        const dRight = Math.abs(b.maxX - nx);
+        const dTop = Math.abs(nz - b.minZ);
+        const dBottom = Math.abs(b.maxZ - nz);
+        const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minEdge === dLeft) nx = b.minX - radius;
+        else if (minEdge === dRight) nx = b.maxX + radius;
+        else if (minEdge === dTop) nz = b.minZ - radius;
+        else nz = b.maxZ + radius;
       }
     }
   }
@@ -67,14 +125,15 @@ export class LocalSoloSocket {
     };
 
     const saved = loadSaveData();
+    const homeSpawn = SAFE_SPAWNS[0];
     this.player = {
       id: this.id,
       nickname: nickname || 'TommyV',
       outfit: outfit || 'tommy-hawaiian',
-      x: 30,
-      y: 0,
-      z: -10,
-      yaw: Math.PI / 2,
+      x: homeSpawn.x,
+      y: homeSpawn.y,
+      z: homeSpawn.z,
+      yaw: homeSpawn.yaw,
       anim: 'idle',
       health: 100,
       armor: 25,
@@ -110,7 +169,7 @@ export class LocalSoloSocket {
     }
 
     this.police = new Map();
-    for (const c of POLICE_SPAWNS) {
+    for (const c of POLICE_PATROL_SPAWNS) {
       this.police.set(c.id, {
         ...c,
         homeX: c.x,
@@ -121,7 +180,8 @@ export class LocalSoloSocket {
         respawnAt: 0,
         sirenOn: false,
         chasingId: null,
-        patrolAngle: Math.random() * Math.PI * 2,
+        patrolRoute: VCPD_PATROL_ROUTES[c.id] || [{ x: c.x, z: c.z }],
+        patrolIndex: 0,
         lastAttackAt: 0,
       });
     }
@@ -183,9 +243,10 @@ export class LocalSoloSocket {
 
     if (event === 'player:move') {
       if (!this.player.alive || this.player.vehicleId) return;
-      this.player.x = payload.x;
+      const safe = resolveCircleWorldCollision(payload.x, payload.z, 0.55);
+      this.player.x = safe.x;
       this.player.y = payload.y;
-      this.player.z = payload.z;
+      this.player.z = safe.z;
       this.player.yaw = payload.yaw;
       this.player.anim = payload.anim || 'idle';
       if (payload.weapon) this.player.weapon = payload.weapon;
@@ -211,7 +272,7 @@ export class LocalSoloSocket {
     if (event === 'vehicle:exit') {
       const v = this.vehicles.get(this.player.vehicleId);
       if (v) {
-        const safe = resolveCircle(v.x - Math.cos(v.yaw) * 2.45, v.z + Math.sin(v.yaw) * 2.45, 0.6);
+        const safe = resolveCircleWorldCollision(v.x - Math.cos(v.yaw) * 2.45, v.z + Math.sin(v.yaw) * 2.45, 0.6);
         this.player.x = safe.x;
         this.player.z = safe.z;
         v.driverId = null;
@@ -228,8 +289,9 @@ export class LocalSoloSocket {
     if (event === 'vehicle:update') {
       const v = this.vehicles.get(this.player.vehicleId);
       if (!v) return;
-      v.x = payload.x;
-      v.z = payload.z;
+      const safe = resolveCircleWorldCollision(payload.x, payload.z, v.model === 'pcj600' ? 1.15 : 1.85);
+      v.x = safe.x;
+      v.z = safe.z;
       v.yaw = payload.yaw;
       v.speed = payload.speed;
       v.steer = payload.steer;
@@ -401,13 +463,14 @@ export class LocalSoloSocket {
             });
             return ack?.({ ok: false });
           }
-          this.player.x = 30;
-          this.player.y = 0;
-          this.player.z = -10;
-          this.player.yaw = Math.PI / 2;
+          const safeSpawn = SAFE_SPAWNS[0];
+          this.player.x = safeSpawn.x;
+          this.player.y = safeSpawn.y;
+          this.player.z = safeSpawn.z;
+          this.player.yaw = safeSpawn.yaw;
           this._dispatch('player:respawned', { player: { ...this.player } });
           this._dispatch('room:state', this.getSnapshot());
-          this._dispatch('chat:system', { id: `sys-${now}`, text: 'Teleported to Ocean View safe spawn (30, -10).', ts: now });
+          this._dispatch('chat:system', { id: `sys-${now}`, text: `Teleported to Ocean View Hotel safe spawn (${safeSpawn.x}, ${safeSpawn.z}).`, ts: now });
           return ack?.({ ok: true, command: '/unstuck' });
         }
         if (cmd === '/clear') {
@@ -504,7 +567,7 @@ export class LocalSoloSocket {
         const baseSpeed = cop.kind === 'swat' ? 16 : cop.kind === 'cruiser' ? 14 : 6.8;
         const stopDist = cop.kind === 'officer' ? 10 : 12;
         if (dist > stopDist) {
-          const res = resolveCircle(
+          const res = resolveCircleWorldCollision(
             cop.x + (dx / dist) * baseSpeed * dt,
             cop.z + (dz / dist) * baseSpeed * dt,
             cop.kind === 'officer' ? 0.65 : 1.8
@@ -559,9 +622,11 @@ export class LocalSoloSocket {
               });
               clearTimeout(this.respawnTimer);
               this.respawnTimer = setTimeout(() => {
-                this.player.x = 30;
-                this.player.y = 0;
-                this.player.z = -10;
+                const spawn = SAFE_SPAWNS[0];
+                this.player.x = spawn.x;
+                this.player.y = spawn.y;
+                this.player.z = spawn.z;
+                this.player.yaw = spawn.yaw;
                 this.player.health = 100;
                 this.player.armor = 0;
                 this.player.alive = true;
@@ -575,17 +640,21 @@ export class LocalSoloSocket {
       } else {
         cop.sirenOn = false;
         cop.chasingId = null;
-        cop.patrolAngle += dt * (cop.kind === 'officer' ? 0.35 : 0.25);
-        const r = cop.kind === 'officer' ? 6 : 16;
-        const gx = cop.homeX + Math.cos(cop.patrolAngle) * r;
-        const gz = cop.homeZ + Math.sin(cop.patrolAngle) * r;
-        const dx = gx - cop.x;
-        const dz = gz - cop.z;
+        const route = cop.patrolRoute;
+        const goal = route[cop.patrolIndex % route.length];
+        const dx = goal.x - cop.x;
+        const dz = goal.z - cop.z;
         const d = Math.hypot(dx, dz);
-        if (d > 0.3) {
+        if (d < 3.0) {
+          cop.patrolIndex = (cop.patrolIndex + 1) % route.length;
+        } else {
           cop.yaw = Math.atan2(dx, dz);
-          const sp = cop.kind === 'officer' ? 2.4 : 5.8;
-          const res = resolveCircle(cop.x + (dx / d) * sp * dt, cop.z + (dz / d) * sp * dt, cop.kind === 'officer' ? 0.65 : 1.8);
+          const sp = cop.kind === 'officer' ? 2.4 : 8.5;
+          const res = resolveCircleWorldCollision(
+            cop.x + (dx / d) * sp * dt,
+            cop.z + (dz / d) * sp * dt,
+            cop.kind === 'officer' ? 0.65 : 1.8
+          );
           cop.x = res.x;
           cop.z = res.z;
         }

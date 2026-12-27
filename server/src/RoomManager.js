@@ -30,6 +30,36 @@ const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
 
+// Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
+const VCPD_PATROL_ROUTES = {
+  'vcpd-1': [
+    { x: 132, z: 15 },
+    { x: 132, z: 110 },
+    { x: 72, z: 110 },
+    { x: 72, z: 15 },
+    { x: 72, z: -85 },
+    { x: 132, z: -85 },
+  ],
+  'vcpd-2': [
+    { x: -72, z: -85 },
+    { x: -72, z: 15 },
+    { x: 0, z: 15 },
+    { x: 72, z: 15 },
+    { x: 72, z: -85 },
+    { x: 0, z: -85 },
+  ],
+  'vcpd-3': [
+    { x: 122, z: 66 },
+    { x: 122, z: 118 },
+  ],
+  'vcpd-4': [
+    { x: -72, z: 110 },
+    { x: -72, z: 15 },
+    { x: -72, z: -85 },
+    { x: -72, z: 15 },
+  ],
+};
+
 export class RoomManager {
   constructor() {
     this.rooms = new Map();       // roomId -> Room
@@ -89,7 +119,8 @@ export class RoomManager {
         respawnAt: 0,
         chasingId: null,
         sirenOn: false,
-        patrolAngle: Math.random() * Math.PI * 2,
+        patrolRoute: VCPD_PATROL_ROUTES[cop.id] || [{ x: cop.x, z: cop.z }],
+        patrolIndex: 0,
         lastAttackAt: 0,
       });
     }
@@ -392,7 +423,7 @@ export class RoomManager {
       nextZ = vehicle.z + dz * ratio;
     }
 
-    const resolved = resolveCircleWorldCollision(nextX, nextZ, 1.85);
+    const resolved = resolveCircleWorldCollision(nextX, nextZ, vehicle.model === 'pcj600' ? 1.15 : 1.85);
     vehicle.x = resolved.x;
     vehicle.z = resolved.z;
     vehicle.yaw = yaw;
@@ -895,19 +926,19 @@ export class RoomManager {
             }
           }
         } else {
-          // Calm boulevard patrol loop around home anchor
+          // Calm boulevard & bridge patrol loop strictly along roads & bridges
           cop.chasingId = null;
           cop.sirenOn = false;
-          cop.patrolAngle += dt * (cop.kind === 'officer' ? 0.35 : 0.25);
-          const patrolR = cop.kind === 'officer' ? 6 : 16;
-          const goalX = cop.homeX + Math.cos(cop.patrolAngle) * patrolR;
-          const goalZ = cop.homeZ + Math.sin(cop.patrolAngle) * patrolR;
-          const dx = goalX - cop.x;
-          const dz = goalZ - cop.z;
+          const route = cop.patrolRoute;
+          const goal = route[cop.patrolIndex % route.length];
+          const dx = goal.x - cop.x;
+          const dz = goal.z - cop.z;
           const d = Math.hypot(dx, dz);
-          if (d > 0.3) {
+          if (d < 3.0) {
+            cop.patrolIndex = (cop.patrolIndex + 1) % route.length;
+          } else {
             cop.yaw = Math.atan2(dx, dz);
-            const patrolSpeed = cop.kind === 'officer' ? 2.4 : 5.8;
+            const patrolSpeed = cop.kind === 'officer' ? 2.4 : 8.5;
             const resolved = resolveCircleWorldCollision(
               cop.x + (dx / d) * patrolSpeed * dt,
               cop.z + (dz / d) * patrolSpeed * dt,
@@ -1160,21 +1191,22 @@ export class RoomManager {
   }
 
   _pickSafeSpawn(room, ignoreSocketId = null) {
+    if (room.players.size === 0) {
+      return SAFE_SPAWNS[0]; // Outside Ocean View Hotel (122, 46)
+    }
     let chosen = SAFE_SPAWNS[Math.floor(Math.random() * SAFE_SPAWNS.length)];
-    if (room.players.size > 0) {
-      let bestDist = -1;
-      for (const candidate of SAFE_SPAWNS) {
-        let minToOther = Infinity;
-        for (const p of room.players.values()) {
-          if (p.id === ignoreSocketId || !p.alive) continue;
-          const d = Math.hypot(candidate.x - p.x, candidate.z - p.z);
-          if (d < minToOther) minToOther = d;
-        }
-        if (minToOther === Infinity) return chosen;
-        if (minToOther > bestDist) {
-          bestDist = minToOther;
-          chosen = candidate;
-        }
+    let bestDist = -1;
+    for (const candidate of SAFE_SPAWNS) {
+      let minToOther = Infinity;
+      for (const p of room.players.values()) {
+        if (p.id === ignoreSocketId || !p.alive) continue;
+        const d = Math.hypot(candidate.x - p.x, candidate.z - p.z);
+        if (d < minToOther) minToOther = d;
+      }
+      if (minToOther === Infinity) return SAFE_SPAWNS[0];
+      if (minToOther > bestDist) {
+        bestDist = minToOther;
+        chosen = candidate;
       }
     }
     return chosen;

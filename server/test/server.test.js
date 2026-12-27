@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { io as ioc } from 'socket.io-client';
 import { createGameServer } from '../src/index.js';
 import { hashPassword, verifyPassword, clampMaxPlayers } from '../src/security.js';
-import { resolveCircleWorldCollision, BUILDING_AABBS, INITIAL_VEHICLES, PAY_N_SPRAY, SAFE_SPAWNS } from '../src/worldData.js';
+import {
+  resolveCircleWorldCollision,
+  BUILDING_AABBS,
+  INITIAL_VEHICLES,
+  LAND_ZONES,
+  PAY_N_SPRAY,
+  POLICE_PATROL_SPAWNS,
+  SAFE_SPAWNS,
+  WORLD_BOUNDS,
+  isPointOnLand,
+} from '../src/worldData.js';
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,19 +31,62 @@ test('Max players clamps strictly to 2..20', () => {
   assert.equal(clampMaxPlayers('abc'), 12);
 });
 
-test('World collision pushes player out of Ocean View Hotel AABB', () => {
-  const hotel = BUILDING_AABBS.find((b) => b.id === 'od-3');
-  assert.ok(hotel);
-  const res = resolveCircleWorldCollision(hotel.maxX - 0.1, (hotel.minZ + hotel.maxZ) / 2, 0.55);
-  assert.ok(res.x >= hotel.maxX + 0.54, `Expected x >= ${hotel.maxX + 0.54}, got ${res.x}`);
+test('World collision pushes player out of Ocean View Hotel (102, 46), Vercetti Estate (0, -11) & clamps Vice Bay water (45, 50) to land', () => {
+  const hotel = BUILDING_AABBS.find((b) => b.id === 'ei-oceanview');
+  assert.ok(hotel, 'Ocean View Hotel AABB must exist');
+  const hotelRes = resolveCircleWorldCollision(hotel.maxX - 0.1, (hotel.minZ + hotel.maxZ) / 2, 0.55);
+  assert.ok(hotelRes.x >= hotel.maxX + 0.54, `Expected x >= ${hotel.maxX + 0.54}, got ${hotelRes.x}`);
+
+  const estate = BUILDING_AABBS.find((b) => b.id === 'si-vercetti');
+  assert.ok(estate, 'Vercetti Estate AABB must exist');
+  const estateRes = resolveCircleWorldCollision(0, -11, 0.55);
+  assert.equal(isPointOnLand(estateRes.x, estateRes.z), true);
+  assert.ok(
+    estateRes.x <= estate.minX - 0.5 ||
+      estateRes.x >= estate.maxX + 0.5 ||
+      estateRes.z <= estate.minZ - 0.5 ||
+      estateRes.z >= estate.maxZ + 0.5,
+    'Vercetti Estate center must push cleanly outside mansion footprint'
+  );
+
+  // Vice Bay open water (45, 50) clamps back onto nearest land seawall
+  const waterRes = resolveCircleWorldCollision(45, 50, 0.55);
+  assert.equal(isPointOnLand(waterRes.x, waterRes.z, 0.5), true, 'Water coordinate must clamp onto LAND_ZONES');
+  assert.ok(waterRes.x >= 52 || waterRes.x <= 38, `Expected seawall X clamp, got ${waterRes.x}`);
 });
 
-test('Initial vehicles spawn cleanly outside building AABBs', () => {
-  assert.ok(INITIAL_VEHICLES.length >= 8 && INITIAL_VEHICLES.length <= 12);
+test('All 14 initial vehicles, Pay n Spray (60, 58), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are on LAND_ZONES & outside building AABBs', () => {
+  assert.ok(LAND_ZONES.length >= 10);
+  assert.equal(INITIAL_VEHICLES.length, 14);
+  assert.equal(PAY_N_SPRAY.x, 60);
+  assert.equal(PAY_N_SPRAY.z, 58);
+  assert.equal(SAFE_SPAWNS[0].x, 122);
+  assert.equal(SAFE_SPAWNS[0].z, 46);
+
+  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
+  const sprayResolved = resolveCircleWorldCollision(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 1.0);
+  assert.ok(Math.hypot(sprayResolved.x - PAY_N_SPRAY.x, sprayResolved.z - PAY_N_SPRAY.z) < 0.05);
+
   for (const v of INITIAL_VEHICLES) {
-    const resolved = resolveCircleWorldCollision(v.x, v.z, 1.85);
+    assert.ok(v.x > WORLD_BOUNDS.minX && v.x < WORLD_BOUNDS.maxX, `Vehicle ${v.id} X bounds`);
+    assert.ok(v.z > WORLD_BOUNDS.minZ && v.z < WORLD_BOUNDS.maxZ, `Vehicle ${v.id} Z bounds`);
+    assert.equal(isPointOnLand(v.x, v.z), true, `Vehicle ${v.id} must be on LAND_ZONES`);
+    const radius = v.model === 'pcj600' ? 1.15 : 1.85;
+    const resolved = resolveCircleWorldCollision(v.x, v.z, radius);
     const drift = Math.hypot(resolved.x - v.x, resolved.z - v.z);
-    assert.ok(drift < 0.05, `Vehicle ${v.id} overlaps a building (offset ${drift})`);
+    assert.ok(drift < 0.05, `Vehicle ${v.id} overlaps building or water (offset ${drift})`);
+  }
+
+  for (const s of SAFE_SPAWNS) {
+    assert.equal(isPointOnLand(s.x, s.z), true, `Safe spawn (${s.x}, ${s.z}) must be on LAND_ZONES`);
+    const resolved = resolveCircleWorldCollision(s.x, s.z, 0.55);
+    assert.ok(Math.hypot(resolved.x - s.x, resolved.z - s.z) < 0.05);
+  }
+
+  for (const c of POLICE_PATROL_SPAWNS) {
+    assert.equal(isPointOnLand(c.x, c.z), true, `Police ${c.id} must be on LAND_ZONES`);
+    const resolved = resolveCircleWorldCollision(c.x, c.z, c.kind === 'officer' ? 0.65 : 1.8);
+    assert.ok(Math.hypot(resolved.x - c.x, resolved.z - c.z) < 0.05);
   }
 });
 
@@ -120,10 +173,10 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     assert.equal(exitRes.ok, true);
 
     // 3. Combat: Spawn Shield + Armor (25) + Health (100) -> 5 Pistol hits -> Wanted Stars -> 3s Respawn
-    hostPlayer.x = 30;
-    hostPlayer.z = -10;
-    guestPlayer.x = 30;
-    guestPlayer.z = 5;
+    hostPlayer.x = 122;
+    hostPlayer.z = 46;
+    guestPlayer.x = 122;
+    guestPlayer.z = 58;
     guestPlayer.spawnShieldUntil = 0; // expire 2s spawn shield for test
 
     const killPromise = new Promise((resolve) => host.once('combat:kill', resolve));
@@ -132,8 +185,8 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     for (let i = 0; i < 5; i++) {
       const fireRes = await emitAck(host, 'combat:fire', {
         weapon: 'pistol',
-        origin: { x: 30, y: 1.4, z: -10 },
-        hitPoint: { x: 30, y: 1.4, z: 5 },
+        origin: { x: 122, y: 1.4, z: 46 },
+        hitPoint: { x: 122, y: 1.4, z: 58 },
         targetId: guest.id,
       });
       assert.equal(fireRes.ok, true);
@@ -146,9 +199,11 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     assert.equal(killEvent.victimName, 'LanceV');
     assert.ok(hostPlayer.wantedStars >= 1, 'Expected shooter to receive Wanted Stars');
 
-    // 4. Pay 'n' Spray clears Wanted Stars
-    hostPlayer.x = PAY_N_SPRAY.x;
-    hostPlayer.z = PAY_N_SPRAY.z;
+    // 4. Pay 'n' Spray at (60, 58) clears Wanted Stars
+    hostPlayer.x = 60;
+    hostPlayer.z = 58;
+    assert.equal(PAY_N_SPRAY.x, 60);
+    assert.equal(PAY_N_SPRAY.z, 58);
     const sprayRes = await emitAck(host, 'world:payNSpray', {});
     assert.equal(sprayRes.ok, true);
     assert.equal(sprayRes.clearedHeat, true);
@@ -246,10 +301,10 @@ test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s h
     assert.equal(enterRes.ok, true);
     assert.equal(enterRes.vehicle.hp, 75);
 
-    car.x = PAY_N_SPRAY.x;
-    car.z = PAY_N_SPRAY.z;
-    guestPlayer.x = PAY_N_SPRAY.x;
-    guestPlayer.z = PAY_N_SPRAY.z;
+    car.x = 60;
+    car.z = 58;
+    guestPlayer.x = 60;
+    guestPlayer.z = 58;
 
     const sprayRes = await emitAck(guest, 'world:payNSpray', {});
     assert.equal(sprayRes.ok, true);
@@ -343,10 +398,10 @@ test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to ki
     const hostPlayer = room.players.get(host.id);
     const guestPlayer = room.players.get(guest.id);
 
-    hostPlayer.x = 30;
-    hostPlayer.z = -10;
-    guestPlayer.x = 30;
-    guestPlayer.z = 2;
+    hostPlayer.x = 122;
+    hostPlayer.z = 46;
+    guestPlayer.x = 122;
+    guestPlayer.z = 58;
 
     // Host scores 3 consecutive kills on Guest -> killstreak reaches 3, bounty becomes $500
     for (let k = 1; k <= 3; k++) {

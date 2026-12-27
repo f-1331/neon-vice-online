@@ -673,17 +673,17 @@ export class CharacterRig {
       return item;
     };
 
-    // Role palette overrides for VCPD Officers & Syndicate Enforcers
+    // Role palette overrides for 1986 Florida VCPD Officers (Khaki-Tan & Olive-Brown) & Syndicate Enforcers
     const palette =
       role === 'police'
         ? {
-            jacket: '#172554',
-            shirt: '#1e3a8a',
-            pants: '#0f172a',
-            shoes: '#111827',
+            jacket: '#ccb78a',
+            shirt: '#b8a274',
+            pants: '#3b3528',
+            shoes: '#141210',
             skin: '#e8b892',
             hair: '#1f1916',
-            accent: '#3b82f6',
+            accent: '#1c7c54',
           }
         : role === 'syndicate'
         ? {
@@ -710,10 +710,28 @@ export class CharacterRig {
     const jacketMat = track(
       new THREE.MeshStandardMaterial({
         map: fabricTex,
-        roughness: isHawaiian ? 0.62 : 0.44,
-        metalness: isHawaiian ? 0.04 : 0.12,
+        roughness: isHawaiian || isPolice ? 0.62 : 0.44,
+        metalness: isHawaiian || isPolice ? 0.04 : 0.12,
       })
     );
+    const oliveBrownMat = isPolice
+      ? track(
+          new THREE.MeshStandardMaterial({
+            color: '#3b3528',
+            roughness: 0.68,
+            metalness: 0.06,
+          })
+        )
+      : null;
+    const vcpdGreenMat = isPolice
+      ? track(
+          new THREE.MeshStandardMaterial({
+            color: '#1c7c54',
+            roughness: 0.52,
+            metalness: 0.1,
+          })
+        )
+      : null;
     const shirtMat = track(
       new THREE.MeshStandardMaterial({
         color: palette.shirt,
@@ -830,7 +848,7 @@ export class CharacterRig {
     shoulderYoke.castShadow = true;
     this.bodyPivot.add(shoulderYoke);
 
-    const seamMat = isHawaiian ? jacketMat : isPolice ? beltMat : jacketMat;
+    const seamMat = isHawaiian ? jacketMat : isPolice ? oliveBrownMat : jacketMat;
     const seamL = new THREE.Mesh(g.shoulderSeam, seamMat);
     seamL.position.set(-0.238, 1.44, -0.004);
     seamL.scale.x = -1;
@@ -839,35 +857,61 @@ export class CharacterRig {
     this.bodyPivot.add(seamL, seamR);
 
     if (isPolice) {
-      // Crisp VCPD uniform details: dark tie, buttoned chest pockets, shoulder epaulettes & gold badge
-      const tie = new THREE.Mesh(track(new THREE.BoxGeometry(0.052, 0.36, 0.025)), beltMat);
+      // Authentic 1986 Florida / Vice City Khaki short-sleeve uniform details:
+      // dark olive-brown collar tabs & tie, khaki chest pockets, shoulder epaulettes & shiny gold badge
+      const tie = new THREE.Mesh(track(new THREE.BoxGeometry(0.048, 0.34, 0.022)), oliveBrownMat);
       tie.position.set(0, 1.27, 0.174);
-      const collarL = new THREE.Mesh(track(new THREE.BoxGeometry(0.085, 0.055, 0.03)), jacketMat);
-      collarL.position.set(-0.065, 1.495, 0.115);
+      const tieClip = new THREE.Mesh(track(new THREE.BoxGeometry(0.052, 0.012, 0.026)), goldMat);
+      tieClip.position.set(0, 1.25, 0.178);
+
+      const collarL = new THREE.Mesh(track(new THREE.BoxGeometry(0.088, 0.056, 0.032)), oliveBrownMat);
+      collarL.position.set(-0.066, 1.495, 0.118);
       collarL.rotation.z = -0.35;
       const collarR = collarL.clone();
-      collarR.position.x = 0.065;
+      collarR.position.x = 0.066;
       collarR.rotation.z = 0.35;
 
       const pocketGeo = track(new THREE.BoxGeometry(0.095, 0.105, 0.02));
       const pocketL = new THREE.Mesh(pocketGeo, shirtMat);
-      pocketL.position.set(-0.125, 1.32, 0.172);
+      pocketL.position.set(-0.125, 1.315, 0.172);
       const pocketR = new THREE.Mesh(pocketGeo, shirtMat);
-      pocketR.position.set(0.125, 1.32, 0.172);
+      pocketR.position.set(0.125, 1.315, 0.172);
 
-      const epGeo = track(new THREE.BoxGeometry(0.12, 0.024, 0.052));
-      const epL = new THREE.Mesh(epGeo, beltMat);
+      const flapGeo = track(new THREE.BoxGeometry(0.098, 0.028, 0.024));
+      const flapL = new THREE.Mesh(flapGeo, oliveBrownMat);
+      flapL.position.set(-0.125, 1.358, 0.176);
+      const flapR = new THREE.Mesh(flapGeo, oliveBrownMat);
+      flapR.position.set(0.125, 1.358, 0.176);
+
+      const epGeo = track(new THREE.BoxGeometry(0.122, 0.024, 0.052));
+      const epL = new THREE.Mesh(epGeo, oliveBrownMat);
       epL.position.set(-0.21, 1.525, 0);
       epL.rotation.z = 0.12;
-      const epR = new THREE.Mesh(epGeo, beltMat);
+      const epR = new THREE.Mesh(epGeo, oliveBrownMat);
       epR.position.set(0.21, 1.525, 0);
       epR.rotation.z = -0.12;
 
-      const badge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 6)), goldMat);
+      // Shiny gold 6-point VCPD chest badge + gold nameplate
+      const badge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 0.018, 6)), goldMat);
       badge.rotation.x = Math.PI / 2;
-      badge.position.set(-0.125, 1.39, 0.186);
+      badge.position.set(-0.125, 1.402, 0.187);
+      const namePlate = new THREE.Mesh(track(new THREE.BoxGeometry(0.072, 0.018, 0.014)), goldMat);
+      namePlate.position.set(0.125, 1.388, 0.182);
 
-      this.bodyPivot.add(tie, collarL, collarR, pocketL, pocketR, epL, epR, badge);
+      this.bodyPivot.add(
+        tie,
+        tieClip,
+        collarL,
+        collarR,
+        pocketL,
+        pocketR,
+        flapL,
+        flapR,
+        epL,
+        epR,
+        badge,
+        namePlate
+      );
     } else if (isHawaiian) {
       // Iconic 1986 Tommy Vercetti untucked Hawaiian shirt hem flare + open V-collar lapel + gold chain!
       const hemFlare = new THREE.Mesh(g.hawaiianHem, jacketMat);
@@ -1029,29 +1073,29 @@ export class CharacterRig {
       this.headGroup.add(ear, earIn);
     }
 
-    // Multi-Layered Swept 1980s Wavy Dark Hair OR Peaked VCPD Officer Cap
+    // Multi-Layered Swept 1980s Wavy Dark Hair OR Tan/Olive Peaked VCPD Officer Campaign Cap
     if (isPolice) {
       const sideHair = new THREE.Mesh(track(new THREE.CylinderGeometry(0.134, 0.124, 0.088, 14)), hairMat);
       sideHair.scale.set(0.95, 1, 1.0);
       sideHair.position.set(0, 0.052, -0.024);
 
-      const capBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.138, 0.065, 16)), jacketMat);
+      const capBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.138, 0.066, 16)), oliveBrownMat);
       capBand.position.set(0, 0.112, -0.005);
-      const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.172, 0.144, 0.072, 16)), jacketMat);
+      const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.172, 0.144, 0.074, 16)), jacketMat);
       capCrown.scale.set(1.0, 1.0, 1.06);
-      capCrown.position.set(0, 0.172, -0.012);
+      capCrown.position.set(0, 0.173, -0.012);
       const capBrim = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.145, 0.155, 0.016, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84)),
+        track(new THREE.CylinderGeometry(0.145, 0.156, 0.016, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84)),
         beltMat
       );
-      capBrim.position.set(0, 0.09, 0.055);
+      capBrim.position.set(0, 0.09, 0.056);
       capBrim.rotation.x = 0.16;
       const capCord = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.007, 6, 16, Math.PI)), goldMat);
       capCord.rotation.x = Math.PI / 2;
       capCord.position.set(0, 0.095, 0.01);
-      const capBadge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 0.016, 6)), goldMat);
+      const capBadge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 6)), goldMat);
       capBadge.rotation.x = Math.PI / 2;
-      capBadge.position.set(0, 0.145, 0.15);
+      capBadge.position.set(0, 0.146, 0.151);
 
       this.headGroup.add(sideHair, capBand, capCrown, capBrim, capCord, capBadge);
     } else {
@@ -1120,29 +1164,24 @@ export class CharacterRig {
       const upper = new THREE.Mesh(g.upperArm, jacketMat);
       upper.castShadow = true;
 
-      // Rolled 80s Miami sleeve cuff (or crisp VCPD uniform sleeve transition)
-      if (!isPolice) {
-        const cuff = new THREE.Mesh(g.rolledCuff, jacketMat);
-        cuff.position.y = -0.228;
-        shoulder.add(cuff);
+      // Rolled 80s Miami sleeve cuff OR crisp Florida VCPD short-sleeve khaki cuff + shoulder patch
+      const cuff = new THREE.Mesh(g.rolledCuff, jacketMat);
+      cuff.position.y = -0.228;
+      shoulder.add(cuff);
+      if (isPolice && vcpdGreenMat) {
+        const patch = new THREE.Mesh(track(new THREE.BoxGeometry(0.016, 0.062, 0.052)), vcpdGreenMat);
+        patch.position.set(isLeft ? -0.066 : 0.066, -0.075, 0);
+        shoulder.add(patch);
       }
 
       // Articulated Elbow Joint
       const elbow = new THREE.Group();
       elbow.position.set(0, -0.26, 0);
 
-      const forearmMat = isPolice ? jacketMat : skinMat;
-      const forearm = new THREE.Mesh(g.forearm, forearmMat);
+      // Authentic 1986 Florida VCPD officers wear short-sleeve khaki shirts (bare tanned forearms!)
+      const forearm = new THREE.Mesh(g.forearm, skinMat);
       forearm.castShadow = true;
       elbow.add(forearm);
-
-      if (isPolice) {
-        // Tailored VCPD shirt wrist cuff
-        const wristCuff = new THREE.Mesh(g.rolledCuff, jacketMat);
-        wristCuff.scale.set(0.68, 0.9, 0.68);
-        wristCuff.position.y = -0.232;
-        elbow.add(wristCuff);
-      }
 
       // Gleaming Gold 1986 Wristwatch on left wrist
       if (isLeft) {

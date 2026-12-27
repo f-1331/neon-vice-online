@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  Car,
   Crown,
   Globe,
   Lock,
@@ -152,8 +153,9 @@ export default function MainMenu({
       {/* Authentic 1986 Vice City Pastel Sunset Poster Backdrop with Palm Silhouettes */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className="absolute inset-0 opacity-85"
+          className="absolute inset-0"
           style={{
+            opacity: 0.85,
             background:
               'linear-gradient(180deg, #165e9e 0%, #5b3b8c 28%, #e8558f 56%, #ffae6e 74%, #1b1130 75%, #0e081d 100%)',
           }}
@@ -207,29 +209,36 @@ export default function MainMenu({
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
-              1986 Ocean Beach, Miami &bull; 3D Multiplayer Sandbox
+              1986 Two-Island Vice City &amp; Starfish Island &bull; 3D Multiplayer Sandbox
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
-                7-Chapter Story Mode
-              </span>
-              <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#00f0ff]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff]"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
-                Interactive Full City Map (M)
+                Two-Island + Starfish Map
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
+                7 Canonical Story Missions
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-emerald-300"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
+              >
+                <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                Green &amp; White VCPD
               </span>
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
-                <Globe className="w-3.5 h-3.5 text-[#ff5fa2]" />
-                Live 3D Online Multiplayer
+                <Car className="w-3.5 h-3.5 text-[#ff5fa2]" />
+                PCJ-600 + 1986 Cars
               </span>
             </div>
           </div>

@@ -1,24 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react';
-import { BUILDINGS, PAY_N_SPRAY, ROADS } from '../config/worldData';
+import {
+  BRIDGES,
+  BUILDINGS,
+  PAY_N_SPRAY,
+  ROADS,
+  getDistrictAt,
+} from '../config/worldData';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../config/sideActivities';
 
-// Map world projection bounds (covers West Bay Marina & Lighthouse -> Atlantic Ocean Pier!)
-const MAP_MIN_X = -175;
-const MAP_MAX_X = 160;
-const MAP_MIN_Z = -155;
-const MAP_MAX_Z = 155;
-const CANVAS_W = 860;
+// Map world projection bounds covering the entire 1986 Two-Island + Starfish + Leaf Links + Prawn archipelago
+const MAP_MIN_X = -212;
+const MAP_MAX_X = 212;
+const MAP_MIN_Z = -202;
+const MAP_MAX_Z = 202;
+const CANVAS_W = 848;
 const CANVAS_H = 620;
 
 const QUICK_LANDMARKS = [
-  { id: 'ocean-view', label: 'Ocean View Hotel', x: 30, z: -10, color: '#ff5fa2' },
-  { id: 'malibu', label: 'Malibu Club', x: -31, z: -70, color: '#c084fc' },
-  { id: 'pay-n-spray', label: "Pay 'n' Spray Garage", x: -36, z: 4, color: '#ffd84d' },
-  { id: 'pier', label: 'Ocean Beach Yacht Pier', x: 102, z: -18, color: '#00f0ff' },
-  { id: 'vcpd', label: 'VCPD Police HQ', x: -30, z: -124, color: '#3b82f6' },
-  { id: 'downtown', label: 'Downtown Miami Bank', x: -86, z: -10, color: '#52e685' },
-  { id: 'lighthouse', label: 'West Bay Lighthouse', x: -140, z: -108, color: '#ffb347' },
+  { id: 'ocean-view', label: 'Ocean View Hotel', x: 122, z: 46, color: '#ff5fa2' },
+  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 5, color: '#ffd84d' },
+  { id: 'malibu', label: 'Malibu Club', x: 122, z: -55, color: '#c084fc' },
+  { id: 'cortez-pier', label: "Cortez's Yacht Pier", x: 44, z: 140, color: '#00f0ff' },
+  { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 60, z: 58, color: '#f59e0b' },
+  { id: 'hyman-stadium', label: 'Hyman Stadium', x: -144, z: -124, color: '#38bdf8' },
+  { id: 'sunshine-autos', label: 'Sunshine Autos', x: -144, z: 62, color: '#52e685' },
+  { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -150, z: 168, color: '#94a3b8' },
 ];
 
 function worldToCanvas(wx, wz) {
@@ -31,8 +38,8 @@ function canvasToWorld(cx, cy) {
   const wx = MAP_MIN_X + (cx / CANVAS_W) * (MAP_MAX_X - MAP_MIN_X);
   const wz = MAP_MIN_Z + (cy / CANVAS_H) * (MAP_MAX_Z - MAP_MIN_Z);
   return {
-    x: Math.max(-142, Math.min(104, Math.round(wx))),
-    z: Math.max(-142, Math.min(142, Math.round(wz))),
+    x: Math.max(-196, Math.min(196, Math.round(wx))),
+    z: Math.max(-188, Math.min(188, Math.round(wz))),
   };
 }
 
@@ -58,63 +65,182 @@ export default function MapModal({
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. Caribbean Turquoise Atlantic Ocean & Deep West Bay backdrop
+    // 1. Deep Turquoise Atlantic Ocean & Vice Bay Backdrop
     const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, 0);
-    waterGrad.addColorStop(0.0, '#0e4c78');
-    waterGrad.addColorStop(0.14, '#136b99');
-    waterGrad.addColorStop(0.82, '#16a3be');
-    waterGrad.addColorStop(1.0, '#0c6794');
+    waterGrad.addColorStop(0.0, '#0a4870');
+    waterGrad.addColorStop(0.32, '#0f6c96');
+    waterGrad.addColorStop(0.5, '#1393b3');
+    waterGrad.addColorStop(0.75, '#159fc0');
+    waterGrad.addColorStop(1.0, '#0c7fa6');
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // Subtle nautical grid lines across ocean
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    // Subtle nautical chart grid across ocean & bay
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.lineWidth = 1;
-    for (let gx = 0; gx < CANVAS_W; gx += 40) {
+    for (let gx = 0; gx < CANVAS_W; gx += 42) {
       ctx.beginPath();
       ctx.moveTo(gx, 0);
       ctx.lineTo(gx, CANVAS_H);
       ctx.stroke();
     }
-    for (let gy = 0; gy < CANVAS_H; gy += 40) {
+    for (let gy = 0; gy < CANVAS_H; gy += 42) {
       ctx.beginPath();
       ctx.moveTo(0, gy);
       ctx.lineTo(CANVAS_W, gy);
       ctx.stroke();
     }
 
-    // 2. Main Vice City Island Landmass, Lummus Park Grass, Golden Beach & Pier
-    const rectWorld = (x0, z0, x1, z1, fill) => {
+    const rectWorld = (x0, z0, x1, z1, fill, stroke = null, strokeW = 1.5) => {
       const a = worldToCanvas(x0, z0);
       const b = worldToCanvas(x1, z1);
       ctx.fillStyle = fill;
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = strokeW;
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      }
     };
 
-    // City Island Concrete Base
-    rectWorld(-146, -148, 56, 148, '#c5b8a5');
-    // Lush Green Lummus Park Strip
-    rectWorld(56, -148, 63, 148, '#53a646');
-    // Golden Vice Beach Sand
-    rectWorld(63, -148, 108, 148, '#ebd09a');
-    // Ocean Beach Wooden Pier extending east into Atlantic
-    rectWorld(105, -22, 148, -14, '#9c714e');
-    // West Bay Marina Docks
-    rectWorld(-164, -120, -146, -110, '#8b6242');
-    rectWorld(-162, -62, -146, -54, '#8b6242');
+    const drawIslandHalo = (x0, z0, x1, z1) => {
+      const a = worldToCanvas(x0, z0);
+      const b = worldToCanvas(x1, z1);
+      ctx.fillStyle = 'rgba(94, 234, 245, 0.24)';
+      ctx.fillRect(a.x - 4, a.y - 4, b.x - a.x + 8, b.y - a.y + 8);
+    };
 
-    // 3. Roads & Avenues
-    ctx.fillStyle = '#3b3e47';
+    // Subtle turquoise shallow-water halos around all 5 islands
+    drawIslandHalo(52, -190, 198, 190);
+    drawIslandHalo(-198, -190, -52, 190);
+    drawIslandHalo(-38, -26, 38, 56);
+    drawIslandHalo(-32, -116, 32, -54);
+    drawIslandHalo(-28, -182, 28, -138);
+
+    // 2. Iconic 1986 GTA Vice City Archipelago Landmasses
+    // === WEST ISLAND (Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l) ===
+    rectWorld(-198, -190, -52, 190, '#c8baa5', '#6e6357', 1.6);
+
+    // Escobar International Airport Tarmac & Runway (-196..-120, 154..186)
+    rectWorld(-196, 154, -120, 186, '#2b303a', '#475569', 1.2);
+    // Runway centerline dashes & threshold markings
+    {
+      const rStart = worldToCanvas(-193, 170);
+      const rEnd = worldToCanvas(-123, 170);
+      ctx.save();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(rStart.x, rStart.y);
+      ctx.lineTo(rEnd.x, rEnd.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Threshold bars on west & east ends
+      ctx.fillStyle = '#e2e8f0';
+      const thW = worldToCanvas(-194, 158);
+      const thE = worldToCanvas(-124, 158);
+      const thH = worldToCanvas(-194, 182).y - thW.y;
+      for (let i = 0; i < 4; i++) {
+        const yy = thW.y + (thH / 4) * i + 2;
+        ctx.fillRect(thW.x, yy, 6, 2.2);
+        ctx.fillRect(thE.x - 4, yy, 6, 2.2);
+      }
+      ctx.restore();
+    }
+
+    // === EAST ISLAND (Vice Point, Ocean Beach, Washington Beach, Lummus Park, Vice Beach) ===
+    rectWorld(52, -190, 146, 190, '#c8baa5', '#6e6357', 1.5);
+    // Lush Emerald Lummus Park Strip (146..154)
+    rectWorld(146, -190, 154, 190, '#4ca649');
+    // Golden Vice Beach Sand (154..198)
+    rectWorld(154, -190, 198, 190, '#edd299', '#a68d5b', 1.2);
+    // White ocean surf foam along eastern shoreline
+    {
+      const surfTop = worldToCanvas(198, -190);
+      const surfBot = worldToCanvas(198, 190);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(surfTop.x + 1.5, surfTop.y);
+      ctx.lineTo(surfBot.x + 1.5, surfBot.y);
+      ctx.stroke();
+    }
+
+    // Ocean Beach Marina Pier 2 (24..54, 132..148) + Colonel Cortez's White Docked Yacht
+    rectWorld(24, 132, 54, 148, '#9b7250', '#5e432c', 1.3);
+    {
+      // White luxury yacht silhouette docked along Pier 2
+      const yp = worldToCanvas(35, 154);
+      ctx.save();
+      ctx.translate(yp.x, yp.y);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0e4c78';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.quadraticCurveTo(-8, -6, 12, -5);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(12, 5);
+      ctx.quadraticCurveTo(-8, 6, -16, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-5, -2.5, 11, 5);
+      ctx.restore();
+    }
+
+    // === CENTER ISLANDS ===
+    // Starfish Island (-38..38, -26..56): Lush green estate park
+    rectWorld(-38, -26, 38, 56, '#56a852', '#3a7038', 1.6);
+    // Estate central courtyard lawn accent
+    rectWorld(-24, -22, 24, 24, '#79bf6c');
+
+    // Leaf Links Golf Course (-32..32, -116..-54): Vibrant emerald fairway + sand traps
+    rectWorld(-32, -116, 32, -54, '#3ab556', '#2a7a3e', 1.5);
+    // Mowed fairway stripes & tiny sand traps
+    rectWorld(-26, -110, 26, -96, '#4cc967');
+    rectWorld(-26, -74, 26, -60, '#4cc967');
+    const sandTraps = [
+      { x: -16, z: -102, rx: 5, rz: 3.5 },
+      { x: 18, z: -100, rx: 4.5, rz: 3 },
+      { x: -14, z: -66, rx: 5, rz: 3.5 },
+      { x: 15, z: -68, rx: 4.5, rz: 3 },
+    ];
+    for (const trap of sandTraps) {
+      const tp = worldToCanvas(trap.x, trap.z);
+      ctx.beginPath();
+      ctx.ellipse(tp.x, tp.y, trap.rx, trap.rz, 0.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#f3dca8';
+      ctx.fill();
+      ctx.strokeStyle = '#bfa26b';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+
+    // Prawn Island (-28..28, -182..-138): Film Studio Island
+    rectWorld(-28, -182, 28, -138, '#c8b49e', '#746455', 1.5);
+
+    // 3. 4 Iconic Vice Bay Causeway Bridges (z = -160, -85, 15, 110)
+    for (const br of BRIDGES) {
+      // Concrete bridge outer deck rails
+      rectWorld(br.minX, br.z - br.width / 2 - 1.5, br.maxX, br.z + br.width / 2 + 1.5, '#d6cfc2', '#475569', 1.2);
+      // Dark asphalt roadway
+      rectWorld(br.minX, br.z - br.width / 2 + 1, br.maxX, br.z + br.width / 2 - 1, '#3b3e48');
+    }
+
+    // 4. All Vice City Roads & Avenues
     for (const r of ROADS.vertical) {
-      rectWorld(r.x - r.width / 2, r.minZ, r.x + r.width / 2, r.maxZ, '#3b3e47');
+      rectWorld(r.x - r.width / 2, r.minZ, r.x + r.width / 2, r.maxZ, '#3a3e47');
     }
     for (const r of ROADS.horizontal) {
-      rectWorld(r.minX, r.z - r.width / 2, r.maxX, r.z + r.width / 2, '#3b3e47');
+      rectWorld(r.minX, r.z - r.width / 2, r.maxX, r.z + r.width / 2, '#3a3e47');
     }
 
-    // Subtle yellow centerlines on avenues
+    // Subtle golden-yellow centerlines on avenues & causeways
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     for (const r of ROADS.vertical) {
       const p1 = worldToCanvas(r.x, r.minZ);
       const p2 = worldToCanvas(r.x, r.maxZ);
@@ -123,49 +249,147 @@ export default function MapModal({
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     }
+    for (const r of ROADS.horizontal) {
+      const p1 = worldToCanvas(r.minX, r.z);
+      const p2 = worldToCanvas(r.maxX, r.z);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
 
-    // 4. Art Deco Buildings & Landmark Footprints
+    // 5. All 22 Iconic Art Deco Buildings & Landmark Footprints
     for (const b of BUILDINGS) {
       const a = worldToCanvas(b.x - b.w / 2, b.z - b.d / 2);
       const c = worldToCanvas(b.x + b.w / 2, b.z + b.d / 2);
       const w = c.x - a.x;
       const h = c.y - a.y;
-      ctx.fillStyle = b.deco === 'skyscraper' ? '#64748b' : '#efe3d2';
+
+      let fill = '#efe3d2';
+      let border = '#1e1b2e';
+      let textColor = '#150d26';
+
+      if (b.id === 'si-vercetti') {
+        fill = '#ffe8b8';
+        border = '#d97706';
+      } else if (b.id === 'ei-oceanview') {
+        fill = '#ffd4e5';
+        border = '#db2777';
+      } else if (b.id === 'ei-malibu') {
+        fill = '#f3d0ff';
+        border = '#9333ea';
+      } else if (b.id === 'wi-stadium') {
+        fill = '#bae6fd';
+        border = '#0369a1';
+      } else if (b.id === 'wi-vcpd') {
+        fill = '#dcfce7';
+        border = '#15803d';
+      } else if (b.deco === 'skyscraper') {
+        fill = '#5f7189';
+        textColor = '#f8fafc';
+      } else if (b.deco === 'airport') {
+        fill = '#cbd5e1';
+        border = '#0284c7';
+      }
+
+      ctx.fillStyle = fill;
       ctx.fillRect(a.x, a.y, w, h);
-      ctx.strokeStyle = '#1e1b2e';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.6;
       ctx.strokeRect(a.x, a.y, w, h);
 
+      // Stadium inner oval detail
+      if (b.id === 'wi-stadium') {
+        ctx.beginPath();
+        ctx.ellipse(a.x + w / 2, a.y + h / 2, w * 0.38, h * 0.34, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(3, 105, 161, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
       if (b.sign) {
-        ctx.fillStyle = '#150d26';
-        ctx.font = '700 8.5px Inter, sans-serif';
+        ctx.fillStyle = textColor;
+        ctx.font = '700 7.2px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(b.sign, a.x + w / 2, a.y + h / 2);
       }
     }
 
-    // 5. Classic Cursive District Watermarks (GTA Vice City Map Style!)
+    // Vercetti Estate Golden Crown emblem on Starfish Island
+    {
+      const crown = worldToCanvas(0, -19);
+      ctx.save();
+      ctx.translate(crown.x, crown.y);
+      ctx.fillStyle = '#ffd84d';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 4);
+      ctx.lineTo(-8, -4);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(0, -6);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(8, -4);
+      ctx.lineTo(7, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Ocean Beach Lighthouse Icon at (184, 180)
+    {
+      const lh = worldToCanvas(184, 180);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lh.x, lh.y, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 216, 77, 0.30)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(lh.x, lh.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ef4444';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(lh.x, lh.y, 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd84d';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. Classic Bold GTA Vice City District Watermarks
     const districts = [
-      { label: 'VICE BEACH', x: 85, z: -72 },
-      { label: 'OCEAN BEACH', x: 40, z: 122 },
-      { label: 'WASHINGTON BEACH', x: -20, z: 122 },
-      { label: 'DOWNTOWN', x: -107, z: -140 },
-      { label: 'WEST BAY', x: -162, z: 40 },
+      { label: 'VICE POINT', x: 102, z: -101 },
+      { label: 'OCEAN BEACH', x: 102, z: 26 },
+      { label: 'WASHINGTON BEACH', x: 102, z: 101 },
+      { label: 'VICE BEACH', x: 176, z: -22 },
+      { label: 'STARFISH ISLAND', x: 0, z: 50 },
+      { label: 'LEAF LINKS', x: 0, z: -64 },
+      { label: 'PRAWN ISLAND', x: 0, z: -172 },
+      { label: 'DOWNTOWN', x: -102, z: -101 },
+      { label: 'LITTLE HAITI', x: -166, z: -72 },
+      { label: 'LITTLE HAVANA', x: -166, z: 30 },
+      { label: 'VICEPORT', x: -102, z: 174 },
+      { label: "ESCOBAR INT'L", x: -158, z: 170 },
     ];
     ctx.save();
-    ctx.font = '900 12px Orbitron, sans-serif';
+    ctx.font = '900 10.5px Orbitron, sans-serif';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (const d of districts) {
       const pt = worldToCanvas(d.x, d.z);
-      ctx.fillStyle = 'rgba(9, 6, 22, 0.75)';
-      ctx.fillText(d.label, pt.x + 1, pt.y + 1);
-      ctx.fillStyle = '#ffe6f2';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
+      ctx.strokeText(d.label, pt.x, pt.y);
+      ctx.fillStyle = '#ffe8f5';
       ctx.fillText(d.label, pt.x, pt.y);
     }
     ctx.restore();
 
-    // 6. Optional Stunt Ramps & Hidden Packages overlay
+    // 7. Optional Stunt Ramps (8) & Hidden Packages (20) overlay
     if (showCollectibles) {
       for (const r of STUNT_RAMPS) {
         const pt = worldToCanvas(r.x, r.z);
@@ -184,27 +408,27 @@ export default function MapModal({
         const pt = worldToCanvas(pkg.x, pkg.z);
         ctx.fillStyle = '#ff5fa2';
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, 2.7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 7. Pay 'n' Spray Marker ("P")
+    // 8. Pay 'n' Spray Marker ("P")
     const pns = worldToCanvas(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
     ctx.beginPath();
-    ctx.arc(pns.x, pns.y, 10, 0, Math.PI * 2);
+    ctx.arc(pns.x, pns.y, 9.5, 0, Math.PI * 2);
     ctx.fillStyle = '#090616';
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#ffd84d';
     ctx.stroke();
     ctx.fillStyle = '#00f0ff';
-    ctx.font = '900 11px Orbitron, sans-serif';
+    ctx.font = '900 10.5px Orbitron, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('P', pns.x, pns.y + 0.5);
 
-    // 8. Vehicles, Police, Helicopter & Other Players
+    // 9. Vehicles, Green/White VCPD Cruisers, VCPD Helicopter & Other Players
     for (const v of radarData?.vehicles || []) {
       const pt = worldToCanvas(v.x, v.z);
       ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
@@ -218,24 +442,26 @@ export default function MapModal({
       const pt = worldToCanvas(cop.x, cop.z);
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = cop.sirenOn ? '#ff1e42' : '#2563eb';
+      ctx.fillStyle = cop.sirenOn ? '#ff1e42' : '#16a34a';
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
 
     if (radarData?.helicopter) {
       const hp = worldToCanvas(radarData.helicopter.x, radarData.helicopter.z);
       ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.25)';
+      ctx.arc(hp.x, hp.y, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
       ctx.fill();
       ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 9px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText('H', hp.x, hp.y + 0.5);
     }
 
@@ -250,15 +476,15 @@ export default function MapModal({
       ctx.stroke();
     }
 
-    // 9. Active Story Mission Marker (Big Gold Circle + "M")
+    // 10. Active Story Mission Marker (Big Gold Circle + "★")
     if (radarData?.mission?.waypoint) {
       const wp = worldToCanvas(radarData.mission.waypoint.x, radarData.mission.waypoint.z);
       ctx.beginPath();
-      ctx.arc(wp.x, wp.y, 14, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 216, 77, 0.28)';
+      ctx.arc(wp.x, wp.y, 13.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 216, 77, 0.30)';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(wp.x, wp.y, 9, 0, Math.PI * 2);
+      ctx.arc(wp.x, wp.y, 8.8, 0, Math.PI * 2);
       ctx.fillStyle = '#ffd84d';
       ctx.fill();
       ctx.strokeStyle = '#ff2a85';
@@ -266,27 +492,29 @@ export default function MapModal({
       ctx.stroke();
       ctx.fillStyle = '#090616';
       ctx.font = '900 10px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText('★', wp.x, wp.y + 0.5);
     }
 
-    // 10. Custom GPS Waypoint Pin
+    // 11. Custom Pink GPS Waypoint Pin
     if (customWaypoint) {
       const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
       ctx.beginPath();
       ctx.arc(gp.x, gp.y, 13, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ff2a85';
+      ctx.strokeStyle = '#ff2e97';
       ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(gp.x, gp.y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff2a85';
+      ctx.fillStyle = '#ff2e97';
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
-    // 11. Local Player Arrow
+    // 12. Local Player Arrow
     if (radarData?.self) {
       const me = worldToCanvas(radarData.self.x, radarData.self.z);
       ctx.save();
@@ -313,7 +541,7 @@ export default function MapModal({
     const cx = ((e.clientX - rect.left) / rect.width) * CANVAS_W;
     const cy = ((e.clientY - rect.top) / rect.height) * CANVAS_H;
     const pt = canvasToWorld(cx, cy);
-    onSetWaypoint?.({ x: pt.x, z: pt.z, label: `GPS (${pt.x}, ${pt.z})` });
+    onSetWaypoint?.({ x: pt.x, z: pt.z, label: `${getDistrictAt(pt.x, pt.z)} (${pt.x}, ${pt.z})` });
   };
 
   const handleCanvasMove = (e) => {
@@ -335,18 +563,21 @@ export default function MapModal({
       >
         {/* Header */}
         <div
-          className="px-5 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-3"
-          style={{ background: 'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(0,240,255,0.18) 100%)' }}
+          className="px-5 py-2.5 border-b border-white/15 flex flex-wrap items-center justify-between gap-3"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(0,240,255,0.18) 100%)',
+          }}
         >
           <div className="flex items-center gap-3">
             <Compass className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
               <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
-                Vice City — Interactive Map
+                Vice City — Two-Island Map
               </h2>
-              <p className="text-[11px] text-cyan-200/85 mt-1.5">
-                Click anywhere on the map to set a pink 3D GPS beacon &bull; Press{' '}
-                <span className="font-mono text-[#ffd84d]">M</span> or{' '}
+              <p className="text-[11px] text-cyan-200 mt-0.5">
+                East Island, Starfish Island, Leaf Links &amp; Mainland &bull; Click map to drop pink 3D GPS &bull;{' '}
+                <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
             </div>
@@ -359,7 +590,7 @@ export default function MapModal({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
                 showCollectibles
                   ? 'bg-[#ff2a85]/25 border-[#ff5fa2] text-pink-200'
-                  : 'bg-black/40 border-white/15 text-white/60'
+                  : 'bg-black/40 border-white/20 text-white/60'
               }`}
             >
               {showCollectibles ? 'Hide Ramps & Pkgs' : 'Show Ramps & Pkgs'}
@@ -368,7 +599,7 @@ export default function MapModal({
               <button
                 type="button"
                 onClick={() => onSetWaypoint?.(null)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 text-xs font-semibold transition"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-xs font-semibold transition"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Clear GPS
@@ -377,7 +608,7 @@ export default function MapModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-lg bg-white/10 hover:bg-[#ff2a85]/35 text-white transition"
+              className="p-2 rounded-lg bg-white/10 hover:bg-[#ff2a85]/30 text-white transition"
               aria-label="Close Map"
             >
               <X className="w-4 h-4" />
@@ -386,21 +617,32 @@ export default function MapModal({
         </div>
 
         {/* Body */}
-        <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-y-auto">
+        <div className="p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto">
           {/* Interactive Map Canvas */}
           <div className="lg:col-span-9 flex flex-col gap-2">
-            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#0d4d78] shadow-xl flex items-center justify-center">
+            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#0c5d85] shadow-xl flex items-center justify-center">
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
                 onMouseMove={handleCanvasMove}
                 onMouseLeave={() => setHoverWorld(null)}
-                style={{ width: '100%', maxHeight: '64vh', objectFit: 'contain', display: 'block' }}
+                style={{
+                  maxHeight: '61vh',
+                  maxWidth: '100%',
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                  width: 'auto',
+                  height: 'auto',
+                  display: 'block',
+                }}
                 className="cursor-crosshair"
               />
               {hoverWorld && (
-                <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#090616]/90 border border-white/20 text-[11px] font-mono text-cyan-200 pointer-events-none">
-                  Cursor: X {hoverWorld.x} &bull; Z {hoverWorld.z} (Click to set GPS)
+                <div
+                  className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg border border-white/20 text-[11px] font-mono text-cyan-200 pointer-events-none"
+                  style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
+                >
+                  {getDistrictAt(hoverWorld.x, hoverWorld.z)} &bull; X {hoverWorld.x} &bull; Z{' '}
+                  {hoverWorld.z} (Click for GPS)
                 </div>
               )}
               <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ff2a85] border-2 border-white flex items-center justify-center font-display font-black text-xs text-white shadow">
@@ -409,7 +651,10 @@ export default function MapModal({
             </div>
 
             {/* Map Legend */}
-            <div className="flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl bg-black/45 border border-white/10 text-[11px] text-white/80">
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 rounded-xl border border-white/10 text-[11px] text-white/80"
+              style={{ backgroundColor: 'rgba(5, 3, 14, 0.65)' }}
+            >
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-white border border-[#ff2a85]" /> You
               </span>
@@ -417,7 +662,7 @@ export default function MapModal({
                 <span className="w-3 h-3 rounded-full bg-[#ffd84d] border border-[#ff2a85]" /> Story Mission
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#ff2a85] border border-white" /> Custom GPS
+                <span className="w-2.5 h-2.5 rounded-full bg-[#ff2e97] border border-white" /> Custom GPS
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="font-mono font-bold text-[#ffd84d]">P</span> Pay 'n' Spray
@@ -426,29 +671,32 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 bg-[#38bdf8]" /> Cars
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb]" /> VCPD
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a] border border-white" /> VCPD
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Stunt Ramps (8)
+                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps (8)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Hidden Packages ({radarData?.packages?.collected || 0}/20)
+                <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Packages ({radarData?.packages?.collected || 0}/20)
               </span>
             </div>
           </div>
 
           {/* Right Sidebar: Vice City Landmarks & GPS */}
-          <div className="lg:col-span-3 flex flex-col gap-2.5">
-            <div className="rounded-xl bg-black/45 border border-white/10 p-3">
+          <div className="lg:col-span-3 flex flex-col gap-2">
+            <div
+              className="rounded-xl border border-white/10 p-2.5"
+              style={{ backgroundColor: 'rgba(5, 3, 14, 0.65)' }}
+            >
               <div className="text-[11px] font-display uppercase tracking-wider text-[#ffd84d] mb-2 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5" />
                 Vice City Landmarks
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {QUICK_LANDMARKS.map((lm) => (
                   <div
                     key={lm.id}
-                    className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs transition"
+                    className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] transition"
                   >
                     <button
                       type="button"
@@ -460,7 +708,7 @@ export default function MapModal({
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: lm.color }}
                       />
-                      <span className="truncate text-white/90 font-medium">{lm.label}</span>
+                      <span className="text-white/90 font-medium leading-tight">{lm.label}</span>
                     </button>
                     <button
                       type="button"
@@ -468,7 +716,7 @@ export default function MapModal({
                         onSetWaypoint?.({ x: lm.x, z: lm.z, label: lm.label });
                         onClose?.();
                       }}
-                      className="p-1 rounded bg-[#00f0ff]/15 hover:bg-[#00f0ff]/30 text-[#00f0ff] shrink-0"
+                      className="p-1 rounded bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 text-[#00f0ff] shrink-0"
                       title="Track GPS & close map"
                     >
                       <Navigation className="w-3 h-3" />
@@ -479,14 +727,17 @@ export default function MapModal({
             </div>
 
             {radarData?.mission && (
-              <div className="rounded-xl bg-[#ffd84d]/10 border border-[#ffd84d]/50 p-3 text-xs space-y-1">
+              <div
+                className="rounded-xl border border-[#ffd84d]/50 p-2.5 text-xs space-y-1"
+                style={{ backgroundColor: 'rgba(255, 216, 77, 0.12)' }}
+              >
                 <div className="font-display font-bold uppercase text-[10px] text-[#ffd84d]">
                   Active Story Objective
                 </div>
                 <div className="font-bold text-white">
                   Ch.{radarData.mission.number}: {radarData.mission.title}
                 </div>
-                <div className="text-white/80">{radarData.mission.objective}</div>
+                <div className="text-white/80 leading-snug">{radarData.mission.objective}</div>
                 <div className="font-mono text-[11px] text-[#00f0ff]">
                   Distance: {radarData.mission.distMeters}m
                 </div>
@@ -494,12 +745,15 @@ export default function MapModal({
             )}
 
             {customWaypoint && (
-              <div className="rounded-xl bg-[#ff2a85]/15 border border-[#ff5fa2]/60 p-3 text-xs space-y-2">
+              <div
+                className="rounded-xl border border-[#ff5fa2]/60 p-2.5 text-xs space-y-1.5"
+                style={{ backgroundColor: 'rgba(255, 42, 133, 0.16)' }}
+              >
                 <div className="flex items-center gap-1.5 font-display font-bold uppercase text-[10px] text-[#ff70b8]">
                   <Crosshair className="w-3.5 h-3.5" />
                   Active GPS Waypoint
                 </div>
-                <div className="text-white font-semibold">{customWaypoint.label}</div>
+                <div className="text-white font-semibold leading-snug">{customWaypoint.label}</div>
                 <div className="font-mono text-[11px] text-cyan-200">
                   X {customWaypoint.x} &bull; Z {customWaypoint.z}
                 </div>

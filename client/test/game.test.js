@@ -11,7 +11,14 @@ globalThis.localStorage = {
   clear: () => memStorage.clear(),
 };
 
-import { BUILDING_AABBS, INITIAL_VEHICLES, WORLD_BOUNDS } from '../src/config/worldData.js';
+import {
+  BUILDING_AABBS,
+  INITIAL_VEHICLES,
+  LAND_ZONES,
+  PAY_N_SPRAY,
+  WORLD_BOUNDS,
+  isPointOnLand,
+} from '../src/config/worldData.js';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
@@ -29,48 +36,88 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('All 20 Hidden Packages & 8 Stunt Ramps are inside WORLD_BOUNDS and outside buildings', () => {
+test('All 20 Hidden Packages, 8 Stunt Ramps, 14 Vehicles & Pay n Spray (60, 58) are on LAND_ZONES, inside WORLD_BOUNDS & outside buildings', () => {
+  assert.ok(LAND_ZONES.length >= 10);
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);
+  assert.equal(INITIAL_VEHICLES.length, 14);
+  assert.equal(PAY_N_SPRAY.x, 60);
+  assert.equal(PAY_N_SPRAY.z, 58);
+
+  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
+  assert.equal(overlapsBuilding(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 0.5), null, 'Pay n Spray overlaps building');
 
   for (const r of STUNT_RAMPS) {
     assert.ok(r.x > WORLD_BOUNDS.minX && r.x < WORLD_BOUNDS.maxX, `Ramp ${r.id} X bounds`);
     assert.ok(r.z > WORLD_BOUNDS.minZ && r.z < WORLD_BOUNDS.maxZ, `Ramp ${r.id} Z bounds`);
+    assert.equal(isPointOnLand(r.x, r.z), true, `Ramp ${r.id} must be on LAND_ZONES`);
     assert.equal(overlapsBuilding(r.x, r.z, 0.5), null, `Ramp ${r.id} overlaps building`);
   }
 
   for (const p of HIDDEN_PACKAGES) {
     assert.ok(p.x > WORLD_BOUNDS.minX && p.x < WORLD_BOUNDS.maxX, `Pkg ${p.id} X bounds`);
     assert.ok(p.z > WORLD_BOUNDS.minZ && p.z < WORLD_BOUNDS.maxZ, `Pkg ${p.id} Z bounds`);
+    assert.equal(isPointOnLand(p.x, p.z), true, `Pkg ${p.id} must be on LAND_ZONES`);
     assert.equal(overlapsBuilding(p.x, p.z, 0.8), null, `Pkg ${p.id} overlaps building`);
-    assert.ok(Math.hypot(p.x - 30, p.z + 10) >= 5, `Pkg ${p.id} must not auto-collect on spawn`);
+    assert.ok(Math.hypot(p.x - 122, p.z - 46) >= 5, `Pkg ${p.id} must not auto-collect on Ocean View spawn`);
+  }
+
+  for (const v of INITIAL_VEHICLES) {
+    assert.ok(v.x > WORLD_BOUNDS.minX && v.x < WORLD_BOUNDS.maxX, `Vehicle ${v.id} X bounds`);
+    assert.ok(v.z > WORLD_BOUNDS.minZ && v.z < WORLD_BOUNDS.maxZ, `Vehicle ${v.id} Z bounds`);
+    assert.equal(isPointOnLand(v.x, v.z), true, `Vehicle ${v.id} must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(v.x, v.z, 1.0), null, `Vehicle ${v.id} overlaps building`);
   }
 });
 
-test('All 7 Story Chapters have portrait, giverRole & valid non-colliding waypoints & guards', () => {
+test('All 7 Canonical Story Chapters have portrait, giverRole & valid on-land non-colliding waypoints, checkpoints, packages & guards', () => {
   assert.equal(STORY_CHAPTERS.length, 7);
   for (const ch of STORY_CHAPTERS) {
     assert.ok(typeof ch.portrait === 'string' && ch.portrait.length > 0, `Chapter ${ch.id} missing portrait`);
     assert.ok(typeof ch.giverRole === 'string' && ch.giverRole.length > 0, `Chapter ${ch.id} missing giverRole`);
-    for (const wp of ch.waypoints || []) {
-      assert.ok(wp.x > WORLD_BOUNDS.minX && wp.x < WORLD_BOUNDS.maxX, `Waypoint ${wp.label} X`);
-      assert.ok(wp.z > WORLD_BOUNDS.minZ && wp.z < WORLD_BOUNDS.maxZ, `Waypoint ${wp.label} Z`);
-      assert.equal(overlapsBuilding(wp.x, wp.z, 0.3), null, `Waypoint ${wp.label} inside building`);
+
+    const points = [
+      ...(ch.waypoint ? [{ ...ch.waypoint, label: ch.title }] : []),
+      ...(ch.checkpoints || []),
+      ...(ch.packages || []),
+      ...(ch.waypoints || []),
+    ];
+    for (const pt of points) {
+      assert.ok(pt.x > WORLD_BOUNDS.minX && pt.x < WORLD_BOUNDS.maxX, `Point ${pt.label} X`);
+      assert.ok(pt.z > WORLD_BOUNDS.minZ && pt.z < WORLD_BOUNDS.maxZ, `Point ${pt.label} Z`);
+      assert.equal(isPointOnLand(pt.x, pt.z), true, `Point ${pt.label} must be on LAND_ZONES`);
+      assert.equal(overlapsBuilding(pt.x, pt.z, 0.3), null, `Point ${pt.label} inside building`);
     }
     for (const g of ch.guards || []) {
+      assert.equal(isPointOnLand(g.x, g.z), true, `Guard ${g.id} must be on LAND_ZONES`);
       assert.equal(overlapsBuilding(g.x, g.z, 0.4), null, `Guard ${g.id} inside building`);
     }
   }
 });
 
-test('CollisionSystem pushes players out of Ocean View Hotel & clamps camera rays', () => {
+test('CollisionSystem pushes players out of Ocean View Hotel (102, 46), Vercetti Estate (0, -11), clamps water (45, 50) & camera rays', () => {
   const cs = new CollisionSystem();
-  const res = cs.resolvePlayerCircle(16, -10, 0.55);
-  assert.equal(res.collided, true);
-  assert.equal(overlapsBuilding(res.x, res.z, 0.1), null);
 
-  const clamped = cs.clampCameraPosition({ x: 30, y: 2, z: -10 }, { x: 14, y: 2, z: -10 });
-  assert.ok(clamped.x > 25, 'Camera should stop cleanly outside Ocean View Hotel wall');
+  // 1. Ocean View Hotel (x: 102, z: 46, w: 30, d: 26 -> X: 87..117, Z: 33..59)
+  const hotelRes = cs.resolvePlayerCircle(102, 46, 0.55);
+  assert.equal(hotelRes.collided, true);
+  assert.equal(overlapsBuilding(hotelRes.x, hotelRes.z, 0.1), null);
+
+  // Camera ray outside Ocean View Hotel looking into the wall stops cleanly outside X >= 117
+  const clamped = cs.clampCameraPosition({ x: 122, y: 2, z: 46 }, { x: 102, y: 2, z: 46 });
+  assert.ok(clamped.x > 116.5, `Camera should stop cleanly outside Ocean View Hotel wall, got ${clamped.x}`);
+
+  // 2. Vercetti Estate on Starfish Island (x: 0, z: -11, w: 34, d: 22 -> X: -17..17, Z: -22..0)
+  const estateRes = cs.resolvePlayerCircle(0, -11, 0.55);
+  assert.equal(estateRes.collided, true);
+  assert.equal(isPointOnLand(estateRes.x, estateRes.z), true);
+  assert.equal(overlapsBuilding(estateRes.x, estateRes.z, 0.1), null);
+
+  // 3. Water-Boundary Land Clamping (Vice Bay water at x: 45, z: 50 clamps back to nearest land)
+  const waterRes = cs.resolvePlayerCircle(45, 50, 0.55);
+  assert.equal(waterRes.collided, true);
+  assert.equal(isPointOnLand(waterRes.x, waterRes.z, 0.5), true, 'Water point must clamp cleanly onto land');
+  assert.ok(waterRes.x >= 52 || waterRes.x <= 38, `Expected clamped seawall X, got ${waterRes.x}`);
 });
 
 test('CameraDirector cycles 3 modes, handles rear-view flip, nitro FOV & trauma shake', () => {
@@ -83,16 +130,16 @@ test('CameraDirector cycles 3 modes, handles rear-view flip, nitro FOV & trauma 
   assert.equal(dir.cycleMode(), 'Cinematic Wide');
   assert.equal(dir.cycleMode(), 'Standard TPS');
 
-  dir.update({ dt: 0.016, targetPos: { x: 40, y: 0, z: 0 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
+  dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
   const zForward = camera.position.z;
   dir.setRearView(true);
-  dir.update({ dt: 0.016, targetPos: { x: 40, y: 0, z: 0 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
-  assert.ok(camera.position.z < 0 && zForward > 0, 'Rear view flips camera to opposite side');
+  dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
+  assert.ok(camera.position.z < 46 && zForward > 46, 'Rear view flips camera to opposite side');
   assert.ok(camera.fov > 70, 'High-speed Nitro raises camera FOV');
 
   dir.addShake(0.6);
   for (let i = 0; i < 60; i++) {
-    dir.update({ dt: 0.016, targetPos: { x: 40, y: 0, z: 0 }, camYaw: 0, camPitch: 0.2, isDriving: false });
+    dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: false });
   }
   assert.equal(dir._trauma, 0);
 });
@@ -123,10 +170,13 @@ test('StuntSystem ramp height sampling & package pickup deduplication', () => {
   stunts.dispose();
 });
 
-test('LocalSoloSocket: vehicle HP combat, Pay n Spray repair, /unstuck & side-activity rewards', () => {
+test('LocalSoloSocket: Ocean View spawn (122, 46), vehicle HP combat, Pay n Spray (60, 58), /unstuck & side-activity rewards', () => {
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
   try {
+    assert.equal(solo.player.x, 122);
+    assert.equal(solo.player.z, 46);
+
     const firstCarId = INITIAL_VEHICLES[0].id;
     let fireRes = null;
     solo.emit('combat:fire', { weapon: 'pistol', vehicleTargetId: firstCarId }, (r) => { fireRes = r; });
@@ -134,20 +184,23 @@ test('LocalSoloSocket: vehicle HP combat, Pay n Spray repair, /unstuck & side-ac
     assert.equal(fireRes.hit, true);
     assert.equal(fireRes.vehicleHit.hp, 75);
 
-    // Enter & repair at Pay 'n' Spray
+    // Enter, drive to Pay 'n' Spray (60, 58) & repair
     solo.emit('vehicle:enter', { vehicleId: firstCarId }, () => {});
+    solo.emit('vehicle:update', { x: 60, z: 58, yaw: 0, speed: 0, steer: 0, drifting: false, nitro: false });
+    assert.equal(solo.player.x, PAY_N_SPRAY.x);
+    assert.equal(solo.player.z, PAY_N_SPRAY.z);
     solo.emit('world:payNSpray', {}, () => {});
     assert.equal(solo.vehicles.get(firstCarId).hp, 100);
 
-    // Exit & test /unstuck
+    // Exit & test /unstuck returns to Ocean View Hotel safe spawn (122, 46)
     solo.emit('vehicle:exit', {}, () => {});
     solo.player.x = -50;
     solo.player.z = 50;
     let cmdRes = null;
     solo.emit('chat:send', { text: '/unstuck' }, (r) => { cmdRes = r; });
     assert.equal(cmdRes.ok, true);
-    assert.equal(solo.player.x, 30);
-    assert.equal(solo.player.z, -10);
+    assert.equal(solo.player.x, 122);
+    assert.equal(solo.player.z, 46);
 
     // Package & stunt rewards grant cash without inflating storyChapter
     const cashBefore = solo.player.cash;

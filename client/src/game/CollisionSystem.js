@@ -1,4 +1,4 @@
-import { BUILDING_AABBS, WORLD_BOUNDS } from '../config/worldData.js';
+import { BUILDING_AABBS, WORLD_BOUNDS, clampToNearestLand } from '../config/worldData.js';
 
 const CELL_SIZE = 24;
 
@@ -41,6 +41,14 @@ export class CollisionSystem {
     let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
     let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
     let collided = nx !== x || nz !== z;
+
+    // Keep players & vehicles smoothly on islands, beach, pier & all 4 causeway bridges
+    const landed = clampToNearestLand(nx, nz, radius);
+    if (landed.x !== nx || landed.z !== nz) {
+      collided = true;
+      nx = landed.x;
+      nz = landed.z;
+    }
 
     const nearby = this._queryNearby(nx, nz);
     for (let i = 0; i < nearby.length; i++) {
