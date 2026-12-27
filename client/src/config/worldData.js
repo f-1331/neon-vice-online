@@ -946,6 +946,18 @@ export const INITIAL_PICKUPS = [
   { id: 'pk-cash-5', type: 'cash', x: -216, z: -490, active: true },
   { id: 'pk-cash-6', type: 'cash', x: 288, z: -490, active: true },
   { id: 'pk-med-5', type: 'health', x: 288, z: 505, active: true },
+  // Iconic 1986 Vice City Spinning Golden Police Bribe Stars (-1 Wanted Star!)
+  { id: 'pk-bribe-1', type: 'bribe', x: 274, z: 222, active: true },
+  { id: 'pk-bribe-2', type: 'bribe', x: 192, z: -60, active: true },
+  { id: 'pk-bribe-3', type: 'bribe', x: -182, z: -165, active: true },
+  { id: 'pk-bribe-4', type: 'bribe', x: 0, z: 108, active: true },
+  { id: 'pk-bribe-5', type: 'bribe', x: -320, z: 260, active: true },
+  { id: 'pk-bribe-6', type: 'bribe', x: 320, z: -420, active: true },
+  // Iconic 1986 Vice City Spinning Neon Shirt Wardrobe Pickups (Instant In-Game Outfit Swap!)
+  { id: 'pk-outfit-1', type: 'outfit', x: 278, z: 152, active: true },
+  { id: 'pk-outfit-2', type: 'outfit', x: 284, z: -92, active: true },
+  { id: 'pk-outfit-3', type: 'outfit', x: 18, z: 68, active: true },
+  { id: 'pk-outfit-4', type: 'outfit', x: -216, z: -248, active: true },
 ];
 
 export const POLICE_PATROL_SPAWNS = [

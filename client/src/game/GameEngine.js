@@ -366,9 +366,11 @@ export class GameEngine {
       this.camYaw = me.yaw + Math.PI;
     }
 
+    this.localNickname = me?.nickname || 'Player';
+    this.localOutfitId = me?.outfit || 'vice-white';
     this.localRig = new CharacterRig({
-      nickname: me?.nickname || 'Player',
-      outfitId: me?.outfit || 'vice-white',
+      nickname: this.localNickname,
+      outfitId: this.localOutfitId,
       isLocal: true,
       isHost: this.hostId === selfId,
     });
@@ -448,6 +450,20 @@ export class GameEngine {
         this.sniperScopeToggle = !this.sniperScopeToggle;
         this.sfx.playSwitchClick?.();
         this.lastHudEmit = 0;
+      }
+      else if (e.code === 'KeyO' && !this.localState.vehicleId && this.localState.alive) {
+        const outfitOrder = [
+          'tommy-hawaiian',
+          'vice-white',
+          'neon-pink',
+          'miami-cyan',
+          'sunset-gold',
+          'midnight-purple',
+        ];
+        const idx = outfitOrder.indexOf(this.localOutfitId);
+        const nextOutfit = outfitOrder[(idx + 1) % outfitOrder.length];
+        this._applyOutfitHotSwap(nextOutfit, true);
+        this.socket.emit('player:outfit', { outfit: nextOutfit });
       }
       else if (e.code === 'KeyR') this._startReload();
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
@@ -4931,6 +4947,7 @@ export class GameEngine {
       'combat:fire',
       {
         weapon: stats.id,
+        headshot: isHeadshot,
         origin: { x: muzzleOrigin.x, y: muzzleOrigin.y, z: muzzleOrigin.z },
         hitPoint: { x: hitPoint.x, y: hitPoint.y, z: hitPoint.z },
         targetId: hitTargetId,
@@ -4939,7 +4956,11 @@ export class GameEngine {
       },
       (res) => {
         if (res?.ok && res.hit) {
-          this.sfx.playHitmarker();
+          if (isHeadshot && !res.vehicleHit) {
+            this.sfx.playHeadshot?.();
+          } else {
+            this.sfx.playHitmarker();
+          }
           this.onHitmarker?.(Boolean(res.killed || res.vehicleHit?.destroyed));
           if (res.vehicleHit) {
             this.effects.spawnWallSparks(hitPoint.x, hitPoint.y, hitPoint.z);
@@ -4955,8 +4976,14 @@ export class GameEngine {
               hitPoint.x,
               hitPoint.y + 0.55,
               hitPoint.z,
-              res.killed ? 'ELIMINATED!' : `-${stats.damage}`,
-              res.killed ? '#ff2a85' : '#00f0ff'
+              res.killed
+                ? isHeadshot
+                  ? '⚡ HEADSHOT KILL!'
+                  : 'ELIMINATED!'
+                : isHeadshot
+                  ? `⚡ HEADSHOT! -${hitDmg}`
+                  : `-${stats.damage}`,
+              res.killed ? '#ff2a85' : isHeadshot ? '#ffd84d' : '#00f0ff'
             );
           }
         }
@@ -5027,6 +5054,41 @@ export class GameEngine {
     this.localRig.group.position.set(playerData.x, playerData.y, playerData.z);
   }
 
+  _applyOutfitHotSwap(nextOutfitId, notify = true) {
+    if (!nextOutfitId || nextOutfitId === this.localOutfitId) return;
+    const outfitLabels = {
+      'tommy-hawaiian': 'Tommy Vercetti Hawaiian',
+      'vice-white': 'Vice White Linen Suit',
+      'neon-pink': 'Ocean Beach Neon Pink',
+      'miami-cyan': 'Miami Cyan Cruiser',
+      'sunset-gold': 'Sunset Gold Syndicate',
+      'midnight-purple': 'Midnight Purple VIP',
+    };
+    this.localOutfitId = nextOutfitId;
+    const prevVisible = this.localRig?.group ? this.localRig.group.visible : true;
+    if (this.localRig) {
+      this.scene.remove(this.localRig.group);
+      this.localRig.dispose();
+    }
+    this.localRig = new CharacterRig({
+      nickname: this.localNickname,
+      outfitId: nextOutfitId,
+      isLocal: true,
+      isHost: this.hostId === this.selfId,
+    });
+    this.localRig.group.position.set(this.localState.x, this.localState.y, this.localState.z);
+    this.localRig.group.rotation.y = this.localState.yaw;
+    this.localRig.setWeapon(this.localState.weapon);
+    this.localRig.group.visible = prevVisible;
+    this.scene.add(this.localRig.group);
+    if (notify) {
+      this.sfx.playPackagePickup?.();
+      this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.1, this.localState.z, 10);
+      this.onToast?.(`👕 Wardrobe Changed: ${outfitLabels[nextOutfitId] || nextOutfitId} [O]`);
+    }
+    this.lastHudEmit = 0;
+  }
+
   applySnapshot(snapshot) {
     if (!snapshot || this.destroyed) return;
     if (snapshot.room?.hostId) this.hostId = snapshot.room.hostId;
@@ -5037,6 +5099,9 @@ export class GameEngine {
       activeIds.add(p.id);
       if (p.id === this.selfId) {
         this.localWantedStars = p.wantedStars || 0;
+        if (p.outfit && p.outfit !== this.localOutfitId) {
+          this._applyOutfitHotSwap(p.outfit, true);
+        }
         if (Array.isArray(p.ownedProperties) && p.ownedProperties.length > 0) {
           for (let i = 0; i < p.ownedProperties.length; i++) {
             this.ownedProperties.add(p.ownedProperties[i]);
@@ -5093,6 +5158,20 @@ export class GameEngine {
         };
         this.remotePlayers.set(p.id, entry);
       } else {
+        if (p.outfit && entry.meta?.outfit && p.outfit !== entry.meta.outfit) {
+          this.scene.remove(entry.rig.group);
+          entry.rig.dispose();
+          const newRig = new CharacterRig({
+            nickname: p.nickname,
+            outfitId: p.outfit,
+            isLocal: false,
+            isHost: p.id === this.hostId,
+          });
+          newRig.group.position.set(entry.current.x, entry.current.y, entry.current.z);
+          newRig.group.rotation.y = entry.current.yaw;
+          this.scene.add(newRig.group);
+          entry.rig = newRig;
+        }
         entry.target.x = p.x;
         entry.target.y = p.y;
         entry.target.z = p.z;
@@ -6822,6 +6901,49 @@ export class GameEngine {
       };
     }
 
+    const isSniperScoped = Boolean(
+      !activeVehicle &&
+        this.localState.alive &&
+        !this.introActive &&
+        this.localState.weapon === 'sniper' &&
+        (this.sniperScopeToggle || this.rightDragging)
+    );
+    let sniperRangefinder = null;
+    if (isSniperScoped) {
+      const aimDir = this._aiDir;
+      this.camera.getWorldDirection(aimDir).normalize();
+      const camPos = this.camera.position;
+      let bestDist = this.collision.raycastBuildings(camPos, aimDir, 195);
+      let targetLabel = 'CLEAR';
+      const checkAimTarget = (tx, ty, tz, rad, label) => {
+        const dx = tx - camPos.x;
+        const dy = ty - camPos.y;
+        const dz = tz - camPos.z;
+        const proj = dx * aimDir.x + dy * aimDir.y + dz * aimDir.z;
+        if (proj < 1.5 || proj > bestDist) return;
+        const cx = camPos.x + aimDir.x * proj;
+        const cy = camPos.y + aimDir.y * proj;
+        const cz = camPos.z + aimDir.z * proj;
+        if (Math.hypot(cx - tx, cz - tz) <= rad && Math.abs(cy - ty) <= 1.35) {
+          bestDist = proj;
+          targetLabel = label;
+        }
+      };
+      for (const g of this.missionGuards.values()) {
+        if (g.alive) checkAimTarget(g.rig.group.position.x, 1.15, g.rig.group.position.z, 1.1, g.isBoss ? 'BOSS' : 'ENEMY');
+      }
+      for (const cop of this.policeUnits.values()) {
+        if (cop.meta.alive) checkAimTarget(cop.current.x, 1.1, cop.current.z, cop.meta.kind === 'officer' ? 1.1 : 2.3, 'VCPD');
+      }
+      for (const v of this.vehicles.values()) {
+        if ((v.meta.hp ?? 100) > 0) checkAimTarget(v.current.x, (v.current.y || 0) + 1.0, v.current.z, 2.2, 'VEHICLE');
+      }
+      sniperRangefinder = {
+        meters: Math.round(Math.min(195, bestDist)),
+        targetLabel,
+      };
+    }
+
     this.onHudFrame?.({
       self: {
         x: this.localState.x,
@@ -6838,13 +6960,8 @@ export class GameEngine {
       fps: this.currentFps,
       graphicsQuality: this.graphicsQuality,
       wantedStars: this.localWantedStars,
-      sniperZoom: Boolean(
-        !activeVehicle &&
-          this.localState.alive &&
-          !this.introActive &&
-          this.localState.weapon === 'sniper' &&
-          (this.sniperScopeToggle || this.rightDragging)
-      ),
+      sniperZoom: isSniperScoped,
+      sniperRangefinder,
       helicopter: this.lastHelicopter,
       securicar: this.traffic?.getSecuricarState?.() || null,
       payphones: this.world?.getPayphoneBooths?.() || [],

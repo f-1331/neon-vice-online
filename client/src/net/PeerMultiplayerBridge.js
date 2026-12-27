@@ -810,6 +810,15 @@ export class P2PHostSocket {
       return;
     }
 
+    if (event === 'player:outfit') {
+      const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
+      if (typeof payload?.outfit === 'string' && validOutfits.includes(payload.outfit)) {
+        player.outfit = payload.outfit;
+        this._broadcastAll('room:state', this.getSnapshot());
+      }
+      return;
+    }
+
     if (event === 'vehicle:enter') {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.driverId || v.hp <= 0 || !player.alive) return ack?.({ ok: false });
@@ -1325,6 +1334,16 @@ export class P2PHostSocket {
         player.cash += pk.value;
         pk.active = false;
         pk.respawnAt = now + 22000;
+      } else if (pk.type === 'bribe' && player.wantedStars > 0) {
+        player.wantedStars = Math.max(0, player.wantedStars - 1);
+        pk.active = false;
+        pk.respawnAt = now + 35000;
+      } else if (pk.type === 'outfit') {
+        const validOutfits = ['tommy-hawaiian', 'vice-white', 'neon-pink', 'miami-cyan', 'sunset-gold', 'midnight-purple'];
+        const curIdx = validOutfits.indexOf(player.outfit);
+        player.outfit = validOutfits[(curIdx + 1) % validOutfits.length];
+        pk.active = false;
+        pk.respawnAt = now + 12000;
       }
     }
   }

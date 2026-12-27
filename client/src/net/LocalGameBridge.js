@@ -28,8 +28,17 @@ const AMMO_SHOP_ITEM = {
   id: 'ammo',
   cost: 200,
   name: 'Full Ammo Pack',
-  desc: 'Refills all 5 weapon magazines',
+  desc: 'Refills all 6 weapon magazines',
 };
+
+const VALID_OUTFIT_CYCLE = [
+  'tommy-hawaiian',
+  'vice-white',
+  'neon-pink',
+  'miami-cyan',
+  'sunset-gold',
+  'midnight-purple',
+];
 
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
 const CAUSEWAY_BRIDGE_ZS = [-560, -295, -165, 78, 222, 560];
@@ -617,6 +626,15 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'player:outfit') {
+      if (typeof payload?.outfit === 'string' && VALID_OUTFIT_CYCLE.includes(payload.outfit)) {
+        this.player.outfit = payload.outfit;
+        writeSaveData({ outfit: payload.outfit });
+        this._dispatch('room:state', this.getSnapshot());
+      }
+      return;
+    }
+
     if (event === 'vehicle:enter') {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.driverId || v.hp <= 0 || !this.player.alive) return ack?.({ ok: false });
@@ -1106,6 +1124,17 @@ export class LocalSoloSocket {
         this.player.cash += pk.value;
         pk.active = false;
         pk.respawnAt = now + 60000;
+      } else if (pk.type === 'bribe' && this.player.wantedStars > 0) {
+        this.player.wantedStars = Math.max(0, this.player.wantedStars - 1);
+        pk.active = false;
+        pk.respawnAt = now + 35000;
+      } else if (pk.type === 'outfit') {
+        const curIdx = VALID_OUTFIT_CYCLE.indexOf(this.player.outfit);
+        const nextOutfit = VALID_OUTFIT_CYCLE[(curIdx + 1) % VALID_OUTFIT_CYCLE.length];
+        this.player.outfit = nextOutfit;
+        writeSaveData({ outfit: nextOutfit });
+        pk.active = false;
+        pk.respawnAt = now + 12000;
       }
     }
   }

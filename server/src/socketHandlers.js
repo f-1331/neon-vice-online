@@ -230,6 +230,14 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       roomManager.updatePlayerState(socket.id, payload);
     });
 
+    socket.on('player:outfit', (payload) => {
+      if (!rateLimiter.allow(socket.id, 'player:outfit', 10, 5000)) return;
+      const res = roomManager.setPlayerOutfit(socket.id, payload?.outfit);
+      if (res?.room) {
+        io.to(`room:${res.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(res.room));
+      }
+    });
+
     // === VEHICLES ===
     socket.on('vehicle:enter', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'vehicle:toggle', 10, 5_000)) {

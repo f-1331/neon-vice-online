@@ -16,6 +16,7 @@ import {
   BUILDINGS,
   BUILDING_AABBS,
   CITY_FILLER_BUILDINGS,
+  INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
   LAND_ZONES,
@@ -974,4 +975,38 @@ test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/VCPD dispat
     sfx.playPoliceDispatch();
     sfx.playShot('sniper');
   });
+});
+
+test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4) sit on land, reduce Wanted Stars & swap outfits live', () => {
+  const bribes = INITIAL_PICKUPS.filter((p) => p.type === 'bribe');
+  const outfits = INITIAL_PICKUPS.filter((p) => p.type === 'outfit');
+  assert.equal(bribes.length, 6, 'Expected 6 Golden Police Bribe Stars in INITIAL_PICKUPS');
+  assert.equal(outfits.length, 4, 'Expected 4 Neon Shirt Wardrobe Pickups in INITIAL_PICKUPS');
+
+  for (const pk of [...bribes, ...outfits]) {
+    assert.equal(isPointOnLand(pk.x, pk.z), true, `Pickup ${pk.id} must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(pk.x, pk.z, 0.7), null, `Pickup ${pk.id} must not overlap any building`);
+  }
+
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'TommyStyle', outfit: 'tommy-hawaiian' });
+  try {
+    // 1. Driving/walking through a Golden Police Bribe Star drops 1 Wanted Star
+    solo.player.wantedStars = 3;
+    const b1 = bribes[0];
+    solo.emit('player:move', { x: b1.x, y: 0, z: b1.z, yaw: 0, anim: 'walk' });
+    assert.equal(solo.player.wantedStars, 2, 'Bribe Star must immediately drop 1 Wanted Star');
+
+    // 2. Walking through a Neon Shirt Wardrobe Pickup swaps Tommy outfit live
+    const prevOutfit = solo.player.outfit;
+    const o1 = outfits[0];
+    solo.emit('player:move', { x: o1.x, y: 0, z: o1.z, yaw: 0, anim: 'walk' });
+    assert.notEqual(solo.player.outfit, prevOutfit, 'Outfit Pickup must cycle Tommy outfit live');
+
+    // 3. Explicit [O] player:outfit event updates outfit cleanly
+    solo.emit('player:outfit', { outfit: 'vice-white' });
+    assert.equal(solo.player.outfit, 'vice-white');
+  } finally {
+    solo.destroy();
+  }
 });

@@ -708,8 +708,8 @@ export default function HUD({
         </div>
       )}
 
-      {/* TOP-CENTER ACTION MISSION WIDGETS: Boss Health Bar, Bank Vault Crack Meter & Rampage Frenzy */}
-      {hasTopCenterAction && !introActive && !anyModalOpen && wastedState.seconds === 0 && (
+      {/* TOP-CENTER ACTION MISSION WIDGETS: Boss Health Bar, Bank Vault Crack Meter & Rampage Frenzy (hidden while scoped) */}
+      {hasTopCenterAction && !introActive && !anyModalOpen && !radarData?.sniperZoom && wastedState.seconds === 0 && (
         <div
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[380px] max-w-[calc(100vw-2rem)] transition-all duration-200 ${
             radioBanner
@@ -1722,6 +1722,29 @@ export default function HUD({
                 } transition-transform`}
               />
             )}
+            {/* Top Tactical Laser Rangefinder Readout */}
+            <div
+              className="absolute -top-9 px-3 py-1 rounded-full border border-[#ff5fa2]/70 font-mono text-[10px] font-bold tracking-widest uppercase flex items-center gap-2"
+              style={{ backgroundColor: 'rgba(6, 4, 16, 0.90)' }}
+            >
+              <span className="text-[#ffd84d]">
+                RNG {radarData?.sniperRangefinder?.meters ?? 195}M
+              </span>
+              <span className="text-white/40">&bull;</span>
+              <span
+                className={
+                  radarData?.sniperRangefinder?.targetLabel &&
+                  radarData.sniperRangefinder.targetLabel !== 'CLEAR'
+                    ? 'text-[#ff5fa2] animate-pulse'
+                    : 'text-[#80ecff]'
+                }
+              >
+                {radarData?.sniperRangefinder?.targetLabel &&
+                radarData.sniperRangefinder.targetLabel !== 'CLEAR'
+                  ? `LOCK: ${radarData.sniperRangefinder.targetLabel}`
+                  : '2x HEADSHOT READY'}
+              </span>
+            </div>
             {/* Bottom Tactical Lens Readout */}
             <div
               className="absolute -bottom-9 px-3 py-1 rounded-full border border-[#00f0ff]/70 font-mono text-[10px] font-bold tracking-widest uppercase text-[#80ecff]"

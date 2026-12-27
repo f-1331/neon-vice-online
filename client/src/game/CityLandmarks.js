@@ -7,6 +7,8 @@ import * as THREE from 'three';
 // 4. Hyman Memorial Stadium Sweeping Skyward Searchlights ((-322, -372) & (-322, -338))
 // 5. Ocean Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats (near x=142, z=290..312)
 // 6. Circling Coastal Seagulls over Vice Beach & Vice Bay
+// 7. 1986 Neon Vice City Sky-Blimp orbiting Ocean Beach & Vice Bay
+// 8. Iconic Ocean Beach South Point Lighthouse & 360° Rotating Searchlight Beacon (x=415, z=650)
 
 const ROOFTOP_BILLBOARDS = [
   {
@@ -86,6 +88,9 @@ export class CityLandmarks {
     this.stadiumSearchlights = [];
     this.mooredBoats = [];
     this.seagulls = [];
+    this.skyBlimp = null;
+    this.lighthouse = null;
+    this.lighthouseBeacon = null;
     this._beamMats = [];
     this.nightFactor = 0.15;
     this._frameCounter = 0;
@@ -96,6 +101,9 @@ export class CityLandmarks {
     this._buildStadiumSearchlights();
     this._buildMarinaSouthSlipsAndBoats();
     this._buildCoastalSeagulls();
+    this._buildNeonSkyBlimp();
+    this._buildOceanBeachLighthouse();
+    this.setNightFactor(this.nightFactor);
   }
 
   _track(resource) {
@@ -146,7 +154,12 @@ export class CityLandmarks {
       const entry = this._beamMats[i];
       if (entry.mat?.uniforms?.uOpacity) {
         entry.mat.uniforms.uOpacity.value = Math.min(0.72, entry.baseOpacity * mult);
+      } else if (entry.mat && 'opacity' in entry.mat) {
+        entry.mat.opacity = THREE.MathUtils.lerp(entry.dayOpacity, entry.nightOpacity, nf);
       }
+    }
+    if (this.lighthouse?.lanternGlassMat) {
+      this.lighthouse.lanternGlassMat.emissiveIntensity = 1.05 + nf * 1.15;
     }
   }
 
@@ -1372,7 +1385,671 @@ export class CityLandmarks {
       sg.wingR.rotation.z = -flap;
     }
 
+    // 7. 1986 Neon Vice City Sky-Blimp orbiting Ocean Beach & Vice Bay
+    if (this.skyBlimp) {
+      const sb = this.skyBlimp;
+      const angle = elapsedSec * sb.omega;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const bx = sb.cx + cosA * sb.rx;
+      const bz = sb.cz + sinA * sb.rz;
+      const by = 86 + Math.sin(elapsedSec * 0.35) * 3;
+      const vx = -sinA * sb.rx * sb.omega;
+      const vz = cosA * sb.rz * sb.omega;
+
+      sb.root.position.set(bx, by, bz);
+      sb.root.rotation.y = Math.atan2(vx, vz);
+      sb.root.rotation.x = Math.cos(elapsedSec * 0.35) * 0.032;
+      sb.root.rotation.z = -0.045 + Math.sin(elapsedSec * 0.48) * 0.024;
+
+      const neonPulse = 1.32 + Math.sin(elapsedSec * 2.2) * 0.16;
+      sb.billboardFaceMat.emissiveIntensity = neonPulse + this.nightFactor * 0.25;
+      sb.pinkTrimMat.emissiveIntensity = 1.55 + Math.sin(elapsedSec * 3.1) * 0.35;
+      sb.cyanTrimMat.emissiveIntensity = 1.55 + Math.cos(elapsedSec * 3.1) * 0.35;
+    }
+
+    // 8. Ocean Beach South Point Lighthouse 360° Rotating Searchlight Beacon
+    if (this.lighthouseBeacon) {
+      this.lighthouseBeacon.rotation.y += dt * 0.72;
+    }
+
     return this._heliResult;
+  }
+
+  // =========================================================================
+  // 7. 1986 NEON VICE CITY SKY-BLIMP OVER OCEAN BEACH & VICE BAY
+  // =========================================================================
+  _createBlimpHullTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // Clean white-to-pastel-lavender dirigible envelope
+    const bodyGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    bodyGrad.addColorStop(0.0, '#ff2a85');
+    bodyGrad.addColorStop(0.11, '#ff2a85');
+    bodyGrad.addColorStop(0.115, '#00f0ff');
+    bodyGrad.addColorStop(0.15, '#00f0ff');
+    bodyGrad.addColorStop(0.155, '#f8f4ff');
+    bodyGrad.addColorStop(0.5, '#ede4ff');
+    bodyGrad.addColorStop(0.845, '#f3ecff');
+    bodyGrad.addColorStop(0.85, '#00f0ff');
+    bodyGrad.addColorStop(0.885, '#00f0ff');
+    bodyGrad.addColorStop(0.89, '#ff2a85');
+    bodyGrad.addColorStop(1.0, '#ff2a85');
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(0, 0, 256, 512);
+
+    // Subtle longitudinal envelope panel gores
+    ctx.strokeStyle = 'rgba(139, 92, 246, 0.16)';
+    ctx.lineWidth = 2;
+    for (let x = 16; x < 256; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 78);
+      ctx.lineTo(x, 434);
+      ctx.stroke();
+    }
+
+    // Crisp pinstripe accents bordering nose & tail bands
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(0, 84, 256, 4);
+    ctx.fillRect(0, 424, 256, 4);
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillRect(0, 92, 256, 3);
+    ctx.fillRect(0, 417, 256, 3);
+
+    const tex = this._track(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  _createBlimpBillboardTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
+    bgGrad.addColorStop(0, '#13072e');
+    bgGrad.addColorStop(0.52, '#240b4c');
+    bgGrad.addColorStop(1, '#091833');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    // Retro synthwave horizon grid & scanlines
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.18)';
+    ctx.lineWidth = 2;
+    for (let y = 164; y < 248; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(16, y);
+      ctx.lineTo(1008, y);
+      ctx.stroke();
+    }
+    for (let x = 24; x <= 1000; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 164);
+      ctx.lineTo(512 + (x - 512) * 1.35, 248);
+      ctx.stroke();
+    }
+
+    // Outer magenta & inner cyan neon frame
+    ctx.strokeStyle = '#ff2a85';
+    ctx.lineWidth = 8;
+    ctx.shadowColor = '#ff2a85';
+    ctx.shadowBlur = 16;
+    ctx.strokeRect(10, 10, 1004, 236);
+
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+    ctx.strokeRect(22, 22, 980, 212);
+
+    // Side synthwave sunset discs
+    for (const cx of [74, 950]) {
+      const sunGrad = ctx.createLinearGradient(0, 56, 0, 166);
+      sunGrad.addColorStop(0, '#ffd166');
+      sunGrad.addColorStop(0.55, '#ff2a85');
+      sunGrad.addColorStop(1, '#a855f7');
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(cx, 112, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1b093b';
+      for (let sy = 112; sy <= 146; sy += 9) {
+        ctx.fillRect(cx - 40, sy, 80, 3);
+      }
+      ctx.restore();
+    }
+
+    // Main glowing 1986 neon marquee text
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 50px Orbitron, Impact, "Arial Black", sans-serif';
+    ctx.shadowColor = '#ff2a85';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#ff5ca8';
+    ctx.fillText('VICE CITY 1986 • OCEAN BEACH', 512, 108);
+
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#f0fdff';
+    ctx.fillText('VICE CITY 1986 • OCEAN BEACH', 512, 108);
+
+    // Retro sub-banner
+    ctx.font = '700 24px "Segoe UI", Arial, sans-serif';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillText('★  SUNSET CRUISES  •  SYNTHWAVE NIGHTS  •  VICE BAY  ★', 512, 178);
+
+    const tex = this._track(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _buildNeonSkyBlimp() {
+    const blimpRoot = new THREE.Group();
+    blimpRoot.name = 'NeonSkyBlimp';
+
+    const hullRadiusAtU = (u) => {
+      if (u <= 0 || u >= 1) return 0;
+      return 5.2 * Math.pow(Math.sin(u * Math.PI), 0.72) * (0.94 + 0.1 * u);
+    };
+
+    // 1. Sleek ~24m cigar hull via LatheGeometry (aligned along +Z nose / -Z tail)
+    const hullPoints = [];
+    const hullSegs = 32;
+    for (let i = 0; i <= hullSegs; i++) {
+      const u = i / hullSegs;
+      const y = (u - 0.5) * 24.0;
+      hullPoints.push(new THREE.Vector2(hullRadiusAtU(u), y));
+    }
+    const hullGeo = this._track(new THREE.LatheGeometry(hullPoints, 32));
+    hullGeo.rotateX(Math.PI / 2);
+
+    const hullTex = this._createBlimpHullTexture();
+    const hullMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: hullTex,
+        emissiveMap: hullTex,
+        emissive: new THREE.Color('#6b21a8'),
+        emissiveIntensity: 0.28,
+        roughness: 0.34,
+        metalness: 0.15,
+      })
+    );
+    const hullMesh = new THREE.Mesh(hullGeo, hullMat);
+    blimpRoot.add(hullMesh);
+
+    const pinkTrimMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ff2a85',
+        emissive: '#ff2a85',
+        emissiveIntensity: 1.65,
+        roughness: 0.25,
+      })
+    );
+    const cyanTrimMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#00f0ff',
+        emissive: '#00f0ff',
+        emissiveIntensity: 1.65,
+        roughness: 0.25,
+      })
+    );
+
+    // Flush glowing neon nose & tail rings
+    const noseRingGeo = this._track(new THREE.TorusGeometry(hullRadiusAtU(0.81), 0.11, 8, 32));
+    const noseRing = new THREE.Mesh(noseRingGeo, cyanTrimMat);
+    noseRing.position.z = (0.81 - 0.5) * 24.0;
+    const tailRingGeo = this._track(new THREE.TorusGeometry(hullRadiusAtU(0.19), 0.11, 8, 32));
+    const tailRing = new THREE.Mesh(tailRingGeo, pinkTrimMat);
+    tailRing.position.z = (0.19 - 0.5) * 24.0;
+    blimpRoot.add(noseRing, tailRing);
+
+    // 2. 4 Tapered Cruciform Tail Fins
+    const finShape = new THREE.Shape();
+    finShape.moveTo(2.05, 2.2);
+    finShape.lineTo(5.95, 0.35);
+    finShape.lineTo(5.95, -1.65);
+    finShape.lineTo(2.05, -1.65);
+    finShape.closePath();
+
+    const finGeo = this._track(
+      new THREE.ExtrudeGeometry(finShape, { depth: 0.18, bevelEnabled: false })
+    );
+    finGeo.translate(0, 0, -0.09);
+    finGeo.rotateX(Math.PI / 2);
+
+    const finMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#f3e8ff',
+        emissive: '#ff2a85',
+        emissiveIntensity: 0.22,
+        roughness: 0.35,
+      })
+    );
+    const finTipGeo = this._track(new THREE.BoxGeometry(0.14, 0.24, 2.05));
+    for (let f = 0; f < 4; f++) {
+      const finPivot = new THREE.Group();
+      finPivot.position.z = -9.6;
+      finPivot.rotation.z = (f * Math.PI) / 2;
+      const finMesh = new THREE.Mesh(finGeo, finMat);
+      const tipNeon = new THREE.Mesh(finTipGeo, f % 2 === 0 ? cyanTrimMat : pinkTrimMat);
+      tipNeon.position.set(5.98, 0, -0.65);
+      finPivot.add(finMesh, tipNeon);
+      blimpRoot.add(finPivot);
+    }
+
+    // 3. Suspended Dark-Glass Control Gondola with Glowing Cyan/Gold Cabin Windows
+    const gondola = new THREE.Group();
+    gondola.position.set(0, -5.55, 1.0);
+
+    const strutMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.72 })
+    );
+    const strutGeo = this._track(new THREE.CylinderGeometry(0.08, 0.08, 1.35, 6));
+    for (const sx of [-0.75, 0.75]) {
+      for (const sz of [-2.2, 2.2]) {
+        const strut = new THREE.Mesh(strutGeo, strutMat);
+        strut.position.set(sx, 0.92, sz);
+        gondola.add(strut);
+      }
+    }
+
+    const gondolaBodyMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#181c30', roughness: 0.32, metalness: 0.68 })
+    );
+    const darkGlassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#091226', roughness: 0.12, metalness: 0.88 })
+    );
+    const gondolaHull = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.35, 1.35, 6.8)), gondolaBodyMat);
+    gondola.add(gondolaHull);
+
+    const gondolaNose = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.45, 1.18, 1.6, 12)), gondolaBodyMat);
+    gondolaNose.rotation.x = Math.PI / 2;
+    gondolaNose.scale.set(1.0, 1.0, 0.56);
+    gondolaNose.position.set(0, -0.05, 4.15);
+    gondola.add(gondolaNose);
+
+    const cabinGlass = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.44, 0.68, 5.8)), darkGlassMat);
+    cabinGlass.position.set(0, 0.1, 0.1);
+    gondola.add(cabinGlass);
+
+    const cyanWinMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#00f0ff', emissive: '#00f0ff', emissiveIntensity: 1.75 })
+    );
+    const goldWinMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffd166', emissive: '#ffb703', emissiveIntensity: 1.75 })
+    );
+    const sideWinGeo = this._track(new THREE.BoxGeometry(0.06, 0.42, 0.78));
+    for (let w = 0; w < 5; w++) {
+      const wz = -2.0 + w * 1.02;
+      const winMat = w % 2 === 0 ? cyanWinMat : goldWinMat;
+      for (const side of [-1, 1]) {
+        const win = new THREE.Mesh(sideWinGeo, winMat);
+        win.position.set(side * 1.24, 0.12, wz);
+        gondola.add(win);
+      }
+    }
+    const frontWindshield = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.75, 0.42, 0.12)), goldWinMat);
+    frontWindshield.position.set(0, 0.14, 3.44);
+    gondola.add(frontWindshield);
+
+    const keelNeon = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.28, 0.14, 6.4)), pinkTrimMat);
+    keelNeon.position.set(0, -0.72, 0);
+    gondola.add(keelNeon);
+    blimpRoot.add(gondola);
+
+    // 4. Twin Glowing Neon Side Billboards ("VICE CITY 1986 • OCEAN BEACH")
+    const billboardTex = this._createBlimpBillboardTexture();
+    const billboardFaceMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: billboardTex,
+        emissiveMap: billboardTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.45,
+        roughness: 0.28,
+      })
+    );
+    const backingMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#100c24', roughness: 0.6, metalness: 0.45 })
+    );
+    const boardW = 13.0;
+    const boardH = 3.1;
+    const boardBackGeo = this._track(new THREE.BoxGeometry(0.2, boardH + 0.25, boardW + 0.3));
+    const boardFaceGeo = this._track(new THREE.PlaneGeometry(boardW, boardH));
+    const boardRailGeo = this._track(new THREE.BoxGeometry(0.28, 0.16, boardW + 0.4));
+
+    for (const side of [-1, 1]) {
+      const panel = new THREE.Group();
+      panel.position.set(side * 5.36, -0.15, 0.2);
+      // Tilt slightly downward toward street level so readable from Ocean Beach
+      panel.rotation.z = side * -0.14;
+
+      const backing = new THREE.Mesh(boardBackGeo, backingMat);
+      const face = new THREE.Mesh(boardFaceGeo, billboardFaceMat);
+      face.position.x = side * 0.13;
+      face.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+
+      const topRail = new THREE.Mesh(boardRailGeo, pinkTrimMat);
+      topRail.position.set(side * 0.12, boardH / 2 + 0.14, 0);
+      const botRail = new THREE.Mesh(boardRailGeo, cyanTrimMat);
+      botRail.position.set(side * 0.12, -boardH / 2 - 0.14, 0);
+
+      panel.add(backing, face, topRail, botRail);
+      blimpRoot.add(panel);
+    }
+
+    // Subtle navigation marker lights (zero PointLights)
+    const beaconGeo = this._track(new THREE.SphereGeometry(0.22, 8, 8));
+    const noseBeacon = new THREE.Mesh(
+      beaconGeo,
+      this._track(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }))
+    );
+    noseBeacon.position.set(0, 0, 12.1);
+    const portNav = new THREE.Mesh(
+      beaconGeo,
+      this._track(new THREE.MeshBasicMaterial({ color: '#ff1e42', toneMapped: false }))
+    );
+    portNav.position.set(-5.98, 0, -9.6);
+    const stbdNav = new THREE.Mesh(
+      beaconGeo,
+      this._track(new THREE.MeshBasicMaterial({ color: '#00ff88', toneMapped: false }))
+    );
+    stbdNav.position.set(5.98, 0, -9.6);
+    blimpRoot.add(noseBeacon, portNav, stbdNav);
+
+    this.group.add(blimpRoot);
+    this.skyBlimp = {
+      root: blimpRoot,
+      cx: 185,
+      cz: 40,
+      rx: 210,
+      rz: 260,
+      omega: 0.055,
+      billboardFaceMat,
+      pinkTrimMat,
+      cyanTrimMat,
+    };
+  }
+
+  // =========================================================================
+  // 8. OCEAN BEACH SOUTH POINT LIGHTHOUSE & 360° ROTATING SEARCHLIGHT (415, 650)
+  // =========================================================================
+  _createLighthouseSpiralTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Classic 1986 Miami diagonal red-and-white spiral bands (2x3 integer repeats -> seamless)
+    ctx.fillStyle = '#d92638';
+    const bandW = 512;
+    for (let k = -4; k <= 6; k += 2) {
+      ctx.beginPath();
+      const x0 = k * 128;
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0 + 128, 0);
+      ctx.lineTo(x0 + 128 - bandW * 0.75, 512);
+      ctx.lineTo(x0 - bandW * 0.75, 512);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle painted masonry horizontal course lines
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+    ctx.lineWidth = 2;
+    for (let y = 16; y < 512; y += 24) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+
+    const tex = this._track(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
+  _buildOceanBeachLighthouse() {
+    const lhGroup = new THREE.Group();
+    lhGroup.name = 'OceanBeachLighthouse';
+    lhGroup.position.set(415, 0, 650);
+
+    // 1. Dark Stone Plinth Base
+    const stoneMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#272c38', roughness: 0.92, metalness: 0.08 })
+    );
+    const stoneCapMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#3b4252', roughness: 0.84, metalness: 0.12 })
+    );
+    const footing = new THREE.Mesh(this._track(new THREE.CylinderGeometry(5.5, 6.0, 0.9, 12)), stoneMat);
+    footing.position.y = 0.45;
+    const plinth = new THREE.Mesh(this._track(new THREE.CylinderGeometry(4.55, 5.1, 1.8, 12)), stoneMat);
+    plinth.position.y = 1.65;
+    const plinthCap = new THREE.Mesh(this._track(new THREE.CylinderGeometry(4.72, 4.72, 0.28, 12)), stoneCapMat);
+    plinthCap.position.y = 2.6;
+    lhGroup.add(footing, plinth, plinthCap);
+
+    // West-facing keeper's entry door & warm sconce
+    const doorMat = this._track(new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.8 }));
+    const door = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.45, 2.0, 1.2)), doorMat);
+    door.position.set(-4.55, 1.7, 0);
+    const sconce = new THREE.Mesh(
+      this._track(new THREE.SphereGeometry(0.18, 8, 8)),
+      this._track(new THREE.MeshBasicMaterial({ color: '#ffd166', toneMapped: false }))
+    );
+    sconce.position.set(-4.85, 2.45, 0);
+    lhGroup.add(door, sconce);
+
+    // 2. Red-and-White Spiral Tapered Lighthouse Tower (height ~28m total, base r=4.2m -> top r=2.4m)
+    const towerTex = this._createLighthouseSpiralTexture();
+    const towerMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: towerTex,
+        roughness: 0.62,
+        metalness: 0.05,
+      })
+    );
+    const towerH = 26.0;
+    const tower = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(2.4, 4.2, towerH, 24, 1)),
+      towerMat
+    );
+    tower.position.y = 2.6 + towerH / 2;
+    lhGroup.add(tower);
+
+    // Small staircase porthole windows ascending the tower
+    const frameMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.7 })
+    );
+    const winGlowMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffe599', emissive: '#ffb703', emissiveIntensity: 1.35 })
+    );
+    const slitFrameGeo = this._track(new THREE.BoxGeometry(0.32, 1.15, 0.68));
+    const slitPaneGeo = this._track(new THREE.BoxGeometry(0.36, 0.92, 0.46));
+    const windowSpecs = [
+      { y: 9.2, ang: 0.3 },
+      { y: 15.8, ang: 2.1 },
+      { y: 22.4, ang: 4.0 },
+    ];
+    for (const ws of windowSpecs) {
+      const tNorm = (ws.y - 2.6) / towerH;
+      const rAtY = THREE.MathUtils.lerp(4.2, 2.4, tNorm);
+      const wPivot = new THREE.Group();
+      wPivot.position.y = ws.y;
+      wPivot.rotation.y = ws.ang;
+      const wFrame = new THREE.Mesh(slitFrameGeo, frameMat);
+      wFrame.position.x = rAtY - 0.05;
+      const wPane = new THREE.Mesh(slitPaneGeo, winGlowMat);
+      wPane.position.x = rAtY - 0.03;
+      wPivot.add(wFrame, wPane);
+      lhGroup.add(wPivot);
+    }
+
+    // 3. Observation Gallery Deck + Railing Ring
+    const galleryMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.55 })
+    );
+    const galleryDeck = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(3.48, 2.52, 0.7, 24)),
+      galleryMat
+    );
+    galleryDeck.position.y = 28.55;
+    const galleryRim = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(3.54, 3.54, 0.16, 24)),
+      frameMat
+    );
+    galleryRim.position.y = 28.9;
+    lhGroup.add(galleryDeck, galleryRim);
+
+    const railTopGeo = this._track(new THREE.TorusGeometry(3.34, 0.06, 8, 28));
+    railTopGeo.rotateX(Math.PI / 2);
+    const railTop = new THREE.Mesh(railTopGeo, frameMat);
+    railTop.position.y = 29.88;
+
+    const railMidGeo = this._track(new THREE.TorusGeometry(3.34, 0.04, 6, 28));
+    railMidGeo.rotateX(Math.PI / 2);
+    const railMid = new THREE.Mesh(railMidGeo, frameMat);
+    railMid.position.y = 29.42;
+    lhGroup.add(railTop, railMid);
+
+    const postGeo = this._track(new THREE.CylinderGeometry(0.045, 0.045, 0.96, 6));
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2;
+      const post = new THREE.Mesh(postGeo, frameMat);
+      post.position.set(Math.cos(a) * 3.34, 29.4, Math.sin(a) * 3.34);
+      lhGroup.add(post);
+    }
+
+    // 4. Glowing Glass Lantern Cupola at y=29m
+    const cupolaBase = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(2.05, 2.15, 0.6, 20)),
+      frameMat
+    );
+    cupolaBase.position.y = 29.25;
+
+    const lanternGlassMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#fff8db',
+        emissive: '#ffd86b',
+        emissiveIntensity: 1.75,
+        transparent: true,
+        opacity: 0.74,
+        roughness: 0.14,
+      })
+    );
+    const lanternGlass = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(1.85, 1.85, 2.45, 18)),
+      lanternGlassMat
+    );
+    lanternGlass.position.y = 30.75;
+
+    const fresnelCore = new THREE.Mesh(
+      this._track(new THREE.CylinderGeometry(0.76, 0.76, 1.45, 14)),
+      this._track(new THREE.MeshBasicMaterial({ color: '#fffbeb', toneMapped: false }))
+    );
+    fresnelCore.position.y = 30.75;
+    lhGroup.add(cupolaBase, lanternGlass, fresnelCore);
+
+    const mullionGeo = this._track(new THREE.BoxGeometry(0.09, 2.5, 0.09));
+    for (let m = 0; m < 8; m++) {
+      const a = (m / 8) * Math.PI * 2;
+      const mullion = new THREE.Mesh(mullionGeo, frameMat);
+      mullion.position.set(Math.cos(a) * 1.88, 30.75, Math.sin(a) * 1.88);
+      lhGroup.add(mullion);
+    }
+
+    // 5. Conical Crimson Roof Finial
+    const crimsonRoofMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.42, metalness: 0.25 })
+    );
+    const roofEaveGeo = this._track(new THREE.TorusGeometry(2.22, 0.08, 8, 24));
+    roofEaveGeo.rotateX(Math.PI / 2);
+    const roofEave = new THREE.Mesh(roofEaveGeo, frameMat);
+    roofEave.position.y = 32.0;
+
+    const roofCone = new THREE.Mesh(
+      this._track(new THREE.ConeGeometry(2.28, 2.4, 20)),
+      crimsonRoofMat
+    );
+    roofCone.position.y = 33.18;
+
+    const finialMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.28, metalness: 0.85 })
+    );
+    const finialBall = new THREE.Mesh(this._track(new THREE.SphereGeometry(0.32, 10, 10)), finialMat);
+    finialBall.position.y = 34.48;
+    const spire = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.035, 0.075, 1.35, 6)), finialMat);
+    spire.position.y = 35.22;
+    lhGroup.add(roofEave, roofCone, finialBall, spire);
+
+    // 6. 360° Rotating Twin-Sided Translucent Additive Searchlight Beam Cone (MeshBasicMaterial)
+    const beaconPivot = new THREE.Group();
+    beaconPivot.position.set(0, 30.75, 0);
+
+    const beamLen = 85;
+    const outerBeamGeo = this._track(new THREE.CylinderGeometry(0.52, 8.2, beamLen, 18, 1, true));
+    outerBeamGeo.translate(0, -beamLen / 2, 0);
+    outerBeamGeo.rotateX(-Math.PI / 2);
+
+    const innerBeamGeo = this._track(new THREE.CylinderGeometry(0.28, 3.8, beamLen * 0.85, 14, 1, true));
+    innerBeamGeo.translate(0, -(beamLen * 0.85) / 2, 0);
+    innerBeamGeo.rotateX(-Math.PI / 2);
+
+    const outerBeamMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#ffe599',
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      })
+    );
+    const innerBeamMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#fff9e6',
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      })
+    );
+    this._beamMats.push(
+      { mat: outerBeamMat, dayOpacity: 0.055, nightOpacity: 0.26 },
+      { mat: innerBeamMat, dayOpacity: 0.09, nightOpacity: 0.38 }
+    );
+
+    for (const dirY of [0, Math.PI]) {
+      const arm = new THREE.Group();
+      arm.rotation.y = dirY;
+      // Dip slightly downward so the 85m beam sweeps dramatically over Ocean Beach & the sea
+      arm.rotation.x = 0.075;
+      const outerCone = new THREE.Mesh(outerBeamGeo, outerBeamMat);
+      const innerCone = new THREE.Mesh(innerBeamGeo, innerBeamMat);
+      arm.add(outerCone, innerCone);
+      beaconPivot.add(arm);
+    }
+
+    lhGroup.add(beaconPivot);
+    this.group.add(lhGroup);
+    this.lighthouseBeacon = beaconPivot;
+    this.lighthouse = { root: lhGroup, lanternGlassMat };
   }
 
   dispose() {
@@ -1390,7 +2067,11 @@ export class CityLandmarks {
     this.billboards.length = 0;
     this.stadiumSearchlights.length = 0;
     this.seagulls.length = 0;
+    this._beamMats.length = 0;
     this.helicopter = null;
     this.malibu = null;
+    this.skyBlimp = null;
+    this.lighthouse = null;
+    this.lighthouseBeacon = null;
   }
 }

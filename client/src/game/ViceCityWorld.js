@@ -5602,6 +5602,48 @@ export class ViceCityWorld {
     const pinkRingMat = makeRingMat('#ff2a85');
     const cyanRingMat = makeRingMat('#00f0ff');
     const greenRingMat = makeRingMat('#22c55e');
+    const goldRingMat = makeRingMat('#ffd84d');
+    const violetRingMat = makeRingMat('#c84bff');
+
+    // Iconic 1986 5-Point Extruded Golden Police Bribe Star geometry
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const ang = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 0.46 : 0.20;
+      const sx = Math.cos(ang) * rad;
+      const sy = -Math.sin(ang) * rad;
+      if (i === 0) starShape.moveTo(sx, sy);
+      else starShape.lineTo(sx, sy);
+    }
+    starShape.closePath();
+    const bribeStarGeo = this._track(
+      new THREE.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2 })
+    );
+    bribeStarGeo.center();
+
+    // Iconic 1986 Rafael's / Ocean View Spinning Neon Shirt Wardrobe geometry
+    const shirtShape = new THREE.Shape();
+    shirtShape.moveTo(-0.26, -0.36);
+    shirtShape.lineTo(0.26, -0.36);
+    shirtShape.lineTo(0.26, 0.08);
+    shirtShape.lineTo(0.46, -0.02);
+    shirtShape.lineTo(0.52, 0.18);
+    shirtShape.lineTo(0.24, 0.38);
+    shirtShape.lineTo(0.11, 0.38);
+    shirtShape.lineTo(0.0, 0.24);
+    shirtShape.lineTo(-0.11, 0.38);
+    shirtShape.lineTo(-0.24, 0.38);
+    shirtShape.lineTo(-0.52, 0.18);
+    shirtShape.lineTo(-0.46, -0.02);
+    shirtShape.lineTo(-0.26, 0.08);
+    shirtShape.closePath();
+    const outfitShirtGeo = this._track(
+      new THREE.ExtrudeGeometry(shirtShape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 2 })
+    );
+    outfitShirtGeo.center();
+    const outfitShirtMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#c84bff', emissiveIntensity: 1.45, roughness: 0.25, metalness: 0.35 })
+    );
 
     for (const pk of INITIAL_PICKUPS) {
       const g = new THREE.Group();
@@ -5620,6 +5662,18 @@ export class ViceCityWorld {
         const halo = new THREE.Mesh(ringGeo, cyanRingMat);
         halo.position.y = -0.88;
         g.add(shield, trim, halo);
+      } else if (pk.type === 'bribe') {
+        const star = new THREE.Mesh(bribeStarGeo, goldBandMat);
+        const halo = new THREE.Mesh(ringGeo, goldRingMat);
+        halo.position.y = -0.88;
+        g.add(star, halo);
+      } else if (pk.type === 'outfit') {
+        const shirt = new THREE.Mesh(outfitShirtGeo, outfitShirtMat);
+        const collar = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.22, 0.12, 0.20)), crossMat);
+        collar.position.y = 0.26;
+        const halo = new THREE.Mesh(ringGeo, violetRingMat);
+        halo.position.y = -0.88;
+        g.add(shirt, collar, halo);
       } else {
         const stack = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.76, 0.3, 0.44)), cashMat);
         const band = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.2, 0.33, 0.47)), goldBandMat);

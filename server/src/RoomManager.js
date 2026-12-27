@@ -670,6 +670,15 @@ export class RoomManager {
     return { room, player };
   }
 
+  setPlayerOutfit(socketId, outfit) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return null;
+    const player = room.players.get(socketId);
+    if (!player || typeof outfit !== 'string' || !OUTFIT_IDS.includes(outfit)) return null;
+    player.outfit = outfit;
+    return { room, player };
+  }
+
   // === VEHICLES ===
   enterVehicle(socketId, vehicleId) {
     const room = this.getRoomForSocket(socketId);
@@ -1595,6 +1604,15 @@ export class RoomManager {
         player.cash += Math.min(125, pk.value);
         pk.active = false;
         pk.respawnAt = now + CASH_PICKUP_RESPAWN_MS;
+      } else if (pk.type === 'bribe' && player.wantedStars > 0) {
+        player.wantedStars = Math.max(0, player.wantedStars - 1);
+        pk.active = false;
+        pk.respawnAt = now + 35000;
+      } else if (pk.type === 'outfit') {
+        const curIdx = OUTFIT_IDS.indexOf(player.outfit);
+        player.outfit = OUTFIT_IDS[(curIdx + 1) % OUTFIT_IDS.length];
+        pk.active = false;
+        pk.respawnAt = now + 12000;
       }
     }
   }
