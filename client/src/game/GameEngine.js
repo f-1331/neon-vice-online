@@ -218,6 +218,7 @@ export class GameEngine {
     this.nitroCharge = 100; // 0..100%
     this.wasNitroActive = false;
     this.driftSmokeTimer = 0;
+    this.skidTimer = 0;
     this.damageSmokeTimer = 0;
     this.lastTrafficBumpAt = 0;
     this.vehicleToggleBusy = false;
@@ -260,6 +261,8 @@ export class GameEngine {
     this._introLook = new THREE.Vector3();
     this._introFollowPos = new THREE.Vector3();
     this._introFollowLook = new THREE.Vector3();
+    this._deathCamPos = new THREE.Vector3();
+    this._deathCamLook = new THREE.Vector3();
 
     // Three.js Renderer & Scene
     this.scene = new THREE.Scene();
@@ -403,7 +406,28 @@ export class GameEngine {
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
       else if (e.code === 'KeyH' && this.localState.vehicleId) {
-        this.sfx.playHorn();
+        const entry = this.vehicles.get(this.localState.vehicleId);
+        const model = String(entry?.meta?.model || '').toLowerCase();
+        const vName = String(entry?.meta?.name || '').toLowerCase();
+        const isEmergencyVehicle =
+          model === 'vcpd' ||
+          model === 'cruiser' ||
+          model === 'police' ||
+          model === 'rhino' ||
+          model === 'enforcer' ||
+          vName.includes('vcpd') ||
+          vName.includes('cruiser') ||
+          vName.includes('police') ||
+          vName.includes('rhino');
+        if (isEmergencyVehicle) {
+          if (typeof this.sfx.playPoliceSirenPulse === 'function') {
+            this.sfx.playPoliceSirenPulse();
+          } else {
+            this.sfx.playSirenPulse?.();
+          }
+        } else {
+          this.sfx.playHorn();
+        }
         this.traffic?.reactToHorn?.(this.carState.x, this.carState.z);
       }
       else if (e.code === 'KeyX' && this.localState.vehicleId) {
@@ -3839,6 +3863,7 @@ export class GameEngine {
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
     this.carState.vz = THREE.MathUtils.lerp(this.carState.vz, desiredVz, blend);
 
+    const prevSpeed = Math.abs(this.carState.speed);
     const candX = this.carState.x + this.carState.vx * dt;
     const candZ = this.carState.z + this.carState.vz * dt;
     const res = isBoat
@@ -3874,11 +3899,31 @@ export class GameEngine {
         this.carState.vx *= 0.86;
         this.carState.vz *= 0.86;
       } else {
-        if (impactSpeed > 7.5) {
-          if (this.effects?.spawnSparks) this.effects.spawnSparks(nextX, this.carState.y + 0.72, nextZ);
-          else this.effects.spawnWallSparks(nextX, this.carState.y + 0.72, nextZ);
+        const hitWall = prevSpeed > 11;
+        if (hitWall || impactSpeed > 7.5) {
+          // Compute front/side bumper scrape point toward wall
+          const wallDx = candX - nextX;
+          const wallDz = candZ - nextZ;
+          const wallLen = Math.hypot(wallDx, wallDz);
+          const hitX =
+            wallLen > 0.001
+              ? nextX + (wallDx / wallLen) * (vehicleRadius * 0.85)
+              : nextX + fwdX * (isBike ? 0.95 : 1.75);
+          const hitZ =
+            wallLen > 0.001
+              ? nextZ + (wallDz / wallLen) * (vehicleRadius * 0.85)
+              : nextZ + fwdZ * (isBike ? 0.95 : 1.75);
+          this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, hitWall ? 9 : 6);
           this.sfx.playCrash(Math.min(1.2, impactSpeed / 26));
-          this.cameraDirector.addShake(Math.min(0.45, impactSpeed * 0.014));
+          if (hitWall) {
+            if (typeof this.cameraDirector?.addTrauma === 'function') {
+              this.cameraDirector.addTrauma(0.28);
+            } else {
+              this.cameraDirector?.addShake?.(Math.max(0.28, Math.min(0.45, impactSpeed * 0.014)));
+            }
+          } else {
+            this.cameraDirector?.addShake?.(Math.min(0.26, impactSpeed * 0.014));
+          }
         }
         this.carState.speed *= 0.45;
         this.carState.vx *= 0.35;
@@ -3896,11 +3941,16 @@ export class GameEngine {
         const push = minSep - d;
         nextX += (dx / d) * push;
         nextZ += (dz / d) * push;
-        if (Math.abs(this.carState.speed) > 9) {
-          if (this.effects?.spawnSparks) this.effects.spawnSparks(nextX, this.carState.y + 0.65, nextZ);
-          else this.effects.spawnWallSparks(nextX, this.carState.y + 0.65, nextZ);
+        if (prevSpeed > 11 || Math.abs(this.carState.speed) > 9) {
+          const hitX = nextX - (dx / d) * (vehicleRadius * 0.85);
+          const hitZ = nextZ - (dz / d) * (vehicleRadius * 0.85);
+          this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, 9);
           this.sfx.playCrash(Math.min(1.1, Math.abs(this.carState.speed) / 26));
-          this.cameraDirector.addShake(0.28);
+          if (typeof this.cameraDirector?.addTrauma === 'function') {
+            this.cameraDirector.addTrauma(0.28);
+          } else {
+            this.cameraDirector?.addShake?.(0.28);
+          }
         }
         if (!isTank) this.carState.speed *= 0.72;
       }
@@ -3953,13 +4003,16 @@ export class GameEngine {
             this.carState.vx *= 0.62;
             this.carState.vz *= 0.62;
           }
-          const sp = carRes.sparkPos || { x: nextX, z: nextZ };
+          const sp = carRes.sparkPos || { x: nextX + fwdX * 1.5, z: nextZ + fwdZ * 1.5 };
           if (nowBump - this.lastTrafficBumpAt > 240) {
             this.lastTrafficBumpAt = nowBump;
-            if (this.effects?.spawnSparks) this.effects.spawnSparks(sp.x, 0.9, sp.z);
-            else this.effects?.spawnWallSparks?.(sp.x, 0.9, sp.z);
-            this.sfx.playCrash(Math.min(1.2, Math.max(0.45, Math.abs(this.carState.speed) / 22)));
-            this.cameraDirector.addShake(isTank ? 0.36 : 0.28);
+            this.effects?.spawnSparks?.(sp.x, this.carState.y + 0.72, sp.z, prevSpeed > 11 ? 9 : 6);
+            this.sfx.playCrash(Math.min(1.2, Math.max(0.45, prevSpeed / 22)));
+            if (prevSpeed > 11 && typeof this.cameraDirector?.addTrauma === 'function') {
+              this.cameraDirector.addTrauma(0.28);
+            } else {
+              this.cameraDirector?.addShake?.(isTank ? 0.36 : 0.28);
+            }
           }
           if (Array.isArray(carRes.exploded) && carRes.exploded.length > 0) {
             for (let i = 0; i < carRes.exploded.length; i++) {
@@ -3987,11 +4040,17 @@ export class GameEngine {
               nextZ += (dz / d) * push;
             }
             tc.ref.curSpeed = 0;
-            if (Math.abs(this.carState.speed) > 7.5 && nowBump - this.lastTrafficBumpAt > 450) {
+            if ((prevSpeed > 11 || Math.abs(this.carState.speed) > 7.5) && nowBump - this.lastTrafficBumpAt > 450) {
               this.lastTrafficBumpAt = nowBump;
-              this.effects.spawnWallSparks(nextX, this.carState.y + 0.65, nextZ);
+              const hitX = nextX - (dx / d) * (vehicleRadius * 0.85);
+              const hitZ = nextZ - (dz / d) * (vehicleRadius * 0.85);
+              this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, 9);
               this.sfx.playCrash(0.75);
-              this.cameraDirector.addShake(0.26);
+              if (typeof this.cameraDirector?.addTrauma === 'function') {
+                this.cameraDirector.addTrauma(0.28);
+              } else {
+                this.cameraDirector?.addShake?.(0.28);
+              }
             }
             if (!isTank) this.carState.speed *= 0.68;
           }
@@ -4037,11 +4096,17 @@ export class GameEngine {
             nextX += (dx / d) * push;
             nextZ += (dz / d) * push;
           }
-          if (Math.abs(this.carState.speed) > 8 && nowBump - this.lastTrafficBumpAt > 450) {
+          if ((prevSpeed > 11 || Math.abs(this.carState.speed) > 8) && nowBump - this.lastTrafficBumpAt > 450) {
             this.lastTrafficBumpAt = nowBump;
-            this.effects.spawnWallSparks(nextX, this.carState.y + 0.7, nextZ);
+            const hitX = nextX - (dx / d) * (vehicleRadius * 0.85);
+            const hitZ = nextZ - (dz / d) * (vehicleRadius * 0.85);
+            this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, 9);
             this.sfx.playCrash(0.8);
-            this.cameraDirector.addShake(0.32);
+            if (typeof this.cameraDirector?.addTrauma === 'function') {
+              this.cameraDirector.addTrauma(0.28);
+            } else {
+              this.cameraDirector?.addShake?.(0.32);
+            }
           }
           if (!isTank) this.carState.speed *= 0.62;
         }
@@ -4193,6 +4258,37 @@ export class GameEngine {
     }
 
     const hardBraking = throttle < 0 && this.carState.speed > 10;
+    const isLandVehicle = !isBoat && entry.meta.model !== 'maverick';
+    const onAsphalt = this.carState.y < 0.12 && (!this.cheats.seaways || isPointOnLand(nextX, nextZ, 0));
+
+    // Dual rear-tire rubber drift & high-speed cornering skidmarks (every 0.045s)
+    this.skidTimer = Math.max(0, this.skidTimer - dt);
+    if (
+      isLandVehicle &&
+      onAsphalt &&
+      Math.abs(this.carState.speed) > 7 &&
+      (this.carState.drifting ||
+        (Math.abs(steerInput) > 0.5 && Math.abs(this.carState.speed) > 16) ||
+        hardBraking)
+    ) {
+      if (this.skidTimer <= 0) {
+        this.skidTimer = 0.045;
+        const rearOffset = -1.35;
+        const halfTrack = isBike ? 0 : 0.78;
+        const skidWidth = isBike ? 0.22 : 0.26;
+        const rearX = nextX + fwdX * rearOffset;
+        const rearZ = nextZ + fwdZ * rearOffset;
+        if (halfTrack === 0) {
+          this.effects?.spawnSkidmark?.(rearX, rearZ, this.carState.yaw, skidWidth);
+        } else {
+          const rightX = Math.cos(this.carState.yaw) * halfTrack;
+          const rightZ = -Math.sin(this.carState.yaw) * halfTrack;
+          this.effects?.spawnSkidmark?.(rearX + rightX, rearZ + rightZ, this.carState.yaw, skidWidth);
+          this.effects?.spawnSkidmark?.(rearX - rightX, rearZ - rightZ, this.carState.yaw, skidWidth);
+        }
+      }
+    }
+
     this.driftSmokeTimer -= dt;
     if ((drifting && Math.abs(this.carState.steer) > 0.15) || wantNitro || hardBraking) {
       if (this.driftSmokeTimer <= 0) {
@@ -4204,14 +4300,6 @@ export class GameEngine {
         if (!hardBraking || drifting) {
           this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, wantNitro ? '#00f0ff' : entry.meta.neon);
           this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : '#e2e8f0');
-        }
-        if (!isBoat && (drifting || hardBraking) && this.carState.y < 0.08) {
-          if (this.effects?.spawnTireSkid) {
-            this.effects.spawnTireSkid(rearX, rearZ, this.carState.yaw);
-          } else {
-            this.effects.spawnSkidMark(rearX + sideX, rearZ + sideZ, this.carState.yaw);
-            this.effects.spawnSkidMark(rearX - sideX, rearZ - sideZ, this.carState.yaw);
-          }
         }
       }
     }
@@ -4514,6 +4602,32 @@ export class GameEngine {
   }
 
   _updateCamera(dt) {
+    // Classic GTA Vice City dramatic slow-mo Wasted / Busted orbit camera
+    if (!this.localState.alive && !this.introActive) {
+      this.camYaw += dt * 0.45;
+      const px = this.localState.x;
+      const py = this.localState.y || 0;
+      const pz = this.localState.z;
+      const orbitDist = 8.5;
+      const desiredX = px + Math.sin(this.camYaw) * orbitDist;
+      const desiredY = py + 1.6 + 3.2;
+      const desiredZ = pz + Math.cos(this.camYaw) * orbitDist;
+
+      const clamped = this.collision?.clampCameraPosition
+        ? this.collision.clampCameraPosition(
+            { x: px, y: py + 1.2, z: pz },
+            { x: desiredX, y: desiredY, z: desiredZ }
+          )
+        : { x: desiredX, y: desiredY, z: desiredZ };
+
+      this._deathCamPos.set(clamped.x, Math.max(1.2, clamped.y), clamped.z);
+      const blend = 1 - Math.exp(-3.2 * dt);
+      this.camera.position.lerp(this._deathCamPos, blend);
+      this._deathCamLook.set(px, py + 0.85, pz);
+      this.camera.lookAt(this._deathCamLook);
+      return;
+    }
+
     const isDriving = Boolean(this.localState.vehicleId);
     this.cameraDirector.update({
       dt,
@@ -4964,7 +5078,11 @@ export class GameEngine {
         if (hp < 45) {
           const hoodX = v.current.x + Math.sin(v.current.yaw) * 1.45;
           const hoodZ = v.current.z + Math.cos(v.current.yaw) * 1.45;
-          this.effects.spawnDriftPuff(hoodX, hoodZ, hp <= 20 ? '#ff5722' : '#94a3b8');
+          const baseY = v.current.y || 0;
+          this.effects?.spawnFireSmoke?.(hoodX, baseY + 1.05, hoodZ, false);
+          if (hp < 30) {
+            this.effects?.spawnFirePuff?.(hoodX, baseY + 0.95, hoodZ);
+          }
         }
       }
     }

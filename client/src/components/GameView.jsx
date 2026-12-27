@@ -33,6 +33,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [damageFlash, setDamageFlash] = useState(false);
   const [hitmarker, setHitmarker] = useState(null);
   const [wastedState, setWastedState] = useState({ seconds: 0, busted: false });
+  const [cinematicBanner, setCinematicBanner] = useState(null);
   const [muted, setMuted] = useState(false);
   const [radioIdx, setRadioIdx] = useState(0);
   const [radioBanner, setRadioBanner] = useState(null);
@@ -48,6 +49,7 @@ export default function GameView({ session, onExitToMenu }) {
   const modalClosedAtRef = useRef(0);
   const radioBannerTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const cinematicBannerTimerRef = useRef(null);
   const radioInitializedRef = useRef(false);
   const radioIdxRef = useRef(0);
   const mutedRef = useRef(false);
@@ -69,10 +71,19 @@ export default function GameView({ session, onExitToMenu }) {
     }, 3200);
   };
 
+  const showCinematicBanner = (banner, durationMs) => {
+    setCinematicBanner(banner);
+    clearTimeout(cinematicBannerTimerRef.current);
+    cinematicBannerTimerRef.current = setTimeout(() => {
+      setCinematicBanner(null);
+    }, durationMs);
+  };
+
   useEffect(() => {
     return () => {
       clearTimeout(radioBannerTimerRef.current);
       clearTimeout(toastTimerRef.current);
+      clearTimeout(cinematicBannerTimerRef.current);
     };
   }, []);
 
@@ -195,6 +206,31 @@ export default function GameView({ session, onExitToMenu }) {
         setStoryDialogue(ev);
         clearTimeout(dialogueTimer);
         dialogueTimer = setTimeout(() => setStoryDialogue(null), 8500);
+
+        if (
+          ev?.type === 'completed' ||
+          ev?.type === 'all_completed' ||
+          ev?.type === 'campaign_completed' ||
+          ev?.completedAll
+        ) {
+          const rewardAmt = Number(ev.reward ?? ev.rewardCash ?? 0);
+          const chapterTitle = ev.title || ev.chapter?.title || 'RESPECT +';
+          const isFinale =
+            ev?.type === 'all_completed' ||
+            ev?.type === 'campaign_completed' ||
+            ev?.completedAll ||
+            (ev?.chapter?.number && ev.chapter.number >= 7);
+          showCinematicBanner(
+            {
+              type: 'mission_passed',
+              title: 'MISSION PASSED!',
+              subtitle: isFinale ? `${chapterTitle} • VICE CITY IS YOURS!` : chapterTitle,
+              reward: rewardAmt > 0 ? `+$${rewardAmt.toLocaleString()}` : 'RESPECT +',
+            },
+            4200
+          );
+          engineRef.current?.sfx?.playMissionPassed?.();
+        }
       },
       onToast: (text) => {
         showToast(text);
@@ -264,8 +300,31 @@ export default function GameView({ session, onExitToMenu }) {
         setToastText(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Vice Bounty!`);
       }
 
-      if (killInfo.victimId === session.selfId) {
+      if (killInfo?.victimId === session.selfId) {
         engineRef.current?.handleLocalEliminated();
+        if (killInfo?.busted) {
+          showCinematicBanner(
+            {
+              type: 'busted',
+              title: 'BUSTED',
+              subtitle: 'Released from Washington Beach VCPD • Respawning in 3s...',
+              reward: null,
+            },
+            3100
+          );
+          engineRef.current?.sfx?.playBusted?.();
+        } else {
+          showCinematicBanner(
+            {
+              type: 'wasted',
+              title: 'WASTED',
+              subtitle: 'Treated at Ocean View Medical Center • Respawning in 3s...',
+              reward: null,
+            },
+            3100
+          );
+          engineRef.current?.sfx?.playWasted?.();
+        }
         let secs = Math.ceil((killInfo.respawnMs || 3000) / 1000);
         setWastedState({ seconds: secs, busted: Boolean(killInfo.busted) });
         clearInterval(countdownInterval);
@@ -678,6 +737,7 @@ export default function GameView({ session, onExitToMenu }) {
         damageFlash={damageFlash}
         hitmarker={hitmarker}
         wastedState={wastedState}
+        cinematicBanner={cinematicBanner}
         muted={muted}
         onToggleMute={() => setMuted((prev) => !prev)}
         radioStation={RADIO_STATIONS[radioIdx]}

@@ -7,8 +7,8 @@ const EXPLOSION_LIGHT_POOL_SIZE = 2;
 const SPARK_POOL_SIZE = 128;
 const SMOKE_POOL_SIZE = 48;
 const FIRE_SMOKE_POOL_SIZE = 72;
-const FLAME_POOL_SIZE = 48;
-const SKID_POOL_SIZE = 90; // 45 twin tire skid marks (90 planes)
+const FLAME_POOL_SIZE = 64;
+const SKID_POOL_SIZE = 96; // Ring buffer of 96 flat dark rubber asphalt quads
 const FLOAT_TEXT_POOL_SIZE = 16;
 const EXPLOSION_POOL_SIZE = 6;
 const GEYSER_POOL_SIZE = 6;
@@ -18,9 +18,9 @@ const PED_IMPACT_POOL_SIZE = 48;
 
 const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp additive muzzle flash halo
 const EXPLOSION_LIGHT_DURATION = 0.52;
-const SKID_LIFETIME = 8.0; // Fades smoothly over 8s
-const TIRE_SKID_LIFETIME = 4.5; // Twin tire skid fades over 4.5s
-const SKID_Y = 0.055;
+const SKID_HOLD_DURATION = 7.0; // Stays visible at 0.62 opacity for 7s
+const SKID_FADE_DURATION = 3.0; // Smoothly fades to 0 over 3s
+const SKID_Y = 0.068;
 const GEYSER_DURATION = 6.0;
 const SWIM_RIPPLE_DURATION = 0.85;
 const SWIM_RIPPLE_Y = -0.15;
@@ -41,12 +41,12 @@ function createSkidTexture() {
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
 
-  // Soft vertical alpha gradient so adjacent drift segments blend cleanly
+  // Soft vertical alpha gradient (white RGB tinted by #111318 material color)
   const grad = ctx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, 'rgba(18, 14, 22, 0)');
-  grad.addColorStop(0.18, 'rgba(16, 13, 20, 0.92)');
-  grad.addColorStop(0.82, 'rgba(16, 13, 20, 0.92)');
-  grad.addColorStop(1, 'rgba(18, 14, 22, 0)');
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  grad.addColorStop(0.16, 'rgba(255, 255, 255, 0.96)');
+  grad.addColorStop(0.84, 'rgba(255, 255, 255, 0.96)');
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
   ctx.fillStyle = grad;
   // Twin subtle rubber tread bands
@@ -54,7 +54,7 @@ function createSkidTexture() {
   ctx.fillRect(36, 0, 22, 64);
 
   // Inner faint smear between treads
-  ctx.fillStyle = 'rgba(20, 16, 26, 0.42)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
   ctx.fillRect(28, 6, 8, 52);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -132,12 +132,14 @@ export class CombatEffects {
 
     // Shared geometries & textures
     this.flashGeo = new THREE.SphereGeometry(0.24, 6, 6);
-    this.sparkGeo = new THREE.BoxGeometry(0.08, 0.08, 0.24);
+    this.sparkGeo = new THREE.BoxGeometry(0.05, 0.05, 0.36);
     this.puffTex = createSoftPuffTexture();
     this.impactStarTex = createImpactStarTexture();
-    this.skidGeo = new THREE.PlaneGeometry(0.42, 1.38);
+    this.skidGeo = new THREE.PlaneGeometry(1, 1);
     this.skidGeo.rotateX(-Math.PI / 2);
     this.skidTex = createSkidTexture();
+    this._fireColorOrange = new THREE.Color(0xff5e00);
+    this._fireColorYellow = new THREE.Color(0xffe047);
     this.swimRippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
     this.swimRippleGeo.rotateX(-Math.PI / 2);
 
@@ -428,8 +430,9 @@ export class CombatEffects {
         vz: 0,
         baseScale: 0.9,
         phase: 0,
+        isFirePuff: false,
         life: 0,
-        maxLife: 0.42,
+        maxLife: 0.55,
       });
     }
   }
@@ -441,7 +444,7 @@ export class CombatEffects {
     for (let i = 0; i < SKID_POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
         map: this.skidTex,
-        color: 0x18141e,
+        color: 0x111318,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -458,8 +461,9 @@ export class CombatEffects {
         mesh,
         mat,
         active: false,
-        life: 0,
-        maxLife: SKID_LIFETIME,
+        age: 0,
+        holdTime: SKID_HOLD_DURATION,
+        fadeTime: SKID_FADE_DURATION,
       });
     }
   }
@@ -832,6 +836,7 @@ export class CombatEffects {
     slot.vz = vz;
     slot.baseScale = baseScale;
     slot.phase = Math.random() * Math.PI * 2;
+    slot.isFirePuff = false;
     slot.life = maxLife;
     slot.maxLife = maxLife;
     slot.active = true;
@@ -855,16 +860,18 @@ export class CombatEffects {
     slot.active = true;
   }
 
-  _spawnSkidPlane(x, z, yaw, maxLife) {
+  _spawnSkidPlane(x, z, yaw, width = 0.28, length = 1.35, holdTime = SKID_HOLD_DURATION, fadeTime = SKID_FADE_DURATION) {
     const slot = this.skids[this.skidCursor];
     this.skidCursor = (this.skidCursor + 1) % SKID_POOL_SIZE;
 
     slot.mesh.position.set(x, SKID_Y, z);
     slot.mesh.rotation.set(0, yaw, 0);
+    slot.mesh.scale.set(width, 1, length);
     slot.mat.opacity = 0.62;
     slot.mesh.visible = true;
-    slot.life = maxLife;
-    slot.maxLife = maxLife;
+    slot.age = 0;
+    slot.holdTime = holdTime;
+    slot.fadeTime = fadeTime;
     slot.active = true;
   }
 
@@ -979,8 +986,14 @@ export class CombatEffects {
     this.spawnDriftPuff(x, z, neonHex);
   }
 
-  spawnSkidMark(x, z, yaw = 0) {
-    this._spawnSkidPlane(x, z, yaw, SKID_LIFETIME);
+  spawnSkidmark(x, z, yaw = 0, width = 0.28) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const w = Number.isFinite(width) && width > 0 ? width : 0.28;
+    this._spawnSkidPlane(x, z, yaw, w, 1.35, SKID_HOLD_DURATION, SKID_FADE_DURATION);
+  }
+
+  spawnSkidMark(x, z, yaw = 0, width = 0.36) {
+    this.spawnSkidmark(x, z, yaw, width);
   }
 
   spawnWallSparks(x, y = 0.65, z = 0) {
@@ -1171,28 +1184,57 @@ export class CombatEffects {
     }
   }
 
-  spawnSparks(x, y = 0.65, z = 0) {
+  spawnSparks(x, y = 0.65, z = 0, count = 8) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     const sy = Number.isFinite(y) ? y : 0.65;
-    const palette = [0xffffff, 0xfff3b0, 0xffd166, 0xff9f1c];
+    const n = Math.max(1, Math.min(32, Math.floor(Number(count) || 8)));
+    const palette = [0xffd84d, 0xff8c1a, 0xffe680, 0xffa62b];
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < n; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const horiz = 3.8 + Math.random() * 6.4;
-      const vy = 2.4 + Math.random() * 4.8;
+      const horiz = 3.6 + Math.random() * 6.8;
+      const vy = 2.6 + Math.random() * 5.0;
       this._spawnSparkInternal(
-        x + (Math.random() - 0.5) * 0.2,
+        x + (Math.random() - 0.5) * 0.22,
         sy,
-        z + (Math.random() - 0.5) * 0.2,
+        z + (Math.random() - 0.5) * 0.22,
         Math.cos(angle) * horiz,
         vy,
         Math.sin(angle) * horiz,
         palette[i % palette.length],
-        0.24 + Math.random() * 0.2,
+        0.34 + Math.random() * 0.08,
         18,
-        0.48,
-        0.85 + Math.random() * 0.5
+        0.45,
+        0.85 + Math.random() * 0.45
       );
     }
+  }
+
+  spawnFirePuff(x, y = 0.95, z = 0) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const sy = Number.isFinite(y) ? y : 0.95;
+    const slot = this.flames[this.flameCursor];
+    this.flameCursor = (this.flameCursor + 1) % FLAME_POOL_SIZE;
+
+    const baseScale = 0.88 + Math.random() * 0.32;
+    slot.mesh.position.set(
+      x + (Math.random() - 0.5) * 0.42,
+      sy + (Math.random() - 0.5) * 0.14,
+      z + (Math.random() - 0.5) * 0.42
+    );
+    slot.mesh.scale.set(baseScale * 0.52, baseScale * 0.62, 1);
+    slot.mat.color.copy(this._fireColorOrange);
+    slot.mat.opacity = 0.92;
+    slot.mesh.visible = true;
+    slot.vx = (Math.random() - 0.5) * 0.55;
+    slot.vy = 2.6 + (Math.random() - 0.5) * 0.35;
+    slot.vz = (Math.random() - 0.5) * 0.55;
+    slot.baseScale = baseScale;
+    slot.phase = Math.random() * Math.PI * 2;
+    slot.isFirePuff = true;
+    slot.life = 0.55;
+    slot.maxLife = 0.55;
+    slot.active = true;
   }
 
   spawnWaterGeyser(x, z) {
@@ -1237,12 +1279,12 @@ export class CombatEffects {
   }
 
   spawnTireSkid(x, z, yaw = 0) {
-    // Twin left & right rear tire marks fading out smoothly over 4.5s (capped at 45 twin marks = 90 planes)
-    const trackHalf = 0.72;
+    // Twin left & right rear tire marks (7s hold + 3s smooth fade in 96-quad ring buffer)
+    const trackHalf = 0.78;
     const sideX = Math.cos(yaw) * trackHalf;
     const sideZ = -Math.sin(yaw) * trackHalf;
-    this._spawnSkidPlane(x + sideX, z + sideZ, yaw, TIRE_SKID_LIFETIME);
-    this._spawnSkidPlane(x - sideX, z - sideZ, yaw, TIRE_SKID_LIFETIME);
+    this.spawnSkidmark(x + sideX, z + sideZ, yaw, 0.26);
+    this.spawnSkidmark(x - sideX, z - sideZ, yaw, 0.26);
   }
 
   spawnSwimRipple(x, z) {
@@ -1463,7 +1505,7 @@ export class CombatEffects {
       p.mat.opacity = p.startOpacity * (1 - progress) * (1 - progress * 0.4);
     }
 
-    // 5c. Burning Flickering Flame Sprites (AdditiveBlending)
+    // 5c. Burning Flickering Flame Sprites & Hood Fire Puffs (AdditiveBlending)
     for (let i = 0; i < FLAME_POOL_SIZE; i++) {
       const fl = this.flames[i];
       if (!fl.active) continue;
@@ -1477,25 +1519,37 @@ export class CombatEffects {
       fl.mesh.position.x += fl.vx * safeDt;
       fl.mesh.position.y += fl.vy * safeDt;
       fl.mesh.position.z += fl.vz * safeDt;
-      const flicker = 0.82 + Math.sin(fl.life * 45 + fl.phase) * 0.24;
-      const sc = fl.baseScale * (0.45 + ratio * 0.75) * flicker;
-      fl.mesh.scale.set(sc, sc * 1.25, 1);
-      fl.mat.opacity = ratio * 0.92;
+      const flicker = 0.86 + Math.sin(fl.life * 45 + fl.phase) * 0.2;
+      if (fl.isFirePuff) {
+        const p = 1 - ratio;
+        fl.mat.color.lerpColors(this._fireColorOrange, this._fireColorYellow, Math.min(1, p * 1.35));
+        const expand = Math.sin(p * Math.PI * 0.78);
+        const sc = fl.baseScale * (0.52 + expand * 0.92) * flicker;
+        fl.mesh.scale.set(sc, sc * 1.22, 1);
+        fl.mat.opacity = p < 0.16 ? (p / 0.16) * 0.92 : Math.max(0, (1 - (p - 0.16) / 0.84) * 0.92);
+      } else {
+        const sc = fl.baseScale * (0.45 + ratio * 0.75) * flicker;
+        fl.mesh.scale.set(sc, sc * 1.25, 1);
+        fl.mat.opacity = ratio * 0.92;
+      }
     }
 
-    // 6. Tire skid marks (fade smoothly over maxLife: 4.5s for twin skids, 8s for single)
+    // 6. Tire skid marks (0.62 opacity for 7s, then smooth 3s fade to 0)
     for (let i = 0; i < SKID_POOL_SIZE; i++) {
       const k = this.skids[i];
       if (!k.active) continue;
-      k.life -= safeDt;
-      if (k.life <= 0) {
+      k.age += safeDt;
+      if (k.age >= k.holdTime + k.fadeTime) {
         k.active = false;
         k.mesh.visible = false;
         continue;
       }
-      const ratio = k.life / k.maxLife;
-      const fade = ratio > 0.72 ? 1 : ratio / 0.72;
-      k.mat.opacity = 0.62 * fade;
+      if (k.age <= k.holdTime) {
+        k.mat.opacity = 0.62;
+      } else {
+        const fadeT = (k.age - k.holdTime) / k.fadeTime;
+        k.mat.opacity = 0.62 * Math.max(0, 1 - fadeT);
+      }
     }
 
     // 7. Floating text popups

@@ -1830,6 +1830,13 @@ export class ViceCityWorld {
 
     // Colorful Stacked 40ft Shipping Containers in Viceport Dock Yard (x: -182..-164, z: 278..356)
     const containerGeo = this._track(new THREE.BoxGeometry(2.8, 2.8, 11.5));
+    const containerMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.65,
+        metalness: 0.28,
+      })
+    );
     const containerColors = ['#dc2626', '#0284c7', '#16a34a', '#ea580c', '#eab308', '#7c3aed'];
     const stacks = [
       { x: -176, z: 286, layers: 2, color: 0 },
@@ -1841,21 +1848,38 @@ export class ViceCityWorld {
       { x: -168, z: 348, layers: 2, color: 1 },
       { x: -164.5, z: 348, layers: 1, color: 0 },
     ];
+    const containerInstances = [];
     for (const st of stacks) {
       for (let ly = 0; ly < st.layers; ly++) {
-        const cMat = this._track(
-          new THREE.MeshStandardMaterial({
-            color: containerColors[(st.color + ly * 2) % containerColors.length],
-            roughness: 0.65,
-            metalness: 0.28,
-          })
-        );
-        const box = new THREE.Mesh(containerGeo, cMat);
-        box.position.set(st.x, 1.4 + ly * 2.82, st.z);
-        box.castShadow = true;
-        box.receiveShadow = true;
-        g.add(box);
+        containerInstances.push({
+          x: st.x,
+          y: 1.4 + ly * 2.82,
+          z: st.z,
+          color: containerColors[(st.color + ly * 2) % containerColors.length],
+        });
       }
+    }
+    if (containerInstances.length > 0) {
+      const containerMesh = this._track(
+        new THREE.InstancedMesh(containerGeo, containerMat, containerInstances.length)
+      );
+      containerMesh.castShadow = true;
+      containerMesh.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      const tmpColor = new THREE.Color();
+      containerInstances.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        containerMesh.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(c.color);
+        containerMesh.setColorAt(i, tmpColor);
+      });
+      containerMesh.instanceMatrix.needsUpdate = true;
+      if (containerMesh.instanceColor) containerMesh.instanceColor.needsUpdate = true;
+      containerMesh.computeBoundingSphere();
+      g.add(containerMesh);
     }
 
     this.group.add(g);
@@ -2205,6 +2229,10 @@ export class ViceCityWorld {
     const lampPoleGeo = this._track(new THREE.CylinderGeometry(0.085, 0.115, 5.4, 6));
     const lampBulbGeo = this._track(new THREE.SphereGeometry(0.25, 8, 8));
 
+    const postPositions = [];
+    const lampPositions = [];
+    const pierPositions = [];
+
     for (const br of BRIDGES) {
       const spans = bridgeSpans[br.id] || [[-150, 150]];
       const halfW = br.width / 2;
@@ -2249,16 +2277,10 @@ export class ViceCityWorld {
           const postStep = 9.0;
           let pIdx = 0;
           for (let px = x0 + 3.0; px <= x1 - 3.0; px += postStep) {
-            const post = new THREE.Mesh(postGeo, railWhiteMat);
-            post.position.set(px, 0.56, rz);
-            this.group.add(post);
+            postPositions.push({ x: px, y: 0.56, z: rz });
 
             if (pIdx % 2 === 0) {
-              const pole = new THREE.Mesh(lampPoleGeo, lampPoleMat);
-              pole.position.set(px, 3.2, rz);
-              const bulb = new THREE.Mesh(lampBulbGeo, lampGlowMat);
-              bulb.position.set(px, 6.02, rz);
-              this.group.add(pole, bulb);
+              lampPositions.push({ x: px, z: rz });
             }
             pIdx++;
           }
@@ -2268,11 +2290,73 @@ export class ViceCityWorld {
         const pierCount = Math.max(1, Math.floor(len / 26));
         for (let k = 1; k <= pierCount; k++) {
           const px = x0 + (k / (pierCount + 1)) * len;
-          const pier = new THREE.Mesh(pierGeo, pierMat);
-          pier.position.set(px, -1.65, br.z);
-          this.group.add(pier);
+          pierPositions.push({ x: px, y: -1.65, z: br.z });
         }
       }
+    }
+
+    const dummy = new THREE.Object3D();
+    if (postPositions.length > 0) {
+      const postInst = this._track(
+        new THREE.InstancedMesh(postGeo, railWhiteMat, postPositions.length)
+      );
+      postInst.castShadow = false;
+      postInst.receiveShadow = false;
+      postPositions.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        postInst.setMatrixAt(i, dummy.matrix);
+      });
+      postInst.instanceMatrix.needsUpdate = true;
+      postInst.computeBoundingSphere();
+      this.group.add(postInst);
+    }
+
+    if (lampPositions.length > 0) {
+      const lampPoleInst = this._track(
+        new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampPositions.length)
+      );
+      const lampBulbInst = this._track(
+        new THREE.InstancedMesh(lampBulbGeo, lampGlowMat, lampPositions.length)
+      );
+      lampPoleInst.castShadow = false;
+      lampBulbInst.castShadow = false;
+      lampPositions.forEach((p, i) => {
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.position.set(p.x, 3.2, p.z);
+        dummy.updateMatrix();
+        lampPoleInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, 6.02, p.z);
+        dummy.updateMatrix();
+        lampBulbInst.setMatrixAt(i, dummy.matrix);
+      });
+      lampPoleInst.instanceMatrix.needsUpdate = true;
+      lampBulbInst.instanceMatrix.needsUpdate = true;
+      lampPoleInst.computeBoundingSphere();
+      lampBulbInst.computeBoundingSphere();
+      this.group.add(lampPoleInst, lampBulbInst);
+    }
+
+    if (pierPositions.length > 0) {
+      const pierInst = this._track(
+        new THREE.InstancedMesh(pierGeo, pierMat, pierPositions.length)
+      );
+      pierInst.castShadow = false;
+      pierInst.receiveShadow = false;
+      pierPositions.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pierInst.setMatrixAt(i, dummy.matrix);
+      });
+      pierInst.instanceMatrix.needsUpdate = true;
+      pierInst.computeBoundingSphere();
+      this.group.add(pierInst);
     }
   }
 
@@ -2356,8 +2440,9 @@ export class ViceCityWorld {
       this.group.add(mesh);
     }
 
-    // Clean intersections & crosswalk stripes
+    // Clean intersections & instanced crosswalk zebra stripes
     const stripeGeo = this._track(new THREE.PlaneGeometry(2.2, 0.55));
+    const stripePositions = [];
     for (const v of ROADS.vertical) {
       for (const h of ROADS.horizontal) {
         if (v.x < h.minX || v.x > h.maxX || h.z < v.minZ || h.z > v.maxZ) continue;
@@ -2371,19 +2456,28 @@ export class ViceCityWorld {
         this.group.add(box);
 
         for (let s = -4.5; s <= 4.5; s += 2.25) {
-          const barN = new THREE.Mesh(stripeGeo, crosswalkMat);
-          barN.rotation.x = -Math.PI / 2;
-          barN.rotation.z = Math.PI / 2;
-          barN.position.set(v.x + s, 0.058, h.z - h.width / 2 - 1.2);
-          this.group.add(barN);
-
-          const barS = new THREE.Mesh(stripeGeo, crosswalkMat);
-          barS.rotation.x = -Math.PI / 2;
-          barS.rotation.z = Math.PI / 2;
-          barS.position.set(v.x + s, 0.058, h.z + h.width / 2 + 1.2);
-          this.group.add(barS);
+          stripePositions.push({ x: v.x + s, z: h.z - h.width / 2 - 1.2 });
+          stripePositions.push({ x: v.x + s, z: h.z + h.width / 2 + 1.2 });
         }
       }
+    }
+    if (stripePositions.length > 0) {
+      const crosswalkInst = this._track(
+        new THREE.InstancedMesh(stripeGeo, crosswalkMat, stripePositions.length)
+      );
+      crosswalkInst.castShadow = false;
+      crosswalkInst.receiveShadow = false;
+      const dummy = new THREE.Object3D();
+      dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+      dummy.scale.set(1, 1, 1);
+      stripePositions.forEach((p, i) => {
+        dummy.position.set(p.x, 0.058, p.z);
+        dummy.updateMatrix();
+        crosswalkInst.setMatrixAt(i, dummy.matrix);
+      });
+      crosswalkInst.instanceMatrix.needsUpdate = true;
+      crosswalkInst.computeBoundingSphere();
+      this.group.add(crosswalkInst);
     }
   }
 
@@ -2547,9 +2641,12 @@ export class ViceCityWorld {
     const canopyGeo = this._track(new THREE.ConeGeometry(1.85, 0.62, 10));
     canopyGeo.translate(0, 2.55, 0);
     const umbrellaTex = this._track(createUmbrellaTexture());
-    const canopyMat = this._track(new THREE.MeshStandardMaterial({ map: umbrellaTex, roughness: 0.55 }));
+    const canopyMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', map: umbrellaTex, roughness: 0.55 })
+    );
 
     const poles = this._track(new THREE.InstancedMesh(poleGeo, poleMat, uCount));
+    poles.castShadow = false;
     const canopies = this._track(new THREE.InstancedMesh(canopyGeo, canopyMat, uCount));
     canopies.castShadow = true;
 
@@ -3841,25 +3938,46 @@ export class ViceCityWorld {
 
     // Colorful Deck Shipping Containers stacked aboard the Cargo Ship!
     const deckContGeo = this._track(new THREE.BoxGeometry(2.8, 2.7, 10.5));
+    const deckContMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 })
+    );
     const deckContColors = ['#0284c7', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#ea580c'];
+    const deckContInstances = [];
     let cIdx = 0;
     for (const cz of [-2.5, 9.5]) {
       for (const cx of [-4.2, -1.2, 1.8, 4.6]) {
         const layers = (cIdx % 3 === 0) ? 2 : 1;
         for (let ly = 0; ly < layers; ly++) {
-          const cm = this._track(
-            new THREE.MeshStandardMaterial({
-              color: deckContColors[(cIdx + ly * 2) % deckContColors.length],
-              roughness: 0.65,
-            })
-          );
-          const cont = new THREE.Mesh(deckContGeo, cm);
-          cont.position.set(cx, 6.4 + ly * 2.75, cz);
-          cont.castShadow = true;
-          cargoShip.add(cont);
+          deckContInstances.push({
+            x: cx,
+            y: 6.4 + ly * 2.75,
+            z: cz,
+            color: deckContColors[(cIdx + ly * 2) % deckContColors.length],
+          });
         }
         cIdx++;
       }
+    }
+    if (deckContInstances.length > 0) {
+      const deckContInst = this._track(
+        new THREE.InstancedMesh(deckContGeo, deckContMat, deckContInstances.length)
+      );
+      deckContInst.castShadow = true;
+      const dummy = new THREE.Object3D();
+      const tmpColor = new THREE.Color();
+      deckContInstances.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        deckContInst.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(c.color);
+        deckContInst.setColorAt(i, tmpColor);
+      });
+      deckContInst.instanceMatrix.needsUpdate = true;
+      if (deckContInst.instanceColor) deckContInst.instanceColor.needsUpdate = true;
+      deckContInst.computeBoundingSphere();
+      cargoShip.add(deckContInst);
     }
 
     this.group.add(cargoShip);

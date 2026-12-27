@@ -195,6 +195,10 @@ export class SoundFX {
     return this.ctx;
   }
 
+  _ctx() {
+    return this._ensureContext();
+  }
+
   setMuted(muted) {
     this.muted = muted;
     if (muted) {
@@ -1210,6 +1214,223 @@ export class SoundFX {
       osc.connect(g).connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.14);
+    });
+  }
+
+  playWasted() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Iconic GTA slow-mo deep sub-bass drop (110Hz -> 32Hz over 1.1s)
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(110, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 1.1);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.36, now + 0.04);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+    sub.connect(subGain).connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 1.28);
+
+    // Subtle slow-mo impact thump
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(84, now);
+    thump.frequency.exponentialRampToValueAtTime(28, now + 0.28);
+    thumpGain.gain.setValueAtTime(0.22, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    thump.connect(thumpGain).connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.34);
+
+    // Layer 2: Moody minor sawtooth chord swell with sweeping lowpass (1.6s)
+    const chordFilter = ctx.createBiquadFilter();
+    chordFilter.type = 'lowpass';
+    chordFilter.frequency.setValueAtTime(1450, now);
+    chordFilter.frequency.exponentialRampToValueAtTime(210, now + 1.6);
+    chordFilter.Q.value = 1.8;
+
+    const chordMaster = ctx.createGain();
+    chordMaster.gain.setValueAtTime(0.001, now);
+    chordMaster.gain.linearRampToValueAtTime(0.16, now + 0.28);
+    chordMaster.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    chordFilter.connect(chordMaster).connect(ctx.destination);
+
+    // Dark 1986 noir Am7 voicing (A2, C3, E3, G3) with gentle analog detune
+    const notes = [110.0, 130.81, 164.81, 196.0];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      const detuneRatio = idx % 2 === 0 ? 0.996 : 1.005;
+      osc.frequency.setValueAtTime(freq * detuneRatio, now);
+      osc.frequency.linearRampToValueAtTime(freq * detuneRatio * 0.985, now + 1.6);
+      osc.connect(chordFilter);
+      osc.start(now);
+      osc.stop(now + 1.64);
+    });
+
+    // Layer 3: Filtered slow-mo time-warp air sweep
+    const sweepDur = 0.78;
+    const bufSize = Math.floor(ctx.sampleRate * sweepDur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const tNorm = i / bufSize;
+      data[i] = (Math.random() * 2 - 1) * Math.sin(tNorm * Math.PI) * 0.85;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, now);
+    lp.frequency.exponentialRampToValueAtTime(110, now + sweepDur);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.09, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + sweepDur);
+    noise.connect(lp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+  }
+
+  playBusted() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Classic VCPD twin-tone siren blip (920Hz / 640Hz)
+    [
+      { offset: 0, freq: 920, dur: 0.145 },
+      { offset: 0.155, freq: 640, dur: 0.165 },
+    ].forEach((blip) => {
+      const t = now + blip.offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(blip.freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.13, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + blip.dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + blip.dur + 0.015);
+    });
+
+    // Layer 2: Short filtered VCPD police radio static squelch burst
+    const staticStart = now + 0.09;
+    const staticDur = 0.18;
+    const bufSize = Math.floor(ctx.sampleRate * staticDur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.min(1, i / (bufSize * 0.12)) * Math.exp(-i / (bufSize * 0.52));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const radioNoise = ctx.createBufferSource();
+    radioNoise.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1850, staticStart);
+    bp.Q.value = 2.4;
+    const rGain = ctx.createGain();
+    rGain.gain.setValueAtTime(0.12, staticStart);
+    rGain.gain.exponentialRampToValueAtTime(0.001, staticStart + staticDur);
+    radioNoise.connect(bp).connect(rGain).connect(ctx.destination);
+    radioNoise.start(staticStart);
+
+    // Layer 3: Low dramatic brass/saw sting (0.9s)
+    const stingStart = now + 0.22;
+    const stingDur = 0.9;
+    const brassFilter = ctx.createBiquadFilter();
+    brassFilter.type = 'lowpass';
+    brassFilter.frequency.setValueAtTime(1850, stingStart);
+    brassFilter.frequency.exponentialRampToValueAtTime(250, stingStart + stingDur);
+    brassFilter.Q.value = 2.1;
+
+    const brassMaster = ctx.createGain();
+    brassMaster.gain.setValueAtTime(0.001, stingStart);
+    brassMaster.gain.linearRampToValueAtTime(0.19, stingStart + 0.03);
+    brassMaster.gain.exponentialRampToValueAtTime(0.001, stingStart + stingDur);
+    brassFilter.connect(brassMaster).connect(ctx.destination);
+
+    // Tense D minor brass hit (D2, F2, A2, D3)
+    [73.42, 87.31, 110.0, 146.83].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq * (idx % 2 === 0 ? 0.997 : 1.004), stingStart);
+      osc.connect(brassFilter);
+      osc.start(stingStart);
+      osc.stop(stingStart + stingDur + 0.03);
+    });
+  }
+
+  playMissionPassed() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Layer 1: Iconic triumphant 1986 Miami synthwave 6-note arpeggio fanfare (C4-E4-G4-B4-C5-E5)
+    const arpNotes = [261.63, 329.63, 392.0, 493.88, 523.25, 659.25];
+    arpNotes.forEach((freq, idx) => {
+      const t = now + idx * 0.105;
+      const isFinal = idx === arpNotes.length - 1;
+      const dur = isFinal ? 0.95 : 0.34;
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * 1.004, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(isFinal ? 3800 : 3200, t);
+      filter.frequency.exponentialRampToValueAtTime(1050, t + dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(isFinal ? 0.12 : 0.095, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain).connect(ctx.destination);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + dur + 0.025);
+      osc2.stop(t + dur + 0.025);
+    });
+
+    // Layer 2: Warm 1986 Vice City Cmaj7 synthwave pad chord over 1.5s
+    const padStart = now + 0.05;
+    const padDur = 1.5;
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.setValueAtTime(1350, padStart);
+    padFilter.frequency.exponentialRampToValueAtTime(520, padStart + padDur);
+    padFilter.Q.value = 0.9;
+
+    const padMaster = ctx.createGain();
+    padMaster.gain.setValueAtTime(0.001, padStart);
+    padMaster.gain.linearRampToValueAtTime(0.11, padStart + 0.24);
+    padMaster.gain.exponentialRampToValueAtTime(0.001, padStart + padDur);
+    padFilter.connect(padMaster).connect(ctx.destination);
+
+    [130.81, 261.63, 329.63, 392.0, 493.88].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq * (idx % 2 === 0 ? 0.998 : 1.003), padStart);
+      osc.connect(padFilter);
+      osc.start(padStart);
+      osc.stop(padStart + padDur + 0.03);
     });
   }
 

@@ -175,6 +175,7 @@ export default function HUD({
   damageFlash,
   hitmarker,
   wastedState,
+  cinematicBanner,
   muted,
   onToggleMute,
   radioStation,
@@ -664,14 +665,55 @@ export default function HUD({
         </div>
       )}
 
-      {/* CLASSIC GTA VICE CITY CENTER MISSION PASSED BANNER */}
-      {storyDialogue?.type === 'completed' && !anyModalOpen && !introActive && (
-        <div className="fixed inset-x-0 top-1/3 flex flex-col items-center pointer-events-none">
-          <div className="font-script text-5xl sm:text-6xl text-[#ffd84d] vc-outline drop-shadow-[0_4px_20px_rgba(255,95,162,0.75)]">
-            Mission Passed!
-          </div>
-          <div className="mt-1 font-display text-2xl font-black text-[#52e685] vc-outline">
-            +${storyDialogue.rewardCash}
+      {/* ICONIC 1986 GTA VICE CITY FLOATING MISSION PASSED BANNER (non-blocking upper-middle so player can keep driving!) */}
+      {cinematicBanner?.type === 'mission_passed' && !anyModalOpen && !introActive && (
+        <div
+          className={`fixed inset-x-0 z-30 pointer-events-none flex flex-col items-center px-4 text-center ${
+            radioBanner ? 'top-40' : 'top-24 sm:top-28'
+          }`}
+        >
+          <style>{`
+            @keyframes vcMissionPop {
+              0% { opacity: 0; transform: translateY(-14px) scale(0.92); }
+              100% { opacity: 1; transform: translateY(0) scale(1); }
+            }
+          `}</style>
+          <div
+            className="px-7 sm:px-10 py-4 rounded-2xl border-2 border-[#ffd84d]/80 backdrop-blur-md flex flex-col items-center"
+            style={{
+              backgroundColor: 'rgba(12, 6, 26, 0.84)',
+              boxShadow:
+                '0 0 36px rgba(255, 42, 133, 0.48), 0 0 64px rgba(255, 216, 77, 0.30), inset 0 0 22px rgba(255, 95, 162, 0.18)',
+              animation: 'vcMissionPop 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            }}
+          >
+            <div
+              className="font-script text-5xl sm:text-7xl vc-outline leading-none tracking-wide"
+              style={{
+                color: '#ffd84d',
+                textShadow:
+                  '0 0 18px rgba(255, 42, 133, 0.92), 0 0 38px rgba(255, 216, 77, 0.55), -2px -2px 0 #090612, 2px -2px 0 #090612, -2px 2px 0 #090612, 2px 2px 0 #090612, 0 6px 18px rgba(0, 0, 0, 0.82)',
+              }}
+            >
+              {cinematicBanner.title || 'MISSION PASSED!'}
+            </div>
+            {cinematicBanner.subtitle && (
+              <div className="mt-1.5 font-display text-xs sm:text-sm font-extrabold uppercase tracking-[0.26em] text-[#ff85c0] vc-outline-sm">
+                {cinematicBanner.subtitle}
+              </div>
+            )}
+            {cinematicBanner.reward && (
+              <div
+                className="mt-3 inline-flex items-center px-5 py-1.5 rounded-full border-2 border-emerald-400/90 font-display text-lg sm:text-2xl font-black tracking-wider text-[#52e685] vc-outline-sm"
+                style={{
+                  backgroundColor: 'rgba(6, 30, 20, 0.90)',
+                  boxShadow:
+                    '0 0 24px rgba(82, 230, 133, 0.55), inset 0 0 12px rgba(82, 230, 133, 0.22)',
+                }}
+              >
+                {cinematicBanner.reward}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1266,8 +1308,146 @@ export default function HUD({
         </div>
       )}
 
-      {/* BUSTED / WASTED OVERLAY */}
-      {wastedState.seconds > 0 && (
+      {/* ICONIC 1986 GTA VICE CITY FULL-SCREEN WASTED / BUSTED CINEMATIC OVERLAY */}
+      {(cinematicBanner?.type === 'wasted' || cinematicBanner?.type === 'busted') && (
+        <div
+          className="fixed inset-0 z-30 pointer-events-none flex flex-col items-center justify-center px-4 overflow-hidden"
+          style={
+            cinematicBanner.type === 'wasted'
+              ? {
+                  background:
+                    'radial-gradient(ellipse at center, rgba(15, 5, 18, 0.55) 26%, rgba(180, 20, 75, 0.25) 72%, rgba(10, 3, 14, 0.82) 100%)',
+                  backdropFilter: 'saturate(0.45) contrast(1.08) blur(2px)',
+                  WebkitBackdropFilter: 'saturate(0.45) contrast(1.08) blur(2px)',
+                }
+              : {
+                  background:
+                    'radial-gradient(ellipse at center, rgba(6, 10, 26, 0.50) 30%, rgba(6, 10, 26, 0.84) 100%)',
+                  backdropFilter: 'saturate(0.62) contrast(1.06) blur(2px)',
+                  WebkitBackdropFilter: 'saturate(0.62) contrast(1.06) blur(2px)',
+                }
+          }
+        >
+          <style>{`
+            @keyframes vcBannerZoom {
+              0% { opacity: 0; transform: scale(1.16); }
+              100% { opacity: 1; transform: scale(1); }
+            }
+            @keyframes vcBustedRed {
+              0%, 49% { opacity: 0.95; }
+              50%, 100% { opacity: 0.12; }
+            }
+            @keyframes vcBustedBlue {
+              0%, 49% { opacity: 0.12; }
+              50%, 100% { opacity: 0.95; }
+            }
+          `}</style>
+
+          {/* Alternating Red / Blue VCPD Police Flash Edge Vignette for BUSTED */}
+          {cinematicBanner.type === 'busted' && (
+            <>
+              <div
+                className="fixed inset-0 pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at 12% 50%, rgba(255, 32, 78, 0.42) 0%, rgba(255, 32, 78, 0) 56%)',
+                  boxShadow: 'inset 85px 0 110px -15px rgba(255, 32, 78, 0.55)',
+                  animation: 'vcBustedRed 0.54s linear infinite',
+                }}
+              />
+              <div
+                className="fixed inset-0 pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at 88% 50%, rgba(0, 180, 255, 0.44) 0%, rgba(0, 180, 255, 0) 56%)',
+                  boxShadow: 'inset -85px 0 110px -15px rgba(0, 180, 255, 0.58)',
+                  animation: 'vcBustedBlue 0.54s linear infinite',
+                }}
+              />
+            </>
+          )}
+
+          {/* Centered Iconic 1986 Cinema Band */}
+          <div
+            className="relative w-full max-w-3xl py-7 px-6 flex flex-col items-center text-center"
+            style={{
+              background:
+                cinematicBanner.type === 'wasted'
+                  ? 'linear-gradient(90deg, rgba(15, 5, 18, 0) 0%, rgba(15, 5, 18, 0.80) 18%, rgba(15, 5, 18, 0.80) 82%, rgba(15, 5, 18, 0) 100%)'
+                  : 'linear-gradient(90deg, rgba(6, 12, 28, 0) 0%, rgba(6, 12, 28, 0.84) 18%, rgba(6, 12, 28, 0.84) 82%, rgba(6, 12, 28, 0) 100%)',
+              borderTop:
+                cinematicBanner.type === 'wasted'
+                  ? '1px solid rgba(255, 95, 162, 0.55)'
+                  : '1px solid rgba(0, 240, 255, 0.60)',
+              borderBottom:
+                cinematicBanner.type === 'wasted'
+                  ? '1px solid rgba(255, 95, 162, 0.55)'
+                  : '1px solid rgba(255, 216, 77, 0.60)',
+              animation: 'vcBannerZoom 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            }}
+          >
+            {cinematicBanner.type === 'busted' && (
+              <div className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.38em] text-[#ffd84d] vc-outline-sm">
+                VICE CITY POLICE DEPARTMENT
+              </div>
+            )}
+
+            {cinematicBanner.type === 'wasted' ? (
+              <div
+                className="font-script text-7xl sm:text-8xl md:text-9xl vc-outline leading-none tracking-wide"
+                style={{
+                  color: '#ff5b99',
+                  textShadow:
+                    '0 0 24px rgba(255, 42, 133, 0.95), 0 0 56px rgba(255, 112, 166, 0.58), -3px -3px 0 #090612, 3px -3px 0 #090612, -3px 3px 0 #090612, 3px 3px 0 #090612, 0 8px 26px rgba(0, 0, 0, 0.88)',
+                }}
+              >
+                {cinematicBanner.title || 'WASTED'}
+              </div>
+            ) : (
+              <div
+                className="font-display text-7xl sm:text-8xl md:text-9xl font-black uppercase tracking-[0.14em] vc-outline leading-none"
+                style={{
+                  color: '#00f0ff',
+                  textShadow:
+                    '0 0 22px rgba(0, 240, 255, 0.95), 0 0 50px rgba(255, 216, 77, 0.58), -3px -3px 0 #090612, 3px -3px 0 #090612, -3px 3px 0 #090612, 3px 3px 0 #090612, 0 8px 26px rgba(0, 0, 0, 0.88)',
+                }}
+              >
+                {cinematicBanner.title || 'BUSTED'}
+              </div>
+            )}
+
+            {cinematicBanner.subtitle && (
+              <div
+                className="mt-4 px-5 py-2 rounded-full border backdrop-blur-md"
+                style={
+                  cinematicBanner.type === 'wasted'
+                    ? {
+                        backgroundColor: 'rgba(15, 5, 18, 0.90)',
+                        borderColor: 'rgba(255, 95, 162, 0.65)',
+                        boxShadow: '0 0 22px rgba(255, 42, 133, 0.35)',
+                      }
+                    : {
+                        backgroundColor: 'rgba(6, 12, 28, 0.90)',
+                        borderColor: 'rgba(255, 216, 77, 0.70)',
+                        boxShadow: '0 0 22px rgba(0, 240, 255, 0.38)',
+                      }
+                }
+              >
+                <span
+                  className={`font-display text-xs sm:text-sm font-bold uppercase tracking-[0.16em] ${
+                    cinematicBanner.type === 'wasted' ? 'text-pink-100' : 'text-[#ffd84d]'
+                  }`}
+                >
+                  {cinematicBanner.subtitle}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* FALLBACK BUSTED / WASTED OVERLAY (if wastedState active without cinematicBanner) */}
+      {wastedState.seconds > 0 && !cinematicBanner && (
         <div
           className="fixed inset-0 z-30 backdrop-blur-sm flex flex-col items-center justify-center"
           style={{ backgroundColor: 'rgba(26, 5, 24, 0.72)' }}

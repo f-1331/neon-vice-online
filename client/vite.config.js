@@ -11,11 +11,41 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
-          socket: ['socket.io-client'],
-          peer: ['peerjs'],
-          vendor: ['react', 'react-dom', 'lucide-react'],
+        manualChunks(id) {
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('/node_modules/three/')) return 'three';
+          if (
+            norm.includes('/node_modules/socket.io-client/') ||
+            norm.includes('/node_modules/engine.io-client/') ||
+            norm.includes('/node_modules/socket.io-parser/') ||
+            norm.includes('/node_modules/engine.io-parser/')
+          ) {
+            return 'socket';
+          }
+          if (norm.includes('/node_modules/peerjs/')) return 'peer';
+          if (
+            norm.includes('/node_modules/react/') ||
+            norm.includes('/node_modules/react-dom/') ||
+            norm.includes('/node_modules/scheduler/') ||
+            norm.includes('/node_modules/lucide-react/')
+          ) {
+            return 'vendor';
+          }
+          if (
+            norm.includes('/src/game/ViceCityWorld') ||
+            norm.includes('/src/game/CityLandmarks') ||
+            norm.includes('/src/game/ProceduralTextures')
+          ) {
+            return 'world';
+          }
+          if (
+            norm.includes('/src/game/VehicleMesh') ||
+            norm.includes('/src/game/CharacterMesh') ||
+            norm.includes('/src/game/PoliceMesh')
+          ) {
+            return 'meshes';
+          }
+          return undefined;
         },
       },
     },
