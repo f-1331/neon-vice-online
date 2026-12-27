@@ -11,6 +11,7 @@ import {
   WEAPON_IDS,
   WEAPON_STATS,
   WORLD_BOUNDS,
+  isPointOnLand,
   resolveCircleWorldCollision,
 } from './worldData.js';
 import {
@@ -23,13 +24,36 @@ import {
 } from './security.js';
 
 const MAX_ROOMS = 100;
-const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive']);
+const ALLOWED_ANIM_STATES = new Set(['idle', 'walk', 'sprint', 'jump', 'drive', 'swim']);
 const RESPAWN_DELAY_MS = 3000;
 const VEHICLE_RESPAWN_DELAY_MS = 8000;
 const PICKUP_RESPAWN_MS = 22000;
+const CASH_PICKUP_RESPAWN_MS = 60000;
 const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
+const CAUSEWAY_BRIDGE_ZS = [-160, -85, 15, 110];
+
+const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
+
+const SERVER_PROPERTIES = [
+  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 150 },
+  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 250 },
+  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 300 },
+  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 450 },
+  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 600 },
+  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 850 },
+  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 1400 },
+];
+
+const SERVER_VIP_DELIVERIES = [
+  { id: 'vip-pcj600', model: 'pcj600', name: 'Custom Neon PCJ-600', color: '#ff2a85', neon: '#00f0ff', cost: 600 },
+  { id: 'vip-cheetah', model: 'cheetah', name: 'Scarlet Cheetah V12', color: '#dc2626', neon: '#ffb347', cost: 1500 },
+  { id: 'vip-infernus', model: 'infernus', name: 'Gold Infernus Countach', color: '#fde047', neon: '#ff2a85', cost: 2200 },
+  { id: 'vip-squalo', model: 'squalo', name: 'Squalo Offshore Speedboat', color: '#00f0ff', neon: '#ff2a85', cost: 3500 },
+  { id: 'vip-maverick', model: 'maverick', name: 'Vercetti Maverick Chopper', color: '#f8fafc', neon: '#ff2a85', cost: 5000 },
+  { id: 'vip-rhino', model: 'rhino', name: 'Armored Rhino Tank', color: '#4b5b3c', neon: '#ffb347', cost: 9500 },
+];
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
   let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
@@ -65,6 +89,118 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
   }
 
   return { x: nx, z: nz };
+}
+
+function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
+  const nx = Math.max(-198 + radius, Math.min(198 - radius, x));
+  const nz = Math.max(-190 + radius, Math.min(190 - radius, z));
+  return resolveOpenWorldCollision(nx, nz, radius, 0);
+}
+
+function islandOf(x) {
+  return x < -50 ? -1 : x > 50 ? 1 : 0;
+}
+
+// Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
+// and enforces a hard water guard so VCPD cruisers NEVER drive onto Vice Bay or Ocean water!
+function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
+  const radius = cop.kind === 'officer' ? 0.65 : 1.8;
+  let goalX = targetX;
+  let goalZ = targetZ;
+
+  const targetOnLand = isPointOnLand(targetX, targetZ, 0.25);
+  const directDist = Math.hypot(targetX - cop.x, targetZ - cop.z);
+  const copIsland = islandOf(cop.x);
+  const targetIsland = islandOf(targetX);
+
+  if (copIsland !== targetIsland && (targetOnLand || directDist > 55)) {
+    let bestBridgeZ = CAUSEWAY_BRIDGE_ZS[0];
+    let bestScore = Infinity;
+    for (let i = 0; i < CAUSEWAY_BRIDGE_ZS.length; i++) {
+      const bz = CAUSEWAY_BRIDGE_ZS[i];
+      const score = Math.abs(cop.z - bz) + Math.abs(targetZ - bz) * 0.6;
+      if (score < bestScore) {
+        bestScore = score;
+        bestBridgeZ = bz;
+      }
+    }
+    if (Math.abs(cop.z - bestBridgeZ) > 5) {
+      goalX = cop.x;
+      goalZ = bestBridgeZ;
+    } else {
+      goalX = targetX;
+      goalZ = bestBridgeZ;
+    }
+  }
+
+  const dx = goalX - cop.x;
+  const dz = goalZ - cop.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.05) {
+    cop.yaw = Math.atan2(targetX - cop.x, targetZ - cop.z);
+    return false;
+  }
+
+  const step = Math.min(dist, speed * dt);
+  const rawX = cop.x + (dx / dist) * step;
+  const rawZ = cop.z + (dz / dist) * step;
+
+  // Resolve building collisions WITHOUT blindly snapping across water!
+  const cand = resolveOpenWorldCollision(rawX, rawZ, radius, 0);
+
+  // HARD WATER GUARD: commit move ONLY if candidate stays strictly on land/bridges!
+  if (isPointOnLand(cand.x, cand.z, radius)) {
+    const moveDx = cand.x - cop.x;
+    const moveDz = cand.z - cop.z;
+    cop.x = cand.x;
+    cop.z = cand.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.yaw = Math.atan2(moveDx, moveDz);
+    }
+    return true;
+  }
+
+  // Otherwise try axis-aligned seawall/shoreline slides that stay strictly on land
+  const slideX = resolveOpenWorldCollision(rawX, cop.z, radius, 0);
+  const slideZ = resolveOpenWorldCollision(cop.x, rawZ, radius, 0);
+  const xValid = isPointOnLand(slideX.x, slideX.z, radius);
+  const zValid = isPointOnLand(slideZ.x, slideZ.z, radius);
+
+  if (xValid && zValid) {
+    const dX = Math.hypot(slideX.x - goalX, slideX.z - goalZ);
+    const dZ = Math.hypot(slideZ.x - goalX, slideZ.z - goalZ);
+    const chosen = dX <= dZ ? slideX : slideZ;
+    const moveDx = chosen.x - cop.x;
+    const moveDz = chosen.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = chosen.x;
+      cop.z = chosen.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  } else if (xValid) {
+    const moveDx = slideX.x - cop.x;
+    const moveDz = slideX.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = slideX.x;
+      cop.z = slideX.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  } else if (zValid) {
+    const moveDx = slideZ.x - cop.x;
+    const moveDz = slideZ.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = slideZ.x;
+      cop.z = slideZ.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  }
+
+  // All candidates hit water: stop cleanly at the seawall/shoreline & face suspect!
+  cop.yaw = Math.atan2(targetX - cop.x, targetZ - cop.z);
+  return false;
 }
 
 // Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
@@ -358,10 +494,10 @@ export class RoomManager {
       nextZ = player.z + dz * ratio;
     }
 
-    const resolved = resolveCircleWorldCollision(nextX, nextZ, 0.55);
+    const resolved = resolveSwimmableWorldCollision(nextX, nextZ, 0.55);
     player.x = resolved.x;
     player.z = resolved.z;
-    player.y = Math.max(WORLD_BOUNDS.groundY, Math.min(18, y));
+    player.y = Math.max(-1.0, Math.min(18, y));
     player.yaw = yaw;
     player.anim = ALLOWED_ANIM_STATES.has(payload.anim) ? payload.anim : 'idle';
     if (typeof payload.weapon === 'string' && WEAPON_IDS.includes(payload.weapon)) {
@@ -412,7 +548,9 @@ export class RoomManager {
     if (vehicle) {
       const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
       const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
-      const safe = resolveCircleWorldCollision(sideX, sideZ, 0.6);
+      const safe = vehicle.model === 'squalo'
+        ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
+        : resolveCircleWorldCollision(sideX, sideZ, 0.6);
       player.x = safe.x;
       player.y = 0;
       player.z = safe.z;
@@ -507,11 +645,12 @@ export class RoomManager {
     }
 
     const hadHeat = player.wantedStars > 0;
-    const cost = hadHeat ? PAY_N_SPRAY.cost : 50;
-    if (player.cash < cost && hadHeat) {
+    const freeSunshine = player.ownedProperties?.has('prop-sunshine');
+    const cost = freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 50;
+    if (cost > 0 && player.cash < cost && hadHeat) {
       // Allow free first-time respray if broke so story mission never soft-locks!
       player.cash = 0;
-    } else if (player.cash >= cost) {
+    } else if (cost > 0 && player.cash >= cost) {
       player.cash -= cost;
     }
 
@@ -651,16 +790,33 @@ export class RoomManager {
     const isPackage = id.startsWith('pkg-');
     const isEgg = id.startsWith('egg-');
     const isSideJob = id.startsWith('sidejob-');
-    const maxCap = isPackage ? 250 : isStunt ? 400 : isSideJob ? 3500 : 5000;
+    const isEmpire = id.startsWith('empire-income-');
+    const maxCap = isPackage
+      ? 250
+      : isStunt
+        ? 400
+        : isEmpire
+          ? 4500
+          : isSideJob
+            ? 4000
+            : 7500;
     const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(rewardCash) || 0)));
 
     if (id && safeCash > 0 && !player.completedChapters.has(id)) {
       player.completedChapters.add(id);
       player.cash += safeCash;
-      if (!isPackage && !isStunt && !isEgg && !isSideJob) {
+      if (!isPackage && !isStunt && !isEgg && !isSideJob && !isEmpire) {
         let storyCount = 0;
         for (const cid of player.completedChapters) {
-          if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-') && !cid.startsWith('egg-') && !cid.startsWith('sidejob-')) storyCount += 1;
+          if (
+            !cid.startsWith('pkg-') &&
+            !cid.startsWith('stunt-') &&
+            !cid.startsWith('egg-') &&
+            !cid.startsWith('sidejob-') &&
+            !cid.startsWith('empire-income-')
+          ) {
+            storyCount += 1;
+          }
         }
         player.storyChapter = Math.max(player.storyChapter, storyCount);
       }
@@ -688,7 +844,7 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player || !player.alive) return { error: 'Cannot buy right now.' };
 
-    const item = SHOP_ITEMS[itemId];
+    const item = SHOP_ITEMS[itemId] || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
     if (!item) return { error: 'Unknown item.' };
     if (player.cash < item.cost) return { error: `Need $${item.cost} (you have $${player.cash}).` };
 
@@ -705,6 +861,110 @@ export class RoomManager {
     }
 
     return { room, player, item };
+  }
+
+  buyProperty(socketId, propId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot buy right now.' };
+
+    const prop = SERVER_PROPERTIES.find((p) => p.id === propId);
+    if (!prop) return { error: 'Unknown property.' };
+    if (!player.ownedProperties) player.ownedProperties = new Set();
+    if (player.ownedProperties.has(prop.id)) return { error: 'You already own this property.' };
+    if (player.cash < prop.cost) return { error: `Need $${prop.cost} (you have $${player.cash}).` };
+
+    player.cash -= prop.cost;
+    player.ownedProperties.add(prop.id);
+
+    return { room, player, property: prop, ownedProperties: [...player.ownedProperties] };
+  }
+
+  buyVipVehicle(socketId, vipId) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot order right now.' };
+
+    const vip = SERVER_VIP_DELIVERIES.find((v) => v.id === vipId);
+    if (!vip) return { error: 'Unknown VIP vehicle.' };
+    if (player.cash < vip.cost) return { error: `Need $${vip.cost} (you have $${player.cash}).` };
+
+    player.cash -= vip.cost;
+
+    const now = Date.now();
+    const yaw = Number.isFinite(player.yaw) ? player.yaw : 0;
+    const rawX = player.x + Math.sin(yaw) * 6.0;
+    const rawZ = player.z + Math.cos(yaw) * 6.0;
+    const isBoat = vip.model === 'squalo';
+    const isRhino = vip.model === 'rhino';
+    const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+    const pos = isBoat
+      ? resolveOpenWorldCollision(rawX, rawZ, radius, 0)
+      : resolveCircleWorldCollision(rawX, rawZ, radius);
+    const maxHp = isRhino ? 500 : 100;
+    const vehicle = {
+      id: `vip-${vip.model}-${now}-${Math.random().toString(36).slice(2, 5)}`,
+      model: vip.model,
+      name: vip.name,
+      color: vip.color,
+      neon: vip.neon,
+      x: pos.x,
+      y: 0,
+      z: pos.z,
+      yaw,
+      homeX: pos.x,
+      homeZ: pos.z,
+      homeYaw: yaw,
+      hp: maxHp,
+      maxHp,
+      respawnAt: 0,
+      speed: 0,
+      steer: 0,
+      drifting: false,
+      nitro: false,
+      driverId: null,
+      lastUpdate: now,
+    };
+    room.vehicles.set(vehicle.id, vehicle);
+
+    return { room, player, vip, vehicle };
+  }
+
+  applySelfDamage(socketId, damage, source, onRespawn) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return null;
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return null;
+
+    const activeVeh = player.vehicleId ? room.vehicles.get(player.vehicleId) : null;
+    const inRhino = Boolean(activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-'));
+    if (inRhino) return { room, player, absorbed: true };
+
+    const safeDmg = Math.max(1, Math.min(50, Math.round(Number(damage) || 7)));
+    this._applyDamageToPlayer(player, safeDmg);
+
+    const hitInfo = {
+      shooterId: 'npc-hostile',
+      victimId: player.id,
+      damage: safeDmg,
+      remainingHealth: player.health,
+      remainingArmor: player.armor,
+      weapon: 'fists',
+    };
+
+    let killInfo = null;
+    if (player.health <= 0) {
+      killInfo = this._eliminatePlayer(room, player, {
+        killerId: 'npc-hostile',
+        killerName: String(source || 'Angry Driver').slice(0, 32),
+        weaponName: 'Fists',
+        busted: false,
+      }, onRespawn);
+    }
+
+    return { room, player, hitInfo, killInfo };
   }
 
   // === COMBAT, POLICE FIGHTING & RESPAWN ===
@@ -920,8 +1180,8 @@ export class RoomManager {
           continue;
         }
 
-        // SWAT unit only activates at 4★+
-        const swatInactive = cop.kind === 'swat' && maxWanted < 4;
+        // SWAT unit activates at 3★+
+        const swatInactive = cop.kind === 'swat' && maxWanted < 3;
 
         let target = null;
         let bestDist = Infinity;
@@ -941,19 +1201,16 @@ export class RoomManager {
           const dx = target.x - cop.x;
           const dz = target.z - cop.z;
           const dist = Math.hypot(dx, dz) || 1;
-          cop.yaw = Math.atan2(dx, dz);
 
-          const baseSpeed = cop.kind === 'swat' ? 16.5 : cop.kind === 'cruiser' ? 14.5 : 7.0;
-          const speed = baseSpeed + Math.min(3, target.wantedStars) * 1.1;
+          const starBoost = Math.max(0, Math.min(5, target.wantedStars) - 1) * 1.4;
+          const baseSpeed = cop.kind === 'swat' ? 15.5 : cop.kind === 'cruiser' ? 13.5 : 6.6;
+          const speed = baseSpeed + (cop.kind === 'officer' ? starBoost * 0.45 : starBoost);
           const stopDist = cop.kind === 'officer' ? 10 : 12;
 
           if (dist > stopDist) {
-            const nx = cop.x + (dx / dist) * speed * dt;
-            const nz = cop.z + (dz / dist) * speed * dt;
-            const radius = cop.kind === 'officer' ? 0.65 : 1.8;
-            const resolved = resolveCircleWorldCollision(nx, nz, radius);
-            cop.x = resolved.x;
-            cop.z = resolved.z;
+            stepPoliceOnLand(cop, target.x, target.z, speed, dt);
+          } else {
+            cop.yaw = Math.atan2(dx, dz);
           }
 
           // Keep wanted timer refreshed while police have visual proximity
@@ -1021,15 +1278,8 @@ export class RoomManager {
           if (d < 3.0) {
             cop.patrolIndex = (cop.patrolIndex + 1) % route.length;
           } else {
-            cop.yaw = Math.atan2(dx, dz);
             const patrolSpeed = cop.kind === 'officer' ? 2.4 : 8.5;
-            const resolved = resolveCircleWorldCollision(
-              cop.x + (dx / d) * patrolSpeed * dt,
-              cop.z + (dz / d) * patrolSpeed * dt,
-              cop.kind === 'officer' ? 0.65 : 1.8
-            );
-            cop.x = resolved.x;
-            cop.z = resolved.z;
+            stepPoliceOnLand(cop, goal.x, goal.z, patrolSpeed, dt);
           }
         }
       }
@@ -1051,9 +1301,9 @@ export class RoomManager {
         pk.active = false;
         pk.respawnAt = now + PICKUP_RESPAWN_MS;
       } else if (pk.type === 'cash') {
-        player.cash += pk.value;
+        player.cash += Math.min(125, pk.value);
         pk.active = false;
-        pk.respawnAt = now + PICKUP_RESPAWN_MS;
+        pk.respawnAt = now + CASH_PICKUP_RESPAWN_MS;
       }
     }
   }
@@ -1208,6 +1458,7 @@ export class RoomManager {
       cash: p.cash,
       wantedStars: p.wantedStars,
       storyChapter: p.storyChapter,
+      ownedProperties: [...(p.ownedProperties || [])],
       alive: p.alive,
       kills: p.kills,
       deaths: p.deaths,
@@ -1315,6 +1566,7 @@ export class RoomManager {
       lastCrimeAt: 0,
       storyChapter: 0,
       completedChapters: new Set(),
+      ownedProperties: new Set(),
       alive: true,
       kills: 0,
       deaths: 0,

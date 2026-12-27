@@ -795,6 +795,96 @@ export class SoundFX {
     breech.stop(now + 0.2);
   }
 
+  playWaterSplash() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Soft filtered water stroke splash
+    const dur = 0.26;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const tNorm = i / bufSize;
+      const env = Math.sin(Math.min(1, tNorm * 3.5) * (Math.PI / 2)) * Math.exp(-tNorm * 3.4);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(920, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + dur);
+    bp.Q.value = 1.2;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.085, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(bp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Gentle low bubble / water displacement tone
+    const bubble = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    bubble.type = 'sine';
+    bubble.frequency.setValueAtTime(175, now);
+    bubble.frequency.exponentialRampToValueAtTime(88, now + 0.16);
+    bGain.gain.setValueAtTime(0.036, now);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    bubble.connect(bGain).connect(ctx.destination);
+    bubble.start(now);
+    bubble.stop(now + 0.18);
+  }
+
+  playSwitchClick() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Crisp 1986 dash rocker toggle snap
+    const dur = 0.028;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2200, now);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(hp).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // Two-stage mechanical switch detent click
+    [
+      { offset: 0, startFreq: 1480, endFreq: 440, gain: 0.11 },
+      { offset: 0.018, startFreq: 960, endFreq: 310, gain: 0.065 },
+    ].forEach((part) => {
+      const t = now + part.offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(part.startFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(part.endFreq, t + 0.022);
+      g.gain.setValueAtTime(part.gain, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.028);
+    });
+  }
+
   updateEngine(active, speedAbs, drifting) {
     if (!active || this.muted) {
       this.stopEngine();

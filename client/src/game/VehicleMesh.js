@@ -98,10 +98,11 @@ function getHeadlightBeamTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 128, 256);
 
+  // Outer warm-white headlight road cone
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0.0, 'rgba(255, 248, 210, 0.68)');
-  grad.addColorStop(0.35, 'rgba(255, 240, 185, 0.32)');
-  grad.addColorStop(0.75, 'rgba(255, 235, 175, 0.08)');
+  grad.addColorStop(0.0, 'rgba(255, 252, 224, 0.92)');
+  grad.addColorStop(0.28, 'rgba(255, 245, 198, 0.54)');
+  grad.addColorStop(0.68, 'rgba(255, 238, 182, 0.18)');
   grad.addColorStop(1.0, 'rgba(255, 235, 175, 0.0)');
 
   ctx.fillStyle = grad;
@@ -113,8 +114,44 @@ function getHeadlightBeamTexture() {
   ctx.closePath();
   ctx.fill();
 
+  // Bright halogen core streak right down beam centerline
+  const core = ctx.createLinearGradient(0, 256, 0, 40);
+  core.addColorStop(0.0, 'rgba(255, 255, 245, 0.72)');
+  core.addColorStop(0.5, 'rgba(255, 250, 220, 0.25)');
+  core.addColorStop(1.0, 'rgba(255, 245, 200, 0.0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.moveTo(55, 256);
+  ctx.lineTo(73, 256);
+  ctx.lineTo(94, 40);
+  ctx.lineTo(34, 40);
+  ctx.closePath();
+  ctx.fill();
+
   sharedBeamTex = new THREE.CanvasTexture(c);
   return sharedBeamTex;
+}
+
+let sharedConeTex = null;
+function getHeadlightConeTexture() {
+  if (sharedConeTex) return sharedConeTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 256);
+
+  // ConeGeometry UVs map v = 1 (top, y = 0) at apex near lens -> v = 0 (bottom, y = 256) at far open base
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, 'rgba(255, 253, 232, 0.88)');
+  grad.addColorStop(0.18, 'rgba(255, 247, 208, 0.46)');
+  grad.addColorStop(0.58, 'rgba(255, 239, 185, 0.14)');
+  grad.addColorStop(1.0, 'rgba(255, 235, 175, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 256);
+
+  sharedConeTex = new THREE.CanvasTexture(c);
+  return sharedConeTex;
 }
 
 // Kaufman Cabs 1986 Black-and-White Checkered Cab Side Stripe Texture
@@ -1128,6 +1165,11 @@ export class VehicleRig {
     this.waterJetFoam = null;
     this._waveTime = Math.random() * Math.PI * 2;
     this.wheelSpin = 0;
+    this.headlightsOn = true;
+    this.headlightMats = [];
+    this.headlightMeshes = [];
+    this.taillightMats = [];
+    this.beamMeshes = [];
 
     const track = (d) => {
       this.disposables.push(d);
@@ -1250,16 +1292,18 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({
         color: '#fffce8',
         emissive: '#fff2b0',
-        emissiveIntensity: 0.9,
+        emissiveIntensity: 1.8,
       })
     );
+    this.headlightMats.push(this.headlightMat);
     this.taillightMat = track(
       new THREE.MeshStandardMaterial({
         color: '#ff183f',
         emissive: '#ff1238',
-        emissiveIntensity: 1.2,
+        emissiveIntensity: 1.5,
       })
     );
+    this.taillightMats.push(this.taillightMat);
 
     // Optional subtle Nitro-ONLY neon underglow (invisible during normal sunny cruising!)
     this.underglowMat = track(
@@ -1303,6 +1347,7 @@ export class VehicleRig {
         rotorMat,
         contactShadowMat,
       });
+      this._registerLightMeshes();
       return;
     }
 
@@ -1320,6 +1365,7 @@ export class VehicleRig {
         amberMat,
         contactShadowMat,
       });
+      this._registerLightMeshes();
       return;
     }
 
@@ -1340,6 +1386,7 @@ export class VehicleRig {
         amberMat,
         contactShadowMat,
       });
+      this._registerLightMeshes();
       return;
     }
 
@@ -1359,6 +1406,7 @@ export class VehicleRig {
         gaugeMat,
         contactShadowMat,
       });
+      this._registerLightMeshes();
       return;
     }
 
@@ -2958,23 +3006,45 @@ export class VehicleRig {
 
     const beamMat = track(
       new THREE.MeshBasicMaterial({
-        color: '#fff6cc',
+        color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.56,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
-    const beamGeo = track(new THREE.PlaneGeometry(2.1, 6.2));
+    const beamConeMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#fff8d6',
+        map: getHeadlightConeTexture(),
+        transparent: true,
+        opacity: 0.30,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const beamGeo = track(new THREE.PlaneGeometry(2.35, 7.6));
+    const coneLen = 7.0;
+    const beamConeGeo = track(new THREE.ConeGeometry(0.92, coneLen, 16, 1, true));
+    beamConeGeo.rotateX(-Math.PI / 2);
+    beamConeGeo.translate(0, 0, coneLen / 2);
+
     this.headlightBeams = new THREE.Group();
-    const bL = new THREE.Mesh(beamGeo, beamMat);
-    bL.rotation.x = -Math.PI / 2;
-    bL.position.set(-0.68, 0.048, isOceanic || isSedan ? 5.38 : 5.25);
-    const bR = bL.clone();
-    bR.position.x = 0.68;
-    this.headlightBeams.add(bL, bR);
+    const beamZ = isOceanic || isSedan ? 5.95 : 5.75;
+    const lensZ = isOceanic || isSedan ? 2.30 : 2.12;
+    const lensY = isOceanic || isSedan ? 0.74 : 0.72;
+    for (const hx of [-0.68, 0.68]) {
+      const groundBeam = new THREE.Mesh(beamGeo, beamMat);
+      groundBeam.rotation.x = -Math.PI / 2;
+      groundBeam.position.set(hx, 0.052, beamZ);
+      const airCone = new THREE.Mesh(beamConeGeo, beamConeMat);
+      airCone.position.set(hx, lensY, lensZ);
+      airCone.rotation.x = 0.085;
+      this.headlightBeams.add(groundBeam, airCone);
+    }
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
 
@@ -3205,6 +3275,7 @@ export class VehicleRig {
     );
     this.seatedDriver.visible = false;
     this.chassisGroup.add(this.seatedDriver);
+    this._registerLightMeshes();
   }
 
   // =========================================================================
@@ -3542,20 +3613,39 @@ export class VehicleRig {
 
     const beamMat = track(
       new THREE.MeshBasicMaterial({
-        color: '#fff6cc',
+        color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.56,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
+    const beamConeMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#fff8d6',
+        map: getHeadlightConeTexture(),
+        transparent: true,
+        opacity: 0.30,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const bikeConeLen = 6.2;
+    const bikeConeGeo = track(new THREE.ConeGeometry(0.82, bikeConeLen, 16, 1, true));
+    bikeConeGeo.rotateX(-Math.PI / 2);
+    bikeConeGeo.translate(0, 0, bikeConeLen / 2);
+
     this.headlightBeams = new THREE.Group();
-    const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(1.75, 5.8)), beamMat);
+    const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(1.95, 6.8)), beamMat);
     beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.048, 3.85);
-    this.headlightBeams.add(beam);
+    beam.position.set(0, 0.052, 4.35);
+    const bikeCone = new THREE.Mesh(bikeConeGeo, beamConeMat);
+    bikeCone.position.set(0, 0.87, 1.04);
+    bikeCone.rotation.x = 0.11;
+    this.headlightBeams.add(beam, bikeCone);
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
 
@@ -3668,6 +3758,7 @@ export class VehicleRig {
 
     this.seatedDriver.visible = false;
     this.chassisGroup.add(this.seatedDriver);
+    this._registerLightMeshes();
   }
 
   // ===========================================================================
@@ -4035,22 +4126,41 @@ export class VehicleRig {
 
     const beamMat = track(
       new THREE.MeshBasicMaterial({
-        color: '#fff6cc',
+        color: '#fff9db',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.54,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
+    const beamConeMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#fff8d6',
+        map: getHeadlightConeTexture(),
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const tankConeLen = 7.0;
+    const tankConeGeo = track(new THREE.ConeGeometry(0.9, tankConeLen, 14, 1, true));
+    tankConeGeo.rotateX(-Math.PI / 2);
+    tankConeGeo.translate(0, 0, tankConeLen / 2);
+
     this.headlightBeams = new THREE.Group();
-    const beamGeo = track(new THREE.PlaneGeometry(1.7, 6.4));
+    const beamGeo = track(new THREE.PlaneGeometry(1.9, 7.2));
     for (const sx of [-1.12, 1.12]) {
       const beam = new THREE.Mesh(beamGeo, beamMat);
       beam.rotation.x = -Math.PI / 2;
-      beam.position.set(sx, 0.048, 5.65);
-      this.headlightBeams.add(beam);
+      beam.position.set(sx, 0.052, 6.05);
+      const cone = new THREE.Mesh(tankConeGeo, beamConeMat);
+      cone.position.set(sx, 1.18, 2.38);
+      cone.rotation.x = 0.14;
+      this.headlightBeams.add(beam, cone);
     }
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
@@ -4573,17 +4683,36 @@ export class VehicleRig {
         color: '#f8fafc',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
+    const searchConeMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#f8fafc',
+        map: getHeadlightConeTexture(),
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const searchConeLen = 8.4;
+    const searchConeGeo = track(new THREE.ConeGeometry(1.35, searchConeLen, 16, 1, true));
+    searchConeGeo.rotateX(-Math.PI / 2);
+    searchConeGeo.translate(0, 0, searchConeLen / 2);
+
     this.headlightBeams = new THREE.Group();
-    const searchBeam = new THREE.Mesh(track(new THREE.PlaneGeometry(3.0, 8.8)), beamMat);
+    const searchBeam = new THREE.Mesh(track(new THREE.PlaneGeometry(3.2, 9.2)), beamMat);
     searchBeam.rotation.x = -Math.PI / 2 + 0.14;
-    searchBeam.position.set(0, 0.18, 6.25);
-    this.headlightBeams.add(searchBeam);
+    searchBeam.position.set(0, 0.18, 6.45);
+    const searchCone = new THREE.Mesh(searchConeGeo, searchConeMat);
+    searchCone.position.set(0, 0.50, 2.13);
+    searchCone.rotation.x = 0.24;
+    this.headlightBeams.add(searchBeam, searchCone);
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
   }
@@ -5070,19 +5199,90 @@ export class VehicleRig {
         color: '#e0f7ff',
         map: getHeadlightBeamTexture(),
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.50,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
+    const boatConeMat = track(
+      new THREE.MeshBasicMaterial({
+        color: '#e0f7ff',
+        map: getHeadlightConeTexture(),
+        transparent: true,
+        opacity: 0.26,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const boatConeLen = 6.8;
+    const boatConeGeo = track(new THREE.ConeGeometry(0.95, boatConeLen, 14, 1, true));
+    boatConeGeo.rotateX(-Math.PI / 2);
+    boatConeGeo.translate(0, 0, boatConeLen / 2);
+
     this.headlightBeams = new THREE.Group();
-    const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(2.4, 6.6)), beamMat);
+    const beam = new THREE.Mesh(track(new THREE.PlaneGeometry(2.6, 7.2)), beamMat);
     beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.08, 6.65);
-    this.headlightBeams.add(beam);
+    beam.position.set(0, 0.08, 6.95);
+    const boatCone = new THREE.Mesh(boatConeGeo, boatConeMat);
+    boatCone.position.set(0, 0.85, 3.25);
+    boatCone.rotation.x = 0.10;
+    this.headlightBeams.add(beam, boatCone);
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
+  }
+
+  _registerLightMeshes() {
+    this.headlightMeshes = [];
+    this.beamMeshes = [];
+    this.group.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (this.headlightMats.includes(obj.material)) {
+        this.headlightMeshes.push(obj);
+      }
+    });
+    if (this.headlightBeams) {
+      this.headlightBeams.traverse((obj) => {
+        if (obj.isMesh) {
+          this.beamMeshes.push(obj);
+        }
+      });
+    }
+  }
+
+  setHeadlights(on) {
+    const active = Boolean(on);
+    this.headlightsOn = active;
+
+    if (this.headlightBeams) {
+      this.headlightBeams.visible = active;
+    }
+    for (const bm of this.beamMeshes) {
+      bm.visible = active;
+    }
+    for (const mat of this.headlightMats) {
+      if (active) {
+        mat.color.set('#fffce8');
+        mat.emissive.set('#fff2b0');
+        mat.emissiveIntensity = 1.8;
+      } else {
+        mat.color.set('#475569');
+        mat.emissive.set('#1e293b');
+        mat.emissiveIntensity = 0.05;
+      }
+    }
+    for (const mat of this.taillightMats) {
+      if (active) {
+        mat.color.set('#ff183f');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 1.5;
+      } else {
+        mat.color.set('#5c1020');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 0.15;
+      }
+    }
   }
 
   setColors(color, neon) {
@@ -5118,7 +5318,18 @@ export class VehicleRig {
     this.updateVisuals(params);
   }
 
-  updateVisuals({ speed = 0, steer = 0, drifting = false, nitro = false, occupied = false, dt = 0.016 }) {
+  updateVisuals({
+    speed = 0,
+    steer = 0,
+    drifting = false,
+    nitro = false,
+    occupied = false,
+    headlightsOn,
+    dt = 0.016,
+  }) {
+    if (typeof headlightsOn === 'boolean' && headlightsOn !== this.headlightsOn) {
+      this.setHeadlights(headlightsOn);
+    }
     const isBike = this.model === 'pcj600';
     const isTank = this.model === 'rhino';
     const isHeli = this.model === 'maverick';
@@ -5224,8 +5435,9 @@ export class VehicleRig {
       );
     }
 
-    // Smooth 1986 pop-up headlights open when occupied, close flush when parked
-    const targetPopup = occupied ? -0.36 : 0.0;
+    // Smooth 1986 pop-up headlights open when occupied AND headlights are ON, close flush when OFF or parked
+    const lightsActive = Boolean(occupied && this.headlightsOn);
+    const targetPopup = lightsActive ? -0.36 : 0.0;
     for (const pu of this.popupPivots) {
       pu.rotation.x = THREE.MathUtils.lerp(pu.rotation.x, targetPopup, Math.min(1, dt * 9));
     }
@@ -5275,15 +5487,54 @@ export class VehicleRig {
       Math.min(1, dt * (isHeli || isBoat ? 5.5 : 8))
     );
 
-    this.headlightMat.emissiveIntensity = occupied ? 2.4 : 0.5;
-    this.taillightMat.emissiveIntensity = drifting ? 4.2 : occupied ? 2.1 : 0.75;
+    // Respect player headlight toggle (`setHeadlights(on)`) across lenses, beams & taillights
+    for (const mat of this.headlightMats) {
+      if (lightsActive) {
+        mat.color.set('#fffce8');
+        mat.emissive.set('#fff2b0');
+        mat.emissiveIntensity = 1.8;
+      } else if (!this.headlightsOn) {
+        mat.color.set('#475569');
+        mat.emissive.set('#1e293b');
+        mat.emissiveIntensity = 0.05;
+      } else {
+        // Parked & unoccupied with headlights switch left on: subtle ambient glass glint
+        mat.color.set('#cbd5e1');
+        mat.emissive.set('#fff2b0');
+        mat.emissiveIntensity = 0.25;
+      }
+    }
+    for (const mat of this.taillightMats) {
+      if (drifting && occupied) {
+        mat.color.set('#ff183f');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 4.2;
+      } else if (lightsActive) {
+        mat.color.set('#ff183f');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 1.5;
+      } else if (!this.headlightsOn) {
+        mat.color.set('#5c1020');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 0.15;
+      } else {
+        mat.color.set('#991b1b');
+        mat.emissive.set('#ff1238');
+        mat.emissiveIntensity = 0.4;
+      }
+    }
 
     // Sleek neon underglow illuminates ONLY during Nitro boost; invisible during normal cruising!
     const nitroGlow = Boolean(nitro);
     this.underglowPlane.visible = nitroGlow;
     this.underglowMat.opacity = nitroGlow ? 0.5 : 0.0;
 
-    this.headlightBeams.visible = occupied;
+    if (this.headlightBeams) {
+      this.headlightBeams.visible = lightsActive;
+    }
+    for (const bm of this.beamMeshes) {
+      bm.visible = lightsActive;
+    }
     this.seatedDriver.visible = occupied;
     this.nitroFlames.visible = Boolean(nitro && occupied);
     if (this.nitroFlames.visible) {

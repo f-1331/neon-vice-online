@@ -24,6 +24,7 @@ import {
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { CHEAT_CODES, EASTER_EGGS } from '../src/config/easterEggs.js';
+import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../src/config/economy.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
@@ -309,4 +310,107 @@ test('All 7 Vice City Easter Eggs, 8 Classic Cheat Codes & SaveManager discovere
   );
   assert.deepEqual(imported.discoveredEggs, ['egg-apt3c', 'egg-shoot-moon']);
   assert.deepEqual(loadSaveData().discoveredEggs, ['egg-apt3c', 'egg-shoot-moon']);
+});
+
+test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager ownedProperties persistence are valid', () => {
+  assert.equal(PROPERTIES.length, 7);
+  const propIds = new Set();
+  for (const prop of PROPERTIES) {
+    assert.ok(typeof prop.id === 'string' && prop.id.length > 0, 'Property must have id');
+    assert.ok(!propIds.has(prop.id), `Duplicate property id: ${prop.id}`);
+    propIds.add(prop.id);
+    assert.ok(typeof prop.name === 'string' && prop.name.length > 0, `Property ${prop.id} missing name`);
+    assert.ok(typeof prop.district === 'string' && prop.district.length > 0, `Property ${prop.id} missing district`);
+    assert.ok(typeof prop.cost === 'number' && prop.cost > 0, `Property ${prop.id} cost must be > 0`);
+    assert.ok(typeof prop.incomePerCycle === 'number' && prop.incomePerCycle > 0, `Property ${prop.id} income must be > 0`);
+    assert.ok(typeof prop.perk === 'string' && prop.perk.length > 0, `Property ${prop.id} missing perk`);
+    assert.ok(prop.x > WORLD_BOUNDS.minX && prop.x < WORLD_BOUNDS.maxX, `Property ${prop.id} X bounds`);
+    assert.ok(prop.z > WORLD_BOUNDS.minZ && prop.z < WORLD_BOUNDS.maxZ, `Property ${prop.id} Z bounds`);
+    assert.equal(isPointOnLand(prop.x, prop.z), true, `Property ${prop.id} must be on LAND_ZONES`);
+  }
+
+  assert.equal(VIP_DELIVERIES.length, 6);
+  const vipIds = new Set();
+  for (const vip of VIP_DELIVERIES) {
+    assert.ok(typeof vip.id === 'string' && vip.id.length > 0, 'VIP delivery must have id');
+    assert.ok(!vipIds.has(vip.id), `Duplicate VIP delivery id: ${vip.id}`);
+    vipIds.add(vip.id);
+    assert.ok(typeof vip.model === 'string' && vip.model.length > 0, `VIP ${vip.id} missing model`);
+    assert.ok(typeof vip.name === 'string' && vip.name.length > 0, `VIP ${vip.id} missing name`);
+    assert.ok(typeof vip.cost === 'number' && vip.cost > 0, `VIP ${vip.id} cost must be > 0`);
+    assert.ok(typeof vip.desc === 'string' && vip.desc.length > 0, `VIP ${vip.id} missing desc`);
+  }
+
+  assert.equal(MISSION_START_MARKERS.length, 5);
+  const letters = MISSION_START_MARKERS.map((m) => m.letter);
+  assert.deepEqual(letters, ['L', 'C', 'M', 'D', 'V']);
+  for (const mk of MISSION_START_MARKERS) {
+    assert.ok(mk.x > WORLD_BOUNDS.minX && mk.x < WORLD_BOUNDS.maxX, `Marker ${mk.id} X bounds`);
+    assert.ok(mk.z > WORLD_BOUNDS.minZ && mk.z < WORLD_BOUNDS.maxZ, `Marker ${mk.id} Z bounds`);
+    assert.equal(isPointOnLand(mk.x, mk.z), true, `Mission marker ${mk.id} (${mk.letter}) must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(mk.x, mk.z, 0.5), null, `Mission marker ${mk.id} (${mk.letter}) must be outside BUILDING_AABBS`);
+  }
+
+  // SaveManager ownedProperties sanitization & round-trip across load, write, reset & import
+  resetSaveData();
+  assert.deepEqual(loadSaveData().ownedProperties, []);
+
+  const written = writeSaveData({
+    ownedProperties: ['prop-oceanview', 'prop-oceanview', 'prop-invalid', null, 123, '  prop-malibu  '],
+  });
+  assert.deepEqual(written.ownedProperties, ['prop-oceanview', 'prop-malibu']);
+  assert.deepEqual(loadSaveData().ownedProperties, ['prop-oceanview', 'prop-malibu']);
+
+  const imported = importSaveJson(
+    JSON.stringify({
+      cash: 15000,
+      ownedProperties: ['prop-vercetti', 'prop-sunshine', 'prop-vercetti', 'fake-prop', ''],
+    })
+  );
+  assert.deepEqual(imported.ownedProperties, ['prop-vercetti', 'prop-sunshine']);
+  assert.deepEqual(loadSaveData().ownedProperties, ['prop-vercetti', 'prop-sunshine']);
+
+  const reset = resetSaveData();
+  assert.deepEqual(reset.ownedProperties, []);
+  assert.deepEqual(loadSaveData().ownedProperties, []);
+});
+
+test('LocalSoloSocket swimming (45, 50, y: -0.58) does not snap on-foot player to land & chasing VCPD stays strictly land-locked', () => {
+  resetSaveData();
+  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  try {
+    assert.equal(isPointOnLand(45, 50), false, 'Vice Bay (45, 50) must be water');
+
+    // On-foot player swims into Vice Bay water (45, 50, y: -0.58)
+    solo.emit('player:move', {
+      x: 45,
+      y: -0.58,
+      z: 50,
+      yaw: 0,
+      anim: 'swim',
+      swimming: true,
+    });
+    assert.equal(solo.player.x, 45, 'Swimming player X must stay in Vice Bay water without snapping to land');
+    assert.equal(solo.player.z, 50, 'Swimming player Z must stay in Vice Bay water without snapping to land');
+    assert.ok(solo.player.y < 0, `Expected underwater swim depth y < 0, got ${solo.player.y}`);
+
+    // Trigger 5-star VCPD chase while player swims in Vice Bay
+    solo.player.wantedStars = 5;
+    solo.player.lastCrimeAt = Date.now();
+    solo.player.spawnShieldUntil = Date.now() + 60000;
+
+    for (let step = 0; step < 40; step++) {
+      solo.lastTick = Date.now() - 100;
+      solo._tick();
+      for (const cop of solo.police.values()) {
+        assert.equal(
+          isPointOnLand(cop.x, cop.z),
+          true,
+          `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+        );
+      }
+    }
+  } finally {
+    solo.destroy();
+  }
 });

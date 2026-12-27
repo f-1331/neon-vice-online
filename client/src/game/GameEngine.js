@@ -21,6 +21,9 @@ import { BUILDING_AABBS, PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS, clampToNearest
 import { STORY_CHAPTERS } from '../config/storyMissions';
 import { HIDDEN_PACKAGES, STUNT_BONUS_TEXT, STUNT_REWARD } from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
+import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../config/economy';
+
+const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
 
 const CLASSIC_CHEAT_CODES = [
   'PANZER',
@@ -140,11 +143,19 @@ export class GameEngine {
       vy: 0,
       yaw: Math.PI / 2,
       onGround: true,
+      swimming: false,
       anim: 'idle',
       alive: true,
       weapon: 'fists',
       vehicleId: null,
     };
+    this.swimRippleTimer = 0;
+    this.swimSplashTimer = 0;
+    this.headlightsOn = true;
+    this.lastMissionMarkerAt = 0;
+    this.empireIncomeTimer = 30.0;
+    this.gpsArrow = null;
+    this._gpsArrowDisposables = [];
 
     this.ammo = {
       fists: Infinity,
@@ -271,10 +282,12 @@ export class GameEngine {
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
     this._initSideJobMarker();
+    this._initGpsArrow();
     this.landmarks = new CityLandmarks(this.scene);
     this.atmosphereFX = new AtmosphereFX(this.scene);
     this.collectedPackages = new Set(saved.collectedPackages || []);
     this.discoveredEggs = new Set(Array.isArray(saved.discoveredEggs) ? saved.discoveredEggs : []);
+    this.ownedProperties = this._loadOwnedProperties(saved);
     this.stuntCount = saved.stuntsCompleted || 0;
     this.stunts = new StuntSystem(this.scene);
     this.stunts.setCollectedIds(this.collectedPackages);
@@ -371,7 +384,14 @@ export class GameEngine {
       else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
       else if (e.code === 'KeyH' && this.localState.vehicleId) this.sfx.playHorn();
-      else if (e.code === 'KeyV') {
+      else if (e.code === 'KeyX' && this.localState.vehicleId) {
+        this.headlightsOn = !this.headlightsOn;
+        const entry = this.vehicles.get(this.localState.vehicleId);
+        entry?.rig?.setHeadlights?.(this.headlightsOn);
+        this.sfx.playSwitchClick();
+        this.onToast?.(this.headlightsOn ? '💡 Headlights: ON' : '🌙 Headlights: OFF');
+        this.lastHudEmit = 0;
+      } else if (e.code === 'KeyV') {
         const camMode = this.cameraDirector.cycleMode();
         this.onToast?.(`Camera: ${camMode}`);
       } else if (e.code === 'KeyC') {
@@ -640,6 +660,7 @@ export class GameEngine {
       this.localState.z = resolved.z;
       this.localState.vy = 0;
       this.localState.onGround = true;
+      this.localState.swimming = false;
       this.localState.anim = 'idle';
       this.localRig.group.position.set(resolved.x, WORLD_BOUNDS.groundY, resolved.z);
 
@@ -697,6 +718,249 @@ export class GameEngine {
 
   refillNitro() {
     this.nitroCharge = 100;
+  }
+
+  refillAllAmmo() {
+    this.ammo.pistol = WEAPON_STATS.pistol.magSize;
+    this.ammo.smg = WEAPON_STATS.smg.magSize;
+    this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
+    this.ammo.rpg = WEAPON_STATS.rpg.magSize;
+    this.reloadingUntil = 0;
+    this.sfx.playHitmarker();
+    this.lastHudEmit = 0;
+  }
+
+  _loadOwnedProperties(saved) {
+    const validIds = new Set(PROPERTIES.map((p) => p.id));
+    const set = new Set();
+    if (Array.isArray(saved?.ownedProperties)) {
+      for (const id of saved.ownedProperties) {
+        if (validIds.has(id)) set.add(id);
+      }
+    }
+    try {
+      const raw = localStorage.getItem(OWNED_PROPS_FALLBACK_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const id of parsed) {
+            if (validIds.has(id)) set.add(id);
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return set;
+  }
+
+  _persistOwnedProperties() {
+    const arr = [...this.ownedProperties];
+    try {
+      localStorage.setItem(OWNED_PROPS_FALLBACK_KEY, JSON.stringify(arr));
+    } catch {
+      // ignore storage errors
+    }
+    writeSaveData({ ownedProperties: arr });
+    return arr;
+  }
+
+  buyProperty(propId) {
+    const prop = PROPERTIES.find((p) => p.id === propId);
+    if (!prop) return Promise.resolve({ ok: false, error: 'Unknown property.' });
+    if (this.ownedProperties.has(prop.id)) {
+      return Promise.resolve({ ok: false, error: 'Already owned.' });
+    }
+    return new Promise((resolve) => {
+      this.socket.emit('shop:buyProperty', { propId: prop.id }, (res) => {
+        if (res?.ok) {
+          this.ownedProperties.add(prop.id);
+          this._persistOwnedProperties();
+          this.sfx.playMissionChime();
+          this.onToast?.(`🏢 Purchased ${prop.name}! Passive income active!`);
+          this.lastHudEmit = 0;
+          this._emitHudSnapshot(performance.now());
+        }
+        resolve(res || { ok: false, error: 'Purchase unavailable.' });
+      });
+    });
+  }
+
+  buyVipVehicle(vipId) {
+    const vip = VIP_DELIVERIES.find((v) => v.id === vipId);
+    if (!vip) return Promise.resolve({ ok: false, error: 'Unknown VIP vehicle.' });
+    return new Promise((resolve) => {
+      this.socket.emit('shop:buyVipVehicle', { vipId: vip.id }, (res) => {
+        if (res?.ok) {
+          const spawned = res.vehicle;
+          if (spawned && !this.vehicles.has(spawned.id)) {
+            this._spawnLocalVehicle(spawned, false);
+          } else if (!spawned) {
+            const yaw = this.localState.vehicleId ? this.carState.yaw : this.localState.yaw;
+            const rawX = this.localState.x + Math.sin(yaw) * 6.0;
+            const rawZ = this.localState.z + Math.cos(yaw) * 6.0;
+            const isBoat = vip.model === 'squalo';
+            const radius = vip.model === 'pcj600' ? 1.15 : vip.model === 'rhino' ? 2.5 : 2.0;
+            const pos = isBoat
+              ? this._resolveSeawaysCircle(rawX, rawZ, radius)
+              : this.collision.resolvePlayerCircle(rawX, rawZ, radius);
+            this._spawnLocalVehicle(
+              {
+                id: `vip-${vip.model}-${Date.now()}`,
+                model: vip.model,
+                name: vip.name,
+                color: vip.color,
+                neon: vip.neon,
+                x: pos.x,
+                z: pos.z,
+                yaw,
+                hp: vip.model === 'rhino' ? 500 : 100,
+                maxHp: vip.model === 'rhino' ? 500 : 100,
+              },
+              false
+            );
+          }
+          const fx = spawned?.x ?? this.localState.x + Math.sin(this.localState.yaw) * 6.0;
+          const fz = spawned?.z ?? this.localState.z + Math.cos(this.localState.yaw) * 6.0;
+          this.sfx.playCheatChime();
+          this.effects?.spawnDriftPuff?.(fx, fz, vip.neon || '#ffd84d');
+          this.onToast?.(`🚘 VIP Delivery: ${vip.name} arrived curbside!`);
+          this.lastHudEmit = 0;
+          this._emitHudSnapshot(performance.now());
+        }
+        resolve(res || { ok: false, error: 'Delivery unavailable.' });
+      });
+    });
+  }
+
+  _initGpsArrow() {
+    const group = new THREE.Group();
+    group.visible = false;
+
+    // Sleek 3D Neon Gold Chevron pointing cleanly along +Z
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.72);
+    shape.lineTo(0.56, -0.44);
+    shape.lineTo(0.22, -0.44);
+    shape.lineTo(0, -0.06);
+    shape.lineTo(-0.22, -0.44);
+    shape.lineTo(-0.56, -0.44);
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.14,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 2,
+    });
+    geo.rotateX(Math.PI / 2);
+    geo.translate(0, 0.07, 0);
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffd84d,
+      emissive: 0xffae00,
+      emissiveIntensity: 1.45,
+      metalness: 0.35,
+      roughness: 0.22,
+    });
+    const chevron = new THREE.Mesh(geo, mat);
+
+    const haloGeo = new THREE.RingGeometry(0.45, 0.62, 20);
+    haloGeo.rotateX(-Math.PI / 2);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xffd84d,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.y = -0.06;
+
+    group.add(chevron, halo);
+    this.scene.add(group);
+    this.gpsArrow = group;
+    this._gpsArrowMat = mat;
+    this._gpsArrowHalo = halo;
+    this._gpsArrowDisposables = [geo, mat, haloGeo, haloMat];
+  }
+
+  _getActiveGpsTarget() {
+    if (this.sideJob) {
+      return { x: this.sideJob.targetX, z: this.sideJob.targetZ, color: this.sideJob.kind === 'taxi' ? 0xfacc15 : 0xff2a4d };
+    }
+    if (this.customWaypoint) {
+      return { x: this.customWaypoint.x, z: this.customWaypoint.z, color: 0x00f0ff };
+    }
+    if (!this.storyCompletedAll) {
+      const ch = STORY_CHAPTERS[this.storyIndex];
+      if (ch) {
+        const chType = ch.type || ch.kind;
+        if (chType === 'heat_escape' || chType === 'pay_n_spray') {
+          return { x: PAY_N_SPRAY.x, z: PAY_N_SPRAY.z, color: 0xffd84d };
+        }
+        if (chType === 'eliminate' || chType === 'eliminate_guards') {
+          let nearest = null;
+          let bestD = Infinity;
+          for (const g of this.missionGuards.values()) {
+            if (!g.alive) continue;
+            const pos = g.rig.group.position;
+            const d = Math.hypot(pos.x - this.localState.x, pos.z - this.localState.z);
+            if (d < bestD) {
+              bestD = d;
+              nearest = { x: pos.x, z: pos.z, color: 0xffd84d };
+            }
+          }
+          if (nearest) return nearest;
+        }
+        const wps = this._getChapterWaypoints(ch);
+        const wp = wps[this.storyWaypointIdx] || wps[0];
+        if (wp) return { x: wp.x, z: wp.z, color: 0xffd84d };
+      }
+    }
+    return null;
+  }
+
+  _updateGpsArrow(dt) {
+    if (!this.gpsArrow) return;
+    if (!this.localState.alive || this.introActive) {
+      this.gpsArrow.visible = false;
+      return;
+    }
+    const target = this._getActiveGpsTarget();
+    if (!target) {
+      this.gpsArrow.visible = false;
+      return;
+    }
+    const dx = target.x - this.localState.x;
+    const dz = target.z - this.localState.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 4.5) {
+      this.gpsArrow.visible = false;
+      return;
+    }
+
+    this.gpsArrow.visible = true;
+    const baseHeight = this.localState.vehicleId ? 3.8 : 3.0;
+    const bob = Math.sin(this.elapsedSec * 4.5) * 0.14;
+    this.gpsArrow.position.set(
+      this.localState.x,
+      (this.localState.y || 0) + baseHeight + bob,
+      this.localState.z
+    );
+    const desiredYaw = Math.atan2(dx, dz);
+    this.gpsArrow.rotation.y = lerpAngle(this.gpsArrow.rotation.y, desiredYaw, Math.min(1, dt * 12));
+    if (this._gpsArrowMat) {
+      this._gpsArrowMat.color.setHex(target.color || 0xffd84d);
+      this._gpsArrowMat.emissive.setHex(target.color || 0xffae00);
+    }
+    if (this._gpsArrowHalo) {
+      const pulse = 0.92 + Math.sin(this.elapsedSec * 5.2) * 0.14;
+      this._gpsArrowHalo.scale.set(pulse, pulse, 1);
+      this._gpsArrowHalo.material.color.setHex(target.color || 0xffd84d);
+    }
   }
 
   _isLocalOnlyVehicle(vehicleId) {
@@ -987,7 +1251,8 @@ export class GameEngine {
     if (killed) {
       t.alive = false;
       const level = this.sideJob.level;
-      const reward = 450 * level;
+      const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
+      const reward = Math.round(450 * level * malibuMult);
       this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: `sidejob-vigilante-${Date.now().toString(36)}-${level}`,
@@ -1039,7 +1304,8 @@ export class GameEngine {
       if (dist <= 10 && activeVeh?.meta?.model === 'taxi') {
         const level = this.sideJob.level;
         const speedBonus = Math.round(this.sideJob.timeLeft * 6);
-        const reward = 300 + level * 75 + speedBonus;
+        const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 2 : 1;
+        const reward = (300 + level * 75 + speedBonus) * kaufmanMult;
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-taxi-${Date.now().toString(36)}-${level}`,
@@ -1091,6 +1357,44 @@ export class GameEngine {
         }
       }
     }
+  }
+
+  _resolveOpenOnFootCircle(x, z, radius = 0.55) {
+    let nx = Math.max(-198 + radius, Math.min(198 - radius, x));
+    let nz = Math.max(-190 + radius, Math.min(190 - radius, z));
+    let collided = nx !== x || nz !== z;
+
+    const nearby = this.collision._queryNearby
+      ? this.collision._queryNearby(nx, nz)
+      : this.collision.aabbs || [];
+    for (let i = 0; i < nearby.length; i++) {
+      const b = nearby[i];
+      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      const dx = nx - closestX;
+      const dz = nz - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < radius * radius) {
+        collided = true;
+        if (distSq > 0.000001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = radius - dist;
+          nx += (dx / dist) * overlap;
+          nz += (dz / dist) * overlap;
+        } else {
+          const dLeft = Math.abs(nx - b.minX);
+          const dRight = Math.abs(b.maxX - nx);
+          const dTop = Math.abs(nz - b.minZ);
+          const dBottom = Math.abs(b.maxZ - nz);
+          const minEdge = Math.min(dLeft, dRight, dTop, dBottom);
+          if (minEdge === dLeft) nx = b.minX - radius;
+          else if (minEdge === dRight) nx = b.maxX + radius;
+          else if (minEdge === dTop) nz = b.minZ - radius;
+          else nz = b.maxZ + radius;
+        }
+      }
+    }
+    return { x: nx, z: nz, collided };
   }
 
   _resolveSeawaysCircle(x, z, radius = 1.85) {
@@ -1214,7 +1518,9 @@ export class GameEngine {
     if (!entry) return;
     entry.meta.driverId = this.selfId;
     this.localState.vehicleId = entry.meta.id;
+    this.localState.swimming = false;
     this.localRig.group.visible = false;
+    entry.rig.setHeadlights?.(this.headlightsOn);
     this.carState.id = entry.meta.id;
     this.carState.x = entry.current.x;
     this.carState.y = 0;
@@ -1493,10 +1799,12 @@ export class GameEngine {
     const chapter = STORY_CHAPTERS[this.storyIndex];
     if (!chapter) return;
 
+    const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
+    const totalReward = Math.round((chapter.rewardCash || 0) * malibuMult);
     this.sfx.playMissionChime();
     this.socket.emit('story:reward', {
       chapterId: chapter.id,
-      rewardCash: chapter.rewardCash,
+      rewardCash: totalReward,
     });
 
     const nextIdx = this.storyIndex + 1;
@@ -1510,7 +1818,7 @@ export class GameEngine {
       giverRole: chapter.giverRole,
       portrait: chapter.portrait,
       text: chapter.completion || chapter.outro,
-      rewardCash: chapter.rewardCash,
+      rewardCash: totalReward,
     });
 
     clearTimeout(this._chapterNextTimer);
@@ -1763,7 +2071,10 @@ export class GameEngine {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.vehicle) {
           this.localState.vehicleId = res.vehicle.id;
+          this.localState.swimming = false;
           this.localRig.group.visible = false;
+          const enteredEntry = this.vehicles.get(res.vehicle.id);
+          enteredEntry?.rig?.setHeadlights?.(this.headlightsOn);
           this.carState.id = res.vehicle.id;
           this.carState.x = res.vehicle.x;
           this.carState.y = res.vehicle.y || 0;
@@ -1823,7 +2134,18 @@ export class GameEngine {
       },
       true
     );
-    this.onToast?.(`Carjacked ${stolenName}!`);
+    if (stolen.driverHostile) {
+      this.effects?.spawnFloatingText?.(
+        stolen.x ?? nearTraffic.x ?? this.localState.x,
+        2.35,
+        stolen.z ?? nearTraffic.z ?? this.localState.z,
+        'HEY! MY CAR!',
+        '#ff2a4d'
+      );
+      this.onToast?.('👊 Angry driver is fighting back!');
+    } else {
+      this.onToast?.(`Carjacked ${stolenName}!`);
+    }
     this._reportCrime(1);
   }
 
@@ -2719,6 +3041,7 @@ export class GameEngine {
     this.localState.yaw = playerData.yaw;
     this.localState.vy = 0;
     this.localState.onGround = true;
+    this.localState.swimming = false;
     this.localState.alive = true;
     this.localState.vehicleId = null;
     this.carState.id = null;
@@ -2742,6 +3065,11 @@ export class GameEngine {
       activeIds.add(p.id);
       if (p.id === this.selfId) {
         this.localWantedStars = p.wantedStars || 0;
+        if (Array.isArray(p.ownedProperties) && p.ownedProperties.length > 0) {
+          for (let i = 0; i < p.ownedProperties.length; i++) {
+            this.ownedProperties.add(p.ownedProperties[i]);
+          }
+        }
         if (p.alive === false && this.localState.alive) {
           this.handleLocalEliminated();
         } else if (
@@ -2919,7 +3247,10 @@ export class GameEngine {
 
     const moving = forward !== 0 || right !== 0;
     const sprinting = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
-    const speed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+    const wasOnLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
+    const speed = wasOnLand
+      ? (sprinting ? SPRINT_SPEED : WALK_SPEED)
+      : (sprinting ? 10.5 : 7.5);
     let footVx = 0;
     let footVz = 0;
 
@@ -2937,7 +3268,8 @@ export class GameEngine {
       footVx = moveX * speed;
       footVz = moveZ * speed;
 
-      const resolved = this.collision.resolvePlayerCircle(
+      // Open-world on-foot collision: allows seamless 3D swimming off beaches/seawalls while enforcing WORLD_BOUNDS & BUILDING_AABBS!
+      const resolved = this._resolveOpenOnFootCircle(
         this.localState.x + footVx * dt,
         this.localState.z + footVz * dt,
         0.55
@@ -2960,25 +3292,66 @@ export class GameEngine {
       }
     }
 
-    if (this.inputEnabled && !this.introActive && this.keys.has('Space') && this.localState.onGround) {
-      this.localState.vy = JUMP_VELOCITY;
-      this.localState.onGround = false;
-    }
+    const onLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
+    if (!onLand) {
+      // Real 3D swimming in Vice Bay & Atlantic Ocean!
+      this.localState.swimming = true;
+      this.localState.onGround = true;
+      this.localState.vy = 0;
+      this.localState.y = THREE.MathUtils.lerp(this.localState.y, -0.58, Math.min(1, dt * 8));
+      this.localState.anim = 'swim';
 
-    if (!this.localState.onGround || this.localState.y > WORLD_BOUNDS.groundY) {
-      this.localState.vy -= GRAVITY * dt;
-      this.localState.y += this.localState.vy * dt;
-      if (this.localState.y <= WORLD_BOUNDS.groundY) {
-        this.localState.y = WORLD_BOUNDS.groundY;
+      this.swimRippleTimer -= dt;
+      if (this.swimRippleTimer <= 0) {
+        this.swimRippleTimer = 0.26;
+        this.effects?.spawnSwimRipple?.(this.localState.x, this.localState.z);
+      }
+
+      if (moving) {
+        this.swimSplashTimer -= dt;
+        if (this.swimSplashTimer <= 0) {
+          this.swimSplashTimer = sprinting ? 0.42 : 0.56;
+          this.sfx.playWaterSplash();
+        }
+      } else {
+        this.swimSplashTimer = Math.min(this.swimSplashTimer, 0.18);
+      }
+    } else {
+      this.localState.swimming = false;
+      if (this.localState.y < WORLD_BOUNDS.groundY) {
+        // Effortlessly climb back onto Vice Beach, Starfish Island, Pier 2, or any seawall!
+        this.localState.y = THREE.MathUtils.lerp(
+          this.localState.y,
+          WORLD_BOUNDS.groundY,
+          Math.min(1, dt * 10)
+        );
+        if (Math.abs(this.localState.y - WORLD_BOUNDS.groundY) < 0.015) {
+          this.localState.y = WORLD_BOUNDS.groundY;
+        }
         this.localState.vy = 0;
         this.localState.onGround = true;
       }
-    }
 
-    if (!this.localState.onGround) this.localState.anim = 'jump';
-    else if (sprinting) this.localState.anim = 'sprint';
-    else if (moving) this.localState.anim = 'walk';
-    else this.localState.anim = 'idle';
+      if (this.inputEnabled && !this.introActive && this.keys.has('Space') && this.localState.onGround) {
+        this.localState.vy = JUMP_VELOCITY;
+        this.localState.onGround = false;
+      }
+
+      if (!this.localState.onGround || this.localState.y > WORLD_BOUNDS.groundY) {
+        this.localState.vy -= GRAVITY * dt;
+        this.localState.y += this.localState.vy * dt;
+        if (this.localState.y <= WORLD_BOUNDS.groundY) {
+          this.localState.y = WORLD_BOUNDS.groundY;
+          this.localState.vy = 0;
+          this.localState.onGround = true;
+        }
+      }
+
+      if (!this.localState.onGround) this.localState.anim = 'jump';
+      else if (sprinting) this.localState.anim = 'sprint';
+      else if (moving) this.localState.anim = 'walk';
+      else this.localState.anim = 'idle';
+    }
 
     this.localRig.group.position.set(this.localState.x, this.localState.y, this.localState.z);
     this.localRig.group.rotation.y = this.localState.yaw;
@@ -3111,6 +3484,7 @@ export class GameEngine {
       drifting: false,
       nitro: false,
       occupied: true,
+      headlightsOn: this.headlightsOn,
       altitude: nextY,
       dt,
     });
@@ -3499,6 +3873,7 @@ export class GameEngine {
       drifting,
       nitro: wantNitro,
       occupied: true,
+      headlightsOn: this.headlightsOn,
       altitude: this.carState.y,
       dt,
     });
@@ -3752,6 +4127,82 @@ export class GameEngine {
         }
       }
     }
+
+    // 5. Angry Carjacked NPC Drivers Fighting Back!
+    const isRhino = this._isDrivingRhino();
+    const angryHit = this.traffic?.updateHostileDrivers?.(
+      dt,
+      px,
+      pz,
+      Boolean(this.localState.vehicleId),
+      isRhino
+    );
+    if (angryHit && angryHit.hit !== false && Number(angryHit.damage) > 0) {
+      const dmg = Math.max(1, Math.round(Number(angryHit.damage) || 7));
+      this.sfx.playPedHit();
+      this.effects?.spawnPedImpactBurst?.(px, (this.localState.y || 0) + 1.1, pz);
+      if (!isRhino) {
+        this.handleLocalHurt();
+        this.effects?.spawnFloatingText?.(
+          px,
+          (this.localState.y || 0) + 2.25,
+          pz,
+          `-${dmg} HP`,
+          '#ff2a4d'
+        );
+        this.socket.emit('combat:selfDamage', { damage: dmg, source: 'Angry Driver' });
+      }
+    }
+
+    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (3.2m proximity, 8s cooldown)
+    if (!this.introActive && now - this.lastMissionMarkerAt > 8000) {
+      for (let i = 0; i < MISSION_START_MARKERS.length; i++) {
+        const mk = MISSION_START_MARKERS[i];
+        if (Math.hypot(px - mk.x, pz - mk.z) < 3.2) {
+          this.lastMissionMarkerAt = now;
+          this.sfx.playMissionChime();
+          this.effects?.spawnFloatingText?.(
+            mk.x,
+            2.6,
+            mk.z,
+            `★ ${mk.label.toUpperCase()}`,
+            mk.color || '#ff2a85'
+          );
+          this.onToast?.(`🎬 MISSION START: ${mk.label}!`);
+          this.selectStoryChapter(mk.chapterIndex);
+          break;
+        }
+      }
+    }
+
+    // 7. 30-Second Vice City Property Empire Passive Income Timer
+    if (this.ownedProperties.size > 0) {
+      this.empireIncomeTimer -= dt;
+      if (this.empireIncomeTimer <= 0) {
+        this.empireIncomeTimer = 30.0;
+        let totalIncome = 0;
+        for (let i = 0; i < PROPERTIES.length; i++) {
+          if (this.ownedProperties.has(PROPERTIES[i].id)) {
+            totalIncome += PROPERTIES[i].incomePerCycle;
+          }
+        }
+        if (totalIncome > 0) {
+          this.socket.emit('story:reward', {
+            chapterId: `empire-income-${Date.now().toString(36)}`,
+            rewardCash: totalIncome,
+          });
+          this.sfx.playMissionChime();
+          this.effects?.spawnFloatingText?.(
+            px,
+            (this.localState.y || 0) + 2.5,
+            pz,
+            `+$${totalIncome} EMPIRE`,
+            '#ffd84d'
+          );
+          this.onToast?.(`🏢 Vice Empire Payout: +$${totalIncome}!`);
+        }
+      }
+    }
   }
 
   _updateCamera(dt) {
@@ -3951,7 +4402,9 @@ export class GameEngine {
         z: this.localState.z,
         yaw: this.localState.yaw,
         camYaw: this.camYaw,
+        swimming: Boolean(this.localState.swimming),
       },
+      ownedProperties: [...this.ownedProperties],
       fps: this.currentFps,
       wantedStars: this.localWantedStars,
       helicopter: this.lastHelicopter,
@@ -4020,6 +4473,7 @@ export class GameEngine {
             drifting: this.carState.drifting,
             nitroActive: this.carState.nitroActive,
             nitroPct: Math.round(this.nitroCharge),
+            headlightsOn: this.headlightsOn,
           }
         : null,
     });
@@ -4061,7 +4515,7 @@ export class GameEngine {
 
     if (justPressed(3)) this._toggleVehicle(); // Y / Triangle -> Enter/Exit Car
     if (pressed(7)) this._tryFire();           // RT / R2 -> Shoot
-    if (justPressed(0) && this.localState.onGround && !this.localState.vehicleId) {
+    if (justPressed(0) && this.localState.onGround && !this.localState.vehicleId && !this.localState.swimming) {
       this.localState.vy = JUMP_VELOCITY;
       this.localState.onGround = false;
     }
@@ -4107,6 +4561,7 @@ export class GameEngine {
     this._checkHiddenPackages();
     this._checkCustomWaypoint();
     this._updateSandboxInteractions(dt, now);
+    this._updateGpsArrow(dt);
     this._updateCamera(dt);
     this.world.update(this.elapsedSec, dt);
     const landmarkState = this.landmarks.update(this.elapsedSec, dt);
@@ -4162,6 +4617,14 @@ export class GameEngine {
       this.sideJobMarker.ringGeo.dispose();
       this.sideJobMarker.ringMat.dispose();
       this.sideJobMarker = null;
+    }
+    if (this.gpsArrow) {
+      this.scene.remove(this.gpsArrow);
+      for (let i = 0; i < this._gpsArrowDisposables.length; i++) {
+        this._gpsArrowDisposables[i].dispose?.();
+      }
+      this._gpsArrowDisposables = [];
+      this.gpsArrow = null;
     }
     this.traffic.dispose();
     this.landmarks?.dispose();

@@ -9,6 +9,8 @@ import {
 } from '../config/worldData';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
+import { MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
+import { loadSaveData } from '../net/SaveManager';
 
 // Map world projection bounds covering the entire 1986 Two-Island + Starfish + Leaf Links + Prawn archipelago
 const MAP_MIN_X = -212;
@@ -46,6 +48,7 @@ function canvasToWorld(cx, cy) {
 
 export default function MapModal({
   radarData,
+  ownedProperties,
   customWaypoint,
   onSetWaypoint,
   onTeleportLandmark,
@@ -456,6 +459,59 @@ export default function MapModal({
     ctx.textBaseline = 'middle';
     ctx.fillText('P', pns.x, pns.y + 0.5);
 
+    // 8b. 5 Iconic Glowing Pink Mission Start Letters (L, C, M, D, V)
+    for (const mk of MISSION_START_MARKERS) {
+      const mp = worldToCanvas(mk.x, mk.z);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(mp.x, mp.y, 13.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 42, 133, 0.30)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(mp.x, mp.y, 9.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b0724';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#ff2a85';
+      ctx.stroke();
+      ctx.fillStyle = '#ff99cc';
+      ctx.font = '900 10.5px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mk.letter, mp.x, mp.y + 0.5);
+      ctx.restore();
+    }
+
+    // 8c. Owned Vice City Empire Properties (Emerald "$" Asset Icons)
+    const ownedPropList = Array.isArray(radarData?.ownedProperties)
+      ? radarData.ownedProperties
+      : Array.isArray(ownedProperties)
+      ? ownedProperties
+      : loadSaveData().ownedProperties || [];
+    const ownedPropSet = new Set(ownedPropList);
+    for (const prop of PROPERTIES) {
+      if (!ownedPropSet.has(prop.id)) continue;
+      const pp = worldToCanvas(prop.x, prop.z);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, 9.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, 6.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#064e3b';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#34d399';
+      ctx.stroke();
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = '900 9px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('$', pp.x, pp.y + 0.5);
+      ctx.restore();
+    }
+
     // 9. Vehicles, Flyable Mavericks (cyan diamond+rotor), Squalo Speedboat (pink triangle), VCPD & Players
     for (const v of radarData?.vehicles || []) {
       const pt = worldToCanvas(v.x, v.z);
@@ -699,7 +755,7 @@ export default function MapModal({
 
     drawMap(performance.now());
     return undefined;
-  }, [radarData, customWaypoint, showCollectibles]);
+  }, [radarData, ownedProperties, customWaypoint, showCollectibles]);
 
   const handleCanvasClick = (e) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -826,6 +882,18 @@ export default function MapModal({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-[#ffd84d] border border-[#ff2a85]" /> Story Mission
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rounded-full bg-[#1b0724] border border-[#ff2a85] text-[9px] font-black text-pink-200 inline-flex items-center justify-center">
+                  L
+                </span>{' '}
+                Mission Givers
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-[9px] font-black text-emerald-300 inline-flex items-center justify-center">
+                  $
+                </span>{' '}
+                Owned Assets
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff2e97] border border-white" /> Custom GPS

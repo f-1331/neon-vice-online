@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { BRIDGES, BUILDINGS, INITIAL_PICKUPS, PAY_N_SPRAY, ROADS } from '../config/worldData';
-import { CharacterRig } from './CharacterMesh';
-import { OUTFITS } from '../config/outfits';
+import { MISSION_START_MARKERS } from '../config/economy';
 import {
   createArtDecoFacadeTexture,
   createAsphaltTextures,
@@ -36,6 +35,81 @@ function createNeonSignTexture(text, neonColor, bgHex = '#120826') {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createMissionCylinderGradientTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 64, 256);
+
+  // Bright Vice City mission halo strongest near pavement, fading softly upward
+  const grad = ctx.createLinearGradient(0, 256, 0, 0);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
+  grad.addColorStop(0.24, 'rgba(255, 225, 245, 0.72)');
+  grad.addColorStop(0.62, 'rgba(255, 170, 225, 0.30)');
+  grad.addColorStop(1.0, 'rgba(255, 130, 210, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 256);
+
+  // Subtle retro 1986 horizontal light scanbands
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  for (let y = 18; y < 248; y += 22) {
+    ctx.fillRect(0, y, 64, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createMissionBadgeTexture(letter, accentColor = '#ff2a85') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Deep retro square plate with glowing neon double border
+  const bg = ctx.createLinearGradient(0, 0, 256, 256);
+  bg.addColorStop(0, 'rgba(26, 8, 44, 0.92)');
+  bg.addColorStop(1, 'rgba(12, 4, 24, 0.94)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(22, 22, 212, 212);
+
+  // Outer classic GTA Vice City pink neon aura border
+  ctx.strokeStyle = '#ff2a85';
+  ctx.lineWidth = 10;
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 24;
+  ctx.strokeRect(20, 20, 216, 216);
+
+  // Inner signature character accent border
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 6;
+  ctx.shadowColor = accentColor;
+  ctx.shadowBlur = 18;
+  ctx.strokeRect(34, 34, 188, 188);
+
+  // Bold classic GTA mission letter (L, C, M, D, V)
+  ctx.font = '900 142px Orbitron, "Arial Black", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = accentColor;
+  ctx.shadowColor = accentColor;
+  ctx.shadowBlur = 28;
+  ctx.fillText(letter, 128, 134);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#ff2a85';
+  ctx.shadowBlur = 14;
+  ctx.fillText(letter, 128, 134);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -893,6 +967,7 @@ export class ViceCityWorld {
     this.fountainWater = null;
     this._skyscraperBeaconPoints = [];
     this.pickupMeshes = new Map();
+    this.missionStartMarkers = [];
     this.missionBeacon = null;
     this.gpsBeacon = null;
     this._gpsBeaconParts = null;
@@ -933,6 +1008,7 @@ export class ViceCityWorld {
     this._buildTrafficLightsAndStreetFurniture();
     this._buildPickups();
     this._buildAmbientCitizens();
+    this._buildMissionStartMarkers();
     this._buildMissionBeacon();
     this._buildCustomGpsBeacon();
     this._buildInstancedPalms();
@@ -3402,31 +3478,118 @@ export class ViceCityWorld {
   }
 
   _buildAmbientCitizens() {
-    // 10 Stylized 1986 Miami Citizens strolling safely along Ocean Drive, Lummus Park, Starfish & Downtown
-    const routes = [
-      { x: 143.5, minZ: -140, maxZ: 140, z: 42, dir: 1, speed: 1.75 },
-      { x: 145.0, minZ: -140, maxZ: 140, z: -50, dir: -1, speed: 1.85 },
-      { x: 123.5, minZ: 25, maxZ: 100, z: 54, dir: 1, speed: 1.6 },
-      { x: 123.5, minZ: -145, maxZ: -10, z: -60, dir: -1, speed: 1.7 },
-      { x: 162.0, minZ: -100, maxZ: 120, z: 22, dir: 1, speed: 1.45 },
-      { x: 80.5, minZ: -130, maxZ: 100, z: 35, dir: -1, speed: 1.65 },
-      { x: -63.5, minZ: -140, maxZ: 95, z: -45, dir: 1, speed: 1.75 },
-      { x: -63.5, minZ: -140, maxZ: 95, z: 48, dir: -1, speed: 1.65 },
-      { x: -123.5, minZ: -140, maxZ: 95, z: -20, dir: 1, speed: 1.6 },
-      { x: 3.5, minZ: 24, maxZ: 48, z: 32, dir: 1, speed: 1.35 },
-    ];
+    // Removed all 10 static non-colliding ghost citizens so 100% of pedestrians come from TrafficSystem.js
+    // and are fully hittable & interactive. Keep this.citizens empty for compatibility.
+    this.citizens = [];
+  }
 
-    routes.forEach((r, idx) => {
-      const outfit = OUTFITS[idx % OUTFITS.length];
-      const rig = new CharacterRig({
-        nickname: 'Citizen',
-        outfitId: outfit.id,
-        isLocal: false,
-        role: 'citizen',
+  _buildMissionStartMarkers() {
+    const cylGradTex = this._track(createMissionCylinderGradientTexture());
+    const outerCylGeo = this._track(new THREE.CylinderGeometry(2.0, 2.0, 2.4, 32, 1, true));
+    const innerCylGeo = this._track(new THREE.CylinderGeometry(1.82, 1.82, 1.45, 28, 1, true));
+    const groundRingGeo = this._track(new THREE.RingGeometry(1.76, 2.12, 32));
+    const badgeGeo = this._track(new THREE.PlaneGeometry(1.38, 1.38));
+
+    MISSION_START_MARKERS.forEach((mk, idx) => {
+      const markerColor = mk.color || '#ff2a85';
+      const g = new THREE.Group();
+      g.position.set(mk.x, 0, mk.z);
+
+      // Pulsing translucent glowing pink/colored vertical cylinder ring on the ground
+      const outerCylMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: markerColor,
+          map: cylGradTex,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      const outerCyl = new THREE.Mesh(outerCylGeo, outerCylMat);
+      outerCyl.position.y = 1.2;
+
+      // Secondary classic Vice City hot-pink inner shimmer cylinder
+      const innerCylMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#ff2a85',
+          map: cylGradTex,
+          transparent: true,
+          opacity: 0.38,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      const innerCyl = new THREE.Mesh(innerCylGeo, innerCylMat);
+      innerCyl.position.y = 0.725;
+
+      // Crisp additive ground ring marking exact mission trigger footprint
+      const groundRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: markerColor,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      const groundRing = new THREE.Mesh(groundRingGeo, groundRingMat);
+      groundRing.rotation.x = -Math.PI / 2;
+      groundRing.position.y = 0.06;
+
+      // Rotating glowing floating square badge sprite/sign with bold classic GTA letter (L, C, M, D, V) at y = 2.8
+      const badgeTex = this._track(createMissionBadgeTexture(mk.letter, markerColor));
+      const badgeMat = this._track(
+        new THREE.MeshBasicMaterial({
+          map: badgeTex,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        })
+      );
+      const badgeGroup = new THREE.Group();
+      badgeGroup.position.set(0, 2.8, 0);
+
+      const frontFace = new THREE.Mesh(badgeGeo, badgeMat);
+      frontFace.position.z = 0.018;
+      const backFace = new THREE.Mesh(badgeGeo, badgeMat);
+      backFace.position.z = -0.018;
+      backFace.rotation.y = Math.PI;
+      badgeGroup.add(frontFace, backFace);
+
+      // Soft glowing billboard sprite halo behind the rotating square letter badge
+      const haloSpriteMat = this._track(
+        new THREE.SpriteMaterial({
+          map: badgeTex,
+          color: markerColor,
+          transparent: true,
+          opacity: 0.36,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const haloSprite = new THREE.Sprite(haloSpriteMat);
+      haloSprite.scale.set(1.75, 1.75, 1);
+      haloSprite.position.set(0, 2.8, 0);
+
+      g.add(outerCyl, innerCyl, groundRing, badgeGroup, haloSprite);
+      this.group.add(g);
+
+      this.missionStartMarkers.push({
+        id: mk.id,
+        letter: mk.letter,
+        group: g,
+        outerCyl,
+        outerCylMat,
+        innerCyl,
+        groundRing,
+        badgeGroup,
+        haloSprite,
+        phase: idx * 1.25,
       });
-      rig.group.position.set(r.x, 0, r.z);
-      this.group.add(rig.group);
-      this.citizens.push({ rig, ...r });
     });
   }
 
@@ -5167,6 +5330,23 @@ export class ViceCityWorld {
       if (!mesh.visible) continue;
       mesh.rotation.y = elapsedSec * 2.2;
       mesh.position.y = 1.0 + Math.sin(elapsedSec * 3.0) * 0.18;
+    }
+
+    for (const mk of this.missionStartMarkers) {
+      const pulse = Math.sin(elapsedSec * 3.4 + mk.phase);
+      const cylScale = 1 + pulse * 0.055;
+      mk.outerCyl.scale.set(cylScale, 1 + pulse * 0.04, cylScale);
+      mk.outerCylMat.opacity = 0.68 + pulse * 0.16;
+      const ringScale = 1 + Math.sin(elapsedSec * 3.8 + mk.phase) * 0.08;
+      mk.groundRing.scale.set(ringScale, ringScale, 1);
+      mk.innerCyl.rotation.y = -elapsedSec * 0.75 + mk.phase;
+
+      const bobY = 2.8 + Math.sin(elapsedSec * 2.6 + mk.phase) * 0.22;
+      mk.badgeGroup.position.y = bobY;
+      mk.badgeGroup.rotation.y = elapsedSec * 1.85 + mk.phase;
+      mk.haloSprite.position.y = bobY;
+      const haloScale = 1.68 + pulse * 0.14;
+      mk.haloSprite.scale.set(haloScale, haloScale, 1);
     }
 
     if (this.missionBeacon?.group.visible) {

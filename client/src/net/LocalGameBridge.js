@@ -11,8 +11,54 @@ import {
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestLand,
+  isPointOnLand,
 } from '../config/worldData.js';
+import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
 import { loadSaveData, writeSaveData } from './SaveManager.js';
+
+const AMMO_SHOP_ITEM = {
+  id: 'ammo',
+  cost: 200,
+  name: 'Full Ammo Pack',
+  desc: 'Refills all 5 weapon magazines',
+};
+
+const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
+const CAUSEWAY_BRIDGE_ZS = [-160, -85, 15, 110];
+
+function loadSavedOwnedProperties(saved) {
+  const result = new Set();
+  const validIds = new Set(PROPERTIES.map((p) => p.id));
+  if (Array.isArray(saved?.ownedProperties)) {
+    for (const id of saved.ownedProperties) {
+      if (validIds.has(id)) result.add(id);
+    }
+  }
+  try {
+    const raw = localStorage.getItem(OWNED_PROPS_FALLBACK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const id of parsed) {
+          if (validIds.has(id)) result.add(id);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return result;
+}
+
+function persistOwnedProperties(propSet) {
+  const arr = [...propSet];
+  try {
+    localStorage.setItem(OWNED_PROPS_FALLBACK_KEY, JSON.stringify(arr));
+  } catch {
+    // ignore storage errors
+  }
+  return arr;
+}
 
 const RESPRAY_COLORS = [
   { color: '#22c1c3', neon: '#ff2a85' },
@@ -142,6 +188,119 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
   return { x: nx, z: nz };
 }
 
+function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
+  let nx = Math.max(-198 + radius, Math.min(198 - radius, x));
+  let nz = Math.max(-190 + radius, Math.min(190 - radius, z));
+  return resolveOpenWorldCollision(nx, nz, radius, 0);
+}
+
+function islandOf(x) {
+  return x < -50 ? -1 : x > 50 ? 1 : 0;
+}
+
+// Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
+// and enforces a hard water guard so VCPD cruisers NEVER drive onto Vice Bay or Ocean water!
+function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
+  const radius = cop.kind === 'officer' ? 0.65 : 1.8;
+  let goalX = targetX;
+  let goalZ = targetZ;
+
+  const targetOnLand = isPointOnLand(targetX, targetZ, 0.25);
+  const directDist = Math.hypot(targetX - cop.x, targetZ - cop.z);
+  const copIsland = islandOf(cop.x);
+  const targetIsland = islandOf(targetX);
+
+  // If suspect is on another island (or far across Vice Bay), route via nearest Causeway Bridge Z first!
+  if (copIsland !== targetIsland && (targetOnLand || directDist > 55)) {
+    let bestBridgeZ = CAUSEWAY_BRIDGE_ZS[0];
+    let bestScore = Infinity;
+    for (let i = 0; i < CAUSEWAY_BRIDGE_ZS.length; i++) {
+      const bz = CAUSEWAY_BRIDGE_ZS[i];
+      const score = Math.abs(cop.z - bz) + Math.abs(targetZ - bz) * 0.6;
+      if (score < bestScore) {
+        bestScore = score;
+        bestBridgeZ = bz;
+      }
+    }
+    if (Math.abs(cop.z - bestBridgeZ) > 5) {
+      goalX = cop.x;
+      goalZ = bestBridgeZ;
+    } else {
+      goalX = targetX;
+      goalZ = bestBridgeZ;
+    }
+  }
+
+  const dx = goalX - cop.x;
+  const dz = goalZ - cop.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.05) {
+    cop.yaw = Math.atan2(targetX - cop.x, targetZ - cop.z);
+    return false;
+  }
+
+  const step = Math.min(dist, speed * dt);
+  const rawX = cop.x + (dx / dist) * step;
+  const rawZ = cop.z + (dz / dist) * step;
+
+  // Resolve building collisions WITHOUT blindly snapping across water!
+  const cand = resolveOpenWorldCollision(rawX, rawZ, radius, 0);
+
+  // HARD WATER GUARD: commit move ONLY if candidate stays strictly on land/bridges!
+  if (isPointOnLand(cand.x, cand.z, radius)) {
+    const moveDx = cand.x - cop.x;
+    const moveDz = cand.z - cop.z;
+    cop.x = cand.x;
+    cop.z = cand.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.yaw = Math.atan2(moveDx, moveDz);
+    }
+    return true;
+  }
+
+  // Otherwise try axis-aligned seawall / shoreline slides that stay strictly on land
+  const slideX = resolveOpenWorldCollision(rawX, cop.z, radius, 0);
+  const slideZ = resolveOpenWorldCollision(cop.x, rawZ, radius, 0);
+  const xValid = isPointOnLand(slideX.x, slideX.z, radius);
+  const zValid = isPointOnLand(slideZ.x, slideZ.z, radius);
+
+  if (xValid && zValid) {
+    const dX = Math.hypot(slideX.x - goalX, slideX.z - goalZ);
+    const dZ = Math.hypot(slideZ.x - goalX, slideZ.z - goalZ);
+    const chosen = dX <= dZ ? slideX : slideZ;
+    const moveDx = chosen.x - cop.x;
+    const moveDz = chosen.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = chosen.x;
+      cop.z = chosen.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  } else if (xValid) {
+    const moveDx = slideX.x - cop.x;
+    const moveDz = slideX.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = slideX.x;
+      cop.z = slideX.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  } else if (zValid) {
+    const moveDx = slideZ.x - cop.x;
+    const moveDz = slideZ.z - cop.z;
+    if (moveDx * moveDx + moveDz * moveDz > 1e-5) {
+      cop.x = slideZ.x;
+      cop.z = slideZ.z;
+      cop.yaw = Math.atan2(moveDx, moveDz);
+      return true;
+    }
+  }
+
+  // All candidates are water: stop cleanly at the seawall/shoreline & face suspect!
+  cop.yaw = Math.atan2(targetX - cop.x, targetZ - cop.z);
+  return false;
+}
+
 export class LocalSoloSocket {
   constructor({ nickname, outfit }) {
     this.id = 'solo-local';
@@ -175,6 +334,7 @@ export class LocalSoloSocket {
       lastCrimeAt: 0,
       storyChapter: saved.storyIndex,
       completedChapters: new Set(),
+      ownedProperties: loadSavedOwnedProperties(saved),
       alive: true,
       kills: saved.kills,
       deaths: saved.deaths,
@@ -223,7 +383,7 @@ export class LocalSoloSocket {
 
     this.pickups = new Map();
     for (const pk of INITIAL_PICKUPS) {
-      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 350;
+      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 125;
       this.pickups.set(pk.id, { ...pk, value, active: true, respawnAt: 0 });
     }
 
@@ -247,11 +407,18 @@ export class LocalSoloSocket {
     for (const fn of set) fn(payload);
   }
 
+  _serializePlayer() {
+    return {
+      ...this.player,
+      ownedProperties: [...this.player.ownedProperties],
+    };
+  }
+
   getSnapshot() {
     return {
       t: Date.now(),
       room: this.roomMeta,
-      players: [{ ...this.player }],
+      players: [this._serializePlayer()],
       vehicles: [...this.vehicles.values()].map((v) => ({ ...v })),
       police: [...this.police.values()].map((c) => ({ ...c })),
       pickups: [...this.pickups.values()].map((p) => ({
@@ -279,12 +446,16 @@ export class LocalSoloSocket {
     if (event === 'player:move') {
       if (!this.player.alive || this.player.vehicleId) return;
       const inRhino = Boolean(payload?.inRhino);
-      const bypassLand = Boolean(payload?.seaways);
-      const safe = bypassLand
-        ? resolveOpenWorldCollision(payload.x, payload.z, inRhino ? 2.5 : 0.55, payload.y || 0)
-        : resolveCircleWorldCollision(payload.x, payload.z, 0.55);
+      const rawY = Number(payload.y);
+      const nextY = Number.isFinite(rawY) ? Math.max(-1.0, Math.min(72, rawY)) : 0;
+      // On-foot players can swim anywhere inside WORLD_BOUNDS while respecting BUILDING_AABBS!
+      const safe = inRhino
+        ? Boolean(payload?.seaways)
+          ? resolveOpenWorldCollision(payload.x, payload.z, 2.5, nextY)
+          : resolveCircleWorldCollision(payload.x, payload.z, 2.5)
+        : resolveSwimmableWorldCollision(payload.x, payload.z, 0.55);
       this.player.x = safe.x;
-      this.player.y = Number.isFinite(Number(payload.y)) ? Math.max(0, Math.min(72, Number(payload.y))) : 0;
+      this.player.y = nextY;
       this.player.z = safe.z;
       this.player.yaw = payload.yaw;
       this.player.anim = payload.anim || 'idle';
@@ -313,7 +484,11 @@ export class LocalSoloSocket {
     if (event === 'vehicle:exit') {
       const v = this.vehicles.get(this.player.vehicleId);
       if (v) {
-        const safe = resolveCircleWorldCollision(v.x - Math.cos(v.yaw) * 2.45, v.z + Math.sin(v.yaw) * 2.45, 0.6);
+        const exitX = v.x - Math.cos(v.yaw) * 2.45;
+        const exitZ = v.z + Math.sin(v.yaw) * 2.45;
+        const safe = v.model === 'squalo'
+          ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
+          : resolveCircleWorldCollision(exitX, exitZ, 0.6);
         this.player.x = safe.x;
         this.player.y = 0;
         this.player.z = safe.z;
@@ -325,7 +500,7 @@ export class LocalSoloSocket {
       }
       this.player.vehicleId = null;
       this.player.inRhino = false;
-      ack?.({ ok: true, player: { ...this.player } });
+      ack?.({ ok: true, player: this._serializePlayer() });
       this._dispatch('room:state', this.getSnapshot());
       return;
     }
@@ -434,9 +609,73 @@ export class LocalSoloSocket {
       return;
     }
 
+    if (event === 'combat:selfDamage') {
+      if (!this.player.alive) return ack?.({ ok: false });
+      const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+      const inBulletproofRhino = Boolean(
+        this.player.inRhino ||
+        activeVeh?.model === 'rhino' ||
+        String(this.player.vehicleId || '').startsWith('panzer-')
+      );
+      if (inBulletproofRhino) return ack?.({ ok: true, absorbed: true });
+
+      const rawDmg = Math.max(1, Math.min(50, Math.round(Number(payload?.damage) || 7)));
+      let rem = rawDmg;
+      if (this.player.armor > 0) {
+        const abs = Math.min(this.player.armor, rem);
+        this.player.armor -= abs;
+        rem -= abs;
+      }
+      this.player.health = Math.max(0, this.player.health - rem);
+      this._dispatch('combat:hit', { victimId: this.id, damage: rawDmg });
+
+      if (this.player.health <= 0) {
+        this.player.alive = false;
+        this.player.deaths += 1;
+        this.player.wantedStars = 0;
+        if (this.player.vehicleId) {
+          const v = this.vehicles.get(this.player.vehicleId);
+          if (v) {
+            v.driverId = null;
+            v.speed = 0;
+          }
+          this.player.vehicleId = null;
+        }
+        this._dispatch('combat:kill', {
+          id: `ko-${now}`,
+          killerId: 'npc-hostile',
+          killerName: String(payload?.source || 'Angry Driver').slice(0, 32),
+          victimId: this.id,
+          victimName: this.player.nickname,
+          weapon: 'Fists',
+          busted: false,
+          respawnMs: 3000,
+        });
+        clearTimeout(this.respawnTimer);
+        this.respawnTimer = setTimeout(() => {
+          const spawn = SAFE_SPAWNS[0];
+          this.player.x = spawn.x;
+          this.player.y = spawn.y;
+          this.player.z = spawn.z;
+          this.player.yaw = spawn.yaw;
+          this.player.health = 100;
+          this.player.armor = 0;
+          this.player.alive = true;
+          this.player.wantedStars = 0;
+          this.player.spawnShieldUntil = Date.now() + 2000;
+          this._dispatch('player:respawned', { player: this._serializePlayer() });
+        }, 3000);
+      }
+
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, health: this.player.health, armor: this.player.armor });
+      return;
+    }
+
     if (event === 'world:payNSpray') {
       const hadHeat = this.player.wantedStars > 0;
-      const cost = hadHeat ? PAY_N_SPRAY.cost : 50;
+      const freeSunshine = this.player.ownedProperties.has('prop-sunshine');
+      const cost = freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 50;
       this.player.cash = Math.max(0, this.player.cash - cost);
       this.player.wantedStars = 0;
       this.player.lastCrimeAt = 0;
@@ -451,15 +690,29 @@ export class LocalSoloSocket {
         }
       }
       this._dispatch('room:state', this.getSnapshot());
-      ack?.({ ok: true, clearedHeat: hadHeat, player: { ...this.player } });
+      ack?.({ ok: true, clearedHeat: hadHeat, freeSunshine, player: this._serializePlayer() });
       return;
     }
 
     if (event === 'story:reward') {
       const id = String(payload?.chapterId || '').slice(0, 48);
       const isSideJob = id.startsWith('sidejob-');
-      const isSideActivity = id.startsWith('pkg-') || id.startsWith('stunt-') || id.startsWith('egg-') || isSideJob;
-      const maxCap = id.startsWith('pkg-') ? 250 : id.startsWith('stunt-') ? 400 : isSideJob ? 3500 : 5000;
+      const isEmpire = id.startsWith('empire-income-');
+      const isSideActivity =
+        id.startsWith('pkg-') ||
+        id.startsWith('stunt-') ||
+        id.startsWith('egg-') ||
+        isSideJob ||
+        isEmpire;
+      const maxCap = id.startsWith('pkg-')
+        ? 250
+        : id.startsWith('stunt-')
+          ? 400
+          : isEmpire
+            ? 4500
+            : isSideJob
+              ? 4000
+              : 7500;
       const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
       if (id && safeCash > 0 && !this.player.completedChapters.has(id)) {
         this.player.completedChapters.add(id);
@@ -467,7 +720,15 @@ export class LocalSoloSocket {
         if (!isSideActivity) {
           let storyCount = 0;
           for (const cid of this.player.completedChapters) {
-            if (!cid.startsWith('pkg-') && !cid.startsWith('stunt-') && !cid.startsWith('egg-') && !cid.startsWith('sidejob-')) storyCount += 1;
+            if (
+              !cid.startsWith('pkg-') &&
+              !cid.startsWith('stunt-') &&
+              !cid.startsWith('egg-') &&
+              !cid.startsWith('sidejob-') &&
+              !cid.startsWith('empire-income-')
+            ) {
+              storyCount += 1;
+            }
           }
           this.player.storyChapter = Math.max(this.player.storyChapter, storyCount);
         }
@@ -476,10 +737,11 @@ export class LocalSoloSocket {
           storyIndex: this.player.storyChapter,
           kills: this.player.kills,
           deaths: this.player.deaths,
+          ownedProperties: persistOwnedProperties(this.player.ownedProperties),
         });
       }
       this._dispatch('room:state', this.getSnapshot());
-      ack?.({ ok: true, player: { ...this.player } });
+      ack?.({ ok: true, player: this._serializePlayer() });
       return;
     }
 
@@ -491,7 +753,8 @@ export class LocalSoloSocket {
     }
 
     if (event === 'shop:buy') {
-      const item = SHOP_ITEMS.find((i) => i.id === payload?.itemId);
+      const itemId = payload?.itemId;
+      const item = SHOP_ITEMS.find((i) => i.id === itemId) || (itemId === 'ammo' ? AMMO_SHOP_ITEM : null);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (this.player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
       if (item.id === 'armor' && this.player.armor >= 100) return ack?.({ ok: false, error: 'Armor already full.' });
@@ -502,8 +765,76 @@ export class LocalSoloSocket {
       if (item.id === 'armor') this.player.armor = 100;
       else if (item.id === 'medkit') this.player.health = 100;
       else if (item.id === 'bribe') this.player.wantedStars = Math.max(0, this.player.wantedStars - 2);
+      writeSaveData({ cash: this.player.cash });
       this._dispatch('room:state', this.getSnapshot());
-      ack?.({ ok: true, item, player: { ...this.player } });
+      ack?.({ ok: true, item, player: this._serializePlayer() });
+      return;
+    }
+
+    if (event === 'shop:buyProperty') {
+      const prop = PROPERTIES.find((p) => p.id === payload?.propId);
+      if (!prop) return ack?.({ ok: false, error: 'Unknown property.' });
+      if (this.player.ownedProperties.has(prop.id)) {
+        return ack?.({ ok: false, error: 'You already own this property.' });
+      }
+      if (this.player.cash < prop.cost) {
+        return ack?.({ ok: false, error: `Need $${prop.cost}.` });
+      }
+      this.player.cash -= prop.cost;
+      this.player.ownedProperties.add(prop.id);
+      const ownedArr = persistOwnedProperties(this.player.ownedProperties);
+      writeSaveData({
+        cash: this.player.cash,
+        ownedProperties: ownedArr,
+      });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, property: prop, ownedProperties: ownedArr, player: this._serializePlayer() });
+      return;
+    }
+
+    if (event === 'shop:buyVipVehicle') {
+      const vip = VIP_DELIVERIES.find((v) => v.id === payload?.vipId);
+      if (!vip) return ack?.({ ok: false, error: 'Unknown VIP vehicle.' });
+      if (this.player.cash < vip.cost) {
+        return ack?.({ ok: false, error: `Need $${vip.cost}.` });
+      }
+      this.player.cash -= vip.cost;
+      const yaw = Number.isFinite(this.player.yaw) ? this.player.yaw : 0;
+      const rawX = this.player.x + Math.sin(yaw) * 6.0;
+      const rawZ = this.player.z + Math.cos(yaw) * 6.0;
+      const isBoat = vip.model === 'squalo';
+      const isRhino = vip.model === 'rhino';
+      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+      const pos = isBoat
+        ? resolveOpenWorldCollision(rawX, rawZ, radius, 0)
+        : resolveCircleWorldCollision(rawX, rawZ, radius);
+      const maxHp = isRhino ? 500 : 100;
+      const veh = {
+        id: `vip-${vip.model}-${now}`,
+        model: vip.model,
+        name: vip.name,
+        color: vip.color,
+        neon: vip.neon,
+        x: pos.x,
+        y: 0,
+        z: pos.z,
+        yaw,
+        homeX: pos.x,
+        homeZ: pos.z,
+        homeYaw: yaw,
+        hp: maxHp,
+        maxHp,
+        respawnAt: 0,
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+        driverId: null,
+      };
+      this.vehicles.set(veh.id, veh);
+      writeSaveData({ cash: this.player.cash });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({ ok: true, vip, vehicle: { ...veh }, player: this._serializePlayer() });
       return;
     }
 
@@ -542,7 +873,7 @@ export class LocalSoloSocket {
           this.player.y = safeSpawn.y;
           this.player.z = safeSpawn.z;
           this.player.yaw = safeSpawn.yaw;
-          this._dispatch('player:respawned', { player: { ...this.player } });
+          this._dispatch('player:respawned', { player: this._serializePlayer() });
           this._dispatch('room:state', this.getSnapshot());
           this._dispatch('chat:system', { id: `sys-${now}`, text: `Teleported to Ocean View Hotel safe spawn (${safeSpawn.x}, ${safeSpawn.z}).`, ts: now });
           return ack?.({ ok: true, command: '/unstuck' });
@@ -587,7 +918,7 @@ export class LocalSoloSocket {
       } else if (pk.type === 'cash') {
         this.player.cash += pk.value;
         pk.active = false;
-        pk.respawnAt = now + 22000;
+        pk.respawnAt = now + 60000;
       }
     }
   }
@@ -630,25 +961,22 @@ export class LocalSoloSocket {
         continue;
       }
 
-      const swatActive = cop.kind !== 'swat' || this.player.wantedStars >= 4;
+      const swatActive = cop.kind !== 'swat' || this.player.wantedStars >= 3;
       if (this.player.alive && this.player.wantedStars > 0 && swatActive) {
         cop.sirenOn = true;
         cop.chasingId = this.id;
         const dx = this.player.x - cop.x;
         const dz = this.player.z - cop.z;
         const dist = Math.hypot(dx, dz) || 1;
-        cop.yaw = Math.atan2(dx, dz);
 
-        const baseSpeed = cop.kind === 'swat' ? 16 : cop.kind === 'cruiser' ? 14 : 6.8;
+        const starBoost = Math.max(0, Math.min(5, this.player.wantedStars) - 1) * 1.4;
+        const baseSpeed = cop.kind === 'swat' ? 15.5 : cop.kind === 'cruiser' ? 13.5 : 6.6;
+        const pursuitSpeed = baseSpeed + (cop.kind === 'officer' ? starBoost * 0.45 : starBoost);
         const stopDist = cop.kind === 'officer' ? 10 : 12;
         if (dist > stopDist) {
-          const res = resolveCircleWorldCollision(
-            cop.x + (dx / dist) * baseSpeed * dt,
-            cop.z + (dz / dist) * baseSpeed * dt,
-            cop.kind === 'officer' ? 0.65 : 1.8
-          );
-          cop.x = res.x;
-          cop.z = res.z;
+          stepPoliceOnLand(cop, this.player.x, this.player.z, pursuitSpeed, dt);
+        } else {
+          cop.yaw = Math.atan2(dx, dz);
         }
         if (dist < 42) {
           this.player.lastCrimeAt = Math.max(this.player.lastCrimeAt, now - 16000);
@@ -720,7 +1048,7 @@ export class LocalSoloSocket {
                 this.player.alive = true;
                 this.player.wantedStars = 0;
                 this.player.spawnShieldUntil = Date.now() + 2000;
-                this._dispatch('player:respawned', { player: { ...this.player } });
+                this._dispatch('player:respawned', { player: this._serializePlayer() });
               }, 3000);
             }
           }
@@ -736,15 +1064,8 @@ export class LocalSoloSocket {
         if (d < 3.0) {
           cop.patrolIndex = (cop.patrolIndex + 1) % route.length;
         } else {
-          cop.yaw = Math.atan2(dx, dz);
           const sp = cop.kind === 'officer' ? 2.4 : 8.5;
-          const res = resolveCircleWorldCollision(
-            cop.x + (dx / d) * sp * dt,
-            cop.z + (dz / d) * sp * dt,
-            cop.kind === 'officer' ? 0.65 : 1.8
-          );
-          cop.x = res.x;
-          cop.z = res.z;
+          stepPoliceOnLand(cop, goal.x, goal.z, sp, dt);
         }
       }
     }

@@ -1601,7 +1601,7 @@ export class CharacterRig {
     return this.muzzleAnchor.getWorldPosition(targetVec);
   }
 
-  updateAnimation(animState, dt) {
+  updateAnimation(animState, dt, speed = 0) {
     if (this.attackTimer > 0) {
       this.attackTimer = Math.max(0, this.attackTimer - dt);
     }
@@ -1635,11 +1635,146 @@ export class CharacterRig {
     const aimLeftZ = isRpg ? 0.14 : 0.12;
     const aimLeftElbowX = isRpg ? -0.42 : -0.48;
 
-    if (animState === 'walk' || animState === 'sprint') {
+    if (animState === 'swim') {
+      // Real 3D Swimming: horizontal prone posture, alternating freestyle/breaststroke arms, flutter-kick legs & head above water
+      const swimRate = speed > 0.4 ? Math.min(9.5, 4.8 + speed * 0.65) : 5.2;
+      this.animTime += dt * swimRate;
+
+      const strokeL = Math.sin(this.animTime);
+      const strokeR = -strokeL;
+      const recoveryL = Math.cos(this.animTime);
+      const recoveryR = -recoveryL;
+      const kick = Math.sin(this.animTime * 2.4) * 0.36;
+
+      // Tilt body smoothly to horizontal swimming posture and lower slightly to float at water surface
+      this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, Math.PI * 0.42, Math.min(1, dt * 8));
+      this.bodyPivot.position.y = THREE.MathUtils.lerp(
+        this.bodyPivot.position.y,
+        -0.22 + Math.sin(this.animTime * 2) * 0.035,
+        Math.min(1, dt * 8)
+      );
+      this.bodyPivot.rotation.y = THREE.MathUtils.lerp(
+        this.bodyPivot.rotation.y,
+        Math.sin(this.animTime) * 0.14,
+        kLerp
+      );
+
+      // Keep Tommy's head cleanly lifted above the water surface
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -0.68, Math.min(1, dt * 9));
+      this.headGroup.rotation.y = THREE.MathUtils.lerp(
+        this.headGroup.rotation.y,
+        -this.bodyPivot.rotation.y * 0.55,
+        kLerp
+      );
+
+      // Smooth alternating freestyle/breaststroke arm strokes
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -2.15 + strokeL * 0.92, kLerp);
+      this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, 0.18 * recoveryL, kLerp);
+      this.leftArm.rotation.z = THREE.MathUtils.lerp(
+        this.leftArm.rotation.z,
+        -0.34 - Math.max(0, recoveryL) * 0.42,
+        kLerp
+      );
+      if (leftElbow) {
+        leftElbow.rotation.x = THREE.MathUtils.lerp(
+          leftElbow.rotation.x,
+          -0.32 - Math.max(0, -recoveryL) * 0.68,
+          kLerp
+        );
+      }
+
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -2.15 + strokeR * 0.92, kLerp);
+      this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, -0.18 * recoveryR, kLerp);
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(
+        this.rightArm.rotation.z,
+        0.34 + Math.max(0, recoveryR) * 0.42,
+        kLerp
+      );
+      if (rightElbow) {
+        rightElbow.rotation.x = THREE.MathUtils.lerp(
+          rightElbow.rotation.x,
+          -0.32 - Math.max(0, -recoveryR) * 0.68,
+          kLerp
+        );
+      }
+
+      // Rhythmic flutter-kick legs
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.12 + kick, kLerp);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0.12 - kick, kLerp);
+      if (leftKnee) {
+        leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.24 + Math.max(0, -kick) * 0.45, kLerp);
+      }
+      if (rightKnee) {
+        rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.24 + Math.max(0, kick) * 0.45, kLerp);
+      }
+    } else if (animState === 'attack') {
+      // Crisp alternating right-hook / left-jab melee brawl swing (angry carjacked NPCs & fists combat!)
+      this.animTime += dt * 11.5;
+      const punchWave = Math.sin(this.animTime);
+      const rightHook = Math.max(0, punchWave);
+      const leftJab = Math.max(0, -punchWave);
+
+      // Planted brawler stance
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, -0.22, kLerp);
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0.24, kLerp);
+      if (leftKnee) leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.26, kLerp);
+      if (rightKnee) rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.32, kLerp);
+
+      if (holdingGun) {
+        this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, aimRightX - rightHook * 0.18, kLerp);
+        this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, aimRightY, kLerp);
+        this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, aimRightZ, kLerp);
+        if (rightElbow) rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, aimRightElbowX, kLerp);
+
+        this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, isTwoHanded ? aimLeftX : -0.35, kLerp);
+        this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, isTwoHanded ? aimLeftY : 0, kLerp);
+        this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, isTwoHanded ? aimLeftZ : -0.15, kLerp);
+        if (leftElbow) {
+          leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, isTwoHanded ? aimLeftElbowX : -0.5, kLerp);
+        }
+        this.bodyPivot.rotation.y = THREE.MathUtils.lerp(this.bodyPivot.rotation.y, 0, kLerp);
+      } else {
+        // Right hook & left jab alternating from boxer guard
+        const rArmX = THREE.MathUtils.lerp(-0.96, -1.78, rightHook);
+        const rArmY = rightHook * 0.44;
+        const rArmZ = 0.22 + rightHook * 0.34;
+        const rElbowX = THREE.MathUtils.lerp(-1.32, -0.34, rightHook);
+
+        const lArmX = THREE.MathUtils.lerp(-0.96, -1.72, leftJab);
+        const lArmY = -leftJab * 0.24;
+        const lArmZ = -0.22 - leftJab * 0.16;
+        const lElbowX = THREE.MathUtils.lerp(-1.32, -0.14, leftJab);
+
+        this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, rArmX, Math.min(1, dt * 18));
+        this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, rArmY, Math.min(1, dt * 18));
+        this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, rArmZ, Math.min(1, dt * 18));
+        if (rightElbow) rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, rElbowX, Math.min(1, dt * 18));
+
+        this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, lArmX, Math.min(1, dt * 18));
+        this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, lArmY, Math.min(1, dt * 18));
+        this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, lArmZ, Math.min(1, dt * 18));
+        if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, lElbowX, Math.min(1, dt * 18));
+
+        this.bodyPivot.rotation.y = THREE.MathUtils.lerp(
+          this.bodyPivot.rotation.y,
+          -0.34 * rightHook + 0.26 * leftJab,
+          Math.min(1, dt * 16)
+        );
+      }
+
+      this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0, kLerp);
+      this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0.06, kLerp);
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0, kLerp);
+      this.headGroup.rotation.y = THREE.MathUtils.lerp(
+        this.headGroup.rotation.y,
+        -this.bodyPivot.rotation.y * 0.75,
+        kLerp
+      );
+    } else if (animState === 'walk' || animState === 'sprint') {
       const isSprint = animState === 'sprint';
-      const speed = isSprint ? 13.4 : 8.2;
+      const strideSpeed = isSprint ? 13.4 : 8.2;
       const amp = isSprint ? 0.76 : 0.44;
-      this.animTime += dt * speed;
+      this.animTime += dt * strideSpeed;
 
       const swing = Math.sin(this.animTime) * amp;
       const strideLift = Math.abs(Math.sin(this.animTime));
@@ -1698,11 +1833,19 @@ export class CharacterRig {
         }
       }
 
-      this.bodyPivot.position.y = strideLift * (isSprint ? 0.075 : 0.032);
+      this.bodyPivot.position.y = THREE.MathUtils.lerp(
+        this.bodyPivot.position.y,
+        strideLift * (isSprint ? 0.075 : 0.032),
+        kLerp
+      );
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, isSprint ? 0.13 : 0.04, kLerp);
       this.bodyPivot.rotation.y = Math.sin(this.animTime) * (isSprint ? 0.065 : 0.038);
       this.headGroup.rotation.y = -this.bodyPivot.rotation.y * 0.7;
-      this.headGroup.rotation.x = -this.bodyPivot.rotation.x * 0.55;
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(
+        this.headGroup.rotation.x,
+        -this.bodyPivot.rotation.x * 0.55,
+        kLerp
+      );
     } else if (animState === 'jump') {
       this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.42, kLerp);
       this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.34, kLerp);
@@ -1727,9 +1870,11 @@ export class CharacterRig {
 
       this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.04, kLerp);
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0.07, kLerp);
-      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -0.05, kLerp);
+      this.bodyPivot.rotation.y = THREE.MathUtils.lerp(this.bodyPivot.rotation.y, 0, kLerp);
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0, kLerp);
+      this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, 0, kLerp);
     } else {
-      // Relaxed confident 1986 Vice City idle stance
+      // Relaxed confident 1986 Vice City idle stance (smoothly restores from swim/attack/walk)
       this.animTime += dt * 2.1;
       const breath = Math.sin(this.animTime) * 0.022;
 
@@ -1787,9 +1932,14 @@ export class CharacterRig {
           if (leftElbow) leftElbow.rotation.x = aimLeftElbowX - k * 0.16;
         }
       } else {
-        this.rightArm.rotation.x = -1.55 * k;
-        if (rightElbow) rightElbow.rotation.x = -0.25 * (1 - k);
-        this.bodyPivot.rotation.y = -0.22 * k;
+        // Crisp right-hook punch with guard left arm & torso snap
+        this.rightArm.rotation.x = -1.72 * k;
+        this.rightArm.rotation.y = 0.38 * k;
+        this.rightArm.rotation.z = 0.14 + 0.32 * k;
+        if (rightElbow) rightElbow.rotation.x = -0.35 - 0.85 * (1 - k);
+        this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, -0.85, k * 0.7);
+        if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, -1.15, k * 0.7);
+        this.bodyPivot.rotation.y = -0.32 * k;
       }
     }
   }

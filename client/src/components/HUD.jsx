@@ -181,8 +181,19 @@ export default function HUD({
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [gameMinutes, setGameMinutes] = useState(18 * 60 + 25); // Classic 18:25 Miami golden hour
+  const [missionBannerTitle, setMissionBannerTitle] = useState('');
   const inputRef = useRef(null);
   const feedRef = useRef(null);
+
+  useEffect(() => {
+    if (storyDialogue?.type === 'started' && storyDialogue?.chapter?.title) {
+      setMissionBannerTitle(storyDialogue.chapter.title);
+      const t = setTimeout(() => setMissionBannerTitle(''), 3600);
+      return () => clearTimeout(t);
+    }
+    setMissionBannerTitle('');
+    return undefined;
+  }, [storyDialogue]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -520,6 +531,37 @@ export default function HUD({
         </div>
       )}
 
+      {/* CLASSIC GTA VICE CITY UPPER-CENTER MISSION TITLE BANNER */}
+      {missionBannerTitle && !anyModalOpen && !introActive && (
+        <div className="fixed inset-x-0 top-24 flex flex-col items-center pointer-events-none px-4 text-center">
+          <div className="text-[11px] font-display font-extrabold uppercase tracking-[0.35em] text-[#80ecff] vc-outline-sm">
+            {storyDialogue?.chapter?.number ? `Chapter ${storyDialogue.chapter.number}` : 'Mission Started'}
+          </div>
+          <div className="mt-0.5 font-script text-5xl sm:text-6xl text-[#ff5fa2] vc-outline drop-shadow-[0_6px_24px_rgba(255,42,133,0.85)]">
+            {missionBannerTitle}
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: Swimming Indicator Pill */}
+      {radarData?.self?.swimming && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-32' : !pointerLocked ? 'bottom-16' : 'bottom-8'
+          }`}
+        >
+          <div
+            className="px-4 py-1.5 rounded-full border-2 border-[#00f0ff]/80 text-xs font-display font-bold tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(6, 32, 48, 0.90)',
+              boxShadow: '0 0 18px rgba(0, 240, 255, 0.45)',
+            }}
+          >
+            🌊 SWIMMING &bull; WASD Swim &bull; Shift Fast
+          </div>
+        </div>
+      )}
+
       {/* CLASSIC GTA VICE CITY CENTER MISSION PASSED BANNER */}
       {storyDialogue?.type === 'completed' && !anyModalOpen && !introActive && (
         <div className="fixed inset-x-0 top-1/3 flex flex-col items-center pointer-events-none">
@@ -561,6 +603,22 @@ export default function HUD({
             <span>STORY</span>
             <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200">
               [Q]
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenShop}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-400/80 hover:border-[#ffd84d] text-emerald-300 hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
+            style={{
+              backgroundColor: 'rgba(8, 26, 22, 0.90)',
+              boxShadow: '0 0 14px rgba(16, 185, 129, 0.28)',
+            }}
+            title="Open Vice City Empire Shop — Properties, VIP Cars & Ammu-Nation (B)"
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-[#ffd84d]" />
+            <span>EMPIRE SHOP</span>
+            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-emerald-400/20 text-[#ffd84d]">
+              [B]
             </span>
           </button>
 
@@ -896,6 +954,20 @@ export default function HUD({
                   />
                 </div>
                 <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
+              </div>
+
+              {/* Headlights Status Badge */}
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-mono uppercase text-white/60">Beams</span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition ${
+                    driving.headlightsOn !== false
+                      ? 'bg-amber-400/20 border-amber-300/70 text-[#ffd84d]'
+                      : 'bg-white/10 border-white/20 text-white/50'
+                  }`}
+                >
+                  [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
+                </span>
               </div>
 
               {/* Vehicle Armor / Condition bar (when damaged) */}

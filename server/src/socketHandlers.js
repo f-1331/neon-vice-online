@@ -358,6 +358,50 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       ack?.({ ok: true, item: result.item, player: roomManager.serializePlayer(result.player) });
     });
 
+    socket.on('shop:buyProperty', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'shop:buyProperty', 6, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many purchases.' });
+      }
+      const result = roomManager.buyProperty?.(socket.id, payload?.propId);
+      if (!result || result.error) return ack?.({ ok: false, error: result?.error || 'Purchase failed.' });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        property: result.property,
+        ownedProperties: result.ownedProperties,
+        player: roomManager.serializePlayer(result.player),
+      });
+    });
+
+    socket.on('shop:buyVipVehicle', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'shop:buyVipVehicle', 6, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many deliveries.' });
+      }
+      const result = roomManager.buyVipVehicle?.(socket.id, payload?.vipId);
+      if (!result || result.error) return ack?.({ ok: false, error: result?.error || 'Delivery failed.' });
+      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        vip: result.vip,
+        vehicle: result.vehicle ? roomManager.serializeVehicle(result.vehicle) : null,
+        player: roomManager.serializePlayer(result.player),
+      });
+    });
+
+    socket.on('combat:selfDamage', (payload) => {
+      if (!rateLimiter.allow(socket.id, 'combat:selfDamage', 12, 5_000)) return;
+      const dmg = Math.max(0, Math.min(25, Number(payload?.damage) || 0));
+      if (dmg <= 0) return;
+      const result = roomManager.applySelfDamage?.(socket.id, dmg, (room, p) => {
+        io.to(`room:${room.id}`).emit('player:respawned', { player: roomManager.serializePlayer(p) });
+        io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+      });
+      if (result?.room) {
+        io.to(`room:${result.room.id}`).emit('combat:hit', { victimId: socket.id, damage: dmg });
+        io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      }
+    });
+
     // === CHAT ===
     socket.on('chat:send', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'chat:send', 6, 5_000)) {

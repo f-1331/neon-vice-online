@@ -614,3 +614,77 @@ test('Safe server-side chat commands: /help, /players, /unstuck & Host-only /cle
     await server.close();
   }
 });
+
+test('Multiplayer swimming in Vice Bay (45, 50, y: -0.58) is allowed on foot & chasing VCPD stays strictly land-locked', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  const { port } = server.httpServer.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const sock = ioc(baseUrl, { transports: ['websocket'], forceNew: true });
+      sock.once('connect', () => resolve(sock));
+      sock.once('connect_error', reject);
+    });
+  const emitAck = (sock, event, payload) =>
+    new Promise((resolve) => sock.emit(event, payload, resolve));
+
+  const host = await connectClient();
+
+  try {
+    const created = await emitAck(host, 'room:create', {
+      nickname: 'TommyV',
+      outfit: 'tommy-hawaiian',
+      roomName: 'Vice Bay Swimmers',
+      isPrivate: false,
+      maxPlayers: 6,
+    });
+    assert.equal(created.ok, true);
+    const roomId = created.snapshot.room.id;
+    const room = server.roomManager.rooms.get(roomId);
+    const hostPlayer = room.players.get(host.id);
+
+    assert.equal(isPointOnLand(45, 50), false, 'Vice Bay (45, 50) must be water');
+
+    // Place player near shoreline before stepping into Vice Bay water (within single-tick maxStep)
+    hostPlayer.x = 47;
+    hostPlayer.z = 50;
+    hostPlayer.lastMoveAt = Date.now() - 1000;
+
+    // Player swims into Vice Bay water (45, 50, y: -0.58)
+    host.emit('player:move', {
+      x: 45,
+      y: -0.58,
+      z: 50,
+      yaw: 0,
+      anim: 'swim',
+      swimming: true,
+    });
+    await delay(60);
+
+    assert.equal(hostPlayer.x, 45, 'Swimming player X must not snap back to land');
+    assert.equal(hostPlayer.z, 50, 'Swimming player Z must not snap back to land');
+    assert.ok(hostPlayer.y < 0, `Expected negative swimming y, got ${hostPlayer.y}`);
+
+    // Make swimmer 5-star wanted and tick VCPD pursuit forward
+    hostPlayer.wantedStars = 5;
+    hostPlayer.lastCrimeAt = Date.now();
+    hostPlayer.spawnShieldUntil = Date.now() + 60000;
+
+    for (let step = 0; step < 40; step++) {
+      room.lastTickAt = Date.now() - 100;
+      server.roomManager.tickSimulation(() => {}, () => {}, () => {}, () => {});
+      for (const cop of room.police.values()) {
+        assert.equal(
+          isPointOnLand(cop.x, cop.z),
+          true,
+          `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+        );
+      }
+    }
+  } finally {
+    host.disconnect();
+    await server.close();
+  }
+});

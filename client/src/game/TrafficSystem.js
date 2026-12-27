@@ -10,6 +10,16 @@ import { BUILDING_AABBS, clampToNearestLand } from '../config/worldData.js';
 const RAGDOLL_GRAVITY = 20.5;
 const MAX_CASH_DROPS = 24;
 const CASH_EXPIRE_SEC = 45;
+const MAX_EJECTED_DRIVERS = 6;
+const DOWNED_RESPAWN_SEC = 4.5;
+const DRIVER_OUTFITS = [
+  'vice-white',
+  'neon-pink',
+  'miami-cyan',
+  'sunset-gold',
+  'midnight-purple',
+  'tommy-hawaiian',
+];
 
 export const TRAFFIC_ROUTES = [
   // East Island — Ocean Drive (x = 132) — lively traffic right past Ocean View Hotel!
@@ -31,26 +41,39 @@ export const TRAFFIC_ROUTES = [
 ];
 
 export const PEDESTRIAN_ROUTES = [
-  // Ocean Beach — right outside Ocean View Hotel (z ≈ 46) so the strip feels instantly alive!
-  { id: 'ped-ov-1', axis: 'z', laneX: 121.6, min: 22, max: 68, pos: 39, dir: 1, speed: 2.1, outfit: 'neon-pink' },
-  { id: 'ped-ov-2', axis: 'z', laneX: 123.5, min: 28, max: 80, pos: 56, dir: -1, speed: 2.0, outfit: 'vice-white' },
-  { id: 'ped-ov-3', axis: 'z', laneX: 141.4, min: 18, max: 86, pos: 46, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
-  // East Island Ocean Drive Sidewalks (North & South)
-  { id: 'ped-od-1', axis: 'z', laneX: 122.0, min: -38, max: 24, pos: -6, dir: 1, speed: 2.2, outfit: 'miami-cyan' },
-  { id: 'ped-od-2', axis: 'z', laneX: 123.6, min: 68, max: 126, pos: 94, dir: -1, speed: 2.0, outfit: 'neon-pink' },
-  { id: 'ped-od-3', axis: 'z', laneX: 121.6, min: -106, max: -44, pos: -72, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
-  // Washington Beach Sidewalk (clear of buildings x:87..117 and road x:65..79)
-  { id: 'ped-wash-1', axis: 'z', laneX: 81.8, min: 24, max: 96, pos: 54, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
-  // Vice Beach Boardwalk & Shoreline
-  { id: 'ped-beach-1', axis: 'z', laneX: 149.5, min: -70, max: 35, pos: -18, dir: 1, speed: 2.4, outfit: 'miami-cyan' },
-  { id: 'ped-beach-2', axis: 'z', laneX: 152.0, min: 22, max: 128, pos: 52, dir: -1, speed: 2.3, outfit: 'tommy-hawaiian' },
-  { id: 'ped-beach-3', axis: 'z', laneX: 158.0, min: -12, max: 92, pos: 36, dir: 1, speed: 2.5, outfit: 'vice-white' },
-  // Starfish Island (Vercetti Estate & Waterfront Villas)
-  { id: 'ped-star-1', axis: 'x', laneZ: 6.0, min: -26, max: 26, pos: -10, dir: 1, speed: 1.9, outfit: 'vice-white' },
-  { id: 'ped-star-2', axis: 'x', laneZ: 25.5, min: -24, max: 24, pos: 12, dir: -1, speed: 2.0, outfit: 'sunset-gold' },
-  // West Island — Downtown & Little Havana Bayshore Sidewalks (x ≈ -82)
-  { id: 'ped-dt-1', axis: 'z', laneX: -82.0, min: -112, max: -32, pos: -72, dir: 1, speed: 2.2, outfit: 'midnight-purple' },
-  { id: 'ped-dt-2', axis: 'z', laneX: -82.4, min: 28, max: 98, pos: 60, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
+  // === 1. OCEAN DRIVE SIDEWALKS AROUND OCEAN VIEW HOTEL & K. ROSENBERG (6) ===
+  { id: 'ped-ov-1', axis: 'z', laneX: 121.4, min: 24, max: 66, pos: 38, dir: 1, speed: 2.1, outfit: 'neon-pink' },
+  { id: 'ped-ov-2', axis: 'z', laneX: 123.4, min: 28, max: 82, pos: 54, dir: -1, speed: 2.0, outfit: 'vice-white' },
+  { id: 'ped-ov-3', axis: 'z', laneX: 141.4, min: 22, max: 94, pos: 46, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
+  { id: 'ped-ov-4', axis: 'z', laneX: 121.8, min: 64, max: 102, pos: 80, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
+  { id: 'ped-ov-5', axis: 'z', laneX: 143.2, min: 34, max: 100, pos: 70, dir: 1, speed: 2.3, outfit: 'tommy-hawaiian' },
+  { id: 'ped-ov-6', axis: 'z', laneX: 122.4, min: 118, max: 162, pos: 136, dir: -1, speed: 2.1, outfit: 'midnight-purple' },
+
+  // === 2. VICE BEACH BOARDWALK & GOLDEN SAND (5) ===
+  { id: 'ped-beach-1', axis: 'z', laneX: 149.5, min: -74, max: 32, pos: -20, dir: 1, speed: 2.4, outfit: 'miami-cyan' },
+  { id: 'ped-beach-2', axis: 'z', laneX: 152.0, min: 22, max: 126, pos: 52, dir: -1, speed: 2.3, outfit: 'tommy-hawaiian' },
+  { id: 'ped-beach-3', axis: 'z', laneX: 159.5, min: -18, max: 88, pos: 36, dir: 1, speed: 2.5, outfit: 'vice-white' },
+  { id: 'ped-beach-4', axis: 'z', laneX: 168.0, min: -65, max: 60, pos: 8, dir: -1, speed: 2.1, outfit: 'neon-pink' },
+  { id: 'ped-beach-5', axis: 'z', laneX: 174.5, min: 40, max: 148, pos: 96, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
+
+  // === 3. WASHINGTON BEACH / MALIBU CLUB (4) ===
+  { id: 'ped-wash-1', axis: 'z', laneX: 81.8, min: 24, max: 98, pos: 56, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
+  { id: 'ped-wash-2', axis: 'z', laneX: 121.6, min: -74, max: -30, pos: -54, dir: 1, speed: 2.2, outfit: 'neon-pink' },
+  { id: 'ped-wash-3', axis: 'z', laneX: 82.6, min: -76, max: -20, pos: -48, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-wash-4', axis: 'z', laneX: 122.2, min: -34, max: 6, pos: -14, dir: 1, speed: 2.0, outfit: 'vice-white' },
+
+  // === 4. STARFISH ISLAND / VERCETTI ESTATE (4) ===
+  { id: 'ped-star-1', axis: 'x', laneZ: 5.5, min: -28, max: 28, pos: -12, dir: 1, speed: 2.0, outfit: 'vice-white' },
+  { id: 'ped-star-2', axis: 'x', laneZ: 25.5, min: -28, max: 28, pos: 14, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-star-3', axis: 'z', laneX: 0.0, min: 25, max: 51, pos: 38, dir: 1, speed: 1.9, outfit: 'neon-pink' },
+  { id: 'ped-star-4', axis: 'x', laneZ: 50.5, min: -30, max: 30, pos: -8, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
+
+  // === 5. DOWNTOWN & LITTLE HAVANA (5) ===
+  { id: 'ped-dt-1', axis: 'z', laneX: -82.0, min: -136, max: -94, pos: -116, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
+  { id: 'ped-dt-2', axis: 'z', laneX: -82.0, min: -74, max: -6, pos: -42, dir: -1, speed: 2.2, outfit: 'vice-white' },
+  { id: 'ped-dt-3', axis: 'z', laneX: -121.5, min: -74, max: 6, pos: -32, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-lh-1', axis: 'z', laneX: -82.4, min: 24, max: 98, pos: 58, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
+  { id: 'ped-lh-2', axis: 'z', laneX: -142.5, min: 26, max: 98, pos: 64, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
 ];
 
 function getRouteYaw(axis, dir) {
@@ -94,8 +117,10 @@ export class TrafficSystem {
     this.scene = scene;
     this.cars = [];
     this.pedestrians = [];
+    this.ejectedDrivers = [];
     this.droppedCash = [];
     this._elapsed = 0;
+    this._driverSeq = 0;
 
     // Shared 60 FPS geometries & materials for collectible glowing 3D green cash stacks
     this._cashBillGeo = new THREE.BoxGeometry(0.42, 0.14, 0.24);
@@ -134,8 +159,12 @@ export class TrafficSystem {
         color: cfg.color,
         neon: cfg.neon,
       });
-      const x = cfg.axis === 'z' ? cfg.laneX : cfg.pos;
-      const z = cfg.axis === 'z' ? cfg.pos : cfg.laneZ;
+      const rawX = cfg.axis === 'z' ? cfg.laneX : cfg.pos;
+      const rawZ = cfg.axis === 'z' ? cfg.pos : cfg.laneZ;
+      const safeLand = clampToNearestLand(rawX, rawZ, 2.0);
+      const safePos = pushOutOfBuildings(safeLand.x, safeLand.z, 2.0);
+      const x = safePos.x;
+      const z = safePos.z;
       const yaw = getRouteYaw(cfg.axis, cfg.dir);
       rig.group.position.set(x, 0, z);
       rig.group.rotation.y = yaw;
@@ -171,8 +200,12 @@ export class TrafficSystem {
         isLocal: false,
         role: 'citizen',
       });
-      const x = cfg.axis === 'z' ? cfg.laneX : cfg.pos;
-      const z = cfg.axis === 'z' ? cfg.pos : cfg.laneZ;
+      const rawX = cfg.axis === 'z' ? cfg.laneX : cfg.pos;
+      const rawZ = cfg.axis === 'z' ? cfg.pos : cfg.laneZ;
+      const safeLand = clampToNearestLand(rawX, rawZ, 0.8);
+      const safePos = pushOutOfBuildings(safeLand.x, safeLand.z, 0.55);
+      const x = safePos.x;
+      const z = safePos.z;
       const yaw = getRouteYaw(cfg.axis, cfg.dir);
       rig.group.position.set(x, 0, z);
       rig.group.rotation.y = yaw;
@@ -195,6 +228,7 @@ export class TrafficSystem {
         vz: 0,
         spinX: 0,
         spinZ: 0,
+        bounced: false,
         timer: 0,
         fleeDirX: 0,
         fleeDirZ: 0,
@@ -231,7 +265,7 @@ export class TrafficSystem {
     group.position.set(clearPos.x, 0, clearPos.z);
     this.scene.add(group);
 
-    const value = 35 + Math.floor(Math.random() * 86); // $35 - $120
+    const value = 40 + Math.floor(Math.random() * 81); // $40 - $120
     this.droppedCash.push({
       group,
       stackPivot,
@@ -258,6 +292,7 @@ export class TrafficSystem {
     p.vz = 0;
     p.spinX = 0;
     p.spinZ = 0;
+    p.bounced = false;
     p.timer = 0;
     p.hitFlash = 0;
     p.rig.setHitFlash(0);
@@ -283,8 +318,12 @@ export class TrafficSystem {
     c.pos = c.startPos;
     c.offsetLat = 0;
     c.curSpeed = c.speed;
-    c.x = c.axis === 'z' ? c.laneX : c.pos;
-    c.z = c.axis === 'z' ? c.pos : c.laneZ;
+    const rawX = c.axis === 'z' ? c.laneX : c.pos;
+    const rawZ = c.axis === 'z' ? c.pos : c.laneZ;
+    const clamped = clampToNearestLand(rawX, rawZ, 2.0);
+    const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
+    c.x = clear.x;
+    c.z = clear.z;
     c.yaw = getRouteYaw(c.axis, c.dir);
     c.hp = c.maxHp;
     c.knockVx = 0;
@@ -330,13 +369,106 @@ export class TrafficSystem {
     }
   }
 
+  _removeEjectedDriverAt(index) {
+    const d = this.ejectedDrivers[index];
+    if (!d) return;
+    this.scene.remove(d.rig.group);
+    d.rig.dispose();
+    this.ejectedDrivers.splice(index, 1);
+  }
+
+  _spawnEjectedDriver(car) {
+    // Cap active carjacked NPC drivers cleanly at 6 for rock-solid 60 FPS
+    while (this.ejectedDrivers.length >= MAX_EJECTED_DRIVERS) {
+      this._removeEjectedDriverAt(0);
+    }
+
+    // Eject driver 2.4m beside the car door, strictly on land and clear of buildings
+    const sideX = Math.cos(car.yaw) * 2.4;
+    const sideZ = -Math.sin(car.yaw) * 2.4;
+    const landPos = clampToNearestLand(car.x + sideX, car.z + sideZ, 1.0);
+    const spawnPos = pushOutOfBuildings(landPos.x, landPos.z, 0.65);
+
+    const hostile = Math.random() < 0.55;
+    const outfitId = DRIVER_OUTFITS[Math.floor(Math.random() * DRIVER_OUTFITS.length)];
+    const rig = new CharacterRig({
+      nickname: 'Driver',
+      outfitId,
+      isLocal: false,
+      role: 'citizen',
+    });
+
+    const awayDx = spawnPos.x - car.x;
+    const awayDz = spawnPos.z - car.z;
+    const awayLen = Math.hypot(awayDx, awayDz) || 1;
+    const fleeDirX = awayDx / awayLen;
+    const fleeDirZ = awayDz / awayLen;
+    const yaw = hostile
+      ? Math.atan2(car.x - spawnPos.x, car.z - spawnPos.z)
+      : Math.atan2(fleeDirX, fleeDirZ);
+
+    rig.group.position.set(spawnPos.x, 0, spawnPos.z);
+    rig.group.rotation.set(0, yaw, 0);
+    this.scene.add(rig.group);
+
+    const driver = {
+      id: `driver-${++this._driverSeq}`,
+      rig,
+      hostile,
+      state: hostile ? 'chasing' : 'fleeing',
+      anim: 'sprint',
+      x: spawnPos.x,
+      y: 0,
+      z: spawnPos.z,
+      yaw,
+      hp: hostile ? 75 : 55,
+      maxHp: hostile ? 75 : 55,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      spinX: 0,
+      spinZ: 0,
+      bounced: false,
+      timer: hostile ? 28.0 : 12.0,
+      attackCooldown: 0.35,
+      fleeDirX,
+      fleeDirZ,
+      hitFlash: 0,
+    };
+
+    this.ejectedDrivers.push(driver);
+    return driver;
+  }
+
+  _launchPersonRagdoll(target, fwdX, fwdZ, outX, outZ, absSpeed) {
+    const throwX = fwdX * 0.65 + outX * 0.65;
+    const throwZ = fwdZ * 0.65 + outZ * 0.65;
+    const tLen = Math.hypot(throwX, throwZ) || 1;
+    const launchHoriz = Math.min(18.5, 5.4 + absSpeed * 0.54);
+
+    target.vx = (throwX / tLen) * launchHoriz + (Math.random() - 0.5) * 2.0;
+    target.vz = (throwZ / tLen) * launchHoriz + (Math.random() - 0.5) * 2.0;
+    target.vy = Math.min(9.5, 4.5 + absSpeed * 0.18);
+    target.spinX = (Math.random() > 0.5 ? 1 : -1) * (8.5 + Math.random() * 6.5);
+    target.spinZ = (Math.random() > 0.5 ? 1 : -1) * (6.0 + Math.random() * 6.0);
+    target.bounced = false;
+    target.state = 'ragdoll';
+    target.hp = 0;
+    target.timer = 3.5; // Safety cap while airborne; resets to DOWNED_RESPAWN_SEC (4.5s) once flat
+    target.hitFlash = 0.22;
+    target.rig.setHitFlash(1.0);
+
+    this._spawnCashDrop(target.x, target.z);
+    this.notifyPanic(target.x, target.z, 24);
+  }
+
   hitPedestriansByVehicle(carX, carZ, carYaw, speed, radius = 1.9) {
     const absSpeed = Math.abs(speed || 0);
-    if (absSpeed <= 2.8) {
+    if (absSpeed < 1.4) {
       return { hits: 0, hitPositions: [], wantedDelta: 0 };
     }
 
-    const hitRadius = radius + 0.55;
+    const hitRadius = radius + 0.85;
     const hitRadiusSq = hitRadius * hitRadius;
     const travelSign = speed >= 0 ? 1 : -1;
     const fwdX = Math.sin(carYaw) * travelSign;
@@ -345,42 +477,26 @@ export class TrafficSystem {
     let hits = 0;
     const hitPositions = [];
 
-    for (let i = 0; i < this.pedestrians.length; i++) {
-      const p = this.pedestrians[i];
-      if (p.state !== 'walking' && p.state !== 'fleeing') continue;
+    const checkList = (list, activeStates) => {
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (!activeStates.includes(p.state)) continue;
 
-      const dx = p.x - carX;
-      const dz = p.z - carZ;
-      const dSq = dx * dx + dz * dz;
-      if (dSq > hitRadiusSq) continue;
+        const dx = p.x - carX;
+        const dz = p.z - carZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > hitRadiusSq) continue;
 
-      const dist = Math.sqrt(dSq) || 0.01;
-      const outX = dx / dist;
-      const outZ = dz / dist;
+        const dist = Math.sqrt(dSq) || 0.01;
+        this._launchPersonRagdoll(p, fwdX, fwdZ, dx / dist, dz / dist, absSpeed);
 
-      // Blend vehicle forward momentum + outward bumper launch
-      const throwX = fwdX * 0.65 + outX * 0.65;
-      const throwZ = fwdZ * 0.65 + outZ * 0.65;
-      const tLen = Math.hypot(throwX, throwZ) || 1;
-      const launchHoriz = Math.min(18.5, 5.2 + absSpeed * 0.52);
+        hits += 1;
+        hitPositions.push({ x: p.x, y: 1.0, z: p.z });
+      }
+    };
 
-      p.vx = (throwX / tLen) * launchHoriz + (Math.random() - 0.5) * 2.2;
-      p.vz = (throwZ / tLen) * launchHoriz + (Math.random() - 0.5) * 2.2;
-      p.vy = Math.min(9.5, 4.2 + absSpeed * 0.16);
-      p.spinX = (Math.random() > 0.5 ? 1 : -1) * (8.5 + Math.random() * 6.5);
-      p.spinZ = (Math.random() > 0.5 ? 1 : -1) * (6.0 + Math.random() * 6.0);
-      p.state = 'ragdoll';
-      p.hp = 0;
-      p.timer = 5.5;
-      p.hitFlash = 0.22;
-      p.rig.setHitFlash(1.0);
-
-      this._spawnCashDrop(p.x, p.z);
-      this.notifyPanic(p.x, p.z, 22);
-
-      hits += 1;
-      hitPositions.push({ x: p.x, y: 1.0, z: p.z });
-    }
+    checkList(this.pedestrians, ['walking', 'fleeing']);
+    checkList(this.ejectedDrivers, ['chasing', 'fleeing']);
 
     return {
       hits,
@@ -401,75 +517,81 @@ export class TrafficSystem {
     const cylRadius = 0.65;
     const rSq = cylRadius * cylRadius;
 
-    let bestPed = null;
+    let bestTarget = null;
     let bestT = maxRange + 1;
     let bestPoint = null;
 
     const aXZ = dx * dx + dz * dz;
 
-    for (let i = 0; i < this.pedestrians.length; i++) {
-      const p = this.pedestrians[i];
-      if (p.state !== 'walking' && p.state !== 'fleeing') continue;
+    const testCandidates = (list, activeStates) => {
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (!activeStates.includes(p.state)) continue;
 
-      const ox = origin.x - p.x;
-      const oz = origin.z - p.z;
+        const ox = origin.x - p.x;
+        const oz = origin.z - p.z;
 
-      let candidateT = -1;
-      if (aXZ > 1e-6) {
-        const b = ox * dx + oz * dz;
-        const c = ox * ox + oz * oz - rSq;
-        const disc = b * b - aXZ * c;
-        if (disc < 0) continue;
-        const sqrtDisc = Math.sqrt(disc);
-        const t0 = (-b - sqrtDisc) / aXZ;
-        const t1 = (-b + sqrtDisc) / aXZ;
-        if (t0 >= 0 && t0 <= maxRange) {
-          const py0 = origin.y + dy * t0;
-          if (py0 >= -0.1 && py0 <= 1.9) candidateT = t0;
+        let candidateT = -1;
+        if (aXZ > 1e-6) {
+          const b = ox * dx + oz * dz;
+          const c = ox * ox + oz * oz - rSq;
+          const disc = b * b - aXZ * c;
+          if (disc < 0) continue;
+          const sqrtDisc = Math.sqrt(disc);
+          const t0 = (-b - sqrtDisc) / aXZ;
+          const t1 = (-b + sqrtDisc) / aXZ;
+          if (t0 >= 0 && t0 <= maxRange) {
+            const py0 = origin.y + dy * t0;
+            if (py0 >= -0.1 && py0 <= 1.9) candidateT = t0;
+          }
+          if (candidateT < 0 && t1 >= 0 && t1 <= maxRange) {
+            const py1 = origin.y + dy * t1;
+            if (py1 >= -0.1 && py1 <= 1.9) candidateT = t1;
+          }
+        } else if (ox * ox + oz * oz <= rSq && Math.abs(dy) > 1e-6) {
+          // Nearly vertical shot directly over pedestrian/driver
+          const tTop = (1.85 - origin.y) / dy;
+          const tBot = (0 - origin.y) / dy;
+          const tNear = Math.min(tTop, tBot);
+          if (tNear >= 0 && tNear <= maxRange) candidateT = tNear;
         }
-        if (candidateT < 0 && t1 >= 0 && t1 <= maxRange) {
-          const py1 = origin.y + dy * t1;
-          if (py1 >= -0.1 && py1 <= 1.9) candidateT = t1;
+
+        if (candidateT >= 0 && candidateT < bestT) {
+          bestT = candidateT;
+          bestTarget = p;
+          bestPoint = {
+            x: origin.x + dx * candidateT,
+            y: THREE.MathUtils.clamp(origin.y + dy * candidateT, 0.25, 1.82),
+            z: origin.z + dz * candidateT,
+          };
         }
-      } else if (ox * ox + oz * oz <= rSq && Math.abs(dy) > 1e-6) {
-        // Nearly vertical shot directly over pedestrian
-        const tTop = (1.85 - origin.y) / dy;
-        const tBot = (0 - origin.y) / dy;
-        const tNear = Math.min(tTop, tBot);
-        if (tNear >= 0 && tNear <= maxRange) candidateT = tNear;
       }
+    };
 
-      if (candidateT >= 0 && candidateT < bestT) {
-        bestT = candidateT;
-        bestPed = p;
-        bestPoint = {
-          x: origin.x + dx * candidateT,
-          y: THREE.MathUtils.clamp(origin.y + dy * candidateT, 0.25, 1.82),
-          z: origin.z + dz * candidateT,
-        };
-      }
-    }
+    testCandidates(this.pedestrians, ['walking', 'fleeing']);
+    testCandidates(this.ejectedDrivers, ['chasing', 'fleeing']);
 
-    if (!bestPed) return null;
+    if (!bestTarget) return null;
 
-    bestPed.hp -= dmg;
-    bestPed.hitFlash = 0.2;
-    bestPed.rig.setHitFlash(1.0);
-    this.notifyPanic(bestPed.x, bestPed.z, 26);
+    bestTarget.hp -= dmg;
+    bestTarget.hitFlash = 0.2;
+    bestTarget.rig.setHitFlash(1.0);
+    this.notifyPanic(bestTarget.x, bestTarget.z, 26);
 
-    const knockedOut = bestPed.hp <= 0;
+    const knockedOut = bestTarget.hp <= 0;
     if (knockedOut) {
       const horizLen = Math.hypot(dx, dz) || 1;
       const backSpeed = 5.4 + Math.random() * 2.6;
-      bestPed.vx = (dx / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
-      bestPed.vz = (dz / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
-      bestPed.vy = 3.2 + Math.random() * 1.6;
-      bestPed.spinX = (Math.random() > 0.5 ? 1 : -1) * (7.0 + Math.random() * 5.0);
-      bestPed.spinZ = (Math.random() > 0.5 ? 1 : -1) * (5.0 + Math.random() * 4.5);
-      bestPed.state = 'ragdoll';
-      bestPed.hp = 0;
-      bestPed.timer = 5.5;
-      this._spawnCashDrop(bestPed.x, bestPed.z);
+      bestTarget.vx = (dx / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
+      bestTarget.vz = (dz / horizLen) * backSpeed + (Math.random() - 0.5) * 1.4;
+      bestTarget.vy = 3.4 + Math.random() * 1.6;
+      bestTarget.spinX = (Math.random() > 0.5 ? 1 : -1) * (7.0 + Math.random() * 5.0);
+      bestTarget.spinZ = (Math.random() > 0.5 ? 1 : -1) * (5.0 + Math.random() * 4.5);
+      bestTarget.bounced = false;
+      bestTarget.state = 'ragdoll';
+      bestTarget.hp = 0;
+      bestTarget.timer = 3.5;
+      this._spawnCashDrop(bestTarget.x, bestTarget.z);
     }
 
     return {
@@ -477,6 +599,87 @@ export class TrafficSystem {
       knockedOut,
       point: bestPoint,
     };
+  }
+
+  updateHostileDrivers(dt, px, pz, isInVehicle = false, isRhino = false) {
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
+    if (safeDt <= 0 || this.ejectedDrivers.length === 0) return null;
+
+    let hitReport = null;
+
+    for (let i = this.ejectedDrivers.length - 1; i >= 0; i--) {
+      const d = this.ejectedDrivers[i];
+      if (!d.hostile || d.state !== 'chasing') continue;
+
+      d.timer -= safeDt;
+      const dx = px - d.x;
+      const dz = pz - d.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (d.timer <= 0 || !Number.isFinite(dist) || dist > 75) {
+        this._removeEjectedDriverAt(i);
+        continue;
+      }
+
+      if (d.attackCooldown > 0) {
+        d.attackCooldown = Math.max(0, d.attackCooldown - safeDt);
+      }
+
+      const dirX = dist > 0.001 ? dx / dist : 0;
+      const dirZ = dist > 0.001 ? dz / dist : 1;
+      const targetYaw = Math.atan2(dirX, dirZ);
+      d.yaw = lerpAngle(d.yaw, targetYaw, Math.min(1, safeDt * 13));
+
+      if (dist > 1.75) {
+        const chaseSpeed = 7.4;
+        const step = Math.min(chaseSpeed * safeDt, Math.max(0, dist - 1.45));
+        const rawX = d.x + dirX * step;
+        const rawZ = d.z + dirZ * step;
+        const land = clampToNearestLand(rawX, rawZ, 0.9);
+        const clear = pushOutOfBuildings(land.x, land.z, 0.65);
+
+        // If blocked by a building wall or shoreline, slide laterally toward Tommy
+        if (Math.hypot(clear.x - rawX, clear.z - rawZ) > 0.06) {
+          const slideX = d.x - dirZ * chaseSpeed * safeDt * 0.7;
+          const slideZ = d.z + dirX * chaseSpeed * safeDt * 0.7;
+          const slideLand = clampToNearestLand(slideX, slideZ, 0.9);
+          const slideClear = pushOutOfBuildings(slideLand.x, slideLand.z, 0.65);
+          d.x = slideClear.x;
+          d.z = slideClear.z;
+        } else {
+          d.x = clear.x;
+          d.z = clear.z;
+        }
+        d.y = 0;
+      }
+
+      if (dist <= 2.3) {
+        d.anim = 'attack';
+        if (d.attackCooldown <= 0) {
+          d.attackCooldown = 1.05;
+          d.rig.triggerAttack();
+          const dmg = isRhino ? 0 : isInVehicle ? 3 : 7;
+          if (!hitReport) {
+            hitReport = {
+              hit: true,
+              damage: dmg,
+              driverPos: { x: d.x, z: d.z },
+              shout: "HEY! THAT'S MY CAR!",
+            };
+          } else {
+            hitReport.damage += dmg;
+          }
+        }
+      } else {
+        d.anim = 'sprint';
+      }
+
+      d.rig.group.position.set(d.x, 0, d.z);
+      d.rig.group.rotation.set(0, d.yaw, 0);
+      d.rig.updateAnimation(d.anim === 'attack' ? 'idle' : d.anim, safeDt);
+    }
+
+    return hitReport;
   }
 
   collectDroppedCash(px, pz, radius = 2.6) {
@@ -549,9 +752,10 @@ export class TrafficSystem {
       const sepScale = isTank ? 1.15 : 0.72;
       c.x += nx * (overlap * sepScale + 0.08);
       c.z += nz * (overlap * sepScale + 0.08);
-      const clamped = clampToNearestLand(c.x, c.z, 1.4);
-      c.x = clamped.x;
-      c.z = clamped.z;
+      const clamped = clampToNearestLand(c.x, c.z, 2.0);
+      const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
+      c.x = clear.x;
+      c.z = clear.z;
       c.rig.group.position.set(c.x, 0, c.z);
 
       if (!isTank) {
@@ -690,6 +894,8 @@ export class TrafficSystem {
       if (c.id !== id) continue;
       if (c.wreckedTimer > 0 || c.hijackedTimer > 0) return null;
 
+      const driver = this._spawnEjectedDriver(c);
+
       const info = {
         model: c.model,
         name: c.name,
@@ -698,6 +904,8 @@ export class TrafficSystem {
         x: c.x,
         z: c.z,
         yaw: c.yaw,
+        driverHostile: driver.hostile,
+        driverPos: { x: driver.x, z: driver.z },
       };
 
       c.hijackedTimer = 20.0;
@@ -801,7 +1009,7 @@ export class TrafficSystem {
           c.knockVx *= damp;
           c.knockVz *= damp;
           c.spinVel *= damp;
-          const clamped = clampToNearestLand(c.x, c.z, 1.4);
+          const clamped = clampToNearestLand(c.x, c.z, 2.0);
           const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
           c.x = clear.x;
           c.z = clear.z;
@@ -825,7 +1033,7 @@ export class TrafficSystem {
         c.knockVz *= damp;
         c.spinVel *= damp;
 
-        const clamped = clampToNearestLand(c.x, c.z, 1.4);
+        const clamped = clampToNearestLand(c.x, c.z, 2.0);
         const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
         c.x = clear.x;
         c.z = clear.z;
@@ -906,12 +1114,19 @@ export class TrafficSystem {
         c.offsetLat = 0;
       }
 
-      const nx = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
-      const nz = c.axis === 'z' ? c.pos : c.laneZ + c.offsetLat;
-      c.x = nx;
-      c.z = nz;
+      const rawX = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
+      const rawZ = c.axis === 'z' ? c.pos : c.laneZ + c.offsetLat;
+      const clamped = clampToNearestLand(rawX, rawZ, 2.0);
+      const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
+      c.x = clear.x;
+      c.z = clear.z;
+      if (c.axis === 'z') {
+        c.offsetLat = THREE.MathUtils.clamp(c.x - c.laneX, -6, 6);
+      } else {
+        c.offsetLat = THREE.MathUtils.clamp(c.z - c.laneZ, -6, 6);
+      }
       c.yaw = lerpAngle(c.yaw, routeYaw, Math.min(1, safeDt * 6));
-      c.rig.group.position.set(nx, 0, nz);
+      c.rig.group.position.set(c.x, 0, c.z);
       c.rig.group.rotation.y = c.yaw;
       c.rig.updateVisuals({
         speed: c.curSpeed,
@@ -948,20 +1163,22 @@ export class TrafficSystem {
         p.rig.group.rotation.x += p.spinX * safeDt;
         p.rig.group.rotation.z += p.spinZ * safeDt;
 
-        // Ground bounce + tumble settle
+        // Bounce ONCE on the pavement, then settle flat for 4.5s before clean respawn
         if (p.y <= 0.22) {
           p.y = 0.22;
-          if (p.vy < -2.4) {
-            p.vy = -p.vy * 0.36;
-            p.vx *= 0.6;
-            p.vz *= 0.6;
-            p.spinX *= 0.62;
-            p.spinZ *= 0.62;
+          if (!p.bounced && p.vy < -2.0) {
+            p.bounced = true;
+            p.vy = Math.min(4.2, -p.vy * 0.38);
+            p.vx *= 0.58;
+            p.vz *= 0.58;
+            p.spinX *= 0.6;
+            p.spinZ *= 0.6;
           } else {
             p.vy = 0;
             p.spinX = 0;
             p.spinZ = 0;
             p.state = 'downed';
+            p.timer = DOWNED_RESPAWN_SEC;
             p.rig.group.rotation.x = Math.PI * 0.5;
             p.rig.group.rotation.z = 0;
           }
@@ -1063,6 +1280,115 @@ export class TrafficSystem {
       p.rig.updateAnimation(paused ? 'idle' : 'walk', safeDt);
     }
 
+    // 2b. Ejected Carjacked Drivers (ragdoll / downed / fleeing — hostile chase handled in updateHostileDrivers)
+    for (let i = this.ejectedDrivers.length - 1; i >= 0; i--) {
+      const d = this.ejectedDrivers[i];
+
+      if (d.hitFlash > 0) {
+        d.hitFlash = Math.max(0, d.hitFlash - safeDt);
+        if (d.hitFlash === 0) {
+          d.rig.setHitFlash(0);
+        }
+      }
+
+      if (d.state === 'ragdoll') {
+        d.timer -= safeDt;
+        d.vy -= RAGDOLL_GRAVITY * safeDt;
+        d.x += d.vx * safeDt;
+        d.y += d.vy * safeDt;
+        d.z += d.vz * safeDt;
+
+        const land = clampToNearestLand(d.x, d.z, 0.7);
+        const clear = pushOutOfBuildings(land.x, land.z, 0.55);
+        d.x = clear.x;
+        d.z = clear.z;
+
+        d.rig.group.rotation.x += d.spinX * safeDt;
+        d.rig.group.rotation.z += d.spinZ * safeDt;
+
+        if (d.y <= 0.22) {
+          d.y = 0.22;
+          if (!d.bounced && d.vy < -2.0) {
+            d.bounced = true;
+            d.vy = Math.min(4.2, -d.vy * 0.38);
+            d.vx *= 0.58;
+            d.vz *= 0.58;
+            d.spinX *= 0.6;
+            d.spinZ *= 0.6;
+          } else {
+            d.vy = 0;
+            d.spinX = 0;
+            d.spinZ = 0;
+            d.state = 'downed';
+            d.timer = DOWNED_RESPAWN_SEC;
+            d.rig.group.rotation.x = Math.PI * 0.5;
+            d.rig.group.rotation.z = 0;
+          }
+        }
+
+        d.rig.group.position.set(d.x, d.y, d.z);
+        d.rig.updateAnimation('idle', safeDt);
+
+        if (d.timer <= 0) {
+          this._removeEjectedDriverAt(i);
+        }
+        continue;
+      }
+
+      if (d.state === 'downed') {
+        d.timer -= safeDt;
+        const damp = Math.exp(-7.5 * safeDt);
+        d.vx *= damp;
+        d.vz *= damp;
+        d.x += d.vx * safeDt;
+        d.z += d.vz * safeDt;
+        d.rig.group.position.set(d.x, 0.18, d.z);
+        d.rig.updateAnimation('idle', safeDt);
+
+        if (d.timer <= 0) {
+          this._removeEjectedDriverAt(i);
+        }
+        continue;
+      }
+
+      if (d.state === 'fleeing') {
+        d.timer -= safeDt;
+        const distPlayer = Number.isFinite(playerX) ? Math.hypot(playerX - d.x, playerZ - d.z) : 0;
+        if (d.timer <= 0 || distPlayer > 75) {
+          this._removeEjectedDriverAt(i);
+          continue;
+        }
+
+        const fleeSpeed = 5.8;
+        const prevX = d.x;
+        const prevZ = d.z;
+        const rawX = d.x + d.fleeDirX * fleeSpeed * safeDt;
+        const rawZ = d.z + d.fleeDirZ * fleeSpeed * safeDt;
+        const land = clampToNearestLand(rawX, rawZ, 0.9);
+        const clear = pushOutOfBuildings(land.x, land.z, 0.65);
+
+        if (Math.hypot(clear.x - rawX, clear.z - rawZ) > 0.08) {
+          const tmp = d.fleeDirX;
+          d.fleeDirX = -d.fleeDirZ;
+          d.fleeDirZ = tmp;
+        }
+
+        d.x = clear.x;
+        d.z = clear.z;
+        d.y = 0;
+
+        const moveDx = d.x - prevX;
+        const moveDz = d.z - prevZ;
+        if (moveDx * moveDx + moveDz * moveDz > 1e-6) {
+          d.yaw = lerpAngle(d.yaw, Math.atan2(moveDx, moveDz), Math.min(1, safeDt * 12));
+        }
+
+        d.rig.group.position.set(d.x, 0, d.z);
+        d.rig.group.rotation.set(0, d.yaw, 0);
+        d.rig.updateAnimation('sprint', safeDt);
+      }
+    }
+
     // 3. Spinning Glowing Green Cash Stacks
     for (let i = this.droppedCash.length - 1; i >= 0; i--) {
       const cash = this.droppedCash[i];
@@ -1103,6 +1429,12 @@ export class TrafficSystem {
       p.rig.dispose();
     }
     this.pedestrians = [];
+
+    for (const d of this.ejectedDrivers) {
+      this.scene.remove(d.rig.group);
+      d.rig.dispose();
+    }
+    this.ejectedDrivers = [];
 
     for (const cash of this.droppedCash) {
       this.scene.remove(cash.group);

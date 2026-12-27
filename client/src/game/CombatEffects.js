@@ -13,6 +13,8 @@ const FLOAT_TEXT_POOL_SIZE = 16;
 const EXPLOSION_POOL_SIZE = 6;
 const GEYSER_POOL_SIZE = 6;
 const WATER_DROPLET_POOL_SIZE = 64;
+const SWIM_RIPPLE_POOL_SIZE = 20;
+const PED_IMPACT_POOL_SIZE = 48;
 
 const MUZZLE_LIGHT_INTENSITY = 16;
 const MUZZLE_LIGHT_DISTANCE = 12;
@@ -24,6 +26,8 @@ const SKID_LIFETIME = 8.0; // Fades smoothly over 8s
 const TIRE_SKID_LIFETIME = 4.5; // Twin tire skid fades over 4.5s
 const SKID_Y = 0.055;
 const GEYSER_DURATION = 6.0;
+const SWIM_RIPPLE_DURATION = 0.85;
+const SWIM_RIPPLE_Y = -0.15;
 
 function normalizeColorHex(colorHex, fallback = '#ffd166') {
   if (typeof colorHex === 'number' && Number.isFinite(colorHex)) {
@@ -79,6 +83,45 @@ function createSoftPuffTexture() {
   return tex;
 }
 
+function createImpactStarTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+
+  // Soft bright core glow
+  const glow = ctx.createRadialGradient(32, 32, 1, 32, 32, 22);
+  glow.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  glow.addColorStop(0.4, 'rgba(255, 240, 175, 0.72)');
+  glow.addColorStop(1.0, 'rgba(255, 240, 175, 0.0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 64, 64);
+
+  // Crisp 4-point arcade impact star silhouette
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  const cx = 32;
+  const cy = 32;
+  const spikes = 4;
+  const outerR = 29;
+  const innerR = 7.5;
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const ang = (i * Math.PI) / spikes - Math.PI / 2;
+    const px = cx + Math.cos(ang) * r;
+    const py = cy + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Fully pooled GPU-light 60 FPS combat, explosion & Vice City sandbox VFX:
 // neon tracers, muzzle flash orbs + PointLights, impact/bumper/wall sparks,
 // multi-layered 3D explosions, vehicle fire & dark smoke, hydrant water geysers,
@@ -94,9 +137,12 @@ export class CombatEffects {
     this.flashGeo = new THREE.SphereGeometry(0.24, 6, 6);
     this.sparkGeo = new THREE.BoxGeometry(0.08, 0.08, 0.24);
     this.puffTex = createSoftPuffTexture();
+    this.impactStarTex = createImpactStarTexture();
     this.skidGeo = new THREE.PlaneGeometry(0.42, 1.38);
     this.skidGeo.rotateX(-Math.PI / 2);
     this.skidTex = createSkidTexture();
+    this.swimRippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
+    this.swimRippleGeo.rotateX(-Math.PI / 2);
 
     // Shared Explosion & Water Geyser geometries
     this.explosionSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
@@ -124,6 +170,8 @@ export class CombatEffects {
     this._initExplosionPool();
     this._initWaterGeyserPool();
     this._initWaterDropletPool();
+    this._initSwimRipplePool();
+    this._initPedImpactPool();
   }
 
   _initMuzzleLights() {
@@ -590,6 +638,69 @@ export class CombatEffects {
         baseScale: 0.45,
         life: 0,
         maxLife: 0.72,
+      });
+    }
+  }
+
+  _initSwimRipplePool() {
+    this.swimRipples = [];
+    this.swimRippleCursor = 0;
+
+    for (let i = 0; i < SWIM_RIPPLE_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xe0f9ff : 0x38e8ff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(this.swimRippleGeo, mat);
+      mesh.visible = false;
+      mesh.position.y = SWIM_RIPPLE_Y;
+      this.root.add(mesh);
+
+      this.swimRipples.push({
+        mesh,
+        mat,
+        active: false,
+        life: 0,
+        maxLife: SWIM_RIPPLE_DURATION,
+      });
+    }
+  }
+
+  _initPedImpactPool() {
+    this.pedImpacts = [];
+    this.pedImpactCursor = 0;
+
+    for (let i = 0; i < PED_IMPACT_POOL_SIZE; i++) {
+      const isStar = i % 2 === 0;
+      const mat = new THREE.SpriteMaterial({
+        map: isStar ? this.impactStarTex : this.puffTex,
+        color: isStar ? 0xffe066 : 0xf5e6d3,
+        transparent: true,
+        opacity: 0,
+        blending: isStar ? THREE.AdditiveBlending : THREE.NormalBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
+
+      this.pedImpacts.push({
+        mesh: sprite,
+        mat,
+        isStar,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        gravity: 4.5,
+        startScale: 0.36,
+        endScale: 0.78,
+        startOpacity: 0.9,
+        life: 0,
+        maxLife: 0.32,
       });
     }
   }
@@ -1072,6 +1183,72 @@ export class CombatEffects {
     this._spawnSkidPlane(x - sideX, z - sideZ, yaw, TIRE_SKID_LIFETIME);
   }
 
+  spawnSwimRipple(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const slot = this.swimRipples[this.swimRippleCursor];
+    this.swimRippleCursor = (this.swimRippleCursor + 1) % SWIM_RIPPLE_POOL_SIZE;
+
+    slot.mesh.position.set(x, SWIM_RIPPLE_Y, z);
+    slot.mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
+    slot.mesh.scale.setScalar(0.55);
+    slot.mat.color.setHex(this.swimRippleCursor % 2 === 0 ? 0xe0f9ff : 0x45e8e0);
+    slot.mat.opacity = 0.68;
+    slot.mesh.visible = true;
+    slot.life = SWIM_RIPPLE_DURATION;
+    slot.maxLife = SWIM_RIPPLE_DURATION;
+    slot.active = true;
+  }
+
+  spawnPedImpactBurst(x, y = 1.0, z = 0) {
+    let px = x;
+    let py = y;
+    let pz = z;
+    if (x && typeof x === 'object') {
+      px = x.x;
+      py = Number.isFinite(x.y) ? x.y : 1.0;
+      pz = x.z;
+    }
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) return;
+    const sy = Number.isFinite(py) ? py : 1.0;
+
+    // 6 fast fading arcade particles: 3 crisp impact stars + 3 soft dust puffs
+    const starColors = [0xffffff, 0xffd166, 0xff6b9e];
+    const dustColors = [0xf8ede3, 0xe2d5c8, 0xfef3c7];
+    const baseAngle = Math.random() * Math.PI * 2;
+
+    for (let i = 0; i < 6; i++) {
+      const slot = this.pedImpacts[this.pedImpactCursor];
+      this.pedImpactCursor = (this.pedImpactCursor + 1) % PED_IMPACT_POOL_SIZE;
+
+      const ang = baseAngle + (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const isStar = slot.isStar;
+      const spd = isStar ? 2.8 + Math.random() * 2.6 : 1.5 + Math.random() * 1.9;
+      const life = isStar ? 0.24 + Math.random() * 0.1 : 0.3 + Math.random() * 0.12;
+
+      slot.mesh.position.set(
+        px + (Math.random() - 0.5) * 0.25,
+        sy + (Math.random() - 0.5) * 0.25,
+        pz + (Math.random() - 0.5) * 0.25
+      );
+      slot.vx = Math.cos(ang) * spd;
+      slot.vy = isStar ? 1.5 + Math.random() * 2.2 : 0.8 + Math.random() * 1.4;
+      slot.vz = Math.sin(ang) * spd;
+      slot.gravity = isStar ? 7.5 : 2.2;
+      slot.startScale = isStar ? 0.34 + Math.random() * 0.14 : 0.42 + Math.random() * 0.16;
+      slot.endScale = isStar ? 0.12 : 1.05 + Math.random() * 0.25;
+      slot.startOpacity = isStar ? 0.96 : 0.65;
+      slot.mat.color.setHex(
+        isStar ? starColors[i % starColors.length] : dustColors[i % dustColors.length]
+      );
+      slot.mat.opacity = slot.startOpacity;
+      slot.mesh.scale.set(slot.startScale, slot.startScale, 1);
+      slot.mesh.visible = true;
+      slot.life = life;
+      slot.maxLife = life;
+      slot.active = true;
+    }
+  }
+
   // =========================================================================
   // MAIN VFX UPDATE LOOP (60 FPS, ZERO PER-FRAME ALLOCATION)
   // =========================================================================
@@ -1405,6 +1582,46 @@ export class CombatEffects {
       d.mesh.scale.set(sc, sc, 1);
       d.mat.opacity = ratio * 0.8;
     }
+
+    // 11. Translucent White/Turquoise Swim Water Ripples (0.85s smooth expand & fade)
+    for (let i = 0; i < SWIM_RIPPLE_POOL_SIZE; i++) {
+      const r = this.swimRipples[i];
+      if (!r.active) continue;
+      r.life -= safeDt;
+      if (r.life <= 0) {
+        r.active = false;
+        r.mesh.visible = false;
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      const easeOut = 1 - (1 - p) * (1 - p);
+      const sc = 0.55 + easeOut * 2.85;
+      r.mesh.scale.setScalar(sc);
+      r.mat.opacity = (1 - p) * (1 - p * 0.35) * 0.68;
+    }
+
+    // 12. Arcade Pedestrian & Melee Dust/Star Impact Bursts
+    for (let i = 0; i < PED_IMPACT_POOL_SIZE; i++) {
+      const b = this.pedImpacts[i];
+      if (!b.active) continue;
+      b.life -= safeDt;
+      if (b.life <= 0) {
+        b.active = false;
+        b.mesh.visible = false;
+        continue;
+      }
+      const p = 1 - b.life / b.maxLife;
+      b.vy -= b.gravity * safeDt;
+      b.mesh.position.x += b.vx * safeDt;
+      b.mesh.position.y += b.vy * safeDt;
+      b.mesh.position.z += b.vz * safeDt;
+      const drag = Math.max(0, 1 - 3.6 * safeDt);
+      b.vx *= drag;
+      b.vz *= drag;
+      const sc = b.startScale + (b.endScale - b.startScale) * p;
+      b.mesh.scale.set(sc, sc, 1);
+      b.mat.opacity = b.startOpacity * (1 - p) * (1 - p * 0.3);
+    }
   }
 
   dispose() {
@@ -1468,11 +1685,19 @@ export class CombatEffects {
     for (const d of this.waterDroplets) d.mat.dispose();
     this.waterDroplets = [];
 
+    for (const r of this.swimRipples) r.mat.dispose();
+    this.swimRipples = [];
+
+    for (const b of this.pedImpacts) b.mat.dispose();
+    this.pedImpacts = [];
+
     this.flashGeo.dispose();
     this.sparkGeo.dispose();
     this.puffTex.dispose();
+    this.impactStarTex.dispose();
     this.skidGeo.dispose();
     this.skidTex.dispose();
+    this.swimRippleGeo.dispose();
     this.explosionSphereGeo.dispose();
     this.shockwaveGeo.dispose();
     this.geyserOuterGeo.dispose();

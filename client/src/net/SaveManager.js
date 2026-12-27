@@ -2,9 +2,11 @@
 // to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
 
 import { STORY_CHAPTERS } from '../config/storyMissions.js';
+import { PROPERTIES } from '../config/economy.js';
 
 const SAVE_KEY = 'neon_vice_online_save_v2';
 const MAX_STORY_INDEX = STORY_CHAPTERS.length;
+const VALID_PROPERTY_IDS = new Set(PROPERTIES.map((p) => p.id));
 
 export const DEFAULT_SAVE = {
   version: 2,
@@ -14,6 +16,7 @@ export const DEFAULT_SAVE = {
   deaths: 0,
   collectedPackages: [],
   discoveredEggs: [],
+  ownedProperties: [],
   stuntsCompleted: 0,
   graphics: 'high', // 'high' | 'balanced'
   updatedAt: 0,
@@ -46,10 +49,24 @@ function sanitizeEggs(list) {
   return [...seen];
 }
 
+function sanitizeProperties(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const item of list) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (VALID_PROPERTY_IDS.has(clean)) {
+        seen.add(clean);
+      }
+    }
+  }
+  return [...seen];
+}
+
 export function loadSaveData() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
+    if (!raw) return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
     const parsed = JSON.parse(raw);
     return {
       ...DEFAULT_SAVE,
@@ -59,12 +76,13 @@ export function loadSaveData() {
       deaths: Math.max(0, Number(parsed.deaths) || 0),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
+      ownedProperties: sanitizeProperties(parsed.ownedProperties),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
-    return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
+    return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
   }
 }
 
@@ -75,6 +93,7 @@ export function writeSaveData(patch) {
   next.cash = Math.max(0, Math.min(999999, Number(next.cash) || 0));
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
+  next.ownedProperties = sanitizeProperties(next.ownedProperties);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
   } catch {
@@ -89,7 +108,7 @@ export function resetSaveData() {
   } catch {
     // ignore
   }
-  return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [] };
+  return { ...DEFAULT_SAVE, collectedPackages: [], discoveredEggs: [], ownedProperties: [] };
 }
 
 export function exportSaveJson() {
@@ -113,6 +132,7 @@ export function importSaveJson(text) {
     deaths: Number(parsed.deaths) || 0,
     collectedPackages: sanitizePackages(parsed.collectedPackages),
     discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
+    ownedProperties: sanitizeProperties(parsed.ownedProperties),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: parsed.graphics === 'balanced' ? 'balanced' : 'high',
   });

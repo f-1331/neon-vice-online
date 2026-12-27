@@ -36,6 +36,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [muted, setMuted] = useState(false);
   const [radioIdx, setRadioIdx] = useState(0);
   const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'high');
+  const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
   const chatOpenRef = useRef(false);
@@ -116,6 +117,17 @@ export default function GameView({ session, onExitToMenu }) {
       },
       onHudFrame: (frame) => {
         setRadarData(frame);
+        if (Array.isArray(frame?.ownedProperties)) {
+          setOwnedProperties((prev) => {
+            if (
+              prev.length === frame.ownedProperties.length &&
+              prev.every((id, idx) => id === frame.ownedProperties[idx])
+            ) {
+              return prev;
+            }
+            return frame.ownedProperties;
+          });
+        }
         setCustomWaypoint((prev) => {
           const next = frame.customWaypoint || null;
           if (prev === next) return prev;
@@ -509,9 +521,29 @@ export default function GameView({ session, onExitToMenu }) {
   const handleBuyItem = async (itemId) => {
     const res = await emitRoomAck('shop:buy', { itemId });
     if (res?.ok && itemId === 'nitro') {
-      engineRef.current?.refillNitro();
+      engineRef.current?.refillNitro?.();
+    }
+    if (res?.ok && itemId === 'ammo') {
+      engineRef.current?.refillAllAmmo?.();
     }
     return res;
+  };
+
+  const handleBuyProperty = async (propId) => {
+    const res = await engineRef.current?.buyProperty?.(propId);
+    if (res?.ok) {
+      if (Array.isArray(res.ownedProperties)) {
+        setOwnedProperties(res.ownedProperties);
+      } else {
+        setOwnedProperties((prev) => (prev.includes(propId) ? prev : [...prev, propId]));
+      }
+    }
+    return res || { ok: false, error: 'Property purchase unavailable.' };
+  };
+
+  const handleBuyVipVehicle = async (vipId) => {
+    const res = await engineRef.current?.buyVipVehicle?.(vipId);
+    return res || { ok: false, error: 'VIP vehicle delivery unavailable.' };
   };
 
   const handleLeaveRoom = async () => {
@@ -594,6 +626,7 @@ export default function GameView({ session, onExitToMenu }) {
       {mapOpen && !paused && (
         <MapModal
           radarData={radarData}
+          ownedProperties={ownedProperties}
           customWaypoint={customWaypoint}
           onSetWaypoint={handleSetWaypoint}
           onTeleportLandmark={handleTeleportLandmark}
@@ -620,7 +653,10 @@ export default function GameView({ session, onExitToMenu }) {
           health={selfPlayer?.health ?? 100}
           armor={selfPlayer?.armor ?? 0}
           wantedStars={selfPlayer?.wantedStars ?? 0}
+          ownedProperties={ownedProperties}
           onBuy={handleBuyItem}
+          onBuyProperty={handleBuyProperty}
+          onBuyVipVehicle={handleBuyVipVehicle}
           onClose={handleCloseShop}
         />
       )}
