@@ -353,9 +353,9 @@ export default function HUD({
         }}
       />
 
-      {/* TOP-LEFT: In-Game Chat + Kill Feed (cleanly offset below top action bar so zero overlap at 1280px!) */}
+      {/* TOP-LEFT: Ultra-clean Vice City Chat + Compact Mission Card (unobtrusive, leaves 90% screen pure 3D Miami!) */}
       {!introActive && (
-      <div className="absolute top-14 left-4 w-64 lg:w-72 max-w-[calc(100vw-2rem)] space-y-2">
+      <div className="absolute top-12 left-4 w-60 lg:w-68 max-w-[calc(100vw-2rem)] space-y-1.5">
         <div>
           <div
             ref={feedRef}
@@ -987,57 +987,48 @@ export default function HUD({
         </div>
       )}
 
-      {/* TOP-RIGHT: Room Status + Vice Action Strip + Classic Vice City HUD Cluster */}
+      {/* TOP-RIGHT: Slim Translucent Action Strip + Authentic Iconic 1986 GTA Vice City HUD Cluster */}
       {!introActive && (
-      <div className="absolute top-3 right-4 flex flex-col items-end gap-2.5">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Unmistakable Vice City MAP [M] & STORY [Q] Action Buttons */}
+      <div className="absolute top-2.5 right-4 flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {/* Compact translucent game shortcuts so the 3D Vice City world dominates the screen */}
           <button
             type="button"
             onClick={onOpenMap}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#00f0ff]/70 hover:border-[#ff5fa2] text-[#80ecff] hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#00f0ff]/60 hover:border-[#ff5fa2] text-[#80ecff] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
             title="Open Full-Screen Interactive Vice City Map (M)"
           >
-            <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
+            <MapIcon className="w-3 h-3 text-[#00f0ff]" />
             <span>MAP</span>
-            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#00f0ff]/20 text-[#ffd84d]">
-              [M]
-            </span>
+            <span className="font-mono text-[9px] text-[#ffd84d]">[M]</span>
           </button>
           <button
             type="button"
             onClick={onOpenStory}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#ffd84d]/70 hover:border-[#ff5fa2] text-[#ffd84d] hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#ffd84d]/60 hover:border-[#ff5fa2] text-[#ffd84d] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
             title="Open 7-Chapter Vice City Story Journal (Q)"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
+            <BookOpen className="w-3 h-3 text-[#ff70b8]" />
             <span>STORY</span>
-            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200">
-              [Q]
-            </span>
+            <span className="font-mono text-[9px] text-pink-200">[Q]</span>
           </button>
           <button
             type="button"
             onClick={onOpenShop}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-400/80 hover:border-[#ffd84d] text-emerald-300 hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
-            style={{
-              backgroundColor: 'rgba(8, 26, 22, 0.90)',
-              boxShadow: '0 0 14px rgba(16, 185, 129, 0.28)',
-            }}
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-400/70 hover:border-[#ffd84d] text-emerald-300 hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
+            style={{ backgroundColor: 'rgba(8, 26, 22, 0.74)' }}
             title="Open Vice City Empire Shop — Properties, VIP Cars & Ammu-Nation (B)"
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-[#ffd84d]" />
-            <span>EMPIRE SHOP</span>
-            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-emerald-400/20 text-[#ffd84d]">
-              [B]
-            </span>
+            <ShoppingBag className="w-3 h-3 text-[#ffd84d]" />
+            <span>SHOP</span>
+            <span className="font-mono text-[9px] text-[#ffd84d]">[B]</span>
           </button>
 
           <div
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#ff2a85]/50 backdrop-blur-md text-xs shadow-lg"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/15 backdrop-blur-sm text-[11px] shadow"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.70)' }}
           >
             {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
             <span className="font-display font-bold tracking-wide text-white max-w-[165px] truncate">

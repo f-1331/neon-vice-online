@@ -4,9 +4,11 @@ import {
   BUILDINGS,
   CITY_FILLER_BUILDINGS,
   INITIAL_PICKUPS,
+  INITIAL_VEHICLES,
   ISLAND_POLYGONS,
   PAY_N_SPRAY,
   ROADS,
+  SAFE_SPAWNS,
   isPointOnLand,
 } from '../config/worldData';
 import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
@@ -953,97 +955,214 @@ function createVolumetricBeamMaterial(hexColor, opacity = 0.24) {
 }
 
 function createInstancedArtDecoTexture() {
+  if (typeof document === 'undefined') {
+    const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
-  // Crisp bright white stucco base so InstancedMesh.setColorAt tints cleanly into vibrant 1986 pastels & slate glass
+  // Bright sunlit stucco base so InstancedMesh.setColorAt tints cleanly into 1986 Miami pastels
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle vertical Art Deco fluted pilasters
-  for (let x = 0; x < 512; x += 64) {
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
-    ctx.fillRect(x, 0, 5, 512);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.fillRect(x + 5, 0, 3, 512);
+  // Subtle Miami stucco plaster micro-grain (high-value so pastel tints remain crisp)
+  for (let i = 0; i < 2400; i++) {
+    const gx = (i * 83 + (i % 13) * 17) % 512;
+    const gy = (i * 149 + (i % 7) * 23) % 512;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.35)' : 'rgba(215, 206, 200, 0.16)';
+    ctx.fillRect(gx, gy, 3, 2);
   }
 
-  // Horizontal Art Deco speedline floor bands & recessed 1986 Miami windows (8 floors x 8 bays)
+  // Vertical Art Deco 3-groove fluted pilasters between bays
+  for (let x = 0; x < 512; x += 64) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(x, 0, 8, 512);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+    ctx.fillRect(x + 1, 24, 2, 488);
+    ctx.fillRect(x + 5, 24, 2, 488);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+    ctx.fillRect(x + 8, 24, 2, 488);
+  }
+
   const floors = 8;
   const cols = 8;
-  const floorH = 512 / floors;
+  const parapetH = 24;
+  const groundH = 68;
+  const upperH = 512 - parapetH - groundH;
+  const upperRows = floors - 1;
+  const floorH = upperH / upperRows;
   const colW = 512 / cols;
 
-  for (let r = 0; r < floors; r++) {
-    const fy = r * floorH;
-    // Sunlit white eyebrow cornice ledge above each floor
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.fillRect(0, fy + 2, 512, 5);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
-    ctx.fillRect(0, fy + 7, 512, 3);
+  // Upper Art Deco Parapet & Cornice with subtle baked pink/cyan/gold neon accent bands
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 512, parapetH);
+  ctx.fillStyle = 'rgba(24, 18, 42, 0.72)';
+  ctx.fillRect(0, 6, 512, 13);
+  ctx.fillStyle = '#ff4d94';
+  ctx.fillRect(0, 7, 512, 3);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 11.5, 512, 2.5);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(0, 15.5, 512, 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.fillRect(0, 19, 512, 4);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+  ctx.fillRect(0, 23, 512, 3);
 
-    const isLobby = r === floors - 1;
+  // Upper floors with horizontal Art Deco eyebrow sunshade ledges
+  for (let r = 0; r < upperRows; r++) {
+    const fy = parapetH + r * floorH;
+    // Signature white Art Deco horizontal eyebrow ledge + cast shadow
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.fillRect(0, fy + 2, 512, 5);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+    ctx.fillRect(0, fy + 7, 512, 4);
+
     for (let c = 0; c < cols; c++) {
       const wx = c * colW + 10;
-      const wy = fy + (isLobby ? 14 : 15);
+      const wy = fy + 13;
       const ww = colW - 20;
-      const wh = isLobby ? floorH - 18 : floorH - 25;
+      const wh = floorH - 18;
 
-      // Crisp dark bronze/slate window frame
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+      // Crisp white Art Deco outer frame + dark bronze inner sash
+      ctx.fillStyle = 'rgba(255, 252, 246, 0.92)';
+      ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      ctx.fillStyle = '#182234';
+      ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2);
 
-      // Deterministic sunlit glass vs warm golden interior glow
-      const seed = (r * 31 + c * 17) % 11;
+      // 35% warm glowing golden interior rooms vs 65% sunset peach/amber coastal glass reflection
+      const seed = (r * 31 + c * 17) % 20;
       const glassGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-      if (isLobby) {
-        glassGrad.addColorStop(0, '#fff3c4');
-        glassGrad.addColorStop(0.55, '#fbbf24');
-        glassGrad.addColorStop(1, '#78350f');
-      } else if (seed === 1 || seed === 5 || seed === 8) {
-        glassGrad.addColorStop(0, '#fef9c3');
-        glassGrad.addColorStop(0.6, '#f59e0b');
-        glassGrad.addColorStop(1, '#92400e');
-      } else if (seed === 2 || seed === 7) {
-        glassGrad.addColorStop(0, '#bae6fd');
-        glassGrad.addColorStop(0.5, '#0284c7');
-        glassGrad.addColorStop(1, '#0f172a');
+      if (seed < 7) {
+        glassGrad.addColorStop(0.0, '#fff7cc');
+        glassGrad.addColorStop(0.55, '#ffc857');
+        glassGrad.addColorStop(1.0, '#b45309');
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(wx, wy, ww, wh);
+        // Subtle Venetian blind lines
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.22)';
+        for (let by = wy + 3; by < wy + wh * 0.45; by += 4) {
+          ctx.fillRect(wx, by, ww, 1);
+        }
       } else {
-        glassGrad.addColorStop(0, '#475569');
-        glassGrad.addColorStop(0.45, '#1e293b');
-        glassGrad.addColorStop(1, '#0f172a');
+        glassGrad.addColorStop(0.0, '#ffbfa0');
+        glassGrad.addColorStop(0.28, '#5b89a8');
+        glassGrad.addColorStop(0.65, '#1e354d');
+        glassGrad.addColorStop(1.0, '#0c1624');
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(wx, wy, ww, wh);
       }
-      ctx.fillStyle = glassGrad;
-      ctx.fillRect(wx, wy, ww, wh);
 
-      // Diagonal Miami sky specular reflection streak on glass
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      // Sunset peach/amber diagonal reflection streak on glass
+      ctx.fillStyle = seed < 7 ? 'rgba(255, 250, 228, 0.25)' : 'rgba(255, 214, 178, 0.30)';
       ctx.beginPath();
-      ctx.moveTo(wx, wy);
-      ctx.lineTo(wx + ww * 0.65, wy);
-      ctx.lineTo(wx, wy + wh * 0.55);
+      ctx.moveTo(wx, wy + wh);
+      ctx.lineTo(wx + ww * 0.44, wy);
+      ctx.lineTo(wx + ww * 0.62, wy);
+      ctx.lineTo(wx + ww * 0.18, wy + wh);
       ctx.closePath();
       ctx.fill();
 
-      // Horizontal Art Deco window mullion bar
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
-      ctx.fillRect(wx, wy + wh * 0.52, ww, 2);
+      // Horizontal & vertical Art Deco casement mullions
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.62)';
+      ctx.fillRect(wx, wy + wh * 0.5, ww, 2);
     }
   }
 
-  // Crisp Art Deco parapet crown stripe at top
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-  ctx.fillRect(0, 0, 512, 8);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-  ctx.fillRect(0, 8, 512, 3);
+  // Ground floor: Striped pastel cafe awning band + warm glowing hotel lobby windows
+  const gfY = 512 - groundH;
+  const awH = 18;
+  const sw = 512 / 16;
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = i % 4 === 0 ? '#ff85b3' : i % 4 === 2 ? '#67e8f9' : '#fffaf2';
+    ctx.fillRect(i * sw, gfY, sw + 0.5, awH);
+  }
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  ctx.fillRect(0, gfY + awH, 512, 4);
+
+  const lobbyY = gfY + awH + 4;
+  const lobbyH = 512 - lobbyY - 3;
+  for (let c = 0; c < cols; c++) {
+    const lx = c * colW + 8;
+    const lw = colW - 16;
+    ctx.fillStyle = '#1e1b2e';
+    ctx.fillRect(lx - 2, lobbyY - 2, lw + 4, lobbyH + 4);
+    const lg = ctx.createLinearGradient(lx, lobbyY, lx, lobbyY + lobbyH);
+    lg.addColorStop(0.0, '#fff7cc');
+    lg.addColorStop(0.55, '#fbbf24');
+    lg.addColorStop(1.0, '#92400e');
+    ctx.fillStyle = lg;
+    ctx.fillRect(lx, lobbyY, lw, lobbyH);
+    ctx.fillStyle = '#fff5db';
+    ctx.fillRect(lx, lobbyY + lobbyH * 0.32, lw, 2);
+    ctx.fillRect(lx + lw * 0.5 - 1, lobbyY, 2, lobbyH);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  return tex;
+}
+
+function createSurfFoamTexture() {
+  if (typeof document === 'undefined') {
+    const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+
+  // Soft translucent wave crest band (V=0 is inshore beach edge, V=1 is offshore ocean edge)
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+  grad.addColorStop(0.14, 'rgba(255, 255, 255, 0.92)');
+  grad.addColorStop(0.28, 'rgba(232, 252, 255, 0.72)');
+  grad.addColorStop(0.58, 'rgba(186, 246, 255, 0.34)');
+  grad.addColorStop(0.86, 'rgba(150, 240, 255, 0.12)');
+  grad.addColorStop(1.0, 'rgba(150, 240, 255, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Lacy organic Atlantic seafoam bubble clusters & scalloped crest edge
+  for (let i = 0; i < 420; i++) {
+    const fx = (i * 53 + (i % 11) * 19) % 256;
+    const fy = 12 + ((i * 29 + (i % 7) * 13) % 72);
+    const r = 1.6 + (i % 5) * 1.15;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.65)' : 'rgba(218, 250, 255, 0.42)';
+    ctx.beginPath();
+    ctx.arc(fx, fy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Bright frothy breaking leading crest line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  for (let x = 0; x <= 256; x += 8) {
+    const y = 18 + Math.sin((x / 256) * Math.PI * 4) * 3.5 + Math.cos((x / 256) * Math.PI * 8) * 1.5;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -1277,6 +1396,7 @@ export class ViceCityWorld {
     this.sharkRig = null;
     this.apt3cChainsaw = null;
     this.starPoolWater = null;
+    this.surfWaves = [];
     this.flyingAirliner = null;
     this.payphoneBooths = [];
     this.explosiveBarrels = [];
@@ -1313,6 +1433,7 @@ export class ViceCityWorld {
     this._buildMissionBeacon();
     this._buildCustomGpsBeacon();
     this._buildInstancedPalms();
+    this._buildTropicalPromenadeHedgesAndSurf();
     this._buildInstancedStreetLamps();
     this._buildEasterEggs();
     this._buildFireHydrants();
@@ -1326,7 +1447,7 @@ export class ViceCityWorld {
   }
 
   _getFacadeTexture(b, style) {
-    const key = `${b.color}|${b.deco}|${b.trim}`;
+    const key = `${b.color}|${b.deco}|${b.trim}|${b.neon}`;
     let tex = this._facadeTexCache.get(key);
     if (!tex) {
       tex = this._track(createArtDecoFacadeTexture(b.color, b.trim, b.neon, style));
@@ -1342,13 +1463,14 @@ export class ViceCityWorld {
     const skyGeo = this._track(new THREE.SphereGeometry(410, 22, 14));
     this.skyUniforms = {
       uTime: { value: 0 },
-      topColor: { value: new THREE.Color('#1878be') },
-      midColor: { value: new THREE.Color('#ff8f8a') },
-      horizonColor: { value: new THREE.Color('#ffd380') },
-      glowColor: { value: new THREE.Color('#fff2ba') },
-      cloudLight: { value: new THREE.Color('#fff7e2') },
-      cloudShade: { value: new THREE.Color('#d26d95') },
-      starStrength: { value: 0.0 },
+      topColor: { value: new THREE.Color('#21569c') },
+      midColor: { value: new THREE.Color('#d9729c') },
+      horizonColor: { value: new THREE.Color('#ffbe86') },
+      fogColor: { value: new THREE.Color('#f2a898') },
+      glowColor: { value: new THREE.Color('#ffe6a8') },
+      cloudLight: { value: new THREE.Color('#ffe8d0') },
+      cloudShade: { value: new THREE.Color('#9e5288') },
+      starStrength: { value: 0.08 },
       sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
     };
 
@@ -1370,6 +1492,7 @@ export class ViceCityWorld {
           uniform vec3 topColor;
           uniform vec3 midColor;
           uniform vec3 horizonColor;
+          uniform vec3 fogColor;
           uniform vec3 glowColor;
           uniform vec3 cloudLight;
           uniform vec3 cloudShade;
@@ -1395,18 +1518,19 @@ export class ViceCityWorld {
           void main() {
             vec3 dir = normalize(vWorldDir);
             float h = clamp(dir.y, 0.0, 1.0);
-            vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
-            col = mix(col, topColor, smoothstep(0.22, 0.72, h));
+            vec3 col = mix(horizonColor, midColor, smoothstep(0.02, 0.30, h));
+            col = mix(col, topColor, smoothstep(0.24, 0.74, h));
             float sunAmt = max(dot(dir, sunDir), 0.0);
             float sunAmt2 = sunAmt * sunAmt;
-            col += glowColor * (sunAmt2 * sunAmt2 * sunAmt2 * sunAmt2) * 0.6;
+            float sunAmt4 = sunAmt2 * sunAmt2;
+            col += glowColor * (sunAmt4 * sunAmt4 * 0.52 + sunAmt4 * 0.16);
             if (h > 0.03) {
               vec2 cloudUv = dir.xz / (h + 0.24) * 1.35 + vec2(uTime * 0.008, -uTime * 0.004);
               float density = fastCloud(cloudUv);
-              float cloudMask = smoothstep(0.45, 0.72, density) * smoothstep(0.03, 0.13, h) * (1.0 - smoothstep(0.58, 0.92, h));
+              float cloudMask = smoothstep(0.45, 0.72, density) * smoothstep(0.03, 0.14, h) * (1.0 - smoothstep(0.58, 0.92, h));
               float sunRim = sunAmt2 * 0.65 + 0.35;
               vec3 cCol = mix(cloudShade, cloudLight, clamp(density * 0.85 + sunRim * 0.45, 0.0, 1.0));
-              col = mix(col, cCol, cloudMask * 0.84);
+              col = mix(col, cCol, cloudMask * 0.82);
             }
             if (starStrength > 0.05 && h > 0.28) {
               vec2 starUv = floor(dir.xz / (h + 0.1) * 90.0);
@@ -1415,6 +1539,9 @@ export class ViceCityWorld {
                 col += vec3(0.95, 0.94, 1.0) * smoothstep(0.28, 0.6, h) * starStrength;
               }
             }
+            // Dreamy 1986 Miami horizon haze veil blending sky rim seamlessly into scene fog
+            float hazeBand = 1.0 - smoothstep(0.0, 0.14, h);
+            col = mix(col, fogColor, hazeBand * 0.82);
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -1427,36 +1554,38 @@ export class ViceCityWorld {
     this.skyMesh = skyMesh;
     this.group.add(skyMesh);
 
-    const sunCanvas = document.createElement('canvas');
-    sunCanvas.width = 256;
-    sunCanvas.height = 256;
-    const sctx = sunCanvas.getContext('2d');
-    const halo = sctx.createRadialGradient(128, 128, 20, 128, 128, 126);
-    halo.addColorStop(0.0, 'rgba(255, 252, 224, 1.0)');
-    halo.addColorStop(0.36, 'rgba(255, 232, 152, 0.95)');
-    halo.addColorStop(0.58, 'rgba(255, 168, 108, 0.52)');
-    halo.addColorStop(1.0, 'rgba(255, 120, 130, 0.0)');
-    sctx.fillStyle = halo;
-    sctx.fillRect(0, 0, 256, 256);
-    const sunTex = this._track(new THREE.CanvasTexture(sunCanvas));
-    sunTex.colorSpace = THREE.SRGBColorSpace;
-    const sunSprite = new THREE.Sprite(
-      this._track(new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }))
-    );
-    sunSprite.position.set(
-      this._lastSkyX + this.skyUniforms.sunDir.value.x * 370,
-      this.skyUniforms.sunDir.value.y * 370,
-      this._lastSkyZ + this.skyUniforms.sunDir.value.z * 370
-    );
-    sunSprite.scale.set(this.sunBaseScale, this.sunBaseScale, 1);
-    sunSprite.renderOrder = -99;
-    this.sunSprite = sunSprite;
-    this.group.add(sunSprite);
+    if (typeof document !== 'undefined') {
+      const sunCanvas = document.createElement('canvas');
+      sunCanvas.width = 256;
+      sunCanvas.height = 256;
+      const sctx = sunCanvas.getContext('2d');
+      const halo = sctx.createRadialGradient(128, 128, 20, 128, 128, 126);
+      halo.addColorStop(0.0, 'rgba(255, 252, 224, 1.0)');
+      halo.addColorStop(0.36, 'rgba(255, 226, 148, 0.95)');
+      halo.addColorStop(0.58, 'rgba(255, 148, 124, 0.56)');
+      halo.addColorStop(1.0, 'rgba(235, 108, 148, 0.0)');
+      sctx.fillStyle = halo;
+      sctx.fillRect(0, 0, 256, 256);
+      const sunTex = this._track(new THREE.CanvasTexture(sunCanvas));
+      sunTex.colorSpace = THREE.SRGBColorSpace;
+      const sunSprite = new THREE.Sprite(
+        this._track(new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }))
+      );
+      sunSprite.position.set(
+        this._lastSkyX + this.skyUniforms.sunDir.value.x * 370,
+        this.skyUniforms.sunDir.value.y * 370,
+        this._lastSkyZ + this.skyUniforms.sunDir.value.z * 370
+      );
+      sunSprite.scale.set(this.sunBaseScale, this.sunBaseScale, 1);
+      sunSprite.renderOrder = -99;
+      this.sunSprite = sunSprite;
+      this.group.add(sunSprite);
+    }
 
-    this.scene.fog = new THREE.FogExp2('#f4b496', 0.00085);
-    this.scene.background = new THREE.Color('#f4b496');
+    this.scene.fog = new THREE.FogExp2('#f2a898', 0.00145);
+    this.scene.background = new THREE.Color('#f2a898');
 
-    this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.38);
+    this.hemiLight = new THREE.HemisphereLight('#9bdcff', '#e09e82', 1.4);
     this.group.add(this.hemiLight);
 
     const dir = new THREE.DirectionalLight('#ffebb8', 2.25);
@@ -1512,10 +1641,12 @@ export class ViceCityWorld {
     const oceanGeo = this._track(new THREE.PlaneGeometry(4600, 4600, 64, 64));
     this.oceanUniforms = {
       uTime: { value: 0 },
-      uDeepColor: { value: new THREE.Color('#075985') },
-      uBayColor: { value: new THREE.Color('#0ea5b7') },
-      uShallowColor: { value: new THREE.Color('#22e0dc') },
-      uSunReflect: { value: new THREE.Color('#ffe494') },
+      uDeepColor: { value: new THREE.Color('#064e78') },
+      uBayColor: { value: new THREE.Color('#0cb4c4') },
+      uShallowColor: { value: new THREE.Color('#32f2e4') },
+      uSunReflect: { value: new THREE.Color('#ffd88a') },
+      uFogColor: { value: new THREE.Color('#f2a898') },
+      uFogDensity: { value: 0.00145 },
     };
     const oceanMat = this._track(
       new THREE.ShaderMaterial({
@@ -1538,44 +1669,55 @@ export class ViceCityWorld {
           uniform vec3 uBayColor;
           uniform vec3 uShallowColor;
           uniform vec3 uSunReflect;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
           varying vec3 vWorldPos;
           void main() {
-            // Turquoise shallow Vice Bay (|x| < 155, |z| < 740) & deep Atlantic / West Sea
-            float inBayX = 1.0 - smoothstep(115.0, 162.0, abs(vWorldPos.x));
+            // Rich Caribbean turquoise Vice Bay (|x| < 155, |z| < 740) -> deep Atlantic teal
+            float inBayX = 1.0 - smoothstep(105.0, 165.0, abs(vWorldPos.x));
             float inBayZ = 1.0 - smoothstep(660.0, 770.0, abs(vWorldPos.z));
             float inBay = inBayX * inBayZ;
 
-            float eastOcean = smoothstep(492.0, 635.0, vWorldPos.x);
-            float westOcean = smoothstep(-735.0, -870.0, vWorldPos.x);
-            float nsOcean = smoothstep(735.0, 890.0, abs(vWorldPos.z));
+            float eastOcean = smoothstep(495.0, 680.0, vWorldPos.x);
+            float westOcean = smoothstep(-735.0, -900.0, vWorldPos.x);
+            float nsOcean = smoothstep(735.0, 920.0, abs(vWorldPos.z));
             float deepFactor = clamp(eastOcean + westOcean + nsOcean * 0.85, 0.0, 1.0);
 
             vec3 col = mix(uBayColor, uDeepColor, deepFactor);
-            col = mix(col, uShallowColor, inBay * 0.44);
+            col = mix(col, uShallowColor, inBay * 0.52);
 
             // Curved East Island Atlantic Beach shoreline approximation (z in -740..680)
             float shoreX = 504.0 - 0.000055 * vWorldPos.z * vWorldPos.z - 0.014 * vWorldPos.z;
             float beachLatMask = smoothstep(-760.0, -700.0, vWorldPos.z) * (1.0 - smoothstep(640.0, 705.0, vWorldPos.z));
             float distToShore = vWorldPos.x - shoreX;
 
-            // Turquoise surf shallows extending east of Vice Beach
-            float beachShallow = (1.0 - smoothstep(-6.0, 56.0, distToShore)) * step(-18.0, distToShore) * beachLatMask;
-            col = mix(col, uShallowColor, beachShallow * 0.62);
+            // Luminous Caribbean turquoise surf shallows extending east of Vice Beach
+            float beachShallow = (1.0 - smoothstep(-6.0, 68.0, distToShore)) * step(-18.0, distToShore) * beachLatMask;
+            col = mix(col, uShallowColor, beachShallow * 0.72);
 
-            // Animated sun glitter & tropical water caustics
+            // Multi-octave tropical water caustics & high-contrast golden sun glitter
             float ripple = sin(vWorldPos.x * 0.24 - uTime * 2.1) * cos(vWorldPos.z * 0.20 + uTime * 1.55);
-            float glint = pow(max(0.0, sin(vWorldPos.x * 0.14 + uTime * 1.35) * sin(vWorldPos.z * 0.16 - uTime * 1.7)), 3.0);
-            col += vec3(0.18, 0.52, 0.55) * max(0.0, ripple) * 0.17;
-            col += uSunReflect * glint * 0.34;
+            float ripple2 = sin(vWorldPos.x * 0.42 + uTime * 1.8) * sin(vWorldPos.z * 0.38 - uTime * 2.2);
+            float glint1 = pow(max(0.0, sin(vWorldPos.x * 0.17 + uTime * 1.45) * sin(vWorldPos.z * 0.19 - uTime * 1.85)), 4.0);
+            float glint2 = pow(max(0.0, cos(vWorldPos.x * 0.35 - uTime * 2.4) * sin(vWorldPos.z * 0.31 + uTime * 2.0)), 6.0);
+            col += vec3(0.16, 0.58, 0.58) * max(0.0, ripple * 0.7 + ripple2 * 0.3) * 0.22;
+            col += uSunReflect * (glint1 * 0.42 + glint2 * 0.36);
 
-            // Golden sun reflection shimmer path across the open Atlantic Ocean
-            float sunBand = exp(-pow((vWorldPos.z + 120.0) * 0.0032, 2.0)) * smoothstep(465.0, 620.0, vWorldPos.x);
-            col += uSunReflect * sunBand * (0.24 + max(0.0, ripple) * 0.32);
+            // Golden sunset sun-path shimmer across the open Atlantic & Vice Bay
+            float sunBandAtlantic = exp(-pow((vWorldPos.z + 120.0) * 0.0028, 2.0)) * smoothstep(455.0, 630.0, vWorldPos.x);
+            float sunBandBay = exp(-pow((vWorldPos.z + 40.0) * 0.0042, 2.0)) * inBay;
+            float sparkle = 0.28 + max(0.0, ripple) * 0.38 + glint2 * 0.65;
+            col += uSunReflect * (sunBandAtlantic + sunBandBay * 0.45) * sparkle;
 
             // White Atlantic beach surf foam hugging the curved East Island coastline
-            float surfFoam = (1.0 - smoothstep(1.0, 13.0, distToShore)) * smoothstep(-6.0, 2.5, distToShore) * beachLatMask;
+            float surfFoam = (1.0 - smoothstep(1.0, 14.5, distToShore)) * smoothstep(-6.0, 2.5, distToShore) * beachLatMask;
             float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 0.18 + uTime * 2.5);
-            col = mix(col, vec3(0.95, 0.98, 1.0), clamp(surfFoam * foamWave * 0.85, 0.0, 0.78));
+            col = mix(col, vec3(0.96, 0.99, 1.0), clamp(surfFoam * foamWave * 0.88, 0.0, 0.82));
+
+            // Smooth atmospheric sunset haze matching scene FogExp2 into distant ocean horizon
+            float camDist = length(vWorldPos.xz - cameraPosition.xz);
+            float fogFactor = 1.0 - exp(-pow(camDist * uFogDensity, 2.0));
+            col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
             gl_FragColor = vec4(col, 1.0);
           }
@@ -6207,6 +6349,259 @@ export class ViceCityWorld {
     this.group.add(trunks, canopies);
   }
 
+  _buildTropicalPromenadeHedgesAndSurf() {
+    // 1. Lush Tropical Bougainvillea & Hibiscus Shrub Hedges (EXACTLY 2 InstancedMesh draw calls!)
+    const candidates = [];
+
+    // A. Lummus Park lush promenade hedges (x = 316..326) bordering boardwalk & beach curb
+    for (let z = -370; z <= 370; z += 5.8) {
+      if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < h.width * 0.5 + 3.8)) continue;
+      if (Math.abs(z - 78) < 12) continue; // Keep ramp-ocean-drive launch gap wide open
+      if ([-230, -102, 20, 148, 274].some((sz) => Math.abs(z - sz) < 4.5)) continue; // Beach access stairways
+      if (Math.abs(z - 18) < 6.0) continue; // Rampage icon at (326, 18)
+      candidates.push({ x: 317.6, z, s: 0.92 + ((Math.abs(Math.round(z)) % 5) * 0.06) });
+      if (Math.round(z) % 2 === 0) {
+        candidates.push({ x: 325.2, z: z + 2.2, s: 0.86 + ((Math.abs(Math.round(z)) % 4) * 0.07) });
+      }
+    }
+
+    // B. Ocean Drive Hotel Frontage Planter Hedges (hugging hotel wing facades, clear of doorways & sidewalk)
+    const oceanDriveBuildings = [
+      'ei-northpoint',
+      'ei-vp-hotel',
+      'ei-malibu',
+      'ei-washmall',
+      'ei-oceanview',
+      'ei-kenoffice',
+    ];
+    for (const id of oceanDriveBuildings) {
+      const b = BUILDINGS.find((item) => item.id === id);
+      if (!b) continue;
+      const hx = b.x + b.w * 0.5 + 1.4;
+      const halfD = b.d * 0.5;
+      for (const dz of [-halfD + 2.8, -halfD + 6.6, halfD - 6.6, halfD - 2.8]) {
+        if (Math.abs(dz) < 7.2) continue; // Keep central hotel entrance / Ocean View porch clear
+        candidates.push({ x: hx, z: b.z + dz, s: 0.98 });
+      }
+    }
+
+    // C. Vercetti Estate Forecourt Wings & Villa Driveway Borders (Starfish Island)
+    for (const sx of [-1, 1]) {
+      for (const ox of [13.5, 17.5, 21.5]) {
+        candidates.push({ x: sx * ox, z: 50.4, s: 1.05 });
+      }
+      for (const vz of [53.8, 57.4, 65.8]) {
+        candidates.push({ x: sx * 23.6, z: vz, s: 1.02 });
+      }
+      for (let vz = 92; vz <= 127; vz += 5.0) {
+        candidates.push({ x: sx * 6.4, z: vz, s: 0.96 });
+      }
+    }
+
+    const hedges = candidates.filter((p) => {
+      if (!isPointOnLand(p.x, p.z, 1.4)) return false;
+      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 10) return false;
+      for (const r of ROADS.vertical) {
+        if (Math.abs(p.x - r.x) < r.width * 0.5 + 1.6 && p.z >= r.minZ - 2 && p.z <= r.maxZ + 2) return false;
+      }
+      for (const r of ROADS.horizontal) {
+        if (Math.abs(p.z - r.z) < r.width * 0.5 + 2.2 && p.x >= r.minX - 2 && p.x <= r.maxX + 2) return false;
+      }
+      for (const b of BUILDINGS) {
+        if (Math.abs(p.x - b.x) < b.w * 0.5 + 0.6 && Math.abs(p.z - b.z) < b.d * 0.5 + 0.6) return false;
+      }
+      for (const v of INITIAL_VEHICLES) {
+        if (Math.hypot(p.x - v.x, p.z - v.z) < 4.2) return false;
+      }
+      for (const sp of SAFE_SPAWNS) {
+        if (Math.hypot(p.x - sp.x, p.z - sp.z) < 4.0) return false;
+      }
+      for (const pk of INITIAL_PICKUPS) {
+        if (Math.hypot(p.x - pk.x, p.z - pk.z) < 3.0) return false;
+      }
+      return true;
+    });
+
+    if (hedges.length > 0) {
+      const mergeGeos = (parts) => {
+        const pos = [];
+        const norm = [];
+        const v = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        const m = new THREE.Matrix4();
+        const nMat = new THREE.Matrix3();
+        for (const pt of parts) {
+          const g = pt.geo.index ? pt.geo.toNonIndexed() : pt.geo;
+          m.makeTranslation(pt.x, pt.y, pt.z).scale(new THREE.Vector3(pt.sx, pt.sy, pt.sz));
+          nMat.getNormalMatrix(m);
+          const pa = g.attributes.position;
+          const na = g.attributes.normal;
+          for (let i = 0; i < pa.count; i++) {
+            v.set(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m);
+            n.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(nMat).normalize();
+            pos.push(v.x, v.y, v.z);
+            norm.push(n.x, n.y, n.z);
+          }
+          if (g !== pt.geo) g.dispose();
+          pt.geo.dispose();
+        }
+        const merged = this._track(new THREE.BufferGeometry());
+        merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        merged.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+        return merged;
+      };
+
+      const bushGeo = mergeGeos([
+        { geo: new THREE.IcosahedronGeometry(0.72, 1), x: 0, y: 0.56, z: 0, sx: 1.25, sy: 0.92, sz: 1.15 },
+        { geo: new THREE.IcosahedronGeometry(0.56, 1), x: -0.52, y: 0.44, z: 0.16, sx: 1.0, sy: 0.85, sz: 1.05 },
+        { geo: new THREE.IcosahedronGeometry(0.54, 1), x: 0.54, y: 0.42, z: -0.14, sx: 1.0, sy: 0.85, sz: 1.0 },
+      ]);
+      const flowerGeo = mergeGeos([
+        { geo: new THREE.IcosahedronGeometry(0.22, 0), x: -0.35, y: 0.92, z: 0.32, sx: 1.1, sy: 0.85, sz: 1.1 },
+        { geo: new THREE.IcosahedronGeometry(0.24, 0), x: 0.22, y: 1.05, z: -0.12, sx: 1.15, sy: 0.9, sz: 1.1 },
+        { geo: new THREE.IcosahedronGeometry(0.2, 0), x: 0.62, y: 0.74, z: 0.24, sx: 1.0, sy: 0.85, sz: 1.0 },
+        { geo: new THREE.IcosahedronGeometry(0.21, 0), x: -0.68, y: 0.72, z: -0.18, sx: 1.0, sy: 0.85, sz: 1.0 },
+        { geo: new THREE.IcosahedronGeometry(0.19, 0), x: 0.05, y: 0.82, z: 0.58, sx: 1.1, sy: 0.85, sz: 0.95 },
+        { geo: new THREE.IcosahedronGeometry(0.2, 0), x: -0.12, y: 0.96, z: -0.52, sx: 1.05, sy: 0.85, sz: 1.0 },
+      ]);
+
+      const bushMat = this._track(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86 }));
+      const flowerMat = this._track(
+        new THREE.MeshStandardMaterial({
+          color: '#ffffff',
+          emissive: '#3b0724',
+          emissiveIntensity: 0.16,
+          roughness: 0.54,
+        })
+      );
+
+      const bushInst = this._track(new THREE.InstancedMesh(bushGeo, bushMat, hedges.length));
+      const flowerInst = this._track(new THREE.InstancedMesh(flowerGeo, flowerMat, hedges.length));
+      bushInst.castShadow = true;
+      bushInst.receiveShadow = true;
+      flowerInst.castShadow = false;
+
+      const dummy = new THREE.Object3D();
+      const tmpColor = new THREE.Color();
+      const greenShades = ['#15803d', '#166534', '#1b7a42', '#14532d'];
+      const flowerShades = ['#ff2a85', '#ff5fa2', '#f43f5e', '#fb7185', '#e11d48', '#d946ef'];
+
+      hedges.forEach((h, i) => {
+        dummy.position.set(h.x, 0, h.z);
+        dummy.rotation.set(0, (i * 1.17) % (Math.PI * 2), 0);
+        dummy.scale.set(h.s, h.s * (0.94 + (i % 3) * 0.06), h.s);
+        dummy.updateMatrix();
+        bushInst.setMatrixAt(i, dummy.matrix);
+        flowerInst.setMatrixAt(i, dummy.matrix);
+
+        tmpColor.set(greenShades[i % greenShades.length]);
+        bushInst.setColorAt(i, tmpColor);
+        tmpColor.set(flowerShades[i % flowerShades.length]);
+        flowerInst.setColorAt(i, tmpColor);
+      });
+
+      bushInst.instanceMatrix.needsUpdate = true;
+      if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
+      bushInst.computeBoundingSphere();
+      flowerInst.instanceMatrix.needsUpdate = true;
+      if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+      flowerInst.computeBoundingSphere();
+      this.group.add(bushInst, flowerInst);
+    }
+
+    // 2. Animated Translucent White Ocean Surf Foam Waves along Vice Beach's Golden Atlantic Shoreline
+    const shorePts = [
+      new THREE.Vector3(482, 0, -715),
+      new THREE.Vector3(500, 0, -560),
+      new THREE.Vector3(505, 0, -340),
+      new THREE.Vector3(505, 0, -120),
+      new THREE.Vector3(502, 0, 40),
+      new THREE.Vector3(498, 0, 200),
+      new THREE.Vector3(492, 0, 360),
+      new THREE.Vector3(486, 0, 520),
+      new THREE.Vector3(468, 0, 655),
+    ];
+    const shoreCurve = new THREE.CatmullRomCurve3(shorePts);
+    const segs = 84;
+    const foamTex = this._track(createSurfFoamTexture());
+    foamTex.repeat.set(34, 1);
+
+    const buildSurfRibbon = (innerOff, outerOff, innerY, outerY) => {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const tangent = new THREE.Vector3();
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const p = shoreCurve.getPoint(t);
+        shoreCurve.getTangent(t, tangent);
+        // Outward east normal
+        let nx = tangent.z;
+        let nz = -tangent.x;
+        const nl = Math.hypot(nx, nz) || 1;
+        nx /= nl;
+        nz /= nl;
+        if (nx < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        positions.push(p.x + nx * innerOff, innerY, p.z + nz * innerOff);
+        positions.push(p.x + nx * outerOff, outerY, p.z + nz * outerOff);
+        uvs.push(t, 0, t, 1);
+        if (i < segs) {
+          const b = i * 2;
+          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+      const geo = this._track(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const surfGeo1 = buildSurfRibbon(6.8, 13.8, -0.48, -0.66);
+    const surfGeo2 = buildSurfRibbon(6.1, 12.2, -0.45, -0.64);
+
+    const surfMat1 = this._track(
+      new THREE.MeshStandardMaterial({
+        map: foamTex,
+        color: '#ffffff',
+        emissive: '#dff6ff',
+        emissiveIntensity: 0.24,
+        transparent: true,
+        opacity: 0.72,
+        roughness: 0.62,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    const surfMat2 = this._track(
+      new THREE.MeshStandardMaterial({
+        map: foamTex,
+        color: '#f0fcff',
+        emissive: '#bae6fd',
+        emissiveIntensity: 0.18,
+        transparent: true,
+        opacity: 0.48,
+        roughness: 0.65,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+
+    const surfMesh1 = new THREE.Mesh(surfGeo1, surfMat1);
+    const surfMesh2 = new THREE.Mesh(surfGeo2, surfMat2);
+    surfMesh1.renderOrder = 2;
+    surfMesh2.renderOrder = 3;
+    this.group.add(surfMesh1, surfMesh2);
+    this.surfWaves.push(
+      { mesh: surfMesh1, mat: surfMat1, tex: foamTex, phase: 0.0, ampX: 1.5, baseOpacity: 0.66 },
+      { mesh: surfMesh2, mat: surfMat2, tex: null, phase: 2.3, ampX: 1.35, baseOpacity: 0.50 }
+    );
+  }
+
   _buildInstancedStreetLamps() {
     const lamps = [];
     for (let z = -364; z <= 364; z += 34) {
@@ -7389,21 +7784,21 @@ export class ViceCityWorld {
       },
       {
         h: 18.3, // Iconic 1986 Vice City Golden Hour Sunset
-        top: '#1878be',
-        mid: '#ff8f8a',
-        horizon: '#ffd380',
-        glow: '#fff2ba',
-        cloudLight: '#fff7e2',
-        cloudShade: '#d26d95',
-        fog: '#f4b496',
+        top: '#21569c',
+        mid: '#d9729c',
+        horizon: '#ffbe86',
+        glow: '#ffe6a8',
+        cloudLight: '#ffe8d0',
+        cloudShade: '#9e5288',
+        fog: '#f2a898',
         stars: 0.08,
         sunInt: 2.25,
         sunColor: '#ffebb8',
-        hemiInt: 1.38,
-        neonMult: 0.45,
+        hemiInt: 1.4,
+        neonMult: 0.48,
         night: 0.18,
-        oceanDeep: '#075985',
-        oceanBay: '#0ea5b7',
+        oceanDeep: '#064e78',
+        oceanBay: '#0cb4c4',
       },
       {
         h: 22.5, // Electric Midnight Neon Vice City
@@ -7453,6 +7848,7 @@ export class ViceCityWorld {
       lerpHex(this.skyUniforms.topColor.value, kA.top, kB.top);
       lerpHex(this.skyUniforms.midColor.value, kA.mid, kB.mid);
       lerpHex(this.skyUniforms.horizonColor.value, kA.horizon, kB.horizon);
+      lerpHex(this.skyUniforms.fogColor.value, kA.fog, kB.fog);
       lerpHex(this.skyUniforms.glowColor.value, kA.glow, kB.glow);
       lerpHex(this.skyUniforms.cloudLight.value, kA.cloudLight, kB.cloudLight);
       lerpHex(this.skyUniforms.cloudShade.value, kA.cloudShade, kB.cloudShade);
@@ -7481,6 +7877,7 @@ export class ViceCityWorld {
     if (this.oceanUniforms) {
       lerpHex(this.oceanUniforms.uDeepColor.value, kA.oceanDeep, kB.oceanDeep);
       lerpHex(this.oceanUniforms.uBayColor.value, kA.oceanBay, kB.oceanBay);
+      lerpHex(this.oceanUniforms.uFogColor.value, kA.fog, kB.fog);
     }
 
     if (this.scene.fog) {
@@ -7541,8 +7938,24 @@ export class ViceCityWorld {
       }
     }
     if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = elapsedSec;
-    if (this.oceanUniforms) this.oceanUniforms.uTime.value = elapsedSec;
+    if (this.oceanUniforms) {
+      this.oceanUniforms.uTime.value = elapsedSec;
+      if (this.scene.fog && 'density' in this.scene.fog) {
+        this.oceanUniforms.uFogDensity.value = this.scene.fog.density;
+      }
+    }
     if (this.palmUniforms) this.palmUniforms.uPalmTime.value = elapsedSec;
+    if (this.surfWaves.length > 0) {
+      for (let i = 0; i < this.surfWaves.length; i++) {
+        const sw = this.surfWaves[i];
+        const wave = Math.sin(elapsedSec * 1.18 - sw.phase);
+        sw.mesh.position.set(wave * sw.ampX, -wave * 0.085, 0);
+        sw.mat.opacity = Math.max(0.16, sw.baseOpacity + 0.24 * Math.sin(elapsedSec * 1.18 - sw.phase + 0.55));
+        if (sw.tex) {
+          sw.tex.offset.x = (elapsedSec * 0.014) % 1;
+        }
+      }
+    }
 
     // Easter Egg #1: Chocolate Easter Egg gentle bob, spin & glint
     if (this.chocolateEgg) {
