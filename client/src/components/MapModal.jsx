@@ -344,7 +344,7 @@ export default function MapModal({
               <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
                 Vice City — Interactive Map
               </h2>
-              <p className="text-[11px] text-cyan-200/85 mt-0.5">
+              <p className="text-[11px] text-cyan-200/85 mt-1.5">
                 Click anywhere on the map to set a pink 3D GPS beacon &bull; Press{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> or{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close

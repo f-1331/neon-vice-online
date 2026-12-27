@@ -95,7 +95,7 @@ function createHawaiianHemFlareGeometry() {
     new THREE.Vector2(0.208, -0.008), // Rolled fabric hem lip
     new THREE.Vector2(0.188, -0.004), // Inner hem thickness
   ];
-  const geo = new THREE.LatheGeometry(pts, 24);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 24);
   geo.scale(1.19, 1.0, 0.79);
 
   // Gentle organic fabric drape wave & crisp side-vent notches
@@ -124,7 +124,7 @@ function createBlazerHemGeometry() {
     new THREE.Vector2(0.206, -0.03),
     new THREE.Vector2(0.198, -0.038),
   ];
-  const geo = new THREE.LatheGeometry(pts, 20);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 20);
   geo.scale(1.19, 1.0, 0.78);
   geo.computeVertexNormals();
   return geo;
@@ -176,7 +176,7 @@ function createUpperArmGeometry() {
     new THREE.Vector2(0.047, -0.264), // Elbow blend
     new THREE.Vector2(0.006, -0.268),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.94, 1.0, 1.06);
   geo.computeVertexNormals();
   return geo;
@@ -191,7 +191,7 @@ function createRolledCuffGeometry() {
     new THREE.Vector2(0.065, -0.019),
     new THREE.Vector2(0.054, -0.022),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.96, 1.0, 1.06);
   geo.computeVertexNormals();
   return geo;
@@ -210,7 +210,7 @@ function createForearmGeometry() {
     new THREE.Vector2(0.034, -0.258), // Wrist cuff
     new THREE.Vector2(0.005, -0.262),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.95, 1.0, 1.04);
   geo.computeVertexNormals();
   return geo;
@@ -250,7 +250,7 @@ function createThighGeometry() {
     new THREE.Vector2(0.074, -0.382), // Knee blend
     new THREE.Vector2(0.008, -0.386),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.96, 1.0, 1.08);
   geo.computeVertexNormals();
   return geo;
@@ -269,7 +269,7 @@ function createCalfGeometry() {
     new THREE.Vector2(0.054, -0.376), // Ankle base
     new THREE.Vector2(0.006, -0.380),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.95, 1.0, 1.06);
 
   // Subtle anatomical rearward gastrocnemius muscle offset (authentic rear 3rd-person profile)
@@ -296,7 +296,7 @@ function createPantHemCuffGeometry() {
     new THREE.Vector2(0.069, -0.014),
     new THREE.Vector2(0.062, -0.022),
   ];
-  const geo = new THREE.LatheGeometry(pts, 14);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 14);
   geo.scale(0.98, 1.0, 1.07);
   geo.computeVertexNormals();
   return geo;
@@ -389,7 +389,7 @@ function createHairShellGeometry() {
     new THREE.Vector2(0.112, -0.092), // Feathered nape taper
     new THREE.Vector2(0.008, -0.098),
   ];
-  const geo = new THREE.LatheGeometry(pts, 18);
+  const geo = new THREE.LatheGeometry(pts.reverse(), 18);
   geo.scale(0.97, 1.0, 1.07);
 
   // Sculpt open front hairline so hair frames forehead naturally while fully covering rear occiput!
