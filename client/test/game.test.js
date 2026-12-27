@@ -1017,6 +1017,10 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
     assert.ok(typeof st.trackTitle === 'string' && st.trackTitle.length >= 6, `${st.id} missing 1986 trackTitle`);
   }
   const sfx = new SoundFX();
+  assert.equal(sfx.getCurrentStation().id, 'off');
+  sfx.stationIndex = 1;
+  assert.equal(sfx.getCurrentStation().id, 'flash-fm');
+  assert.equal(sfx.getCurrentStation().trackTitle, 'Neon Midnight Drive');
   assert.equal(typeof sfx.playTireBlowout, 'function');
   assert.doesNotThrow(() => sfx.playTireBlowout());
 });

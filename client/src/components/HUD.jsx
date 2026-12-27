@@ -1567,21 +1567,27 @@ export default function HUD({
                     [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
                   </span>
                 )}
-                {driving.radioName && (
+                {(radioStation?.name || driving.radioName) && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[118px]">
-                    📻 [J] {driving.radioName}
+                    📻 [J] {radioStation?.id && radioStation.id !== 'off' ? radioStation.name : (driving.radioName || 'Radio Off')}
                   </span>
                 )}
               </div>
 
               {/* Live 1986 Car Radio Track Title + 5-Bar Synth Equalizer */}
-              {driving.radioName && driving.radioName !== 'Radio Off' && driving.radioTrack && (
+              {((radioStation?.id && radioStation.id !== 'off' && radioStation.trackTitle) ||
+                (driving.radioName && driving.radioName !== 'Radio Off' && driving.radioTrack)) && (
                 <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded-lg bg-black/50 border border-white/10">
                   <span
                     className="text-[10px] font-display font-bold truncate tracking-wide"
-                    style={{ color: driving.radioColor || '#ff5fa2' }}
+                    style={{
+                      color:
+                        (radioStation?.id && radioStation.id !== 'off' && radioStation.color) ||
+                        driving.radioColor ||
+                        '#ff5fa2',
+                    }}
                   >
-                    ♪ {driving.radioTrack}
+                    ♪ {(radioStation?.id && radioStation.id !== 'off' && radioStation.trackTitle) || driving.radioTrack}
                   </span>
                   <span className="inline-flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
                     <span className="w-0.5 h-2 bg-[#00f0ff] animate-pulse" />

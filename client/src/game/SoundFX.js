@@ -1828,6 +1828,10 @@ export class SoundFX {
     beep.stop(now + 0.26);
   }
 
+  getCurrentStation() {
+    return RADIO_STATIONS[this.stationIndex] || RADIO_STATIONS[0];
+  }
+
   playTireBlowout() {
     if (this.muted) return;
     const ctx = this._ctx();
