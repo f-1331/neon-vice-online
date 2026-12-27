@@ -1602,6 +1602,45 @@ export class SoundFX {
     src.stop(now + dur + 0.02);
   }
 
+  playHeadshot() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [1380, 2080].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.045);
+      gain.gain.linearRampToValueAtTime(0.11, now + idx * 0.045 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.14);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + idx * 0.045);
+      osc.stop(now + idx * 0.045 + 0.16);
+    });
+  }
+
+  playHeal() {
+    if (this.muted) return;
+    const ctx = this._ctx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const t = now + idx * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.09, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    });
+  }
+
   dispose() {
     this._stopRadioLoop();
     this._stopRainAudio();

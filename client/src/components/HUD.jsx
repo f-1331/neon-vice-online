@@ -353,9 +353,9 @@ export default function HUD({
         }}
       />
 
-      {/* TOP-LEFT: In-Game Chat + Kill Feed */}
+      {/* TOP-LEFT: In-Game Chat + Kill Feed (cleanly offset below top action bar so zero overlap at 1280px!) */}
       {!introActive && (
-      <div className="absolute top-4 left-4 w-64 lg:w-80 max-w-[calc(100vw-2rem)] space-y-2">
+      <div className="absolute top-14 left-4 w-64 lg:w-72 max-w-[calc(100vw-2rem)] space-y-2">
         <div>
           <div
             ref={feedRef}
@@ -900,6 +900,25 @@ export default function HUD({
         </div>
       )}
 
+      {/* BOTTOM-CENTER: Snack / Pizza Heal Kiosk Prompt */}
+      {radarData?.nearHealKiosk && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-emerald-400/90 text-xs font-display font-bold tracking-wider text-emerald-200 backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(6, 36, 22, 0.92)',
+              boxShadow: '0 0 20px rgba(74, 222, 128, 0.45)',
+            }}
+          >
+            🍕 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearHealKiosk.name} (Full HP &bull; $200)
+          </div>
+        </div>
+      )}
+
       {/* UNIQUE STUNT JUMP SLOW-MOTION INDICATOR */}
       {radarData?.stuntSlowMo && !anyModalOpen && !introActive && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none z-20">
@@ -1426,9 +1445,8 @@ export default function HUD({
                 <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
               </div>
 
-              {/* Headlights Status Badge */}
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-mono uppercase text-white/60">Beams</span>
+              {/* Headlights & Radio Status Row */}
+              <div className="flex items-center justify-between gap-1.5 mb-2">
                 <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition ${
                     driving.headlightsOn !== false
@@ -1438,6 +1456,11 @@ export default function HUD({
                 >
                   [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
                 </span>
+                {driving.radioName && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[115px]">
+                    📻 [J] {driving.radioName}
+                  </span>
+                )}
               </div>
 
               {/* Vehicle Armor / Condition bar (when damaged) */}

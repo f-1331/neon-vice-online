@@ -202,6 +202,7 @@ export class GameEngine {
     this.sideJob = null;
     this.sideJobMarker = null;
     this.nearPayphone = null;
+    this.nearHealKiosk = null;
     this._lastPayphoneRingAt = 0;
     this._hitContractCount = 0;
     this.stuntSlowMo = false;
@@ -763,6 +764,11 @@ export class GameEngine {
     }
 
     if (point.label && String(point.label).toLowerCase().includes('vercetti')) {
+      this.localState.yaw = Math.PI;
+      this.camYaw = 0;
+      if (isDriving) this.carState.yaw = Math.PI;
+    } else if (point.label && String(point.label).toLowerCase().includes('baxter')) {
+      // Face directly North toward the "FORT BAXTER AIR BASE" entrance gate arch & military skyline
       this.localState.yaw = Math.PI;
       this.camYaw = 0;
       if (isDriving) this.carState.yaw = Math.PI;
@@ -1554,6 +1560,7 @@ export class GameEngine {
   _updatePayphoneProximity(now) {
     if (!this.world?.getPayphoneBooths || !this.localState.alive || this.localState.vehicleId) {
       this.nearPayphone = null;
+      this.nearHealKiosk = null;
       return;
     }
     const booths = this.world.getPayphoneBooths();
@@ -1572,6 +1579,59 @@ export class GameEngine {
       this.sfx.playPayphoneRing?.();
     }
     this.nearPayphone = closest && bestD <= 4.4 ? closest : null;
+
+    // Check Snack / Pizza Heal Kiosk proximity
+    let closestKiosk = null;
+    let bestKD = Infinity;
+    const kiosks = this.world.getHealKiosks?.() || [];
+    for (let i = 0; i < kiosks.length; i++) {
+      const k = kiosks[i];
+      const d = Math.hypot(k.x - this.localState.x, k.z - this.localState.z);
+      if (d < bestKD) {
+        bestKD = d;
+        closestKiosk = k;
+      }
+    }
+    this.nearHealKiosk = closestKiosk && bestKD <= 3.6 ? closestKiosk : null;
+  }
+
+  _detonateExplosiveBarrel(bx, bz, depth = 0) {
+    if (this.effects?.spawnExplosion) this.effects.spawnExplosion(bx, 0.8, bz);
+    else this.effects?.spawnWallSparks?.(bx, 0.8, bz);
+    this.sfx.playExplosion();
+    this.cameraDirector.addShake(0.58);
+    this._registerCombo?.('Fuel Barrel Blast');
+    this.effects?.spawnFloatingText?.(bx, 2.2, bz, '💥 BOOM!', '#ff7043');
+
+    // Blast nearby Syndicate guards & Boss
+    for (const g of this.missionGuards.values()) {
+      if (!g.alive) continue;
+      const gp = g.rig.group.position;
+      if (Math.hypot(gp.x - bx, gp.z - bz) <= 11) {
+        this._damageMissionGuard(g, 115, gp.x, 1.1, gp.z);
+      }
+    }
+    // Blast nearby Mission Target vehicles
+    for (const tVeh of this.missionTargets.values()) {
+      if (!tVeh.alive) continue;
+      if (Math.hypot(tVeh.x - bx, tVeh.z - bz) <= 12) {
+        this._damageMissionTarget(tVeh, 120, tVeh.x, 1.0, tVeh.z);
+      }
+    }
+    // Blast active Vigilante or Mr. Black target
+    if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
+      const vt = this.sideJob.target;
+      if (Math.hypot(vt.x - bx, vt.z - bz) <= 11) {
+        this._damageVigilanteTarget(115, vt.x, 1.1, vt.z);
+      }
+    }
+    // Chain-detonate adjacent fuel barrels within 4.8m!
+    if (depth < 3) {
+      const chained = this.world?.hitExplosiveBarrelByCircle?.(bx, bz, 4.8) || [];
+      for (const cb of chained) {
+        this._detonateExplosiveBarrel(cb.x, cb.z, depth + 1);
+      }
+    }
   }
 
   _damageVigilanteTarget(damage, hitX, hitY, hitZ) {
@@ -3497,6 +3557,21 @@ export class GameEngine {
       return;
     }
 
+    // Grab a quick meal & Full HP refill at Well Stacked Pizza / Ocean Beach Snack Bar!
+    if (!this.localState.vehicleId && this.nearHealKiosk) {
+      const kiosk = this.nearHealKiosk;
+      this.socket.emit('shop:buy', { itemId: 'medkit' }, (res) => {
+        if (res?.ok) {
+          this.sfx.playHeal?.();
+          this.effects?.spawnFloatingText?.(this.localState.x, 2.2, this.localState.z, '+100 HP 🍕', '#4ade80');
+          this.onToast?.(`🍕 ${kiosk.name}: Full 100 HP restored! (-$200)`);
+        } else {
+          this.onToast?.(res?.error || `${kiosk.name}: Already at full health or need $200.`);
+        }
+      });
+      return;
+    }
+
     if (this.localState.vehicleId) {
       const prevVehicle = this.vehicles.get(this.localState.vehicleId);
       const isBoatExit = prevVehicle?.meta?.model === 'squalo';
@@ -4304,14 +4379,28 @@ export class GameEngine {
         this._unlockEasterEgg('egg-shoot-moon');
       }
 
-      const guardDmg = Math.round(stats.damage * closeBoost);
+      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, stats.range);
+      if (barrelShot) {
+        this._detonateExplosiveBarrel(barrelShot.x, barrelShot.z);
+      }
+
+      const isHeadshotSg = hitPoint.y >= 1.38;
+      const guardDmg = Math.round(stats.damage * closeBoost * (isHeadshotSg ? 2 : 1));
       if (guardHit) {
+        if (isHeadshotSg) {
+          this.sfx.playHeadshot?.();
+          this.effects?.spawnFloatingText?.(hitPoint.x, hitPoint.y + 0.85, hitPoint.z, '⚡ HEADSHOT! 2x', '#00f0ff');
+        }
         this._damageMissionGuard(guardHit, guardDmg, hitPoint.x, hitPoint.y, hitPoint.z);
       }
       if (missionTargetHit) {
-        this._damageMissionTarget(missionTargetHit, guardDmg, hitPoint.x, hitPoint.y, hitPoint.z);
+        this._damageMissionTarget(missionTargetHit, Math.round(stats.damage * closeBoost), hitPoint.x, hitPoint.y, hitPoint.z);
       }
       if (vigilanteHit) {
+        if (isHeadshotSg) {
+          this.sfx.playHeadshot?.();
+          this.effects?.spawnFloatingText?.(hitPoint.x, hitPoint.y + 0.85, hitPoint.z, '⚡ HEADSHOT! 2x', '#00f0ff');
+        }
         this._damageVigilanteTarget(guardDmg, hitPoint.x, hitPoint.y, hitPoint.z);
       }
 
@@ -4561,16 +4650,31 @@ export class GameEngine {
       }
 
       this._tryHitVcpdHelicopter(camPos, aimDir, stats.range, stats.damage);
+
+      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, stats.range);
+      if (barrelShot) {
+        this._detonateExplosiveBarrel(barrelShot.x, barrelShot.z);
+      }
     }
 
+    const isHeadshot = stats.id !== 'fists' && hitPoint.y >= 1.38;
+    const hitDmg = isHeadshot ? stats.damage * 2 : stats.damage;
     if (guardHit) {
-      this._damageMissionGuard(guardHit, stats.damage, hitPoint.x, hitPoint.y, hitPoint.z);
+      if (isHeadshot) {
+        this.sfx.playHeadshot?.();
+        this.effects?.spawnFloatingText?.(hitPoint.x, hitPoint.y + 0.85, hitPoint.z, '⚡ HEADSHOT! 2x', '#00f0ff');
+      }
+      this._damageMissionGuard(guardHit, hitDmg, hitPoint.x, hitPoint.y, hitPoint.z);
     }
     if (missionTargetHit) {
       this._damageMissionTarget(missionTargetHit, stats.damage, hitPoint.x, hitPoint.y, hitPoint.z);
     }
     if (vigilanteHit) {
-      this._damageVigilanteTarget(stats.damage, hitPoint.x, hitPoint.y, hitPoint.z);
+      if (isHeadshot) {
+        this.sfx.playHeadshot?.();
+        this.effects?.spawnFloatingText?.(hitPoint.x, hitPoint.y + 0.85, hitPoint.z, '⚡ HEADSHOT! 2x', '#00f0ff');
+      }
+      this._damageVigilanteTarget(hitDmg, hitPoint.x, hitPoint.y, hitPoint.z);
     }
 
     this.socket.emit(
@@ -5438,6 +5542,14 @@ export class GameEngine {
             }
           }
           this.cameraDirector.addShake(0.2);
+        }
+
+        // 3b. Explosive Red Fuel Barrels rammed at speed
+        if (Math.abs(this.carState.speed) > 6.5 || isTank) {
+          const hitBarrels = this.world?.hitExplosiveBarrelByCircle?.(nextX, nextZ, isTank ? 2.8 : 2.1) || [];
+          for (const hb of hitBarrels) {
+            this._detonateExplosiveBarrel(hb.x, hb.z);
+          }
         }
       }
 
@@ -6374,6 +6486,7 @@ export class GameEngine {
       securicar: this.traffic?.getSecuricarState?.() || null,
       payphones: this.world?.getPayphoneBooths?.() || [],
       nearPayphone: this.nearPayphone,
+      nearHealKiosk: this.nearHealKiosk,
       stuntSlowMo: Boolean(this.stuntSlowMo),
       lightningFlash: this.lightningFlash,
       combo: this.comboCount >= 2 ? { count: this.comboCount, timeLeft: this.comboTimer } : null,
@@ -6444,6 +6557,7 @@ export class GameEngine {
             nitroActive: this.carState.nitroActive,
             nitroPct: Math.round(this.nitroCharge),
             headlightsOn: this.headlightsOn,
+            radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
           }
         : null,
     });

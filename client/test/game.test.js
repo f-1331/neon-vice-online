@@ -860,18 +860,26 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
   }
 });
 
-test('Mr. Black Payphone booths sit cleanly on land & new SoundFX hooks are headless-safe', async () => {
+test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX hooks are valid', async () => {
   const { SoundFX } = await import('../src/game/SoundFX.js');
   const sfx = new SoundFX();
   assert.doesNotThrow(() => sfx.playTireScreech());
   assert.doesNotThrow(() => sfx.playPayphoneRing());
   assert.doesNotThrow(() => sfx.playSplash());
+  assert.doesNotThrow(() => sfx.playHeadshot());
+  assert.doesNotThrow(() => sfx.playHeal());
 
-  for (const booth of [
+  for (const spot of [
     { name: 'Washington Beach Payphone', x: 284, z: 62 },
     { name: 'Little Havana Payphone', x: -322, z: 96 },
+    { name: 'Ocean Beach Snack Bar', x: 278, z: 128 },
+    { name: 'Well Stacked Pizza Co.', x: -304, z: 152 },
+    { name: 'Starfish Espresso Stand', x: 28, z: 72 },
+    { name: 'Ocean View Fuel Barrel', x: 266, z: 112 },
+    { name: 'Fort Baxter Fuel Barrel', x: -522, z: 392 },
+    { name: 'Viceport Fuel Barrel', x: -242, z: 226 },
   ]) {
-    assert.equal(isPointOnLand(booth.x, booth.z), true, `${booth.name} must sit on LAND_ZONES`);
-    assert.equal(overlapsBuilding(booth.x, booth.z, 0.7), null, `${booth.name} must not overlap any building`);
+    assert.equal(isPointOnLand(spot.x, spot.z), true, `${spot.name} must sit on LAND_ZONES`);
+    assert.equal(overlapsBuilding(spot.x, spot.z, 0.7), null, `${spot.name} must not overlap any building`);
   }
 });

@@ -1279,6 +1279,8 @@ export class ViceCityWorld {
     this.starPoolWater = null;
     this.flyingAirliner = null;
     this.payphoneBooths = [];
+    this.explosiveBarrels = [];
+    this.healKiosks = [];
     this.beachBallMesh = null;
     this.beachBallShadow = null;
     this.beachBallPos = new THREE.Vector3(356, 0.55, 148);
@@ -1594,11 +1596,67 @@ export class ViceCityWorld {
     const copingMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#f3ece0', roughness: 0.72 })
     );
+    // Procedural 1986 Miami Art Deco Terrazzo Paving & Mainland Concrete Panel Textures (0 extra draw calls!)
+    const makeGroundTileTex = (baseHex, tileHex, seamHex, accentHex, panelCount = 4) => {
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+      const step = 256 / panelCount;
+      for (let gx = 0; gx < panelCount; gx++) {
+        for (let gy = 0; gy < panelCount; gy++) {
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? baseHex : tileHex;
+          ctx.fillRect(gx * step + 2, gy * step + 2, step - 4, step - 4);
+        }
+      }
+      ctx.strokeStyle = seamHex;
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i <= panelCount; i++) {
+        const p = i * step;
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, 256);
+        ctx.moveTo(0, p);
+        ctx.lineTo(256, p);
+        ctx.stroke();
+      }
+      // Subtle sun-baked aggregate & terrazzo speckles
+      for (let i = 0; i < 240; i++) {
+        const sx = (i * 73) % 256;
+        const sy = (i * 139 + 17) % 256;
+        ctx.fillStyle = i % 3 === 0 ? accentHex : seamHex;
+        ctx.globalAlpha = 0.22;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      const tex = this._track(new THREE.CanvasTexture(c));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(0.085, 0.085);
+      return tex;
+    };
+
+    const miamiTileTex = makeGroundTileTex('#d8cbb8', '#cebfa8', '#afa18d', '#f5c2d1', 4);
+    const westTileTex = makeGroundTileTex('#b6afa6', '#aca59c', '#8c857d', '#cbd5e1', 4);
+
     const miamiConcreteMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#c4b8a6', roughness: 0.9 })
+      new THREE.MeshStandardMaterial({
+        color: miamiTileTex ? '#ffffff' : '#c4b8a6',
+        map: miamiTileTex || null,
+        roughness: 0.86,
+      })
     );
     const westConcreteMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#aba49c', roughness: 0.92 })
+      new THREE.MeshStandardMaterial({
+        color: westTileTex ? '#ffffff' : '#aba49c',
+        map: westTileTex || null,
+        roughness: 0.9,
+      })
     );
     const grassMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#3ea84b', roughness: 0.9 })
@@ -4058,10 +4116,51 @@ export class ViceCityWorld {
   // 6c. FORT BAXTER AIR BASE & KEY VICE ISLAND SCENIC DISTRICT DETAILS
   // =========================================================================
   _buildExpandedDistrictDetails() {
-    // --- A. FORT BAXTER AIR BASE (-540, 445): Olive Military Tarmac, Heli-Pad Ring, Watchtower & Radar ---
+    // --- A. FORT BAXTER AIR BASE (-540, 445): Weathered Olive Military Tarmac, Heli-Pad Ring, Watchtower & Radar ---
     const baxterGroup = new THREE.Group();
+    let baxterTarmacTex = null;
+    if (typeof document !== 'undefined') {
+      const tc = document.createElement('canvas');
+      tc.width = 256;
+      tc.height = 256;
+      const tctx = tc.getContext('2d');
+      if (tctx) {
+        tctx.fillStyle = '#424b3a';
+        tctx.fillRect(0, 0, 256, 256);
+        for (let gx = 0; gx < 4; gx++) {
+          for (let gy = 0; gy < 4; gy++) {
+            tctx.fillStyle = (gx + gy) % 2 === 0 ? '#444e3c' : '#3d4635';
+            tctx.fillRect(gx * 64 + 2, gy * 64 + 2, 60, 60);
+          }
+        }
+        tctx.strokeStyle = '#2b3225';
+        tctx.lineWidth = 2.4;
+        for (let i = 0; i <= 4; i++) {
+          tctx.beginPath();
+          tctx.moveTo(i * 64, 0);
+          tctx.lineTo(i * 64, 256);
+          tctx.moveTo(0, i * 64);
+          tctx.lineTo(256, i * 64);
+          tctx.stroke();
+        }
+        // Subtle weathered oil/tire skid grit
+        for (let i = 0; i < 180; i++) {
+          tctx.fillStyle = i % 2 === 0 ? 'rgba(25,30,20,0.28)' : 'rgba(130,145,110,0.16)';
+          tctx.fillRect((i * 59) % 256, (i * 97) % 256, 3, 2);
+        }
+        baxterTarmacTex = this._track(new THREE.CanvasTexture(tc));
+        baxterTarmacTex.colorSpace = THREE.SRGBColorSpace;
+        baxterTarmacTex.wrapS = THREE.RepeatWrapping;
+        baxterTarmacTex.wrapT = THREE.RepeatWrapping;
+        baxterTarmacTex.repeat.set(9, 14);
+      }
+    }
     const oliveTarmacMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#424b3a', roughness: 0.92 })
+      new THREE.MeshStandardMaterial({
+        color: baxterTarmacTex ? '#ffffff' : '#424b3a',
+        map: baxterTarmacTex || null,
+        roughness: 0.9,
+      })
     );
     const oliveSteelMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#536146', roughness: 0.65, metalness: 0.25 })
@@ -4548,6 +4647,107 @@ export class ViceCityWorld {
       radiusZ: 460,
       altitude: 94,
     };
+
+    // 4. 12 Destructible Explosive Red Fuel Barrels (Shoot or Ram for Chain-Reaction Blasts!)
+    const barrelDefs = [
+      { id: 'barrel-ov-1', x: 266, z: 112 },
+      { id: 'barrel-ov-2', x: 268.2, z: 113.5 },
+      { id: 'barrel-malibu-1', x: 262, z: -116 },
+      { id: 'barrel-malibu-2', x: 264.2, z: -117.6 },
+      { id: 'barrel-baxter-1', x: -522, z: 392 },
+      { id: 'barrel-baxter-2', x: -520, z: 394 },
+      { id: 'barrel-baxter-3', x: -558, z: 432 },
+      { id: 'barrel-docks-1', x: -242, z: 226 },
+      { id: 'barrel-docks-2', x: -240, z: 228 },
+      { id: 'barrel-prawn-1', x: -22, z: -252 },
+      { id: 'barrel-haiti-1', x: -314, z: -138 },
+      { id: 'barrel-beach-1', x: 326, z: 214 },
+    ];
+    const barrelBodyGeo = this._track(new THREE.CylinderGeometry(0.46, 0.46, 1.28, 10));
+    const barrelBandGeo = this._track(new THREE.CylinderGeometry(0.485, 0.485, 0.24, 10));
+    const barrelRedMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.42, metalness: 0.35 })
+    );
+    const barrelWarnMat = this._track(
+      new THREE.MeshBasicMaterial({ color: '#facc15', toneMapped: false })
+    );
+    this.explosiveBarrels = [];
+    for (const bd of barrelDefs) {
+      const bg = new THREE.Group();
+      bg.position.set(bd.x, 0, bd.z);
+      const cyl = new THREE.Mesh(barrelBodyGeo, barrelRedMat);
+      cyl.position.y = 0.64;
+      const band = new THREE.Mesh(barrelBandGeo, barrelWarnMat);
+      band.position.y = 0.68;
+      bg.add(cyl, band);
+      this.group.add(bg);
+      this.explosiveBarrels.push({
+        id: bd.id,
+        x: bd.x,
+        z: bd.z,
+        alive: true,
+        respawnTimer: 0,
+        group: bg,
+      });
+    }
+
+    // 5. 3 Iconic 1986 Snack / Pizza Heal Kiosks ("Well Stacked Pizza Co." & Beach Snack Bar)
+    const kioskDefs = [
+      { id: 'kiosk-ocean', name: 'Ocean Beach Snack Bar', x: 278, z: 128 },
+      { id: 'kiosk-havana', name: 'Well Stacked Pizza Co.', x: -304, z: 152 },
+      { id: 'kiosk-starfish', name: 'Starfish Espresso Stand', x: 28, z: 72 },
+    ];
+    const kioskWallMat = this._track(new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.62 }));
+    const kioskRoofMat = this._track(new THREE.MeshStandardMaterial({ color: '#ff2a85', roughness: 0.45 }));
+    const healGreenMat = this._track(new THREE.MeshBasicMaterial({ color: '#4ade80', toneMapped: false }));
+    const kioskRingGeo = this._track(new THREE.RingGeometry(1.4, 1.78, 22));
+    kioskRingGeo.rotateX(-Math.PI / 2);
+
+    this.healKiosks = [];
+    for (const kd of kioskDefs) {
+      const kg = new THREE.Group();
+      kg.position.set(kd.x, 0, kd.z);
+      const counter = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.6, 1.15, 1.6)), kioskWallMat);
+      counter.position.y = 0.58;
+      const awning = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.0, 0.34, 2.1)), kioskRoofMat);
+      awning.position.y = 2.45;
+      const postG = this._track(new THREE.BoxGeometry(0.12, 2.4, 0.12));
+      for (const [px, pz] of [[-1.2, -0.7], [1.2, -0.7], [-1.2, 0.7], [1.2, 0.7]]) {
+        const post = new THREE.Mesh(postG, kioskWallMat);
+        post.position.set(px, 1.2, pz);
+        kg.add(post);
+      }
+      // Spinning glowing green health cross floating above the snack stand
+      const crossPivot = new THREE.Group();
+      crossPivot.position.set(0, 3.15, 0);
+      const cV = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.78, 0.18)), healGreenMat);
+      const cH = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.78, 0.24, 0.18)), healGreenMat);
+      crossPivot.add(cV, cH);
+
+      const hRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#4ade80',
+          transparent: true,
+          opacity: 0.62,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      const hRing = new THREE.Mesh(kioskRingGeo, hRingMat);
+      hRing.position.set(0, 0.06, 1.55);
+
+      kg.add(counter, awning, crossPivot, hRing);
+      this.group.add(kg);
+      this.healKiosks.push({
+        ...kd,
+        interactX: kd.x,
+        interactZ: kd.z + 1.55,
+        group: kg,
+        crossPivot,
+        hRing,
+      });
+    }
   }
 
   getPayphoneBooths() {
@@ -4557,6 +4757,58 @@ export class ViceCityWorld {
       x: p.x,
       z: p.z,
     }));
+  }
+
+  getHealKiosks() {
+    return this.healKiosks.map((k) => ({
+      id: k.id,
+      name: k.name,
+      x: k.interactX,
+      z: k.interactZ,
+    }));
+  }
+
+  hitExplosiveBarrelByRay(origin, dir, maxDist = 70) {
+    let best = null;
+    let bestT = maxDist;
+    for (let i = 0; i < this.explosiveBarrels.length; i++) {
+      const b = this.explosiveBarrels[i];
+      if (!b.alive) continue;
+      const vx = b.x - origin.x;
+      const vy = 0.65 - origin.y;
+      const vz = b.z - origin.z;
+      const proj = vx * dir.x + vy * dir.y + vz * dir.z;
+      if (proj < 0.3 || proj > bestT) continue;
+      const dx = origin.x + dir.x * proj - b.x;
+      const dy = origin.y + dir.y * proj - 0.65;
+      const dz = origin.z + dir.z * proj - b.z;
+      if (dx * dx + dz * dz <= 0.85 * 0.85 && Math.abs(dy) <= 0.9) {
+        bestT = proj;
+        best = b;
+      }
+    }
+    if (!best) return null;
+    best.alive = false;
+    best.respawnTimer = 30;
+    best.group.visible = false;
+    return { id: best.id, x: best.x, z: best.z };
+  }
+
+  hitExplosiveBarrelByCircle(x, z, radius = 2.2) {
+    const exploded = [];
+    for (let i = 0; i < this.explosiveBarrels.length; i++) {
+      const b = this.explosiveBarrels[i];
+      if (!b.alive) continue;
+      const dx = b.x - x;
+      const dz = b.z - z;
+      if (dx * dx + dz * dz <= (radius + 0.55) * (radius + 0.55)) {
+        b.alive = false;
+        b.respawnTimer = 30;
+        b.group.visible = false;
+        exploded.push({ id: b.id, x: b.x, z: b.z });
+      }
+    }
+    return exploded;
   }
 
   // =========================================================================
@@ -7311,6 +7563,33 @@ export class ViceCityWorld {
       const strobeOn = Math.floor(elapsedSec * 3.5) % 2 === 0;
       fa.strobeL.visible = strobeOn;
       fa.strobeR.visible = strobeOn;
+    }
+
+    // Explosive Fuel Barrels respawn countdown
+    if (this.explosiveBarrels && this.explosiveBarrels.length > 0) {
+      for (let i = 0; i < this.explosiveBarrels.length; i++) {
+        const b = this.explosiveBarrels[i];
+        if (b.alive) continue;
+        b.respawnTimer -= dt;
+        if (b.respawnTimer <= 0) {
+          b.alive = true;
+          b.respawnTimer = 0;
+          b.group.visible = true;
+        }
+      }
+    }
+
+    // Spinning green health cross atop Snack / Pizza Heal Kiosks (distance-culled)
+    if (this.healKiosks && this.healKiosks.length > 0) {
+      const kPulse = 0.92 + Math.sin(elapsedSec * 4.8) * 0.1;
+      for (let i = 0; i < this.healKiosks.length; i++) {
+        const hk = this.healKiosks[i];
+        const dx = hk.x - playerX;
+        const dz = hk.z - playerZ;
+        if (dx * dx + dz * dz > 190 * 190) continue;
+        hk.crossPivot.rotation.y = elapsedSec * 1.9 + i;
+        hk.hRing.scale.set(kPulse, kPulse, 1);
+      }
     }
 
     if (this.lighthouse) {
