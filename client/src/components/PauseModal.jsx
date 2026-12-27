@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Crown, Download, Globe, Lock, LogOut, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
+import { BookOpen, Crown, Download, Globe, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
 import { exportSaveJson, importSaveJson, resetSaveData } from '../net/SaveManager';
 
 export default function PauseModal({
@@ -8,6 +8,8 @@ export default function PauseModal({
   selfId,
   graphics = 'high',
   onChangeGraphics,
+  onOpenMap,
+  onOpenStory,
   onResume,
   onLeaveRoom,
   onKickPlayer,
@@ -77,8 +79,28 @@ export default function PauseModal({
         </div>
 
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto">
-          {/* Controls Reference */}
+          {/* Controls Reference & Quick Navigation */}
           <div className="space-y-3">
+            {/* Quick Access: Full City Map & 7-Chapter Story Journal */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onOpenMap}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 border border-[#00f0ff]/60 text-[#80ecff] font-display font-bold text-[11px] uppercase tracking-wider transition"
+              >
+                <MapIcon className="w-3.5 h-3.5" />
+                Full Map (M)
+              </button>
+              <button
+                type="button"
+                onClick={onOpenStory}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#ffd84d]/20 hover:bg-[#ffd84d]/30 border border-[#ffd84d]/60 text-[#ffd84d] font-display font-bold text-[11px] uppercase tracking-wider transition"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Story Journal (Q)
+              </button>
+            </div>
+
             <h3 className="font-display text-xs uppercase tracking-widest text-[#00f0ff]">
               PC / Laptop Controls
             </h3>
@@ -112,8 +134,12 @@ export default function PauseModal({
                 <span className="font-mono text-cyan-300">V / Hold C</span>
               </div>
               <div className="flex justify-between">
+                <span className="text-white/70">Full Map / Story Journal</span>
+                <span className="font-mono text-cyan-300">M / Q</span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-white/70">Shop / Radio / Sky / Rain / Mute</span>
-                <span className="font-mono text-cyan-300">B / J / L / K / M</span>
+                <span className="font-mono text-cyan-300">B / J / L / K / N</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/70">Chat (/help, /unstuck) / Board</span>

@@ -1,17 +1,20 @@
-// 5-Chapter 1986 Vice City Campaign: "THE NEON SYNDICATE"
+// 7-Chapter 1986 GTA Vice City Story Campaign: "THE NEON SYNDICATE"
+// All waypoint and guard coordinates verified strictly outside BUILDING_AABBS and inside WORLD_BOUNDS.
 
 export const STORY_CHAPTERS = [
   {
     id: 'ch-1',
     number: 1,
-    title: 'Welcome to Ocean Drive',
+    title: 'An Old Friend',
     giver: 'Ken Rosenberg',
-    giverColor: '#00f0ff',
+    giverRole: 'Vice City Lawyer',
+    giverColor: '#67d8ff',
+    portrait: 'ken',
     rewardCash: 500,
     briefing:
-      'Welcome to Vice Beach, pal! Grab one of those retro sports cars on Ocean Drive (press F) and cruise under the glowing NEON VICE BEACH Archway!',
+      'Tommy! Welcome to Ocean Beach, pal. Step outside Ocean View Hotel, hop into the turquoise Oceanic or white Infernus GT (press F), and cruise down Ocean Drive under the Vice Beach Archway!',
     outro:
-      'Smooth driving! That ride turns heads from Palm Plaza to Malibu. Here is $500 to get you started.',
+      'Smooth driving, Tommy! That ride turns heads from Ocean View to Malibu. Here is $500 to get you started.',
     kind: 'drive_to',
     requireVehicle: true,
     waypoints: [
@@ -22,15 +25,37 @@ export const STORY_CHAPTERS = [
   {
     id: 'ch-2',
     number: 2,
-    title: 'Sunset Express',
-    giver: 'Mercedes',
+    title: 'The Party',
+    giver: 'Mercedes Cortez',
+    giverRole: 'Ocean Beach Socialite',
     giverColor: '#ff70b8',
-    rewardCash: 1200,
-    timeLimitSec: 75,
+    portrait: 'mercedes',
+    rewardCash: 800,
     briefing:
-      'The street racers meet at dusk! Hit all 5 neon checkpoints down Ocean Drive and Collins Ave before the clock hits zero. Hold Shift in a car for Turbo Nitro!',
+      'Colonel Cortez is hosting the hottest yacht party off Ocean Beach Pier! Drive over to the beachfront boardwalk and meet us at the Ocean Pier entrance.',
     outro:
-      'Unbelievable pace! You owned the whole beachfront tonight. Take this $1,200 prize pot.',
+      'You made quite an entrance, Tommy! Everyone in Vice City is talking about you now. +$800 bonus.',
+    kind: 'drive_to',
+    requireVehicle: false,
+    waypoints: [
+      { x: 66, z: -18, label: 'Vice Beach Boardwalk' },
+      { x: 98, z: -18, label: 'Ocean Beach Yacht Pier' },
+    ],
+  },
+  {
+    id: 'ch-3',
+    number: 3,
+    title: 'Sunset Express',
+    giver: 'Lance Vance',
+    giverRole: 'Street Partner',
+    giverColor: '#c084fc',
+    portrait: 'lance',
+    rewardCash: 1200,
+    timeLimitSec: 80,
+    briefing:
+      'Time to show Vice City who owns the asphalt! Hit all 5 golden street-race checkpoints along Ocean Drive and Collins Ave before the clock hits zero. Hold Shift for Turbo Nitro!',
+    outro:
+      'Unbelievable pace, Tommy! We own the whole beachfront tonight. Take this $1,200 prize pot.',
     kind: 'race',
     requireVehicle: true,
     waypoints: [
@@ -42,31 +67,35 @@ export const STORY_CHAPTERS = [
     ],
   },
   {
-    id: 'ch-3',
-    number: 3,
+    id: 'ch-4',
+    number: 4,
     title: "Pay 'n' Spray Heat",
     giver: 'Ken Rosenberg',
+    giverRole: 'Vice City Lawyer',
     giverColor: '#ffb347',
+    portrait: 'ken',
     rewardCash: 1800,
     triggerStars: 2,
     briefing:
-      'VCPD just flagged our plates — 2 Wanted Stars! Floor it into the glowing Neon Pay n Spray garage off Collins Ave (press F inside or drive right in) to lose the cops!',
+      'VCPD just flagged our plates — 2 Wanted Stars! Floor it into the Pay n Spray garage off Collins Ave (drive right through the cyan bay) to lose the heat and get a fresh coat of paint!',
     outro:
-      'Fresh coat of neon paint and zero stars! The VCPD has no clue where we went. $1,800 wired to your stash.',
+      'Fresh Miami paint and zero Wanted Stars! VCPD lost our trail completely. $1,800 wired to your stash.',
     kind: 'pay_n_spray',
-    waypoints: [{ x: -36, z: 4, label: "Neon Pay 'n' Spray Bay" }],
+    waypoints: [{ x: -36, z: 4, label: "Pay 'n' Spray Garage" }],
   },
   {
-    id: 'ch-4',
-    number: 4,
+    id: 'ch-5',
+    number: 5,
     title: 'Malibu Club Showdown',
-    giver: 'Tommy V.',
-    giverColor: '#ff2a85',
+    giver: 'Tommy Vercetti',
+    giverRole: 'Ocean View Boss',
+    giverColor: '#ff4d94',
+    portrait: 'tommy',
     rewardCash: 2500,
     briefing:
-      'Rival Syndicate Enforcers took over Malibu Club Plaza! Equip your Pistol [2] or Neon SMG [3], head north on Collins Ave, and neutralize all 3 purple-suited guards.',
+      'Rival Syndicate Enforcers moved in outside Malibu Club! Equip your Vice 9mm [2] or Neon SMG [3], head north on Collins Ave, and neutralize all 3 purple-suited enforcers.',
     outro:
-      'Malibu Club is ours again! The whole Midtown strip respects your name now. +$2,500 earned.',
+      'Malibu Club is ours! The whole Midtown strip respects your name now. +$2,500 earned.',
     kind: 'eliminate_guards',
     guards: [
       { id: 'syn-1', x: -30, z: -64, name: 'Syndicate Enforcer' },
@@ -76,23 +105,46 @@ export const STORY_CHAPTERS = [
     waypoints: [{ x: -28, z: -70, label: 'Malibu Club Plaza' }],
   },
   {
-    id: 'ch-5',
-    number: 5,
-    title: 'King of Neon Vice',
-    giver: 'Mercedes',
-    giverColor: '#c84bff',
+    id: 'ch-6',
+    number: 6,
+    title: 'Ocean Beach Stunt Run',
+    giver: 'Mercedes Cortez',
+    giverRole: 'Ocean Beach Socialite',
+    giverColor: '#ff70b8',
+    portrait: 'mercedes',
+    rewardCash: 2000,
+    briefing:
+      'Grab a fast sports car and hit the glowing Ocean Drive Beach Jump ramp at full speed, fly onto the golden beach sands, and race down to South Point!',
+    outro:
+      'Now THAT is pure 1986 Vice City style! Here is $2,000 for the show.',
+    kind: 'drive_to',
+    requireVehicle: true,
+    waypoints: [
+      { x: 47, z: -38, label: 'Ocean Drive Stunt Ramp' },
+      { x: 74, z: 36, label: 'Vice Beach Sand Run' },
+      { x: 40, z: 88, label: 'South Point Finish' },
+    ],
+  },
+  {
+    id: 'ch-7',
+    number: 7,
+    title: 'King of Vice City',
+    giver: 'Lance Vance',
+    giverRole: 'Street Partner',
+    giverColor: '#52e685',
+    portrait: 'lance',
     rewardCash: 5000,
     triggerStars: 3,
     briefing:
-      'Final job! Recover all 3 glowing Neon Briefcases from Downtown, Central Plaza, and Vice Beach while dodging VCPD patrols, then bring them back to Ocean View Hotel!',
+      'Final job, Tommy! Recover all 3 golden Briefcases from Downtown Miami Bank, Central Plaza Fountain, and Vice Beach while evading VCPD patrols, then deliver them back to Ocean View Hotel!',
     outro:
-      'YOU RUN THIS CITY NOW! Neon Vice belongs to you — $5,000 bonus unlocked. Enjoy free roam or dominate multiplayer!',
+      'WE RUN VICE CITY NOW! Ocean Beach to Downtown belongs to you — $5,000 bonus unlocked. Rule the city or dominate online!',
     kind: 'collect_and_return',
     waypoints: [
       { x: -80, z: -10, label: 'Briefcase 1: Downtown Miami Bank' },
-      { x: -38, z: -10, label: 'Briefcase 2: Central Neon Fountain' },
+      { x: -38, z: -10, label: 'Briefcase 2: Central Plaza Fountain' },
       { x: 74, z: -10, label: 'Briefcase 3: Vice Beach Sands' },
-      { x: 28, z: -10, label: 'DELIVER: Ocean View Hotel' },
+      { x: 30, z: -10, label: 'DELIVER: Ocean View Hotel' },
     ],
   },
 ];

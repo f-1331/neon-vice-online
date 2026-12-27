@@ -13,7 +13,11 @@ function createNameTagSprite(nickname, isHost, accentHex) {
   ctx.strokeStyle = isHost ? '#ffb347' : accentHex;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(14, 14, 292, 44, 22);
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(14, 14, 292, 44, 22);
+  } else {
+    ctx.rect(14, 14, 292, 44);
+  }
   ctx.fill();
   ctx.stroke();
 
@@ -38,70 +42,614 @@ function createNameTagSprite(nickname, isHost, accentHex) {
   return { sprite, texture, material };
 }
 
-// Builds an athletic sculpted 1980s torso LatheGeometry (slim belted waist -> broad heroic chest -> shoulder slope)
+// ============================================================================
+// PROCEDURAL ANATOMICAL & 1986 GARMENT GEOMETRY SCULPTORS (Shared for 60 FPS)
+// ============================================================================
+
+// Builds an athletic sculpted 1980s torso LatheGeometry (slim waist -> V-taper lats -> broad chest & shoulder slope)
 function createAthleticTorsoGeometry() {
   const pts = [
     new THREE.Vector2(0.01, 0.0),
-    new THREE.Vector2(0.175, 0.01),  // Belt line
-    new THREE.Vector2(0.178, 0.11),  // Lower waist
-    new THREE.Vector2(0.198, 0.23),  // Ribcage flare
-    new THREE.Vector2(0.228, 0.36),  // Broad chest / lats
-    new THREE.Vector2(0.238, 0.47),  // Upper chest / shoulder yoke
-    new THREE.Vector2(0.195, 0.54),  // Trapezius slope
-    new THREE.Vector2(0.092, 0.57),  // Collar opening
+    new THREE.Vector2(0.174, 0.01),  // Belt line
+    new THREE.Vector2(0.178, 0.10),  // Lower obliques
+    new THREE.Vector2(0.200, 0.22),  // Ribcage / serratus flare
+    new THREE.Vector2(0.232, 0.36),  // Broad chest / lats
+    new THREE.Vector2(0.242, 0.465), // Upper chest / shoulder yoke
+    new THREE.Vector2(0.198, 0.54),  // Trapezius slope
+    new THREE.Vector2(0.090, 0.57),  // Collar opening
     new THREE.Vector2(0.01, 0.57),
   ];
-  const geo = new THREE.LatheGeometry(pts, 16);
-  geo.scale(1.16, 1.0, 0.72);
+  const geo = new THREE.LatheGeometry(pts, 18);
+  geo.scale(1.16, 1.0, 0.73);
+
+  // Subtle anatomical chest-forward & back-lat definition for realistic 3rd-person silhouette
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (y > 0.24 && y < 0.48) {
+      const chestBell = Math.sin(((y - 0.24) / 0.24) * Math.PI);
+      if (z > 0.04) {
+        z += 0.016 * chestBell; // Defined pec contour
+      } else if (z < -0.04) {
+        // Subtle spine groove down center back, fuller shoulder blades on sides
+        const blade = Math.sin(Math.min(1, Math.abs(x) / 0.19) * Math.PI);
+        z -= 0.012 * chestBell * blade;
+      }
+    }
+    pos.setZ(i, z);
+  }
+  pos.needsUpdate = true;
   geo.computeVertexNormals();
   return geo;
 }
 
-// Builds a contoured stylized jawline & chin profile
-function createJawGeometry() {
+// Sculpted untucked 1986 Hawaiian shirt hem flare draping organically over belted jeans
+function createHawaiianHemFlareGeometry() {
   const pts = [
-    new THREE.Vector2(0.005, -0.128), // Chin base
-    new THREE.Vector2(0.056, -0.118), // Defined heroic chin
-    new THREE.Vector2(0.098, -0.075), // Jaw angle
-    new THREE.Vector2(0.128, -0.015), // Cheekbones
-    new THREE.Vector2(0.132, 0.045),  // Temples blend into skull
-    new THREE.Vector2(0.005, 0.055),
+    new THREE.Vector2(0.176, 0.145), // Blends seamlessly into waist
+    new THREE.Vector2(0.186, 0.105),
+    new THREE.Vector2(0.198, 0.055),
+    new THREE.Vector2(0.214, 0.005), // Relaxed untucked flare
+    new THREE.Vector2(0.208, -0.008), // Rolled fabric hem lip
+    new THREE.Vector2(0.188, -0.004), // Inner hem thickness
+  ];
+  const geo = new THREE.LatheGeometry(pts, 24);
+  geo.scale(1.19, 1.0, 0.79);
+
+  // Gentle organic fabric drape wave & crisp side-vent notches
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const hemFactor = THREE.MathUtils.clamp((0.12 - y) / 0.13, 0, 1);
+    const angle = Math.atan2(z, x);
+    const drape = Math.sin(angle * 4 + 0.6) * 0.008 * hemFactor;
+    const sideNotch = Math.pow(Math.abs(Math.cos(angle)), 6) * 0.018 * hemFactor;
+    const radialBoost = 1 + Math.sin(angle * 6) * 0.024 * hemFactor;
+    pos.setXYZ(i, x * radialBoost, y + drape + sideNotch, z * radialBoost);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sculpted blazer lower hem skirt flare (tailored 1980s Miami Vice jacket cut)
+function createBlazerHemGeometry() {
+  const pts = [
+    new THREE.Vector2(0.178, 0.16),
+    new THREE.Vector2(0.190, 0.08),
+    new THREE.Vector2(0.206, -0.03),
+    new THREE.Vector2(0.198, -0.038),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 20);
+  geo.scale(1.19, 1.0, 0.78);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Smooth contoured open V-collar camp lapel wing (side = -1 left, +1 right)
+function createCampCollarWingGeometry(side = -1) {
+  const s = new THREE.Shape();
+  s.moveTo(0.0, 0.068);
+  s.quadraticCurveTo(side * 0.062, 0.064, side * 0.112, 0.022);
+  s.lineTo(side * 0.094, -0.068);
+  s.quadraticCurveTo(side * 0.034, -0.048, side * 0.004, 0.018);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.016,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.008);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Subtle contoured shoulder seam piping along deltoid/sleeve cap junction
+function createShoulderSeamGeometry() {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.015, 0.098),
+    new THREE.Vector3(0.012, 0.045, 0.056),
+    new THREE.Vector3(0.014, 0.068, 0.0),
+    new THREE.Vector3(0.012, 0.045, -0.058),
+    new THREE.Vector3(0, -0.015, -0.098),
+  ]);
+  return new THREE.TubeGeometry(curve, 12, 0.0075, 6, false);
+}
+
+// Smooth anatomical upper arm LatheGeometry (rounded deltoid -> sculpted bicep/tricep -> tapered elbow)
+function createUpperArmGeometry() {
+  const pts = [
+    new THREE.Vector2(0.006, 0.052),  // Deltoid shoulder dome
+    new THREE.Vector2(0.048, 0.044),
+    new THREE.Vector2(0.071, 0.010),  // Deltoid outer cap
+    new THREE.Vector2(0.068, -0.048), // Deltoid insertion
+    new THREE.Vector2(0.069, -0.118), // Sculpted bicep / tricep swell
+    new THREE.Vector2(0.063, -0.184), // Lower bicep taper
+    new THREE.Vector2(0.054, -0.236), // Sleeve cuff zone
+    new THREE.Vector2(0.047, -0.264), // Elbow blend
+    new THREE.Vector2(0.006, -0.268),
   ];
   const geo = new THREE.LatheGeometry(pts, 14);
-  geo.scale(0.92, 1.0, 0.98);
+  geo.scale(0.94, 1.0, 1.06);
   geo.computeVertexNormals();
   return geo;
 }
 
-// Builds a sleek beveled retro sneaker upper using ExtrudeGeometry
+// Sculpted rolled 80s sleeve cuff LatheGeometry with beveled fold lip
+function createRolledCuffGeometry() {
+  const pts = [
+    new THREE.Vector2(0.056, 0.022),
+    new THREE.Vector2(0.066, 0.018),
+    new THREE.Vector2(0.068, 0.0),
+    new THREE.Vector2(0.065, -0.019),
+    new THREE.Vector2(0.054, -0.022),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  geo.scale(0.96, 1.0, 1.06);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Smooth anatomical forearm LatheGeometry (elbow cap -> brachioradialis fullness -> sleek tapered wrist)
+function createForearmGeometry() {
+  const pts = [
+    new THREE.Vector2(0.005, 0.036),  // Elbow dome
+    new THREE.Vector2(0.048, 0.024),
+    new THREE.Vector2(0.054, -0.018), // Elbow joint fullness
+    new THREE.Vector2(0.058, -0.064), // Sculpted upper forearm muscle
+    new THREE.Vector2(0.052, -0.118), // Mid forearm
+    new THREE.Vector2(0.043, -0.178), // Lower forearm taper
+    new THREE.Vector2(0.036, -0.232), // Sculpted wrist
+    new THREE.Vector2(0.034, -0.258), // Wrist cuff
+    new THREE.Vector2(0.005, -0.262),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  geo.scale(0.95, 1.0, 1.04);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sculpted palm geometry (beveled anatomical hand silhouette)
+function createSculptedPalmGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(-0.024, 0.036);
+  s.lineTo(0.024, 0.036);
+  s.quadraticCurveTo(0.034, 0.005, 0.030, -0.034);
+  s.lineTo(-0.028, -0.034);
+  s.quadraticCurveTo(-0.034, 0.004, -0.024, 0.036);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.032,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.016);
+  geo.rotateY(Math.PI / 2); // Align palm breadth along Z, thickness along X
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Smooth anatomical thigh LatheGeometry (hip fullness -> quadriceps/hamstring curve -> knee taper)
+function createThighGeometry() {
+  const pts = [
+    new THREE.Vector2(0.008, 0.062),  // Hip dome
+    new THREE.Vector2(0.094, 0.034),
+    new THREE.Vector2(0.105, -0.042), // Upper hip/glute fullness
+    new THREE.Vector2(0.102, -0.135), // Quadriceps / hamstring swell
+    new THREE.Vector2(0.091, -0.242), // Lower thigh taper
+    new THREE.Vector2(0.079, -0.332), // Above knee
+    new THREE.Vector2(0.074, -0.382), // Knee blend
+    new THREE.Vector2(0.008, -0.386),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  geo.scale(0.96, 1.0, 1.08);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Smooth anatomical calf LatheGeometry (knee blend -> gastrocnemius swell -> slim ankle)
+function createCalfGeometry() {
+  const pts = [
+    new THREE.Vector2(0.006, 0.050),  // Knee cap dome
+    new THREE.Vector2(0.074, 0.016),
+    new THREE.Vector2(0.078, -0.052), // Upper calf
+    new THREE.Vector2(0.084, -0.122), // Sculpted gastrocnemius swell
+    new THREE.Vector2(0.074, -0.205), // Lower calf taper
+    new THREE.Vector2(0.061, -0.294), // Shin / Achilles taper
+    new THREE.Vector2(0.057, -0.354), // Ankle
+    new THREE.Vector2(0.054, -0.376), // Ankle base
+    new THREE.Vector2(0.006, -0.380),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  geo.scale(0.95, 1.0, 1.06);
+
+  // Subtle anatomical rearward gastrocnemius muscle offset (authentic rear 3rd-person profile)
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (y < -0.04 && y > -0.26) {
+      const bell = Math.sin(((-y - 0.04) / 0.22) * Math.PI);
+      if (z < 0) z -= 0.012 * bell;
+    }
+    pos.setZ(i, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Contoured denim/trouser ankle hem cuff LatheGeometry
+function createPantHemCuffGeometry() {
+  const pts = [
+    new THREE.Vector2(0.062, 0.022),
+    new THREE.Vector2(0.068, 0.014),
+    new THREE.Vector2(0.069, -0.014),
+    new THREE.Vector2(0.062, -0.022),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  geo.scale(0.98, 1.0, 1.07);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Builds a refined sculpted heroic 1986 jawline, cheekbones & defined chin
+function createJawGeometry() {
+  const pts = [
+    new THREE.Vector2(0.004, -0.132), // Chin base
+    new THREE.Vector2(0.046, -0.124), // Defined sculpted chin
+    new THREE.Vector2(0.088, -0.092), // Sharp masculine jaw corner
+    new THREE.Vector2(0.114, -0.042), // Mid jaw / cheek taper
+    new THREE.Vector2(0.130, 0.004),  // High cheekbones
+    new THREE.Vector2(0.134, 0.052),  // Temples blend into cranium
+    new THREE.Vector2(0.005, 0.062),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 16);
+  geo.scale(0.91, 1.0, 0.99);
+
+  // Subtle forward chin & cheekbone projection so profile looks distinctly sculpted
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (z > 0.02 && y < -0.075) {
+      const chinT = THREE.MathUtils.clamp((-0.075 - y) / 0.055, 0, 1);
+      z += 0.014 * chinT * Math.max(0, 1 - Math.abs(x) * 11);
+    }
+    pos.setZ(i, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sculpted nose bridge & tip ExtrudeGeometry
+function createNoseGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(0.0, 0.036);
+  s.lineTo(0.014, 0.026);
+  s.lineTo(0.026, -0.018);
+  s.quadraticCurveTo(0.024, -0.030, 0.008, -0.028);
+  s.lineTo(0.0, -0.020);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.011);
+  geo.rotateY(-Math.PI / 2); // Shape +X -> face +Z
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Contoured 1986 teardrop Aviator sunglasses lens
+function createAviatorLensGeometry(side = -1) {
+  const s = new THREE.Shape();
+  s.moveTo(side * -0.042, 0.024);
+  s.quadraticCurveTo(side * 0.004, 0.030, side * 0.046, 0.022);
+  s.quadraticCurveTo(side * 0.052, -0.018, side * 0.018, -0.030);
+  s.quadraticCurveTo(side * -0.034, -0.032, side * -0.044, -0.004);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.0025,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.004);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Contoured skull-hugging 1980s hair base shell with tapered back nape (NOT a boxy cap!)
+function createHairShellGeometry() {
+  const pts = [
+    new THREE.Vector2(0.008, 0.158),  // Crown peak
+    new THREE.Vector2(0.095, 0.150),  // Upper crown fullness
+    new THREE.Vector2(0.146, 0.118),  // Side volume
+    new THREE.Vector2(0.156, 0.068),  // Mid temple volume
+    new THREE.Vector2(0.148, 0.012),  // Over-ear taper
+    new THREE.Vector2(0.130, -0.046), // Lower back volume
+    new THREE.Vector2(0.104, -0.092), // Feathered nape taper
+    new THREE.Vector2(0.008, -0.098),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 18);
+  geo.scale(0.96, 1.0, 1.04);
+
+  // Sculpt open front hairline so hair frames forehead naturally while sweeping low at the nape!
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (z > 0.01 && y < 0.075) {
+      // Pull front-lower shell vertices back cleanly behind the brow/face
+      const pull = THREE.MathUtils.clamp((0.075 - y) / 0.17, 0, 1);
+      z -= pull * 0.135;
+      y += pull * 0.035;
+    } else if (z < -0.02) {
+      // Add subtle wavy fullness along the rear hair layers for 3rd-person view
+      const wave = Math.sin(y * 36 + x * 12) * 0.006;
+      z -= 0.016 + wave;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Creates a tapered wavy 1980s hair lock along a 3D CatmullRomCurve3
+function createHairLockGeometry(points, radiusStart, radiusMid, radiusEnd, tubularSegs = 12) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, 7, false);
+  const pos = geo.attributes.position;
+  const ringVerts = 8; // radialSegments + 1
+  const center = new THREE.Vector3();
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    curve.getPointAt(t, center);
+    // Smooth bell-tapered radius along the hair wave lock
+    const r =
+      t < 0.5
+        ? THREE.MathUtils.lerp(radiusStart, radiusMid, t * 2)
+        : THREE.MathUtils.lerp(radiusMid, radiusEnd, (t - 0.5) * 2);
+
+    for (let j = 0; j < ringVerts; j++) {
+      const idx = i * ringVerts + j;
+      v.fromBufferAttribute(pos, idx);
+      v.sub(center).multiplyScalar(r).add(center);
+      pos.setXYZ(idx, v.x, v.y, v.z);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Builds a sleek beveled 1980s white leather sneaker upper (rounded toe box, curved vamp, padded ankle collar)
 function createSneakerUpperGeometry() {
   const s = new THREE.Shape();
-  s.moveTo(-0.11, 0.0);
-  s.lineTo(0.155, 0.0);    // Flat sole contact
-  s.quadraticCurveTo(0.17, 0.048, 0.115, 0.058); // Rounded toe box
-  s.lineTo(0.04, 0.092);   // Instep / laces slope
-  s.lineTo(-0.045, 0.102); // Ankle collar
-  s.lineTo(-0.115, 0.085); // Heel counter
-  s.quadraticCurveTo(-0.125, 0.04, -0.11, 0.0);
+  s.moveTo(-0.118, 0.0);
+  s.lineTo(0.148, 0.0);
+  s.quadraticCurveTo(0.172, 0.032, 0.146, 0.056); // Rounded 80s court toe box
+  s.quadraticCurveTo(0.112, 0.068, 0.062, 0.078); // Smooth vamp slope
+  s.lineTo(0.018, 0.108);                         // Padded sneaker tongue peak
+  s.quadraticCurveTo(-0.022, 0.104, -0.056, 0.098); // Ankle collar scoop
+  s.lineTo(-0.114, 0.094);                        // Heel collar
+  s.quadraticCurveTo(-0.130, 0.048, -0.118, 0.0); // Curved heel counter
 
-  const width = 0.115;
+  const width = 0.112;
   const geo = new THREE.ExtrudeGeometry(s, {
     depth: width,
     bevelEnabled: true,
-    bevelThickness: 0.014,
+    bevelThickness: 0.016,
     bevelSize: 0.012,
-    bevelSegments: 2,
+    bevelSegments: 3,
+    curveSegments: 10,
   });
   geo.translate(0, 0, -width / 2);
   geo.rotateY(-Math.PI / 2); // Align shoe length along +Z
+
+  // Gently narrow the toe box in plan view so sneakers look authentically sculpted, not rectangular
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    const z = pos.getZ(i);
+    if (z > 0.06) {
+      const t = THREE.MathUtils.clamp((z - 0.06) / 0.12, 0, 1);
+      x *= 1.0 - 0.22 * t * t;
+    } else if (z < -0.06) {
+      const t = THREE.MathUtils.clamp((-0.06 - z) / 0.08, 0, 1);
+      x *= 1.0 - 0.12 * t * t;
+    }
+    pos.setX(i, x);
+  }
+  pos.needsUpdate = true;
   geo.computeVertexNormals();
   return geo;
 }
 
+// Sculpted rounded rubber sneaker midsole & outsole tread footprint (zero boxy edges!)
+function createSneakerSoleGeometry(height = 0.028, scaleXZ = 1.0) {
+  const s = new THREE.Shape();
+  const rx = 0.072 * scaleXZ;
+  s.moveTo(-rx * 0.86, -0.125 * scaleXZ);
+  s.quadraticCurveTo(0, -0.145 * scaleXZ, rx * 0.86, -0.125 * scaleXZ); // Rounded heel
+  s.quadraticCurveTo(rx * 1.04, 0.02 * scaleXZ, rx * 0.92, 0.12 * scaleXZ); // Forefoot curve
+  s.quadraticCurveTo(0, 0.188 * scaleXZ, -rx * 0.92, 0.12 * scaleXZ);   // Rounded toe bumper
+  s.quadraticCurveTo(-rx * 1.04, 0.02 * scaleXZ, -rx * 0.86, -0.125 * scaleXZ);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  geo.rotateX(Math.PI / 2); // Extrude downward along -Y, shape +Y -> shoe +Z
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Module-level shared immutable geometry cache (keeps 60 FPS across players, cops & crowds!)
+let sharedCharGeos = null;
+function getSharedCharacterGeometries() {
+  if (sharedCharGeos) return sharedCharGeos;
+  sharedCharGeos = {
+    pelvis: new THREE.CylinderGeometry(0.186, 0.176, 0.195, 16),
+    belt: new THREE.CylinderGeometry(0.197, 0.197, 0.056, 16),
+    buckle: new THREE.BoxGeometry(0.078, 0.052, 0.032),
+    torso: createAthleticTorsoGeometry(),
+    hawaiianHem: createHawaiianHemFlareGeometry(),
+    blazerHem: createBlazerHemGeometry(),
+    shoulderYoke: new THREE.CapsuleGeometry(0.090, 0.355, 6, 12),
+    shoulderSeam: createShoulderSeamGeometry(),
+    campCollarL: createCampCollarWingGeometry(-1),
+    campCollarR: createCampCollarWingGeometry(1),
+    neck: new THREE.CylinderGeometry(0.068, 0.086, 0.155, 14),
+    cranium: new THREE.SphereGeometry(0.142, 16, 14),
+    jaw: createJawGeometry(),
+    nose: createNoseGeometry(),
+    ear: new THREE.SphereGeometry(0.032, 10, 8),
+    earInner: new THREE.SphereGeometry(0.018, 8, 6),
+    brow: new THREE.CapsuleGeometry(0.0075, 0.044, 4, 6),
+    eyeWhite: new THREE.SphereGeometry(0.017, 8, 6),
+    eyePupil: new THREE.SphereGeometry(0.0095, 8, 6),
+    mouth: new THREE.CapsuleGeometry(0.0055, 0.038, 4, 6),
+    hairShell: createHairShellGeometry(),
+    hairLockFront: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.088, 0.120, 0.072),
+        new THREE.Vector3(-0.022, 0.152, 0.104),
+        new THREE.Vector3(0.058, 0.146, 0.088),
+        new THREE.Vector3(0.122, 0.105, 0.035),
+      ],
+      0.030,
+      0.046,
+      0.026,
+      12
+    ),
+    hairLockPart: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.055, 0.142, 0.078),
+        new THREE.Vector3(-0.105, 0.122, 0.056),
+        new THREE.Vector3(-0.132, 0.078, 0.012),
+        new THREE.Vector3(-0.134, 0.024, -0.042),
+      ],
+      0.028,
+      0.038,
+      0.022,
+      10
+    ),
+    hairLockTempleR: createHairLockGeometry(
+      [
+        new THREE.Vector3(0.068, 0.138, 0.064),
+        new THREE.Vector3(0.122, 0.104, 0.030),
+        new THREE.Vector3(0.138, 0.056, -0.020),
+        new THREE.Vector3(0.124, -0.002, -0.074),
+      ],
+      0.026,
+      0.038,
+      0.022,
+      10
+    ),
+    hairLockCrownWave: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.102, 0.128, -0.018),
+        new THREE.Vector3(-0.024, 0.156, -0.038),
+        new THREE.Vector3(0.064, 0.148, -0.044),
+        new THREE.Vector3(0.120, 0.098, -0.068),
+      ],
+      0.030,
+      0.042,
+      0.026,
+      10
+    ),
+    hairLockBackFlow: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.104, 0.036, -0.102),
+        new THREE.Vector3(-0.035, 0.012, -0.138),
+        new THREE.Vector3(0.042, 0.008, -0.138),
+        new THREE.Vector3(0.104, 0.034, -0.102),
+      ],
+      0.028,
+      0.040,
+      0.028,
+      10
+    ),
+    hairLockNape: createHairLockGeometry(
+      [
+        new THREE.Vector3(-0.078, -0.042, -0.106),
+        new THREE.Vector3(0.0, -0.068, -0.122),
+        new THREE.Vector3(0.078, -0.042, -0.106),
+      ],
+      0.022,
+      0.032,
+      0.022,
+      8
+    ),
+    sideburn: new THREE.BoxGeometry(0.020, 0.078, 0.040),
+    aviatorLensL: createAviatorLensGeometry(-1),
+    aviatorLensR: createAviatorLensGeometry(1),
+    browBar: new THREE.BoxGeometry(0.205, 0.009, 0.014),
+    noseBridgeBar: new THREE.BoxGeometry(0.038, 0.008, 0.012),
+    templeArm: new THREE.BoxGeometry(0.009, 0.010, 0.145),
+    upperArm: createUpperArmGeometry(),
+    rolledCuff: createRolledCuffGeometry(),
+    forearm: createForearmGeometry(),
+    palm: createSculptedPalmGeometry(),
+    fingers: new THREE.CapsuleGeometry(0.022, 0.032, 4, 8),
+    thumb: new THREE.CapsuleGeometry(0.0125, 0.028, 4, 6),
+    watchBand: new THREE.CylinderGeometry(0.043, 0.043, 0.024, 14),
+    watchBezel: new THREE.CylinderGeometry(0.024, 0.024, 0.013, 12),
+    watchFace: new THREE.CylinderGeometry(0.019, 0.019, 0.015, 10),
+    thigh: createThighGeometry(),
+    calf: createCalfGeometry(),
+    pantHemCuff: createPantHemCuffGeometry(),
+    sneakerUpper: createSneakerUpperGeometry(),
+    sneakerMidsole: createSneakerSoleGeometry(0.024, 1.0),
+    sneakerOutsole: createSneakerSoleGeometry(0.008, 1.015),
+    sneakerStripe: new THREE.BoxGeometry(0.136, 0.020, 0.118),
+    sneakerHeelTab: new THREE.BoxGeometry(0.096, 0.044, 0.026),
+    sneakerLace: new THREE.BoxGeometry(0.072, 0.008, 0.012),
+    blobShadow: new THREE.CircleGeometry(0.42, 18),
+  };
+  return sharedCharGeos;
+}
+
+function hashString(str = '') {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 // 100% Procedural Stylized 1986 GTA Vice City Human Character Rig
-// Sculpted heroic anatomy, open-collar Hawaiian/blazer torso, gold chain, wristwatch,
-// lush layered 80s hair & sideburns (or VCPD cap), chrome Wayfarer/aviator shades,
-// articulated hips/knees/shoulders/elbows, retro sneakers & detailed 3D weapons.
+// Sculpted anatomical LatheGeometry limbs, untucked Hawaiian hem flare & open V-collar,
+// gold Cuban chain + medallion, wristwatch, multi-layered wavy 80s dark hair (or VCPD cap),
+// contoured chrome aviator shades, sculpted 80s white leather sneakers & detailed 3D weapons.
 export class CharacterRig {
   constructor({ nickname, outfitId, isLocal = false, isHost = false, role = 'player' }) {
     this.outfit = getOutfitById(outfitId);
@@ -112,12 +660,14 @@ export class CharacterRig {
     this.weaponId = 'fists';
     this.animTime = Math.random() * Math.PI * 2;
     this.attackTimer = 0;
+    this.hitFlashTimer = 0;
     this.disposables = [];
 
     this.group = new THREE.Group();
     this.bodyPivot = new THREE.Group();
     this.group.add(this.bodyPivot);
 
+    const g = getSharedCharacterGeometries();
     const track = (item) => {
       this.disposables.push(item);
       return item;
@@ -149,6 +699,8 @@ export class CharacterRig {
 
     const isHawaiian = (role === 'player' || role === 'citizen') && outfitId === 'tommy-hawaiian';
     const isPolice = role === 'police';
+    // Players, cops, and syndicate wear iconic 1986 aviators; citizens mix aviators & expressive faces
+    const wearsShades = role !== 'citizen' || hashString(nickname || outfitId || 'vc') % 3 !== 0;
 
     const fabricTex = track(
       createOutfitFabricTexture(palette.jacket, palette.shirt, isHawaiian)
@@ -179,7 +731,7 @@ export class CharacterRig {
     );
     const sneakerBaseColor = isPolice ? '#111827' : '#f8fafc';
     const shoesMat = track(
-      new THREE.MeshStandardMaterial({ color: sneakerBaseColor, roughness: 0.38, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: sneakerBaseColor, roughness: 0.34, metalness: 0.08 })
     );
     const shoeStripeMat = track(
       new THREE.MeshStandardMaterial({
@@ -188,49 +740,69 @@ export class CharacterRig {
       })
     );
     const soleMat = track(
-      new THREE.MeshStandardMaterial({ color: isPolice ? '#09090b' : '#e2e8f0', roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: isPolice ? '#09090b' : '#e8edf3', roughness: 0.68 })
+    );
+    const outsoleMat = track(
+      new THREE.MeshStandardMaterial({ color: isPolice ? '#050507' : '#334155', roughness: 0.86 })
     );
     const skinMat = track(
-      new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.54, metalness: 0.02 })
+      new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.52, metalness: 0.02 })
+    );
+    const earInnerMat = track(
+      new THREE.MeshStandardMaterial({ color: '#c48a6a', roughness: 0.72 })
     );
     const mouthShadowMat = track(
-      new THREE.MeshStandardMaterial({ color: '#8f5945', roughness: 0.75 })
+      new THREE.MeshStandardMaterial({ color: '#9c624d', roughness: 0.74 })
+    );
+    const eyeWhiteMat = track(
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })
+    );
+    const eyePupilMat = track(
+      new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 0.2 })
     );
     const hairMat = track(
-      new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.56, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.52, metalness: 0.1 })
     );
     const goldMat = track(
-      new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 })
+      new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.94, roughness: 0.16 })
+    );
+    const pearlBtnMat = track(
+      new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.25, metalness: 0.18 })
     );
     const beltMat = track(
       new THREE.MeshStandardMaterial({ color: '#141418', roughness: 0.42, metalness: 0.28 })
     );
     const shadesFrameMat = track(
-      new THREE.MeshStandardMaterial({ color: '#f1f5f9', metalness: 0.95, roughness: 0.12 })
+      new THREE.MeshStandardMaterial({ color: '#f1f5f9', metalness: 0.96, roughness: 0.1 })
     );
     const shadesLensMat = track(
       new THREE.MeshPhysicalMaterial({
-        color: '#070916',
-        metalness: 0.88,
-        roughness: 0.08,
+        color: '#070b18',
+        metalness: 0.72,
+        roughness: 0.06,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
+        clearcoatRoughness: 0.04,
+        transparent: true,
+        opacity: 0.9,
       })
     );
 
+    // Keep references for subtle hit-flash feedback
+    this._flashMaterials = [jacketMat, pantsMat, skinMat];
+
     // === PELVIS & BELTED WAIST ===
-    const pelvis = new THREE.Mesh(track(new THREE.CylinderGeometry(0.185, 0.175, 0.19, 14)), pantsMat);
+    const pelvis = new THREE.Mesh(g.pelvis, pantsMat);
     pelvis.scale.set(1.18, 1, 0.75);
     pelvis.position.y = 0.88;
     pelvis.castShadow = true;
     this.bodyPivot.add(pelvis);
 
-    const belt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.196, 0.196, 0.055, 14)), beltMat);
+    const belt = new THREE.Mesh(g.belt, beltMat);
     belt.scale.set(1.19, 1, 0.78);
     belt.position.y = 0.965;
     this.bodyPivot.add(belt);
 
-    const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.078, 0.052, 0.032)), goldMat);
+    const buckle = new THREE.Mesh(g.buckle, goldMat);
     buckle.position.set(0, 0.965, 0.156);
     this.bodyPivot.add(buckle);
 
@@ -245,23 +817,31 @@ export class CharacterRig {
     }
 
     // === SCULPTED ATHLETIC TORSO ===
-    const torso = new THREE.Mesh(track(createAthleticTorsoGeometry()), jacketMat);
+    const torso = new THREE.Mesh(g.torso, jacketMat);
     torso.position.y = 0.945;
     torso.castShadow = true;
     torso.receiveShadow = true;
     this.bodyPivot.add(torso);
 
-    // Broad sculpted 80s shoulder yoke bridge
-    const shoulderYoke = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.36, 6, 12)), jacketMat);
+    // Broad sculpted 80s shoulder yoke bridge + crisp shoulder seam piping
+    const shoulderYoke = new THREE.Mesh(g.shoulderYoke, jacketMat);
     shoulderYoke.rotation.z = Math.PI / 2;
-    shoulderYoke.position.set(0, 1.445, -0.005);
+    shoulderYoke.position.set(0, 1.445, -0.004);
     shoulderYoke.castShadow = true;
     this.bodyPivot.add(shoulderYoke);
+
+    const seamMat = isHawaiian ? jacketMat : isPolice ? beltMat : jacketMat;
+    const seamL = new THREE.Mesh(g.shoulderSeam, seamMat);
+    seamL.position.set(-0.238, 1.44, -0.004);
+    seamL.scale.x = -1;
+    const seamR = new THREE.Mesh(g.shoulderSeam, seamMat);
+    seamR.position.set(0.238, 1.44, -0.004);
+    this.bodyPivot.add(seamL, seamR);
 
     if (isPolice) {
       // Crisp VCPD uniform details: dark tie, buttoned chest pockets, shoulder epaulettes & gold badge
       const tie = new THREE.Mesh(track(new THREE.BoxGeometry(0.052, 0.36, 0.025)), beltMat);
-      tie.position.set(0, 1.27, 0.172);
+      tie.position.set(0, 1.27, 0.174);
       const collarL = new THREE.Mesh(track(new THREE.BoxGeometry(0.085, 0.055, 0.03)), jacketMat);
       collarL.position.set(-0.065, 1.495, 0.115);
       collarL.rotation.z = -0.35;
@@ -271,9 +851,9 @@ export class CharacterRig {
 
       const pocketGeo = track(new THREE.BoxGeometry(0.095, 0.105, 0.02));
       const pocketL = new THREE.Mesh(pocketGeo, shirtMat);
-      pocketL.position.set(-0.125, 1.32, 0.17);
+      pocketL.position.set(-0.125, 1.32, 0.172);
       const pocketR = new THREE.Mesh(pocketGeo, shirtMat);
-      pocketR.position.set(0.125, 1.32, 0.17);
+      pocketR.position.set(0.125, 1.32, 0.172);
 
       const epGeo = track(new THREE.BoxGeometry(0.12, 0.024, 0.052));
       const epL = new THREE.Mesh(epGeo, beltMat);
@@ -285,73 +865,111 @@ export class CharacterRig {
 
       const badge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 6)), goldMat);
       badge.rotation.x = Math.PI / 2;
-      badge.position.set(-0.125, 1.39, 0.184);
+      badge.position.set(-0.125, 1.39, 0.186);
 
       this.bodyPivot.add(tie, collarL, collarR, pocketL, pocketR, epL, epR, badge);
     } else if (isHawaiian) {
-      // Iconic 1986 Tommy Vercetti open-collar Hawaiian shirt revealing tanned V-neck chest + gold chain!
-      const chestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.105, 0.25, 10)), skinMat);
+      // Iconic 1986 Tommy Vercetti untucked Hawaiian shirt hem flare + open V-collar lapel + gold chain!
+      const hemFlare = new THREE.Mesh(g.hawaiianHem, jacketMat);
+      hemFlare.position.y = 0.855;
+      hemFlare.castShadow = true;
+      hemFlare.receiveShadow = true;
+
+      // Tanned chest V-opening
+      const chestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.108, 0.255, 12)), skinMat);
       chestV.rotation.x = Math.PI;
-      chestV.scale.set(1.0, 1.0, 0.42);
-      chestV.position.set(0, 1.39, 0.152);
+      chestV.scale.set(1.0, 1.0, 0.44);
+      chestV.position.set(0, 1.395, 0.156);
 
-      // Splayed retro camp collar flaps
-      const campCollarGeo = track(new THREE.BoxGeometry(0.11, 0.14, 0.028));
-      const cL = new THREE.Mesh(campCollarGeo, jacketMat);
-      cL.position.set(-0.105, 1.465, 0.145);
-      cL.rotation.set(-0.18, -0.25, 0.45);
-      const cR = new THREE.Mesh(campCollarGeo, jacketMat);
-      cR.position.set(0.105, 1.465, 0.145);
-      cR.rotation.set(-0.18, 0.25, -0.45);
+      // Sculpted splayed retro camp-collar lapels framing the open V-neck
+      const cL = new THREE.Mesh(g.campCollarL, jacketMat);
+      cL.position.set(-0.026, 1.468, 0.150);
+      cL.rotation.set(-0.16, -0.22, 0.08);
+      const cR = new THREE.Mesh(g.campCollarR, jacketMat);
+      cR.position.set(0.026, 1.468, 0.150);
+      cR.rotation.set(-0.16, 0.22, -0.08);
 
-      // Vertical shirt button placket
-      const placket = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.34, 0.018)), jacketMat);
-      placket.position.set(0, 1.13, 0.168);
+      // Rear collar stand wrapping seamlessly around back of neck (clean 3rd-person view!)
+      const backCollar = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.098, 0.024, 8, 16, Math.PI * 1.16)),
+        jacketMat
+      );
+      backCollar.rotation.set(Math.PI / 2 + 0.18, 0, Math.PI * 0.92);
+      backCollar.position.set(0, 1.512, -0.005);
 
-      // Gleaming 1986 gold Cuban link chain + small pendant
-      const chain = new THREE.Mesh(track(new THREE.TorusGeometry(0.088, 0.01, 8, 18, Math.PI * 1.08)), goldMat);
-      chain.rotation.z = Math.PI * 0.96;
-      chain.position.set(0, 1.47, 0.158);
-      const pendant = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.018, 0)), goldMat);
-      pendant.scale.set(0.9, 1.2, 0.45);
-      pendant.position.set(0, 1.375, 0.172);
+      // Vertical shirt button placket + pearlescent buttons
+      const placket = new THREE.Mesh(track(new THREE.BoxGeometry(0.034, 0.43, 0.020)), jacketMat);
+      placket.position.set(0, 1.08, 0.170);
+      const btnGeo = track(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 8));
+      btnGeo.rotateX(Math.PI / 2);
+      for (const by of [1.24, 1.15, 1.06, 0.97]) {
+        const btn = new THREE.Mesh(btnGeo, pearlBtnMat);
+        btn.position.set(0, by, 0.182);
+        this.bodyPivot.add(btn);
+      }
 
-      this.bodyPivot.add(chestV, cL, cR, placket, chain, pendant);
+      // Gleaming 1986 gold Cuban link chain + layered medallion pendant
+      const chain = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.090, 0.011, 8, 20, Math.PI * 1.12)),
+        goldMat
+      );
+      chain.rotation.z = Math.PI * 0.94;
+      chain.position.set(0, 1.472, 0.162);
+
+      const pendantRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.014, 0.004, 6, 12)), goldMat);
+      pendantRing.position.set(0, 1.384, 0.176);
+      const pendant = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.019, 0)), goldMat);
+      pendant.scale.set(0.92, 1.22, 0.45);
+      pendant.position.set(0, 1.366, 0.177);
+
+      this.bodyPivot.add(hemFlare, chestV, cL, cR, backCollar, placket, chain, pendantRing, pendant);
     } else {
-      // Tailored 1980s Miami Vice Blazer: bright pastel/neon V-neck inner shirt + tanned upper chest + sharp lapels + gold chain
+      // Tailored 1980s Miami Vice Blazer: tailored jacket skirt + bright inner V-shirt + sharp lapels + gold chain
+      const blazerHem = new THREE.Mesh(g.blazerHem, jacketMat);
+      blazerHem.position.y = 0.86;
+      blazerHem.castShadow = true;
+
       const innerShirt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.105, 0.075, 0.47, 10)), shirtMat);
       innerShirt.scale.set(1.12, 1, 0.48);
-      innerShirt.position.set(0, 1.22, 0.132);
+      innerShirt.position.set(0, 1.22, 0.135);
 
       const chestSkin = new THREE.Mesh(track(new THREE.ConeGeometry(0.075, 0.14, 8)), skinMat);
       chestSkin.rotation.x = Math.PI;
       chestSkin.scale.set(1.0, 1.0, 0.45);
-      chestSkin.position.set(0, 1.45, 0.145);
+      chestSkin.position.set(0, 1.45, 0.148);
 
       // Sharp notched 80s blazer lapels
-      const lapelGeo = track(new THREE.BoxGeometry(0.072, 0.39, 0.032));
+      const lapelGeo = track(new THREE.BoxGeometry(0.074, 0.39, 0.032));
       const lapelL = new THREE.Mesh(lapelGeo, jacketMat);
-      lapelL.position.set(-0.108, 1.31, 0.165);
+      lapelL.position.set(-0.108, 1.31, 0.168);
       lapelL.rotation.set(-0.08, -0.18, 0.2);
       const lapelR = new THREE.Mesh(lapelGeo, jacketMat);
-      lapelR.position.set(0.108, 1.31, 0.165);
+      lapelR.position.set(0.108, 1.31, 0.168);
       lapelR.rotation.set(-0.08, 0.18, -0.2);
+
+      // Back collar stand
+      const backCollar = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.095, 0.022, 8, 14, Math.PI * 1.1)),
+        jacketMat
+      );
+      backCollar.rotation.set(Math.PI / 2 + 0.16, 0, Math.PI * 0.95);
+      backCollar.position.set(0, 1.51, -0.005);
 
       // Pocket square accent
       const pocketSq = new THREE.Mesh(track(new THREE.BoxGeometry(0.055, 0.025, 0.015)), shirtMat);
-      pocketSq.position.set(-0.145, 1.35, 0.175);
+      pocketSq.position.set(-0.145, 1.35, 0.178);
       pocketSq.rotation.z = 0.08;
 
       // Gold Miami chain necklace
-      const chain = new THREE.Mesh(track(new THREE.TorusGeometry(0.082, 0.009, 8, 16, Math.PI)), goldMat);
+      const chain = new THREE.Mesh(track(new THREE.TorusGeometry(0.084, 0.01, 8, 18, Math.PI)), goldMat);
       chain.rotation.z = Math.PI;
-      chain.position.set(0, 1.47, 0.155);
+      chain.position.set(0, 1.472, 0.158);
 
-      this.bodyPivot.add(innerShirt, chestSkin, lapelL, lapelR, pocketSq, chain);
+      this.bodyPivot.add(blazerHem, innerShirt, chestSkin, lapelL, lapelR, backCollar, pocketSq, chain);
     }
 
-    // === NECK & HANDSOME SCULPTED 1986 HERO HEAD ===
-    const neck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.068, 0.084, 0.15, 12)), skinMat);
+    // === NECK & SCULPTED 1986 HERO HEAD ===
+    const neck = new THREE.Mesh(g.neck, skinMat);
     neck.position.set(0, 1.555, 0.005);
     this.bodyPivot.add(neck);
 
@@ -359,62 +977,73 @@ export class CharacterRig {
     this.headGroup.position.set(0, 1.715, 0.01);
     this.bodyPivot.add(this.headGroup);
 
-    // Smooth upper cranium + contoured heroic jawline & chin
-    const cranium = new THREE.Mesh(track(new THREE.SphereGeometry(0.142, 16, 14)), skinMat);
-    cranium.scale.set(0.92, 1.0, 1.03);
+    // Smooth upper cranium + sculpted heroic jawline & defined chin
+    const cranium = new THREE.Mesh(g.cranium, skinMat);
+    cranium.scale.set(0.91, 1.0, 1.03);
     cranium.position.set(0, 0.032, -0.008);
     cranium.castShadow = true;
 
-    const jaw = new THREE.Mesh(track(createJawGeometry()), skinMat);
-    jaw.position.set(0, 0.0, 0.01);
+    const jaw = new THREE.Mesh(g.jaw, skinMat);
+    jaw.position.set(0, 0.0, 0.012);
     jaw.castShadow = true;
     this.headGroup.add(cranium, jaw);
 
-    // Sculpted nose bridge & tip
-    const noseBridge = new THREE.Mesh(track(new THREE.BoxGeometry(0.026, 0.058, 0.038)), skinMat);
-    noseBridge.position.set(0, -0.005, 0.132);
-    noseBridge.rotation.x = -0.22;
-    const noseTip = new THREE.Mesh(track(new THREE.SphereGeometry(0.018, 8, 8)), skinMat);
-    noseTip.scale.set(1.15, 0.85, 1.0);
-    noseTip.position.set(0, -0.028, 0.146);
-    this.headGroup.add(noseBridge, noseTip);
+    // Sculpted nose bridge & contoured tip
+    const nose = new THREE.Mesh(g.nose, skinMat);
+    nose.position.set(0, -0.004, 0.125);
+    this.headGroup.add(nose);
 
-    // Expressive dark eyebrows & subtle mouth shadow
-    const browGeo = track(new THREE.BoxGeometry(0.056, 0.014, 0.02));
-    const browL = new THREE.Mesh(browGeo, hairMat);
-    browL.position.set(-0.05, 0.052, 0.125);
-    browL.rotation.z = -0.08;
-    const browR = new THREE.Mesh(browGeo, hairMat);
-    browR.position.set(0.05, 0.052, 0.125);
-    browR.rotation.z = 0.08;
+    // Expressive sculpted dark eyebrows, eyes & subtle mouth line
+    const browL = new THREE.Mesh(g.brow, hairMat);
+    browL.rotation.z = Math.PI / 2 - 0.10;
+    browL.position.set(-0.048, 0.052, 0.127);
+    const browR = new THREE.Mesh(g.brow, hairMat);
+    browR.rotation.z = Math.PI / 2 + 0.10;
+    browR.position.set(0.048, 0.052, 0.127);
 
-    const mouthShadow = new THREE.Mesh(track(new THREE.BoxGeometry(0.052, 0.011, 0.016)), mouthShadowMat);
-    mouthShadow.position.set(0, -0.068, 0.118);
-    this.headGroup.add(browL, browR, mouthShadow);
+    const eyeWL = new THREE.Mesh(g.eyeWhite, eyeWhiteMat);
+    eyeWL.scale.set(1.15, 0.72, 0.65);
+    eyeWL.position.set(-0.047, 0.022, 0.123);
+    const eyeWR = eyeWL.clone();
+    eyeWR.position.x = 0.047;
 
-    // Sculpted ears
-    const earGeo = track(new THREE.SphereGeometry(0.032, 10, 8));
-    const earL = new THREE.Mesh(earGeo, skinMat);
-    earL.scale.set(0.45, 1.15, 0.82);
-    earL.position.set(-0.132, -0.006, -0.005);
-    const earR = new THREE.Mesh(earGeo, skinMat);
-    earR.scale.set(0.45, 1.15, 0.82);
-    earR.position.set(0.132, -0.006, -0.005);
-    this.headGroup.add(earL, earR);
+    const pupilL = new THREE.Mesh(g.eyePupil, eyePupilMat);
+    pupilL.scale.set(1.0, 1.0, 0.6);
+    pupilL.position.set(-0.047, 0.022, 0.131);
+    const pupilR = pupilL.clone();
+    pupilR.position.x = 0.047;
 
-    // Lush Layered 1980s Swept Hair with Sideburns OR Peaked VCPD Officer Cap
+    const mouthShadow = new THREE.Mesh(g.mouth, mouthShadowMat);
+    mouthShadow.rotation.z = Math.PI / 2;
+    mouthShadow.position.set(0, -0.068, 0.122);
+    this.headGroup.add(browL, browR, eyeWL, eyeWR, pupilL, pupilR, mouthShadow);
+
+    // Sculpted ears with inner ear contour
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(g.ear, skinMat);
+      ear.scale.set(0.42, 1.18, 0.84);
+      ear.position.set(side * 0.132, -0.004, -0.006);
+      const earIn = new THREE.Mesh(g.earInner, earInnerMat);
+      earIn.scale.set(0.35, 1.0, 0.75);
+      earIn.position.set(side * 0.137, -0.006, 0.002);
+      this.headGroup.add(ear, earIn);
+    }
+
+    // Multi-Layered Swept 1980s Wavy Dark Hair OR Peaked VCPD Officer Cap
     if (isPolice) {
-      // Neat cropped hair under cap + peaked VCPD officer cap with gold star & braid
-      const sideHair = new THREE.Mesh(track(new THREE.CylinderGeometry(0.134, 0.126, 0.085, 14)), hairMat);
+      const sideHair = new THREE.Mesh(track(new THREE.CylinderGeometry(0.134, 0.124, 0.088, 14)), hairMat);
       sideHair.scale.set(0.95, 1, 1.0);
-      sideHair.position.set(0, 0.055, -0.025);
+      sideHair.position.set(0, 0.052, -0.024);
 
       const capBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.138, 0.065, 16)), jacketMat);
       capBand.position.set(0, 0.112, -0.005);
       const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.172, 0.144, 0.072, 16)), jacketMat);
       capCrown.scale.set(1.0, 1.0, 1.06);
       capCrown.position.set(0, 0.172, -0.012);
-      const capBrim = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.155, 0.016, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84)), beltMat);
+      const capBrim = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.145, 0.155, 0.016, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84)),
+        beltMat
+      );
       capBrim.position.set(0, 0.09, 0.055);
       capBrim.rotation.x = 0.16;
       const capCord = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.007, 6, 16, Math.PI)), goldMat);
@@ -426,91 +1055,75 @@ export class CharacterRig {
 
       this.headGroup.add(sideHair, capBand, capCrown, capBrim, capCord, capBadge);
     } else {
-      // Lush layered 1986 swept Miami hair: crown volume, feathered wave, temple sweeps, sideburns & back flow
-      const hairCrown = new THREE.Mesh(track(new THREE.SphereGeometry(0.156, 16, 12)), hairMat);
-      hairCrown.scale.set(0.96, 0.72, 1.08);
-      hairCrown.position.set(0, 0.098, -0.018);
-      hairCrown.castShadow = true;
+      // Multi-layered swept 1980s wavy dark hair (contoured shell + 6 feathered wave locks + sideburns)
+      const hairShell = new THREE.Mesh(g.hairShell, hairMat);
+      hairShell.position.set(0, 0.018, -0.006);
+      hairShell.castShadow = true;
 
-      const hairWaveMain = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.058, 0.145, 6, 10)), hairMat);
-      hairWaveMain.rotation.set(0.12, 0.18, Math.PI / 2 + 0.08);
-      hairWaveMain.position.set(0.012, 0.135, 0.068);
+      const lockFront = new THREE.Mesh(g.hairLockFront, hairMat);
+      const lockPart = new THREE.Mesh(g.hairLockPart, hairMat);
+      const lockTempleR = new THREE.Mesh(g.hairLockTempleR, hairMat);
+      const lockCrownWave = new THREE.Mesh(g.hairLockCrownWave, hairMat);
+      const lockBackFlow = new THREE.Mesh(g.hairLockBackFlow, hairMat);
+      const lockNape = new THREE.Mesh(g.hairLockNape, hairMat);
 
-      const hairWaveSide = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.045, 0.11, 6, 8)), hairMat);
-      hairWaveSide.rotation.set(0.15, -0.35, Math.PI / 2 - 0.14);
-      hairWaveSide.position.set(-0.048, 0.122, 0.058);
-
-      const hairBack = new THREE.Mesh(track(new THREE.SphereGeometry(0.144, 14, 10)), hairMat);
-      hairBack.scale.set(0.96, 1.02, 0.84);
-      hairBack.position.set(0, 0.01, -0.068);
-
-      const hairNape = new THREE.Mesh(track(new THREE.CylinderGeometry(0.115, 0.098, 0.095, 12)), hairMat);
-      hairNape.scale.set(1.0, 1.0, 0.65);
-      hairNape.position.set(0, -0.075, -0.085);
-
-      // Classic 80s sideburns framing the ears
-      const sideburnGeo = track(new THREE.BoxGeometry(0.024, 0.082, 0.046));
-      const sbL = new THREE.Mesh(sideburnGeo, hairMat);
-      sbL.position.set(-0.124, 0.012, 0.024);
+      // Classic 1986 sideburns framing the ears
+      const sbL = new THREE.Mesh(g.sideburn, hairMat);
+      sbL.position.set(-0.123, 0.010, 0.022);
       sbL.rotation.z = 0.08;
-      const sbR = new THREE.Mesh(sideburnGeo, hairMat);
-      sbR.position.set(0.124, 0.012, 0.024);
+      const sbR = new THREE.Mesh(g.sideburn, hairMat);
+      sbR.position.set(0.123, 0.010, 0.022);
       sbR.rotation.z = -0.08;
 
-      this.headGroup.add(hairCrown, hairWaveMain, hairWaveSide, hairBack, hairNape, sbL, sbR);
+      this.headGroup.add(
+        hairShell,
+        lockFront,
+        lockPart,
+        lockTempleR,
+        lockCrownWave,
+        lockBackFlow,
+        lockNape,
+        sbL,
+        sbR
+      );
     }
 
-    // Sleek Chrome-Framed 1986 Wayfarer / Aviator Sunglasses
-    const lensGeo = track(new THREE.BoxGeometry(0.092, 0.052, 0.018));
-    const lensL = new THREE.Mesh(lensGeo, shadesLensMat);
-    lensL.position.set(-0.055, 0.018, 0.138);
-    lensL.rotation.y = -0.14;
-    const lensR = new THREE.Mesh(lensGeo, shadesLensMat);
-    lensR.position.set(0.055, 0.018, 0.138);
-    lensR.rotation.y = 0.14;
+    // Contoured Chrome-Framed 1986 Teardrop Aviator Sunglasses
+    if (wearsShades) {
+      const lensL = new THREE.Mesh(g.aviatorLensL, shadesLensMat);
+      lensL.position.set(-0.052, 0.016, 0.140);
+      lensL.rotation.y = -0.15;
+      const lensR = new THREE.Mesh(g.aviatorLensR, shadesLensMat);
+      lensR.position.set(0.052, 0.016, 0.140);
+      lensR.rotation.y = 0.15;
 
-    const browBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.215, 0.011, 0.018)), shadesFrameMat);
-    browBar.position.set(0, 0.043, 0.142);
-    const noseBridgeBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.036, 0.008, 0.016)), shadesFrameMat);
-    noseBridgeBar.position.set(0, 0.024, 0.146);
+      const browBar = new THREE.Mesh(g.browBar, shadesFrameMat);
+      browBar.position.set(0, 0.044, 0.143);
+      const noseBridgeBar = new THREE.Mesh(g.noseBridgeBar, shadesFrameMat);
+      noseBridgeBar.position.set(0, 0.027, 0.146);
 
-    const templeGeo = track(new THREE.BoxGeometry(0.01, 0.012, 0.145));
-    const templeL = new THREE.Mesh(templeGeo, shadesFrameMat);
-    templeL.position.set(-0.118, 0.034, 0.068);
-    const templeR = new THREE.Mesh(templeGeo, shadesFrameMat);
-    templeR.position.set(0.118, 0.034, 0.068);
+      const templeL = new THREE.Mesh(g.templeArm, shadesFrameMat);
+      templeL.position.set(-0.114, 0.032, 0.068);
+      const templeR = new THREE.Mesh(g.templeArm, shadesFrameMat);
+      templeR.position.set(0.114, 0.032, 0.068);
 
-    this.headGroup.add(lensL, lensR, browBar, noseBridgeBar, templeL, templeR);
+      this.headGroup.add(lensL, lensR, browBar, noseBridgeBar, templeL, templeR);
+    }
 
-    // === ANATOMICALLY TAPERED ARTICULATED ARMS (Seamless Sloped Shoulders -> Short Sleeves -> Tanned Forearms) ===
-    const deltoidGeo = track(new THREE.SphereGeometry(0.068, 12, 10));
-    const upperArmGeo = track(new THREE.CylinderGeometry(0.066, 0.056, 0.25, 12));
-    const cuffGeo = track(new THREE.CylinderGeometry(0.061, 0.06, 0.032, 12));
-    const elbowCapGeo = track(new THREE.SphereGeometry(0.05, 10, 8));
-    const forearmGeo = track(new THREE.CylinderGeometry(0.052, 0.04, 0.24, 12));
-    const palmGeo = track(new THREE.BoxGeometry(0.05, 0.076, 0.066));
-    const fingersGeo = track(new THREE.CapsuleGeometry(0.023, 0.03, 4, 8));
-    const thumbGeo = track(new THREE.CapsuleGeometry(0.013, 0.028, 4, 6));
-
+    // === ANATOMICAL LATHEGEOMETRY ARTICULATED ARMS (Sculpted Deltoid/Bicep -> Rolled Cuff -> Tapered Forearm -> Hand) ===
     const buildArm = (xOffset, isLeft) => {
       const shoulder = new THREE.Group();
       shoulder.position.set(xOffset, 1.43, 0);
-      // Natural relaxed outward athletic hang instead of stiff robot vertical arms
+      // Natural relaxed athletic hang
       shoulder.rotation.z = isLeft ? -0.1 : 0.1;
 
-      const deltoid = new THREE.Mesh(deltoidGeo, jacketMat);
-      deltoid.scale.set(0.86, 0.96, 0.92);
-      deltoid.position.set(isLeft ? 0.014 : -0.014, -0.008, 0);
-      deltoid.castShadow = true;
-
-      const upper = new THREE.Mesh(upperArmGeo, jacketMat);
-      upper.position.y = -0.135;
+      const upper = new THREE.Mesh(g.upperArm, jacketMat);
       upper.castShadow = true;
 
-      // Rolled 80s Miami Vice sleeve cuff (non-police)
+      // Rolled 80s Miami sleeve cuff (or crisp VCPD uniform sleeve transition)
       if (!isPolice) {
-        const cuff = new THREE.Mesh(cuffGeo, jacketMat);
-        cuff.position.y = -0.235;
+        const cuff = new THREE.Mesh(g.rolledCuff, jacketMat);
+        cuff.position.y = -0.228;
         shoulder.add(cuff);
       }
 
@@ -519,38 +1132,47 @@ export class CharacterRig {
       elbow.position.set(0, -0.26, 0);
 
       const forearmMat = isPolice ? jacketMat : skinMat;
-      const elbowCap = new THREE.Mesh(elbowCapGeo, forearmMat);
-      const forearm = new THREE.Mesh(forearmGeo, forearmMat);
-      forearm.position.y = -0.125;
+      const forearm = new THREE.Mesh(g.forearm, forearmMat);
       forearm.castShadow = true;
-      elbow.add(elbowCap, forearm);
+      elbow.add(forearm);
 
-      // Gleaming Gold 1986 Wristwatch on left wrist!
-      if (isLeft) {
-        const watchBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.047, 0.047, 0.024, 12)), goldMat);
-        watchBand.position.y = -0.215;
-        const watchFace = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 10)), shadesLensMat);
-        watchFace.rotation.z = Math.PI / 2;
-        watchFace.position.set(-0.046, -0.215, 0.008);
-        elbow.add(watchBand, watchFace);
+      if (isPolice) {
+        // Tailored VCPD shirt wrist cuff
+        const wristCuff = new THREE.Mesh(g.rolledCuff, jacketMat);
+        wristCuff.scale.set(0.68, 0.9, 0.68);
+        wristCuff.position.y = -0.232;
+        elbow.add(wristCuff);
       }
 
-      // Sculpted Hand (palm + curled fingers + thumb)
+      // Gleaming Gold 1986 Wristwatch on left wrist
+      if (isLeft) {
+        const watchBand = new THREE.Mesh(g.watchBand, goldMat);
+        watchBand.position.y = -0.214;
+        const watchBezel = new THREE.Mesh(g.watchBezel, goldMat);
+        watchBezel.rotation.z = Math.PI / 2;
+        watchBezel.position.set(-0.039, -0.214, 0.008);
+        const watchFace = new THREE.Mesh(g.watchFace, shadesLensMat);
+        watchFace.rotation.z = Math.PI / 2;
+        watchFace.position.set(-0.042, -0.214, 0.008);
+        elbow.add(watchBand, watchBezel, watchFace);
+      }
+
+      // Sculpted Articulated Hand (contoured palm + curled fingers + opposable thumb)
       const hand = new THREE.Group();
       hand.position.set(0, -0.265, 0);
 
-      const palm = new THREE.Mesh(palmGeo, skinMat);
+      const palm = new THREE.Mesh(g.palm, skinMat);
       palm.position.y = -0.022;
-      const fingers = new THREE.Mesh(fingersGeo, skinMat);
+      const fingers = new THREE.Mesh(g.fingers, skinMat);
       fingers.rotation.z = Math.PI / 2;
       fingers.position.set(0, -0.062, 0.012);
-      const thumb = new THREE.Mesh(thumbGeo, skinMat);
-      thumb.position.set(isLeft ? 0.03 : -0.03, -0.028, 0.032);
-      thumb.rotation.x = 0.55;
+      const thumb = new THREE.Mesh(g.thumb, skinMat);
+      thumb.position.set(isLeft ? 0.028 : -0.028, -0.026, 0.030);
+      thumb.rotation.set(0.55, 0, isLeft ? -0.18 : 0.18);
       hand.add(palm, fingers, thumb);
 
       elbow.add(hand);
-      shoulder.add(deltoid, upper, elbow);
+      shoulder.add(upper, elbow);
       shoulder.userData.elbow = elbow;
       shoulder.userData.hand = hand;
       return shoulder;
@@ -561,8 +1183,6 @@ export class CharacterRig {
     this.bodyPivot.add(this.leftArm, this.rightArm);
 
     // === DETAILED 3D WEAPONS IN RIGHT HAND ===
-    // Oriented in rightHand space so local -Y = barrel forward (aims straight +Z when arm raises to -PI/2),
-    // local +Z = top of slide (points UP when aiming), local -Z = grip/mag (points DOWN when aiming)
     const gunMetal = track(
       new THREE.MeshStandardMaterial({ color: '#1b1d2b', metalness: 0.86, roughness: 0.22 })
     );
@@ -621,60 +1241,58 @@ export class CharacterRig {
     this.muzzleAnchor.position.set(0, -0.44, 0.055);
     rightHand.add(this.muzzleAnchor);
 
-    // === ARTICULATED LEGS (Hip -> Tapered Thigh -> Knee -> Calf -> Layered Retro 80s Sneakers) ===
-    const hipCapGeo = track(new THREE.SphereGeometry(0.095, 10, 8));
-    const thighGeo = track(new THREE.CylinderGeometry(0.098, 0.078, 0.38, 12));
-    const kneeCapGeo = track(new THREE.SphereGeometry(0.075, 10, 8));
-    const calfGeo = track(new THREE.CylinderGeometry(0.076, 0.058, 0.36, 12));
-    const hemCuffGeo = track(new THREE.CylinderGeometry(0.066, 0.064, 0.032, 12));
-    const sneakerUpperGeo = track(createSneakerUpperGeometry());
-    const shoeSoleGeo = track(new THREE.BoxGeometry(0.146, 0.034, 0.295));
-    const shoeStripeGeo = track(new THREE.BoxGeometry(0.144, 0.022, 0.135));
-
+    // === ANATOMICAL LATHEGEOMETRY LEGS & SCULPTED 1980s WHITE LEATHER SNEAKERS ===
     const buildLeg = (xOffset) => {
       const hip = new THREE.Group();
       hip.position.set(xOffset, 0.85, 0);
 
-      const hipCap = new THREE.Mesh(hipCapGeo, pantsMat);
-      const thigh = new THREE.Mesh(thighGeo, pantsMat);
-      thigh.position.y = -0.19;
+      const thigh = new THREE.Mesh(g.thigh, pantsMat);
       thigh.castShadow = true;
 
       // Articulated Knee Joint
       const knee = new THREE.Group();
       knee.position.set(0, -0.38, 0);
 
-      const kneeCap = new THREE.Mesh(kneeCapGeo, pantsMat);
-      const calf = new THREE.Mesh(calfGeo, pantsMat);
-      calf.position.y = -0.18;
+      const calf = new THREE.Mesh(g.calf, pantsMat);
       calf.castShadow = true;
 
-      const hemCuff = new THREE.Mesh(hemCuffGeo, pantsMat);
-      hemCuff.position.y = -0.355;
+      const hemCuff = new THREE.Mesh(g.pantHemCuff, pantsMat);
+      hemCuff.position.y = -0.352;
 
-      // Layered 1980s Retro Sneaker (sole bottom sits cleanly at world y = 0)
+      // Sculpted 1980s White Leather Sneaker (outsole bottom sits cleanly at world y = 0.00)
       const shoeGroup = new THREE.Group();
       shoeGroup.position.set(0, -0.44, 0.032);
 
-      const sole = new THREE.Mesh(shoeSoleGeo, soleMat);
-      sole.position.set(0, -0.013, 0.015);
-      sole.castShadow = true;
+      // Rounded rubber midsole + dark tread outsole
+      const midsole = new THREE.Mesh(g.sneakerMidsole, soleMat);
+      midsole.position.set(0, 0.002, 0.012);
+      midsole.castShadow = true;
 
-      const upper = new THREE.Mesh(sneakerUpperGeo, shoesMat);
+      const outsole = new THREE.Mesh(g.sneakerOutsole, outsoleMat);
+      outsole.position.set(0, -0.022, 0.012);
+
+      const upper = new THREE.Mesh(g.sneakerUpper, shoesMat);
       upper.position.set(0, 0.002, 0.0);
       upper.castShadow = true;
 
-      // Colored 80s side racing stripe & heel accent tab
-      const sideStripe = new THREE.Mesh(shoeStripeGeo, shoeStripeMat);
-      sideStripe.position.set(0, 0.036, 0.01);
-      sideStripe.rotation.x = -0.08;
+      // Crisp 80s side racing stripe, heel accent tab & instep lace bars
+      const sideStripe = new THREE.Mesh(g.sneakerStripe, shoeStripeMat);
+      sideStripe.position.set(0, 0.040, 0.010);
+      sideStripe.rotation.x = -0.10;
 
-      const heelTab = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.042, 0.026)), shoeStripeMat);
-      heelTab.position.set(0, 0.068, -0.112);
+      const heelTab = new THREE.Mesh(g.sneakerHeelTab, shoeStripeMat);
+      heelTab.position.set(0, 0.070, -0.114);
 
-      shoeGroup.add(sole, upper, sideStripe, heelTab);
-      knee.add(kneeCap, calf, hemCuff, shoeGroup);
-      hip.add(hipCap, thigh, knee);
+      const lace1 = new THREE.Mesh(g.sneakerLace, soleMat);
+      lace1.position.set(0, 0.072, 0.072);
+      lace1.rotation.x = 0.25;
+      const lace2 = new THREE.Mesh(g.sneakerLace, soleMat);
+      lace2.position.set(0, 0.088, 0.044);
+      lace2.rotation.x = 0.28;
+
+      shoeGroup.add(midsole, outsole, upper, sideStripe, heelTab, lace1, lace2);
+      knee.add(calf, hemCuff, shoeGroup);
+      hip.add(thigh, knee);
       hip.userData.knee = knee;
       return hip;
     };
@@ -684,11 +1302,10 @@ export class CharacterRig {
     this.bodyPivot.add(this.leftLeg, this.rightLeg);
 
     // Soft contact shadow
-    const shadowGeo = track(new THREE.CircleGeometry(0.42, 18));
     const shadowMat = track(
       new THREE.MeshBasicMaterial({ color: 0x05020d, transparent: true, opacity: 0.36, depthWrite: false })
     );
-    const blobShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    const blobShadow = new THREE.Mesh(g.blobShadow, shadowMat);
     blobShadow.rotation.x = -Math.PI / 2;
     blobShadow.position.y = 0.022;
     this.group.add(blobShadow);
@@ -722,6 +1339,24 @@ export class CharacterRig {
     this.smgMesh.visible = weaponId === 'smg';
   }
 
+  setHitFlash(intensity = 0) {
+    const val = THREE.MathUtils.clamp(Number(intensity) || 0, 0, 1);
+    this.hitFlashTimer = val > 0 ? 0.16 : 0;
+    for (const mat of this._flashMaterials) {
+      if (val > 0) {
+        mat.emissive.set('#ff3b5c');
+        mat.emissiveIntensity = val * 0.55;
+      } else {
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0;
+      }
+    }
+  }
+
+  setPose(animState, dt = 0.016) {
+    this.updateAnimation(animState, dt);
+  }
+
   triggerAttack() {
     this.attackTimer = 0.22;
   }
@@ -734,6 +1369,14 @@ export class CharacterRig {
   updateAnimation(animState, dt) {
     if (this.attackTimer > 0) {
       this.attackTimer = Math.max(0, this.attackTimer - dt);
+    }
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      const ratio = this.hitFlashTimer / 0.16;
+      for (const mat of this._flashMaterials) {
+        mat.emissiveIntensity = ratio * 0.55;
+        if (this.hitFlashTimer === 0) mat.emissive.set('#000000');
+      }
     }
 
     const holdingGun = this.weaponId === 'pistol' || this.weaponId === 'smg';

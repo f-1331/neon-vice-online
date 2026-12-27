@@ -35,6 +35,12 @@ const CAR_BRAKE = 34.0;
 const CAR_DRAG = 6.2;
 const CAR_STEER_RATE = 2.45;
 const CAR_DRIFT_STEER_MULT = 1.48;
+const INTRO_DURATION = 5.5;
+
+function smoothstep(edge0, edge1, x) {
+  const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
 
 function lerpAngle(a, b, t) {
   let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -138,11 +144,21 @@ export class GameEngine {
     this.missionGuards = new Map(); // Chapter 4 Syndicate Enforcers
     this.hostId = initialSnapshot?.room?.hostId || null;
 
-    // 5-Chapter Story State
+    // 7-Chapter Story State
     this.storyIndex = 0;
     this.storyWaypointIdx = 0;
     this.storyTimerLeft = 0;
     this.storyCompletedAll = false;
+    this._chapterNextTimer = null;
+
+    // 3D Cinematic Intro Cutscene & Custom GPS Waypoint
+    this.introActive = true;
+    this.introTime = 0;
+    this.customWaypoint = null;
+    this._introPos = new THREE.Vector3();
+    this._introLook = new THREE.Vector3();
+    this._introFollowPos = new THREE.Vector3();
+    this._introFollowLook = new THREE.Vector3();
 
     // Three.js Renderer & Scene
     this.scene = new THREE.Scene();
@@ -256,6 +272,13 @@ export class GameEngine {
 
     this._onKeyDown = (e) => {
       if (!this.inputEnabled) return;
+      if (this.introActive) {
+        if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+          e.preventDefault();
+          this.skipIntro();
+        }
+        return;
+      }
       this.keys.add(e.code);
       if (e.repeat) return;
 
@@ -296,7 +319,7 @@ export class GameEngine {
     };
 
     this._onMouseDown = (e) => {
-      if (!this.inputEnabled) return;
+      if (!this.inputEnabled || this.introActive) return;
       if (e.button === 2 && e.target === this.renderer.domElement) {
         this.rightDragging = true;
         this.lastDragX = e.clientX;
@@ -397,6 +420,147 @@ export class GameEngine {
     }
   }
 
+  setPaused(isPaused) {
+    this.setInputEnabled(!isPaused);
+  }
+
+  skipIntro() {
+    if (!this.introActive) return;
+    this.introActive = false;
+    this.introTime = INTRO_DURATION;
+    this.keys.clear();
+    this.mouseDown = false;
+    this._updateCamera(0.016);
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
+  replayIntro() {
+    this.introActive = true;
+    this.introTime = 0;
+    this.keys.clear();
+    this.mouseDown = false;
+    this.cameraDirector?.setRearView(false);
+    this._updateCamera(0.016);
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
+  setCustomWaypoint(wp) {
+    if (!wp || !Number.isFinite(Number(wp.x)) || !Number.isFinite(Number(wp.z))) {
+      this.customWaypoint = null;
+      this.world?.setCustomWaypoint?.(null);
+      this.lastHudEmit = 0;
+      this._emitHudSnapshot(performance.now());
+      return;
+    }
+    const cleanWp = {
+      x: Math.round(Number(wp.x)),
+      z: Math.round(Number(wp.z)),
+      label: wp.label || `GPS (${Math.round(Number(wp.x))}, ${Math.round(Number(wp.z))})`,
+    };
+    this.customWaypoint = cleanWp;
+    this.world?.setCustomWaypoint?.(cleanWp);
+    this.onToast?.(`GPS Waypoint set: ${cleanWp.label}`);
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
+  teleportToPoint(point) {
+    if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.z))) return;
+    const isDriving = Boolean(this.localState.vehicleId);
+    const radius = isDriving ? 2.0 : 0.7;
+    const margin = isDriving ? 2.5 : 1.2;
+    const rawX = THREE.MathUtils.clamp(
+      Number(point.x),
+      WORLD_BOUNDS.minX + margin,
+      WORLD_BOUNDS.maxX - margin
+    );
+    const rawZ = THREE.MathUtils.clamp(
+      Number(point.z),
+      WORLD_BOUNDS.minZ + margin,
+      WORLD_BOUNDS.maxZ - margin
+    );
+    const resolved = this.collision.resolvePlayerCircle(rawX, rawZ, radius);
+
+    if (this.introActive) {
+      this.introActive = false;
+      this.introTime = INTRO_DURATION;
+    }
+
+    if (isDriving) {
+      const entry = this.vehicles.get(this.localState.vehicleId);
+      this.carState.x = resolved.x;
+      this.carState.y = 0;
+      this.carState.z = resolved.z;
+      this.carState.vy = 0;
+      this.carState.speed = 0;
+      this.carState.vx = 0;
+      this.carState.vz = 0;
+      this.carState.airTime = 0;
+      this.carState.stuntActive = false;
+      this.carState.wasOnRamp = false;
+      this.carState.lastRampName = null;
+
+      this.localState.x = resolved.x;
+      this.localState.y = 0;
+      this.localState.z = resolved.z;
+
+      if (entry) {
+        entry.current.x = resolved.x;
+        entry.current.z = resolved.z;
+        entry.current.speed = 0;
+        entry.rig.group.position.set(resolved.x, 0, resolved.z);
+        entry.rig.group.rotation.x = 0;
+      }
+
+      this.socket.emit('vehicle:update', {
+        x: Number(resolved.x.toFixed(3)),
+        z: Number(resolved.z.toFixed(3)),
+        yaw: Number(this.carState.yaw.toFixed(3)),
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+      });
+    } else {
+      this.localState.x = resolved.x;
+      this.localState.y = WORLD_BOUNDS.groundY;
+      this.localState.z = resolved.z;
+      this.localState.vy = 0;
+      this.localState.onGround = true;
+      this.localState.anim = 'idle';
+      this.localRig.group.position.set(resolved.x, WORLD_BOUNDS.groundY, resolved.z);
+
+      this.socket.emit('player:move', {
+        x: Number(resolved.x.toFixed(3)),
+        y: WORLD_BOUNDS.groundY,
+        z: Number(resolved.z.toFixed(3)),
+        yaw: Number(this.localState.yaw.toFixed(3)),
+        anim: 'idle',
+        weapon: this.localState.weapon,
+      });
+    }
+
+    this._updateCamera(0.016);
+    this.sfx.playMissionChime();
+    const destLabel = point.label || `(${Math.round(resolved.x)}, ${Math.round(resolved.z)})`;
+    this.onToast?.(`Fast Travel: ${destLabel}`);
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
+  selectStoryChapter(idx) {
+    const safeIdx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Math.floor(Number(idx) || 0)));
+    clearTimeout(this._chapterNextTimer);
+    this._chapterNextTimer = null;
+    this.storyCompletedAll = false;
+    writeSaveData({ storyIndex: safeIdx });
+    this._startStoryChapter(safeIdx);
+    this.lastHudEmit = 0;
+    this._emitHudSnapshot(performance.now());
+  }
+
   setMuted(muted) {
     this.sfx.setMuted(muted);
   }
@@ -420,13 +584,17 @@ export class GameEngine {
 
   // === STORY CAMPAIGN SYSTEM ===
   _startStoryChapter(index) {
+    clearTimeout(this._chapterNextTimer);
+    this._chapterNextTimer = null;
     this._clearMissionGuards();
     if (index >= STORY_CHAPTERS.length) {
+      this.storyIndex = STORY_CHAPTERS.length;
       this.storyCompletedAll = true;
       this.world.setMissionMarker(null);
       return;
     }
 
+    this.storyCompletedAll = false;
     this.storyIndex = index;
     this.storyWaypointIdx = 0;
     const chapter = STORY_CHAPTERS[index];
@@ -465,6 +633,8 @@ export class GameEngine {
       chapter,
       speaker: chapter.giver,
       speakerColor: chapter.giverColor,
+      giverRole: chapter.giverRole,
+      portrait: chapter.portrait,
       text: chapter.briefing,
     });
   }
@@ -487,17 +657,22 @@ export class GameEngine {
       rewardCash: chapter.rewardCash,
     });
 
+    const nextIdx = this.storyIndex + 1;
+    writeSaveData({ storyIndex: Math.min(STORY_CHAPTERS.length, nextIdx) });
+
     this.onStoryEvent?.({
       type: 'completed',
       chapter,
       speaker: chapter.giver,
       speakerColor: chapter.giverColor,
+      giverRole: chapter.giverRole,
+      portrait: chapter.portrait,
       text: chapter.outro,
       rewardCash: chapter.rewardCash,
     });
 
-    const nextIdx = this.storyIndex + 1;
-    setTimeout(() => {
+    clearTimeout(this._chapterNextTimer);
+    this._chapterNextTimer = setTimeout(() => {
       if (!this.destroyed) {
         this._startStoryChapter(nextIdx);
       }
@@ -1099,14 +1274,14 @@ export class GameEngine {
       this.reloadingUntil = 0;
     }
 
-    if (this.mouseDown && this.inputEnabled) {
+    if (this.mouseDown && this.inputEnabled && !this.introActive) {
       const stats = WEAPON_STATS[this.localState.weapon];
       if (stats?.auto) this._tryFire();
     }
 
     let forward = 0;
     let right = 0;
-    if (this.inputEnabled) {
+    if (this.inputEnabled && !this.introActive) {
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) right += 1;
@@ -1141,7 +1316,7 @@ export class GameEngine {
       this.localState.yaw = lerpAngle(this.localState.yaw, targetYaw, Math.min(1, dt * 14));
     }
 
-    if (this.inputEnabled && this.keys.has('Space') && this.localState.onGround) {
+    if (this.inputEnabled && !this.introActive && this.keys.has('Space') && this.localState.onGround) {
       this.localState.vy = JUMP_VELOCITY;
       this.localState.onGround = false;
     }
@@ -1179,7 +1354,7 @@ export class GameEngine {
     let handbrake = false;
     let wantNitro = false;
 
-    if (this.inputEnabled) {
+    if (this.inputEnabled && !this.introActive) {
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steerInput += 1;
@@ -1525,6 +1700,21 @@ export class GameEngine {
     });
   }
 
+  _checkCustomWaypoint() {
+    if (!this.customWaypoint || !this.localState.alive) return;
+    const dist = Math.hypot(
+      this.localState.x - this.customWaypoint.x,
+      this.localState.z - this.customWaypoint.z
+    );
+    if (dist <= 10) {
+      this.customWaypoint = null;
+      this.world?.setCustomWaypoint?.(null);
+      this.sfx.playMissionChime();
+      this.onToast?.('ARRIVED AT GPS WAYPOINT');
+      this.lastHudEmit = 0;
+    }
+  }
+
   _updateCamera(dt) {
     const isDriving = Boolean(this.localState.vehicleId);
     this.cameraDirector.update({
@@ -1537,6 +1727,68 @@ export class GameEngine {
       maxSpeed: CAR_NITRO_SPEED,
       nitroActive: isDriving && this.carState.nitroActive,
     });
+
+    if (!this.introActive) return;
+
+    this.introTime += dt;
+    if (this.introTime >= INTRO_DURATION) {
+      this.introActive = false;
+      this.introTime = INTRO_DURATION;
+      return;
+    }
+
+    // Capture Tommy's exact third-person follow camera pose to blend cleanly into it
+    const followFov = this.camera.fov;
+    this._introFollowPos.copy(this.camera.position);
+    this._introFollowLook.set(
+      this.localState.x,
+      (this.localState.y || 0) + 1.81,
+      this.localState.z
+    );
+
+    const u = THREE.MathUtils.clamp(this.introTime / INTRO_DURATION, 0, 1);
+    const sweepT = smoothstep(0.0, 0.85, u);
+    const inv = 1 - sweepT;
+
+    // Smooth quadratic Bezier aerial sweep:
+    // P0: High over Ocean Beach & turquoise Atlantic -> P1: Gliding down Ocean Drive past classic cars -> P2: Approaching Tommy
+    const p0x = 114;
+    const p0y = 34;
+    const p0z = 44;
+    const p1x = 58;
+    const p1y = 11.5;
+    const p1z = 16;
+    const p2x = this._introFollowPos.x + 6;
+    const p2y = this._introFollowPos.y + 3.2;
+    const p2z = this._introFollowPos.z + 5;
+
+    this._introPos.set(
+      inv * inv * p0x + 2 * inv * sweepT * p1x + sweepT * sweepT * p2x,
+      inv * inv * p0y + 2 * inv * sweepT * p1y + sweepT * sweepT * p2y,
+      inv * inv * p0z + 2 * inv * sweepT * p1z + sweepT * sweepT * p2z
+    );
+
+    // Look target glides from Ocean View Hotel (x:10, z:-10) & Ocean Drive palms down to Tommy
+    const lookT = smoothstep(0.12, 0.92, u);
+    this._introLook.set(
+      THREE.MathUtils.lerp(10, this._introFollowLook.x, lookT),
+      THREE.MathUtils.lerp(9.5, this._introFollowLook.y, lookT),
+      THREE.MathUtils.lerp(-10, this._introFollowLook.z, lookT)
+    );
+
+    // Final blend into exact third-person follow camera for zero jump when cutscene completes
+    const blend = smoothstep(0.68, 1.0, u);
+    this._introPos.lerp(this._introFollowPos, blend);
+    this._introLook.lerp(this._introFollowLook, blend);
+
+    this.camera.position.copy(this._introPos);
+    this.camera.lookAt(this._introLook);
+
+    const introFov = THREE.MathUtils.lerp(56, followFov, smoothstep(0.55, 1.0, u));
+    if (Math.abs(this.camera.fov - introFov) > 0.05) {
+      this.camera.fov = introFov;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   _emitNetworkState(now) {
@@ -1624,7 +1876,8 @@ export class GameEngine {
         if (ch.kind === 'eliminate_guards') {
           let aliveG = 0;
           for (const g of this.missionGuards.values()) if (g.alive) aliveG += 1;
-          subLabel = `Defeat Syndicate Enforcers (${3 - aliveG}/3)`;
+          const totalG = ch.guards?.length || 3;
+          subLabel = `Defeat Syndicate Enforcers (${totalG - aliveG}/${totalG})`;
         }
         const distMeters = wp ? Math.round(Math.hypot(wp.x - this.localState.x, wp.z - this.localState.z)) : 0;
         mission = {
@@ -1656,6 +1909,10 @@ export class GameEngine {
       },
       cameraMode: this.cameraDirector.getModeName(),
       rainEnabled: this.atmosphereFX.rainEnabled,
+      customWaypoint: this.customWaypoint,
+      storyIndex: this.storyIndex,
+      storyCompletedAll: this.storyCompletedAll,
+      introActive: this.introActive,
       others,
       vehicles,
       police,
@@ -1688,7 +1945,7 @@ export class GameEngine {
   }
 
   _pollGamepad(dt) {
-    if (!this.inputEnabled || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    if (!this.inputEnabled || this.introActive || typeof navigator === 'undefined' || !navigator.getGamepads) return;
     const pad = navigator.getGamepads()[0];
     if (!pad) return;
 
@@ -1766,6 +2023,7 @@ export class GameEngine {
     this._updateStory(dt);
     this._checkPayNSpray(now);
     this._checkHiddenPackages();
+    this._checkCustomWaypoint();
     this._updateCamera(dt);
     this.world.update(this.elapsedSec, dt);
     const landmarkState = this.landmarks.update(this.elapsedSec, dt);
@@ -1797,6 +2055,7 @@ export class GameEngine {
 
   destroy() {
     this.destroyed = true;
+    clearTimeout(this._chapterNextTimer);
     cancelAnimationFrame(this.rafId);
     this.exitPointerLock();
 

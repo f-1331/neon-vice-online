@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Crown,
   Globe,
   Lock,
+  Map as MapIcon,
   Play,
   Plus,
   RefreshCw,
@@ -13,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { OUTFITS, getOutfitById } from '../config/outfits';
+import { STORY_CHAPTERS } from '../config/storyMissions';
 import { loadSaveData } from '../net/SaveManager';
 import { SERVER_URL } from '../net/socketClient';
 import CharacterPreview3D from './CharacterPreview3D';
@@ -206,6 +209,29 @@ export default function MainMenu({
             <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
               1986 Ocean Beach, Miami &bull; 3D Multiplayer Sandbox
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
+                7-Chapter Story Mode
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#00f0ff]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff]"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
+              >
+                <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
+                Interactive Full City Map (M)
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
+                style={{ backgroundColor: 'rgba(9, 6, 22, 0.80)' }}
+              >
+                <Globe className="w-3.5 h-3.5 text-[#ff5fa2]" />
+                Live 3D Online Multiplayer
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -255,7 +281,7 @@ export default function MainMenu({
         {/* 3-Column Lobby Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
           {/* LEFT: Player Setup (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#00f0ff]/30 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#00f0ff]/30 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-sm tracking-widest uppercase text-[#00f0ff] neon-text-cyan">
                 1. Player Profile
@@ -335,36 +361,39 @@ export default function MainMenu({
                 className="w-full py-3 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 shadow-neon-cyan transition flex items-center justify-center gap-2"
               >
                 <Play className="w-4 h-4 fill-current" />
-                Play Solo — Story Mode
+                Play Solo — 7-Chapter Story
               </button>
 
-              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/45 border border-white/10 text-[10px] font-mono text-white/70">
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-white/70">
                 <span className="text-emerald-300">${savedProgress.cash}</span>
-                <span>Story Ch.{Math.min(5, (savedProgress.storyIndex || 0) + 1)}/5</span>
+                <span>
+                  Story Ch.{Math.min(STORY_CHAPTERS.length, (savedProgress.storyIndex || 0) + 1)}/
+                  {STORY_CHAPTERS.length}
+                </span>
                 <span className="text-[#ff70b8]">
                   Pkgs {savedProgress.collectedPackages?.length || 0}/20
                 </span>
               </div>
 
-              <div className="text-[11px] text-white/55 space-y-1">
+              <div className="text-[11px] text-white/60 space-y-1">
                 <div className="flex justify-between">
                   <span>Move / Drive / Nitro</span>
                   <span className="font-mono text-cyan-300">WASD / F / Shift</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Weapons / Cam / Rear</span>
-                  <span className="font-mono text-cyan-300">1-3 / V / Hold C</span>
+                  <span>Map / Story / Shop / Radio</span>
+                  <span className="font-mono text-cyan-300">M / Q / B / J</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shop / Radio / Rain / Sky</span>
-                  <span className="font-mono text-cyan-300">B / J / K / L</span>
+                  <span>Weapons / Cam / Rain / Mute</span>
+                  <span className="font-mono text-cyan-300">1-3 / V / K / N</span>
                 </div>
               </div>
             </div>
           </section>
 
           {/* MIDDLE: Create Server / Room (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#ff2a85]/35 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ff2a85]/40 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-sm tracking-widest uppercase text-[#ff2a85] neon-text-pink">
                 2. Create Server
@@ -483,7 +512,7 @@ export default function MainMenu({
           </section>
 
           {/* RIGHT: Real-Time Server Browser (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/85 border border-[#ffb347]/35 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ffb347]/40 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h2 className="font-display text-xs xl:text-sm tracking-wider uppercase text-[#ffb347] whitespace-nowrap">

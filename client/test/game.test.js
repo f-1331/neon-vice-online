@@ -47,9 +47,11 @@ test('All 20 Hidden Packages & 8 Stunt Ramps are inside WORLD_BOUNDS and outside
   }
 });
 
-test('All 5 Story Chapters have valid non-colliding waypoints & guards', () => {
-  assert.equal(STORY_CHAPTERS.length, 5);
+test('All 7 Story Chapters have portrait, giverRole & valid non-colliding waypoints & guards', () => {
+  assert.equal(STORY_CHAPTERS.length, 7);
   for (const ch of STORY_CHAPTERS) {
+    assert.ok(typeof ch.portrait === 'string' && ch.portrait.length > 0, `Chapter ${ch.id} missing portrait`);
+    assert.ok(typeof ch.giverRole === 'string' && ch.giverRole.length > 0, `Chapter ${ch.id} missing giverRole`);
     for (const wp of ch.waypoints || []) {
       assert.ok(wp.x > WORLD_BOUNDS.minX && wp.x < WORLD_BOUNDS.maxX, `Waypoint ${wp.label} X`);
       assert.ok(wp.z > WORLD_BOUNDS.minZ && wp.z < WORLD_BOUNDS.maxZ, `Waypoint ${wp.label} Z`);
@@ -157,11 +159,11 @@ test('LocalSoloSocket: vehicle HP combat, Pay n Spray repair, /unstuck & side-ac
   }
 });
 
-test('SaveManager sanitizes and round-trips JSON save data', () => {
+test('SaveManager sanitizes, clamps storyIndex to 7, and round-trips JSON save data', () => {
   resetSaveData();
   const imported = importSaveJson(JSON.stringify({
     cash: 2400,
-    storyIndex: 2,
+    storyIndex: 6,
     kills: 7,
     deaths: 1,
     collectedPackages: ['pkg-01', 'pkg-01', 'bad-id', 'pkg-09'],
@@ -169,8 +171,16 @@ test('SaveManager sanitizes and round-trips JSON save data', () => {
     graphics: 'balanced',
   }));
   assert.equal(imported.cash, 2400);
-  assert.equal(imported.storyIndex, 2);
+  assert.equal(imported.storyIndex, 6);
   assert.deepEqual(imported.collectedPackages, ['pkg-01', 'pkg-09']);
   assert.equal(imported.stuntsCompleted, 3);
   assert.equal(loadSaveData().graphics, 'balanced');
+
+  const clampedHigh = importSaveJson(JSON.stringify({ storyIndex: 42 }));
+  assert.equal(clampedHigh.storyIndex, 7);
+  assert.equal(loadSaveData().storyIndex, 7);
+
+  const clampedLow = importSaveJson(JSON.stringify({ storyIndex: -3 }));
+  assert.equal(clampedLow.storyIndex, 0);
+  assert.equal(loadSaveData().storyIndex, 0);
 });

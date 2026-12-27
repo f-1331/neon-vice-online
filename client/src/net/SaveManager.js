@@ -1,7 +1,10 @@
 // Save Manager — persists player progress (Cash, Story Chapter, Kills, Deaths, Outfit, Graphics)
 // to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
 
+import { STORY_CHAPTERS } from '../config/storyMissions.js';
+
 const SAVE_KEY = 'neon_vice_online_save_v2';
+const MAX_STORY_INDEX = STORY_CHAPTERS.length;
 
 export const DEFAULT_SAVE = {
   version: 2,
@@ -35,7 +38,7 @@ export function loadSaveData() {
     return {
       ...DEFAULT_SAVE,
       cash: Math.max(0, Math.min(999999, Number(parsed.cash) || 500)),
-      storyIndex: Math.max(0, Math.min(5, Number(parsed.storyIndex) || 0)),
+      storyIndex: Math.max(0, Math.min(MAX_STORY_INDEX, Number(parsed.storyIndex) || 0)),
       kills: Math.max(0, Number(parsed.kills) || 0),
       deaths: Math.max(0, Number(parsed.deaths) || 0),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
@@ -51,6 +54,8 @@ export function loadSaveData() {
 export function writeSaveData(patch) {
   const current = loadSaveData();
   const next = { ...current, ...patch, updatedAt: Date.now() };
+  next.storyIndex = Math.max(0, Math.min(MAX_STORY_INDEX, Number(next.storyIndex) || 0));
+  next.cash = Math.max(0, Math.min(999999, Number(next.cash) || 0));
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
   } catch {
@@ -84,7 +89,7 @@ export function importSaveJson(text) {
   if (!parsed || typeof parsed !== 'object') throw new Error('Invalid save file.');
   return writeSaveData({
     cash: Number(parsed.cash) || 500,
-    storyIndex: Number(parsed.storyIndex) || 0,
+    storyIndex: Math.max(0, Math.min(MAX_STORY_INDEX, Number(parsed.storyIndex) || 0)),
     kills: Number(parsed.kills) || 0,
     deaths: Number(parsed.deaths) || 0,
     collectedPackages: sanitizePackages(parsed.collectedPackages),

@@ -7,6 +7,8 @@ import HUD from './HUD';
 import ScoreboardModal from './ScoreboardModal';
 import PauseModal from './PauseModal';
 import ShopModal from './ShopModal';
+import MapModal from './MapModal';
+import StoryModal from './StoryModal';
 
 export default function GameView({ session, onExitToMenu }) {
   const mountRef = useRef(null);
@@ -24,6 +26,9 @@ export default function GameView({ session, onExitToMenu }) {
   const [paused, setPaused] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [customWaypoint, setCustomWaypoint] = useState(null);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [damageFlash, setDamageFlash] = useState(false);
   const [hitmarker, setHitmarker] = useState(null);
@@ -36,13 +41,19 @@ export default function GameView({ session, onExitToMenu }) {
   const chatOpenRef = useRef(false);
   const pausedRef = useRef(false);
   const shopOpenRef = useRef(false);
+  const mapOpenRef = useRef(false);
+  const storyOpenRef = useRef(false);
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
     pausedRef.current = paused;
     shopOpenRef.current = shopOpen;
-    engineRef.current?.setInputEnabled(!chatOpen && !paused && !shopOpen);
-  }, [chatOpen, paused, shopOpen]);
+    mapOpenRef.current = mapOpen;
+    storyOpenRef.current = storyOpen;
+    const anyModal = chatOpen || paused || shopOpen || mapOpen || storyOpen;
+    engineRef.current?.setPaused?.(anyModal);
+    engineRef.current?.setInputEnabled?.(!anyModal);
+  }, [chatOpen, paused, shopOpen, mapOpen, storyOpen]);
 
   useEffect(() => {
     engineRef.current?.setMuted(muted);
@@ -79,12 +90,39 @@ export default function GameView({ session, onExitToMenu }) {
       initialSnapshot: session.snapshot,
       socket: activeSocket,
       onPointerLockChange: (locked) => {
+        if (
+          locked &&
+          (chatOpenRef.current ||
+            shopOpenRef.current ||
+            mapOpenRef.current ||
+            storyOpenRef.current ||
+            pausedRef.current)
+        ) {
+          engineRef.current?.exitPointerLock();
+          return;
+        }
         setPointerLocked(locked);
-        if (!locked && !chatOpenRef.current && !shopOpenRef.current) {
+        if (
+          !locked &&
+          !chatOpenRef.current &&
+          !shopOpenRef.current &&
+          !mapOpenRef.current &&
+          !storyOpenRef.current
+        ) {
           setPaused(true);
         }
       },
-      onHudFrame: (frame) => setRadarData(frame),
+      onHudFrame: (frame) => {
+        setRadarData(frame);
+        setCustomWaypoint((prev) => {
+          const next = frame.customWaypoint || null;
+          if (prev === next) return prev;
+          if (prev && next && prev.x === next.x && prev.z === next.z && prev.label === next.label) {
+            return prev;
+          }
+          return next;
+        });
+      },
       onHitmarker: (killed) => {
         setHitmarker(killed ? 'kill' : 'hit');
         clearTimeout(hitTimer);
@@ -240,20 +278,72 @@ export default function GameView({ session, onExitToMenu }) {
     };
   }, [activeSocket, onExitToMenu, session.selfId]);
 
-  // Global shortcuts: T (chat), B (shop), Tab (scoreboard), M (mute), J (radio), ESC (pause)
+  // Global shortcuts: T (chat), M (map), Q (story), B (shop), Tab (scoreboard), N (mute), J (radio), ESC (close modal / pause)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.code === 'Tab') {
         e.preventDefault();
-        if (!chatOpenRef.current && !shopOpenRef.current) setScoreboardOpen(true);
+        if (
+          !chatOpenRef.current &&
+          !shopOpenRef.current &&
+          !mapOpenRef.current &&
+          !storyOpenRef.current
+        ) {
+          setScoreboardOpen(true);
+        }
         return;
       }
 
-      if (e.code === 'KeyT' && !chatOpenRef.current && !pausedRef.current && !shopOpenRef.current) {
+      if (
+        e.code === 'KeyT' &&
+        !chatOpenRef.current &&
+        !pausedRef.current &&
+        !shopOpenRef.current &&
+        !mapOpenRef.current &&
+        !storyOpenRef.current
+      ) {
         e.preventDefault();
         chatOpenRef.current = true;
         setChatOpen(true);
         engineRef.current?.exitPointerLock();
+        return;
+      }
+
+      if (e.code === 'KeyM' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
+        e.preventDefault();
+        const next = !mapOpenRef.current;
+        mapOpenRef.current = next;
+        setMapOpen(next);
+        if (next) {
+          shopOpenRef.current = false;
+          storyOpenRef.current = false;
+          setShopOpen(false);
+          setStoryOpen(false);
+          engineRef.current?.setPaused?.(true);
+          engineRef.current?.exitPointerLock();
+        } else {
+          engineRef.current?.setPaused?.(false);
+          engineRef.current?.requestPointerLock();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyQ' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
+        e.preventDefault();
+        const next = !storyOpenRef.current;
+        storyOpenRef.current = next;
+        setStoryOpen(next);
+        if (next) {
+          shopOpenRef.current = false;
+          mapOpenRef.current = false;
+          setShopOpen(false);
+          setMapOpen(false);
+          engineRef.current?.setPaused?.(true);
+          engineRef.current?.exitPointerLock();
+        } else {
+          engineRef.current?.setPaused?.(false);
+          engineRef.current?.requestPointerLock();
+        }
         return;
       }
 
@@ -262,12 +352,21 @@ export default function GameView({ session, onExitToMenu }) {
         const next = !shopOpenRef.current;
         shopOpenRef.current = next;
         setShopOpen(next);
-        if (next) engineRef.current?.exitPointerLock();
-        else engineRef.current?.requestPointerLock();
+        if (next) {
+          mapOpenRef.current = false;
+          storyOpenRef.current = false;
+          setMapOpen(false);
+          setStoryOpen(false);
+          engineRef.current?.setPaused?.(true);
+          engineRef.current?.exitPointerLock();
+        } else {
+          engineRef.current?.setPaused?.(false);
+          engineRef.current?.requestPointerLock();
+        }
         return;
       }
 
-      if (e.code === 'KeyM' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
+      if (e.code === 'KeyN' && !chatOpenRef.current && !pausedRef.current && !e.repeat) {
         setMuted((prev) => !prev);
         return;
       }
@@ -278,9 +377,24 @@ export default function GameView({ session, onExitToMenu }) {
       }
 
       if (e.code === 'Escape' && !chatOpenRef.current) {
+        if (mapOpenRef.current) {
+          mapOpenRef.current = false;
+          setMapOpen(false);
+          engineRef.current?.setPaused?.(false);
+          engineRef.current?.requestPointerLock();
+          return;
+        }
+        if (storyOpenRef.current) {
+          storyOpenRef.current = false;
+          setStoryOpen(false);
+          engineRef.current?.setPaused?.(false);
+          engineRef.current?.requestPointerLock();
+          return;
+        }
         if (shopOpenRef.current) {
           shopOpenRef.current = false;
           setShopOpen(false);
+          engineRef.current?.setPaused?.(false);
           engineRef.current?.requestPointerLock();
           return;
         }
@@ -319,7 +433,69 @@ export default function GameView({ session, onExitToMenu }) {
   const handleCloseShop = () => {
     shopOpenRef.current = false;
     setShopOpen(false);
+    engineRef.current?.setPaused?.(false);
     engineRef.current?.requestPointerLock();
+  };
+
+  const handleOpenMap = () => {
+    pausedRef.current = false;
+    shopOpenRef.current = false;
+    storyOpenRef.current = false;
+    mapOpenRef.current = true;
+    setPaused(false);
+    setShopOpen(false);
+    setStoryOpen(false);
+    setMapOpen(true);
+    engineRef.current?.setPaused?.(true);
+    engineRef.current?.exitPointerLock();
+  };
+
+  const handleCloseMap = () => {
+    mapOpenRef.current = false;
+    setMapOpen(false);
+    engineRef.current?.setPaused?.(false);
+    engineRef.current?.requestPointerLock();
+  };
+
+  const handleOpenStory = () => {
+    pausedRef.current = false;
+    shopOpenRef.current = false;
+    mapOpenRef.current = false;
+    storyOpenRef.current = true;
+    setPaused(false);
+    setShopOpen(false);
+    setMapOpen(false);
+    setStoryOpen(true);
+    engineRef.current?.setPaused?.(true);
+    engineRef.current?.exitPointerLock();
+  };
+
+  const handleCloseStory = () => {
+    storyOpenRef.current = false;
+    setStoryOpen(false);
+    engineRef.current?.setPaused?.(false);
+    engineRef.current?.requestPointerLock();
+  };
+
+  const handleSetWaypoint = (wp) => {
+    setCustomWaypoint(wp);
+    engineRef.current?.setCustomWaypoint?.(wp);
+  };
+
+  const handleTeleportLandmark = (wp) => {
+    engineRef.current?.teleportToPoint?.(wp);
+  };
+
+  const handleSelectChapter = (idx) => {
+    engineRef.current?.selectStoryChapter?.(idx);
+  };
+
+  const handleReplayIntro = () => {
+    engineRef.current?.replayIntro?.();
+  };
+
+  const handleSkipIntro = () => {
+    engineRef.current?.skipIntro?.();
   };
 
   const handleBuyItem = async (itemId) => {
@@ -350,7 +526,15 @@ export default function GameView({ session, onExitToMenu }) {
       <div
         ref={mountRef}
         onClick={() => {
-          if (!paused && !chatOpen && !shopOpen && !pointerLocked) {
+          if (
+            !paused &&
+            !chatOpen &&
+            !shopOpen &&
+            !mapOpen &&
+            !storyOpen &&
+            !pointerLocked &&
+            !radarData?.introActive
+          ) {
             engineRef.current?.requestPointerLock();
           }
         }}
@@ -362,6 +546,7 @@ export default function GameView({ session, onExitToMenu }) {
         selfPlayer={selfPlayer}
         ping={ping}
         radarData={radarData}
+        customWaypoint={customWaypoint}
         messages={messages}
         killFeed={killFeed}
         storyDialogue={storyDialogue}
@@ -372,11 +557,21 @@ export default function GameView({ session, onExitToMenu }) {
         pointerLocked={pointerLocked}
         paused={paused}
         shopOpen={shopOpen}
+        mapOpen={mapOpen}
+        storyOpen={storyOpen}
         onOpenShop={() => {
+          mapOpenRef.current = false;
+          storyOpenRef.current = false;
           shopOpenRef.current = true;
+          setMapOpen(false);
+          setStoryOpen(false);
           setShopOpen(true);
+          engineRef.current?.setPaused?.(true);
           engineRef.current?.exitPointerLock();
         }}
+        onOpenMap={handleOpenMap}
+        onOpenStory={handleOpenStory}
+        onSkipIntro={handleSkipIntro}
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         damageFlash={damageFlash}
         hitmarker={hitmarker}
@@ -387,6 +582,27 @@ export default function GameView({ session, onExitToMenu }) {
         onCycleRadio={() => setRadioIdx((prev) => (prev + 1) % RADIO_STATIONS.length)}
         onToggleFullscreen={handleToggleFullscreen}
       />
+
+      {mapOpen && !paused && (
+        <MapModal
+          radarData={radarData}
+          customWaypoint={customWaypoint}
+          onSetWaypoint={handleSetWaypoint}
+          onTeleportLandmark={handleTeleportLandmark}
+          onClose={handleCloseMap}
+        />
+      )}
+
+      {storyOpen && !paused && (
+        <StoryModal
+          currentChapterIndex={radarData?.storyIndex ?? 0}
+          storyCompletedAll={Boolean(radarData?.storyCompletedAll)}
+          onSelectChapter={handleSelectChapter}
+          onOpenMap={handleOpenMap}
+          onReplayIntro={handleReplayIntro}
+          onClose={handleCloseStory}
+        />
+      )}
 
       {shopOpen && !paused && (
         <ShopModal
@@ -399,7 +615,7 @@ export default function GameView({ session, onExitToMenu }) {
         />
       )}
 
-      {scoreboardOpen && !paused && !shopOpen && (
+      {scoreboardOpen && !paused && !shopOpen && !mapOpen && !storyOpen && (
         <ScoreboardModal
           roomMeta={roomMeta}
           players={players}
@@ -415,6 +631,8 @@ export default function GameView({ session, onExitToMenu }) {
           selfId={session.selfId}
           graphics={graphics}
           onChangeGraphics={setGraphics}
+          onOpenMap={handleOpenMap}
+          onOpenStory={handleOpenStory}
           onResume={handleResume}
           onLeaveRoom={handleLeaveRoom}
           onKickPlayer={(targetId) => emitRoomAck('room:kick', { targetId })}

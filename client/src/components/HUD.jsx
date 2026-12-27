@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Car,
   Check,
   Compass,
   Crosshair,
   Crown,
+  FastForward,
   Flame,
   Heart,
   Link2,
   Lock,
+  Map as MapIcon,
+  MapPin,
   Maximize2,
   MessageSquare,
   Radio,
@@ -24,6 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Minimap from './Minimap';
+import { CharacterPortrait } from './StoryModal';
 
 const WEAPON_SLOTS = [
   { id: 'fists', key: '1', label: 'Fists' },
@@ -86,6 +91,7 @@ export default function HUD({
   selfPlayer,
   ping,
   radarData,
+  customWaypoint,
   messages,
   killFeed,
   storyDialogue,
@@ -96,7 +102,12 @@ export default function HUD({
   pointerLocked,
   paused,
   shopOpen,
+  mapOpen,
+  storyOpen,
   onOpenShop,
+  onOpenMap,
+  onOpenStory,
+  onSkipIntro,
   onRequestPointerLock,
   damageFlash,
   hitmarker,
@@ -149,6 +160,9 @@ export default function HUD({
   const driving = radarData?.driving;
   const nearbyVehicle = radarData?.nearbyVehicle;
   const mission = radarData?.mission;
+  const introActive = Boolean(radarData?.introActive);
+  const activeGps = customWaypoint || radarData?.customWaypoint || null;
+  const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
   const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
 
   return (
@@ -173,10 +187,11 @@ export default function HUD({
           >
             {messages.length === 0 ? (
               <div className="text-xs text-white/50">
-                <span className="font-mono text-cyan-300">T</span> Chat &bull;{' '}
-                <span className="font-mono text-cyan-300">F</span> Drive &bull;{' '}
+                <span className="font-mono text-cyan-300">M</span> Map &bull;{' '}
+                <span className="font-mono text-cyan-300">Q</span> Story &bull;{' '}
+                <span className="font-mono text-cyan-300">F</span> Car &bull;{' '}
                 <span className="font-mono text-cyan-300">B</span> Shop &bull;{' '}
-                <span className="font-mono text-cyan-300">L</span> Sky
+                <span className="font-mono text-cyan-300">T</span> Chat
               </div>
             ) : (
               messages.map((m) =>
@@ -231,16 +246,19 @@ export default function HUD({
           ) : (
             <div
               className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/20 shadow-md backdrop-blur-md text-[10px] text-white"
-              style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+              style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
             >
               <MessageSquare className="w-3 h-3 text-[#00f0ff] shrink-0" />
               <span>
-                <span className="font-mono font-bold text-[#7ee8fa]">T</span> Chat &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">M</span> Map &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">Q</span> Story &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">B</span> Shop &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">F</span> Car &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">V</span> Cam &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">K</span> Rain &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">J</span> Radio &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">Tab</span> Board
+                <span className="font-mono font-bold text-[#7ee8fa]">T</span> Chat &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">N</span> Mute
               </span>
             </div>
           )}
@@ -248,7 +266,10 @@ export default function HUD({
 
         {/* Active Story Mission Tracker Card */}
         {mission && (
-          <div className="rounded-xl bg-[#090616]/80 border border-[#ffb347]/55 backdrop-blur-md p-2.5 shadow-lg">
+          <div
+            className="rounded-xl border border-[#ffb347]/60 backdrop-blur-md p-2.5 shadow-lg"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.86)' }}
+          >
             <div className="flex items-center justify-between text-[10px] font-display font-bold uppercase tracking-wider text-[#ffb347]">
               <span className="flex items-center gap-1">
                 <Compass className="w-3.5 h-3.5" />
@@ -266,6 +287,22 @@ export default function HUD({
                 {mission.distMeters}m
               </span>
             </div>
+          </div>
+        )}
+
+        {/* Active Custom GPS Waypoint Tracker */}
+        {activeGps && radarData?.self && (
+          <div
+            className="rounded-xl border border-[#ff2e97]/60 backdrop-blur-md px-2.5 py-1.5 shadow-lg flex items-center justify-between text-xs"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.86)' }}
+          >
+            <span className="inline-flex items-center gap-1.5 truncate pr-2 text-pink-200 font-medium">
+              <MapPin className="w-3.5 h-3.5 text-[#ff2e97] shrink-0" />
+              <span className="truncate">{activeGps.label}</span>
+            </span>
+            <span className="font-mono text-[11px] text-[#ff70b8] shrink-0">
+              {Math.round(Math.hypot(activeGps.x - radarData.self.x, activeGps.z - radarData.self.z))}m
+            </span>
           </div>
         )}
 
@@ -302,13 +339,13 @@ export default function HUD({
       )}
 
       {/* BOTTOM-CENTER: High-Contrast Mouse Lock Pill (never collides with top bar or archway!) */}
-      {!pointerLocked && !paused && !chatOpen && !shopOpen && !storyDialogue && wastedState.seconds === 0 && (
+      {!pointerLocked && !anyModalOpen && !chatOpen && !introActive && !storyDialogue && wastedState.seconds === 0 && (
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2">
           <button
             type="button"
             onClick={onRequestPointerLock}
             className="pointer-events-auto px-4 py-1.5 rounded-full border border-[#00f0ff]/80 hover:border-[#ff5fa2] text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff] hover:text-white shadow-neon-cyan backdrop-blur-md transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.9)' }}
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
           >
             Click to Lock Mouse &bull; Right-Drag Look
           </button>
@@ -316,7 +353,7 @@ export default function HUD({
       )}
 
       {/* CLASSIC GTA VICE CITY CENTER MISSION PASSED BANNER */}
-      {storyDialogue?.type === 'completed' && !paused && !shopOpen && (
+      {storyDialogue?.type === 'completed' && !anyModalOpen && !introActive && (
         <div className="fixed inset-x-0 top-1/3 flex flex-col items-center pointer-events-none">
           <div className="font-script text-5xl sm:text-6xl text-[#ffd84d] vc-outline drop-shadow-[0_4px_20px_rgba(255,95,162,0.75)]">
             Mission Passed!
@@ -327,82 +364,112 @@ export default function HUD({
         </div>
       )}
 
-      {/* TOP-RIGHT: Room Status + Classic Vice City HUD Cluster */}
-      <div className="absolute top-3 right-4 flex flex-col items-end gap-3">
-        <div
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#ff2a85]/45 backdrop-blur-md text-xs shadow-lg"
-          style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
-        >
-          {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
-          <span className="font-display font-bold tracking-wide text-white max-w-[185px] truncate">
-            {roomMeta?.name || 'Neon Vice'}
-          </span>
-          {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (
+      {/* TOP-RIGHT: Room Status + Vice Action Strip + Classic Vice City HUD Cluster */}
+      <div className="absolute top-3 right-4 flex flex-col items-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* Unmistakable Vice City MAP [M] & STORY [Q] Action Buttons */}
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#00f0ff]/70 hover:border-[#ff5fa2] text-[#80ecff] hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+            title="Open Full-Screen Interactive Vice City Map (M)"
+          >
+            <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
+            <span>MAP</span>
+            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#00f0ff]/20 text-[#ffd84d]">
+              [M]
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenStory}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#ffd84d]/70 hover:border-[#ff5fa2] text-[#ffd84d] hover:text-white font-display font-bold text-[11px] uppercase tracking-wider shadow-lg backdrop-blur-md transition"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+            title="Open 7-Chapter Vice City Story Journal (Q)"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
+            <span>STORY</span>
+            <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200">
+              [Q]
+            </span>
+          </button>
+
+          <div
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#ff2a85]/50 backdrop-blur-md text-xs shadow-lg"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+          >
+            {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
+            <span className="font-display font-bold tracking-wide text-white max-w-[165px] truncate">
+              {roomMeta?.name || 'Neon Vice'}
+            </span>
+            {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const inviteId = roomMeta.code || roomMeta.id;
+                  const url = `${window.location.origin}/?room=${encodeURIComponent(inviteId)}`;
+                  navigator.clipboard?.writeText(url).catch(() => {});
+                  setCopiedInvite(true);
+                  setTimeout(() => setCopiedInvite(false), 2000);
+                }}
+                className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-[#00f0ff]/20 border border-white/20 hover:border-[#00f0ff]/60 text-[11px] font-medium text-cyan-200 hover:text-[#00f0ff] transition"
+                title="Copy direct invite link for friends"
+              >
+                {copiedInvite ? <Check className="w-3 h-3 text-emerald-300" /> : <Link2 className="w-3 h-3" />}
+                <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
+              </button>
+            )}
+            {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}
+            <span className="text-white/25">|</span>
+            <span className="flex items-center gap-1 font-mono text-[#00f0ff]">
+              <Users className="w-3.5 h-3.5" />
+              {roomMeta?.playerCount ?? 1}/{roomMeta?.maxPlayers ?? 12}
+            </span>
+            <span className="hidden lg:inline text-white/25">|</span>
+            <span className="hidden lg:inline-flex items-center gap-1 font-mono text-emerald-300">
+              <Wifi className="w-3 h-3" />
+              {ping}ms
+            </span>
+            <span className="hidden sm:inline text-white/25">|</span>
+            <span className="hidden sm:inline font-mono text-[11px] text-amber-300">
+              {radarData?.fps ?? 60} FPS
+            </span>
             <button
               type="button"
-              onClick={() => {
-                const inviteId = roomMeta.code || roomMeta.id;
-                const url = `${window.location.origin}/?room=${encodeURIComponent(inviteId)}`;
-                navigator.clipboard?.writeText(url).catch(() => {});
-                setCopiedInvite(true);
-                setTimeout(() => setCopiedInvite(false), 2000);
-              }}
-              className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-[#00f0ff]/25 border border-white/15 hover:border-[#00f0ff]/60 text-[11px] font-medium text-cyan-200 hover:text-[#00f0ff] transition"
-              title="Copy direct invite link for friends"
+              onClick={onOpenShop}
+              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-emerald-300 transition"
+              title="Vice Stash Shop (B)"
             >
-              {copiedInvite ? <Check className="w-3 h-3 text-emerald-300" /> : <Link2 className="w-3 h-3" />}
-              <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
+              <ShoppingBag className="w-3.5 h-3.5" />
             </button>
-          )}
-          {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}
-          <span className="text-white/25">|</span>
-          <span className="flex items-center gap-1 font-mono text-[#00f0ff]">
-            <Users className="w-3.5 h-3.5" />
-            {roomMeta?.playerCount ?? 1}/{roomMeta?.maxPlayers ?? 12}
-          </span>
-          <span className="hidden lg:inline text-white/25">|</span>
-          <span className="hidden lg:inline-flex items-center gap-1 font-mono text-emerald-300">
-            <Wifi className="w-3 h-3" />
-            {ping}ms
-          </span>
-          <span className="hidden sm:inline text-white/25">|</span>
-          <span className="hidden sm:inline font-mono text-[11px] text-amber-300">
-            {radarData?.fps ?? 60} FPS
-          </span>
-          <button
-            type="button"
-            onClick={onOpenShop}
-            className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-emerald-300 transition"
-            title="Vice Stash Shop (B)"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onCycleRadio}
-            className={`pointer-events-auto p-1 rounded-md hover:bg-white/10 transition ${
-              radioStation?.id !== 'off' && !muted ? 'text-[#ff70b8]' : 'text-white/55 hover:text-[#ff70b8]'
-            }`}
-            title={`Radio: ${radioStation?.name || 'Off'} (Press J to switch)`}
-          >
-            <Radio className={`w-3.5 h-3.5 ${radioStation?.id !== 'off' && !muted ? 'animate-pulse' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleMute}
-            className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
-            title="Mute SFX (M)"
-          >
-            {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={onToggleFullscreen}
-            className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
-            title="Toggle Fullscreen"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-          </button>
+            <button
+              type="button"
+              onClick={onCycleRadio}
+              className={`pointer-events-auto p-1 rounded-md hover:bg-white/10 transition ${
+                radioStation?.id !== 'off' && !muted ? 'text-[#ff70b8]' : 'text-white/60 hover:text-[#ff70b8]'
+              }`}
+              title={`Radio: ${radioStation?.name || 'Off'} (Press J to switch)`}
+            >
+              <Radio className={`w-3.5 h-3.5 ${radioStation?.id !== 'off' && !muted ? 'animate-pulse' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
+              title="Mute SFX (N)"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
+              title="Toggle Fullscreen"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* ICONIC 1986 GTA VICE CITY TOP-RIGHT HUD CLUSTER */}
@@ -523,28 +590,65 @@ export default function HUD({
         </div>
       </div>
 
-      {/* BOTTOM-LEFT: Radar Minimap */}
+      {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Vice City Map */}
       <div className="absolute bottom-5 left-5">
-        <Minimap radarData={radarData} />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={onOpenMap}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenMap?.();
+            }
+          }}
+          className="pointer-events-auto cursor-pointer group relative inline-flex flex-col items-center focus:outline-none"
+          title="Click or press M to open Full-Screen Interactive Vice City Map"
+          aria-label="Open Full-Screen Vice City Map"
+        >
+          <Minimap radarData={radarData} />
+          <div
+            className="mt-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/60 group-hover:border-[#ff5fa2] text-[9px] font-display font-bold uppercase tracking-widest text-[#80ecff] group-hover:text-white transition shadow"
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+          >
+            M &bull; FULL MAP
+          </div>
+        </div>
       </div>
 
-      {/* BOTTOM-CENTER: Classic GTA Story Dialogue Subtitles */}
-      {storyDialogue && !paused && !shopOpen && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[540px] max-w-[calc(100vw-24rem)] rounded-2xl bg-[#090616]/90 border border-[#ffb347]/60 px-5 py-3.5 shadow-2xl backdrop-blur-md">
-          <div className="flex items-center justify-between mb-1">
-            <span
-              className="font-display text-xs font-extrabold uppercase tracking-wider"
-              style={{ color: storyDialogue.speakerColor || '#00f0ff' }}
-            >
-              {storyDialogue.speaker}
-            </span>
-            {storyDialogue.type === 'completed' && (
-              <span className="font-mono text-xs font-bold text-emerald-400">
-                MISSION PASSED! +${storyDialogue.rewardCash}
-              </span>
-            )}
+      {/* BOTTOM-CENTER: Classic GTA Story Dialogue Subtitles with Character Portrait */}
+      {storyDialogue && !anyModalOpen && !introActive && (
+        <div
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[580px] max-w-[calc(100vw-24rem)] rounded-2xl border border-[#ffb347]/60 px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-center gap-3.5"
+          style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
+        >
+          <CharacterPortrait
+            portrait={storyDialogue.portrait || storyDialogue.chapter?.portrait || 'ken'}
+            size="md"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="font-display text-xs font-extrabold uppercase tracking-wider truncate"
+                  style={{ color: storyDialogue.speakerColor || '#00f0ff' }}
+                >
+                  {storyDialogue.speaker}
+                </span>
+                {(storyDialogue.giverRole || storyDialogue.chapter?.giverRole) && (
+                  <span className="text-[10px] font-mono text-white/60 truncate">
+                    &bull; {storyDialogue.giverRole || storyDialogue.chapter?.giverRole}
+                  </span>
+                )}
+              </div>
+              {storyDialogue.type === 'completed' && (
+                <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
+                  MISSION PASSED! +${storyDialogue.rewardCash}
+                </span>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-white/95 leading-relaxed">{storyDialogue.text}</p>
           </div>
-          <p className="text-xs sm:text-sm text-white/95 leading-relaxed">{storyDialogue.text}</p>
         </div>
       )}
 
@@ -652,7 +756,7 @@ export default function HUD({
       </div>
 
       {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
-      {nearbyVehicle && !driving && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
+      {nearbyVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div className="absolute inset-x-0 bottom-20 flex justify-center">
           <div
             className="flex items-center gap-2 px-4 py-2 rounded-full border border-[#00f0ff]/80 text-xs font-medium text-white shadow-neon-cyan backdrop-blur-md"
@@ -669,7 +773,7 @@ export default function HUD({
       )}
 
       {/* CENTER CROSSHAIR + HITMARKER (visible on foot even without pointer lock!) */}
-      {!paused && !chatOpen && !shopOpen && !driving && wastedState.seconds === 0 && (
+      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="relative flex items-center justify-center">
             <div className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]" />
@@ -688,6 +792,47 @@ export default function HUD({
                 } transition-transform`}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 1986 VICE CITY CINEMATIC INTRO CUTSCENE OVERLAY */}
+      {introActive && !paused && (
+        <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
+          {/* Top Letterbox Bar */}
+          <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ff5fa2]/50 flex items-center justify-between px-6">
+            <span className="font-display text-[11px] uppercase tracking-[0.3em] text-[#80ecff]">
+              NEON VICE ONLINE &bull; 1986
+            </span>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-[#ffd84d]">
+              LIVE AERIAL INTRO
+            </span>
+          </div>
+
+          {/* Center-Bottom Title Card */}
+          <div className="flex-1 flex flex-col items-center justify-end pb-10 px-4 text-center">
+            <div className="font-script text-4xl sm:text-6xl text-[#ff5fa2] vc-outline drop-shadow-[0_6px_26px_rgba(255,42,133,0.75)]">
+              Ocean Beach, Vice City — 1986
+            </div>
+            <div className="mt-1.5 font-display text-xs sm:text-sm font-bold uppercase tracking-[0.28em] text-[#ffe8b8] vc-outline-sm">
+              Ocean View Hotel &bull; The Neon Syndicate
+            </div>
+          </div>
+
+          {/* Bottom Letterbox Bar with Clickable SKIP INTRO [SPACE] */}
+          <div className="h-14 sm:h-16 w-full bg-black/95 border-t border-[#00f0ff]/40 flex items-center justify-between px-6">
+            <span className="text-xs text-white/70 hidden sm:inline">
+              Press <span className="font-mono font-bold text-[#ffd84d]">SPACE</span> or{' '}
+              <span className="font-mono font-bold text-[#ffd84d]">ENTER</span> to jump straight into Ocean Drive
+            </span>
+            <button
+              type="button"
+              onClick={onSkipIntro}
+              className="pointer-events-auto ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] text-white font-display font-bold text-xs uppercase tracking-wider shadow-neon-pink transition"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              SKIP INTRO [SPACE]
+            </button>
           </div>
         </div>
       )}

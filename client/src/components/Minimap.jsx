@@ -179,6 +179,7 @@ export default function Minimap({ radarData }) {
         vehicles = [],
         police = [],
         mission,
+        customWaypoint,
         driving,
         helicopter,
         wantedStars = 0,
@@ -357,6 +358,67 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
       }
 
+      // Custom GPS Waypoint (pulsing hot-pink #ff2e97 diamond/pin + rim-clamping arrow when outside radar)
+      if (
+        customWaypoint &&
+        Number.isFinite(customWaypoint.x) &&
+        Number.isFinite(customWaypoint.z)
+      ) {
+        const gp = project(customWaypoint.x, customWaypoint.z);
+        const dist = Math.hypot(gp.rx, gp.ry);
+        const maxR = RADIUS - 12;
+        const clamped = dist > maxR;
+        const gx = clamped ? RADIUS + (gp.rx / dist) * maxR : gp.x;
+        const gy = clamped ? RADIUS + (gp.ry / dist) * maxR : gp.y;
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
+
+        // Pulsing hot-pink outer ring
+        ctx.beginPath();
+        ctx.arc(gx, gy, 6.5 + pulse * 4.2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 46, 151, ${(0.75 - pulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(gx, gy);
+        if (clamped) {
+          // Rim-clamping directional arrow pointing toward GPS waypoint
+          const angle = Math.atan2(gp.ry, gp.rx);
+          ctx.rotate(angle + Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, -7.2);
+          ctx.lineTo(5.2, 5.2);
+          ctx.lineTo(0, 2.2);
+          ctx.lineTo(-5.2, 5.2);
+          ctx.closePath();
+          ctx.fillStyle = '#ff2e97';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        } else {
+          // Pulsing hot-pink GPS diamond pin
+          const s = 5.4 + pulse * 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, -s);
+          ctx.lineTo(s, 0);
+          ctx.lineTo(0, s);
+          ctx.lineTo(-s, 0);
+          ctx.closePath();
+          ctx.fillStyle = '#ff2e97';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // VCPD Helicopter (rotating white/cyan heli icon, rim-clamped if outside radar range)
       if (
         helicopter &&
@@ -485,15 +547,17 @@ export default function Minimap({ radarData }) {
           className="block rounded-full"
         />
       </div>
-      <div className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 bg-black/55 px-2.5 py-0.5 rounded-full border border-white/10">
+      <div className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 bg-black/60 px-2.5 py-0.5 rounded-full border border-white/10">
         <span className="inline-flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-[#ffb347]" /> Mission
         </span>
+        {radarData?.customWaypoint && (
+          <span className="inline-flex items-center gap-1 text-pink-200">
+            <span className="w-2 h-2 rotate-45 bg-[#ff2e97]" /> GPS
+          </span>
+        )}
         <span className="inline-flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-[#3b82f6]" /> VCPD
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 bg-[#38bdf8]" /> Cars
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="font-bold text-[#ffd166]">P</span> Spray
