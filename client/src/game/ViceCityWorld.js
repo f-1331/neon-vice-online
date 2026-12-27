@@ -993,8 +993,11 @@ export class ViceCityWorld {
     this.gpsBeacon = null;
     this._gpsBeaconParts = null;
     this.payNSprayRing = null;
+    this.skyMesh = null;
     this.sunSprite = null;
-    this.sunBaseScale = 240;
+    this.sunBaseScale = 98;
+    this._lastSkyX = 288;
+    this._lastSkyZ = 148;
     this.moonSizeIndex = 0;
     this.moonScales = [1.0, 1.65, 2.4, 3.3, 4.4];
     this._sunPopTimer = 0;
@@ -1056,10 +1059,10 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 1. SKY DOME (RADIUS 1200), MIAMI GOLDEN SUN & COASTAL LIGHTING
+  // 1. SKY DOME (FOLLOWS PLAYER — NEVER CLIPPED BY CAMERA.FAR), MIAMI SUN & LIGHTING
   // =========================================================================
   _buildSkyAndLighting() {
-    const skyGeo = this._track(new THREE.SphereGeometry(1200, 32, 20));
+    const skyGeo = this._track(new THREE.SphereGeometry(410, 22, 14));
     this.skyUniforms = {
       uTime: { value: 0 },
       topColor: { value: new THREE.Color('#1878be') },
@@ -1076,13 +1079,13 @@ export class ViceCityWorld {
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
+        fog: false,
         uniforms: this.skyUniforms,
         vertexShader: `
           varying vec3 vWorldDir;
           void main() {
-            vec4 wp = modelMatrix * vec4(position, 1.0);
             vWorldDir = normalize(position);
-            gl_Position = projectionMatrix * viewMatrix * wp;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }
         `,
         fragmentShader: `
@@ -1109,15 +1112,8 @@ export class ViceCityWorld {
               u.y
             );
           }
-          float fbm(vec2 p) {
-            float v = 0.0;
-            float a = 0.5;
-            for (int i = 0; i < 4; i++) {
-              v += a * noise(p);
-              p = p * 2.04 + vec2(13.7, 7.3);
-              a *= 0.5;
-            }
-            return v;
+          float fastCloud(vec2 p) {
+            return noise(p) * 0.66 + noise(p * 2.08 + vec2(13.7, 7.3)) * 0.34;
           }
           void main() {
             vec3 dir = normalize(vWorldDir);
@@ -1125,16 +1121,15 @@ export class ViceCityWorld {
             vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
             col = mix(col, topColor, smoothstep(0.22, 0.72, h));
             float sunAmt = max(dot(dir, sunDir), 0.0);
-            col += glowColor * pow(sunAmt, 8.0) * 0.6;
-            if (h > 0.025) {
-              vec2 cloudUv = dir.xz / (h + 0.22) * 1.35 + vec2(uTime * 0.008, -uTime * 0.004);
-              float n = fbm(cloudUv);
-              float detail = fbm(cloudUv * 2.1 - vec2(uTime * 0.012, 0.0));
-              float density = n * 0.72 + detail * 0.28;
-              float cloudMask = smoothstep(0.43, 0.71, density) * smoothstep(0.025, 0.12, h) * (1.0 - smoothstep(0.58, 0.94, h));
-              float sunRim = pow(sunAmt, 2.5) * 0.65 + 0.35;
+            float sunAmt2 = sunAmt * sunAmt;
+            col += glowColor * (sunAmt2 * sunAmt2 * sunAmt2 * sunAmt2) * 0.6;
+            if (h > 0.03) {
+              vec2 cloudUv = dir.xz / (h + 0.24) * 1.35 + vec2(uTime * 0.008, -uTime * 0.004);
+              float density = fastCloud(cloudUv);
+              float cloudMask = smoothstep(0.45, 0.72, density) * smoothstep(0.03, 0.13, h) * (1.0 - smoothstep(0.58, 0.92, h));
+              float sunRim = sunAmt2 * 0.65 + 0.35;
               vec3 cCol = mix(cloudShade, cloudLight, clamp(density * 0.85 + sunRim * 0.45, 0.0, 1.0));
-              col = mix(col, cCol, cloudMask * 0.86);
+              col = mix(col, cCol, cloudMask * 0.84);
             }
             if (starStrength > 0.05 && h > 0.28) {
               vec2 starUv = floor(dir.xz / (h + 0.1) * 90.0);
@@ -1148,7 +1143,12 @@ export class ViceCityWorld {
         `,
       })
     );
-    this.group.add(new THREE.Mesh(skyGeo, skyMat));
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.position.set(this._lastSkyX, 0, this._lastSkyZ);
+    skyMesh.renderOrder = -100;
+    skyMesh.frustumCulled = false;
+    this.skyMesh = skyMesh;
+    this.group.add(skyMesh);
 
     const sunCanvas = document.createElement('canvas');
     sunCanvas.width = 256;
@@ -1166,12 +1166,18 @@ export class ViceCityWorld {
     const sunSprite = new THREE.Sprite(
       this._track(new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }))
     );
-    sunSprite.position.set(860, 180, -300);
+    sunSprite.position.set(
+      this._lastSkyX + this.skyUniforms.sunDir.value.x * 370,
+      this.skyUniforms.sunDir.value.y * 370,
+      this._lastSkyZ + this.skyUniforms.sunDir.value.z * 370
+    );
     sunSprite.scale.set(this.sunBaseScale, this.sunBaseScale, 1);
+    sunSprite.renderOrder = -99;
     this.sunSprite = sunSprite;
     this.group.add(sunSprite);
 
     this.scene.fog = new THREE.FogExp2('#f4b496', 0.00085);
+    this.scene.background = new THREE.Color('#f4b496');
 
     this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.38);
     this.group.add(this.hemiLight);
@@ -1226,7 +1232,7 @@ export class ViceCityWorld {
   // =========================================================================
   _buildOceanAndArchipelago() {
     // Huge shimmering turquoise Vice Bay & open Atlantic Ocean plane (-800..+800)
-    const oceanGeo = this._track(new THREE.PlaneGeometry(1600, 1600, 96, 96));
+    const oceanGeo = this._track(new THREE.PlaneGeometry(1600, 1600, 48, 48));
     this.oceanUniforms = {
       uTime: { value: 0 },
       uDeepColor: { value: new THREE.Color('#075985') },
@@ -5863,7 +5869,11 @@ export class ViceCityWorld {
       this.skyUniforms.sunDir.value.copy(this._tmpSunDir);
 
       if (this.sunSprite) {
-        this.sunSprite.position.copy(this._tmpSunDir).multiplyScalar(920);
+        this.sunSprite.position.set(
+          this._lastSkyX + this._tmpSunDir.x * 370,
+          this._tmpSunDir.y * 370,
+          this._lastSkyZ + this._tmpSunDir.z * 370
+        );
         this.sunSprite.material.color.set(isNightOrb ? '#dbeeff' : '#fff8e8');
       }
     }
@@ -5873,7 +5883,12 @@ export class ViceCityWorld {
       lerpHex(this.oceanUniforms.uBayColor.value, kA.oceanBay, kB.oceanBay);
     }
 
-    if (this.scene.fog) lerpHex(this.scene.fog.color, kA.fog, kB.fog);
+    if (this.scene.fog) {
+      lerpHex(this.scene.fog.color, kA.fog, kB.fog);
+      if (this.scene.background && this.scene.background.isColor) {
+        this.scene.background.copy(this.scene.fog.color);
+      }
+    }
     if (this.sunLight) {
       this.sunLight.intensity = THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, s);
       lerpHex(this.sunLight.color, kA.sunColor, kB.sunColor);
@@ -5913,6 +5928,15 @@ export class ViceCityWorld {
     this._elapsedSec = elapsedSec;
     if (arguments.length >= 3) {
       this.updateShadowTarget(playerX, playerZ);
+      if (Number.isFinite(playerX) && Number.isFinite(playerZ)) {
+        this._lastSkyX = playerX;
+        this._lastSkyZ = playerZ;
+        if (this.skyMesh) this.skyMesh.position.set(playerX, 0, playerZ);
+        if (this.sunSprite && this.skyUniforms?.sunDir) {
+          const sd = this.skyUniforms.sunDir.value;
+          this.sunSprite.position.set(playerX + sd.x * 370, sd.y * 370, playerZ + sd.z * 370);
+        }
+      }
     }
     if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = elapsedSec;
     if (this.oceanUniforms) this.oceanUniforms.uTime.value = elapsedSec;
