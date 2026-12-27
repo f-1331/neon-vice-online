@@ -6042,17 +6042,19 @@ export class ViceCityWorld {
     return preset.name;
   }
 
-  update(elapsedSec, dt = 0.016, playerX = 288, playerZ = 148) {
+  update(elapsedSec, dt = 0.016, playerX = 288, playerZ = 148, camX = playerX, camZ = playerZ) {
     this._elapsedSec = elapsedSec;
     if (arguments.length >= 3) {
       this.updateShadowTarget(playerX, playerZ);
-      if (Number.isFinite(playerX) && Number.isFinite(playerZ)) {
-        this._lastSkyX = playerX;
-        this._lastSkyZ = playerZ;
-        if (this.skyMesh) this.skyMesh.position.set(playerX, 0, playerZ);
+      const skyX = Number.isFinite(camX) ? camX : playerX;
+      const skyZ = Number.isFinite(camZ) ? camZ : playerZ;
+      if (Number.isFinite(skyX) && Number.isFinite(skyZ)) {
+        this._lastSkyX = skyX;
+        this._lastSkyZ = skyZ;
+        if (this.skyMesh) this.skyMesh.position.set(skyX, 0, skyZ);
         if (this.sunSprite && this.skyUniforms?.sunDir) {
           const sd = this.skyUniforms.sunDir.value;
-          this.sunSprite.position.set(playerX + sd.x * 370, sd.y * 370, playerZ + sd.z * 370);
+          this.sunSprite.position.set(skyX + sd.x * 370, sd.y * 370, skyZ + sd.z * 370);
         }
       }
     }

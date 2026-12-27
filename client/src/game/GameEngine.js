@@ -805,11 +805,11 @@ export class GameEngine {
     if (safeQuality === 'low') {
       pixelRatio = Math.min(dpr, 0.85);
       shadows = false;
-      camFar = 480;
+      camFar = 520;
       useEnv = false;
       fogNear = 180;
-      fogFar = 470;
-      fogDensity = 0.0022;
+      fogFar = 500;
+      fogDensity = 0.0020;
     } else if (safeQuality === 'high') {
       pixelRatio = Math.min(dpr, 1.25);
       shadows = true;
@@ -5062,7 +5062,7 @@ export class GameEngine {
     this._updateSandboxInteractions(dt, now);
     this._updateGpsArrow(dt);
     this._updateCamera(dt);
-    this.world.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
+    this.world.update(this.elapsedSec, dt, this.localState.x, this.localState.z, this.camera.position.x, this.camera.position.z);
     if (this.renderer.shadowMap.enabled) {
       this.world.updateShadowTarget?.(this.localState.x, this.localState.z);
     }
