@@ -1725,19 +1725,33 @@ export class VehicleRig {
       if (wp.front) this.frontWheelPivots.push(pivot);
     }
 
-    // === 9. SEATED 1986 DRIVER SILHOUETTE (Visible when occupied) ===
+    // === 9. SEATED 1986 TOMMY VERCETTI DRIVER SILHOUETTE (Visible when occupied) ===
     this.seatedDriver = new THREE.Group();
     const driverYOffset = isOceanic ? 0.08 : 0.0;
+    const hawaiianMat = track(
+      new THREE.MeshStandardMaterial({ color: '#14b2d4', roughness: 0.58 })
+    );
+    const driverSkinMat = track(
+      new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.56 })
+    );
     const driverShoulders = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(0.11, 0.23, 6, 8)),
-      track(new THREE.MeshStandardMaterial({ color: '#f4f4f8', roughness: 0.55 }))
+      track(new THREE.CapsuleGeometry(0.11, 0.24, 6, 8)),
+      hawaiianMat
     );
     driverShoulders.rotation.z = Math.PI / 2;
     driverShoulders.position.set(-0.44, 0.96 + driverYOffset, -0.2);
 
+    // Tanned arms reaching forward to grip the steering wheel
+    const armGeo = track(new THREE.CapsuleGeometry(0.042, 0.28, 4, 6));
+    armGeo.rotateX(Math.PI / 2 - 0.18);
+    const armL = new THREE.Mesh(armGeo, driverSkinMat);
+    armL.position.set(-0.56, 0.96 + driverYOffset, 0.02);
+    const armR = new THREE.Mesh(armGeo, driverSkinMat);
+    armR.position.set(-0.32, 0.96 + driverYOffset, 0.02);
+
     const driverHead = new THREE.Mesh(
       track(new THREE.SphereGeometry(0.13, 10, 10)),
-      track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.58 }))
+      driverSkinMat
     );
     driverHead.scale.set(0.92, 1.04, 0.98);
     driverHead.position.set(-0.44, 1.15 + driverYOffset, -0.18);
@@ -1755,7 +1769,7 @@ export class VehicleRig {
     );
     driverShades.position.set(-0.44, 1.16 + driverYOffset, -0.06);
 
-    this.seatedDriver.add(driverShoulders, driverHead, driverHair, driverShades);
+    this.seatedDriver.add(driverShoulders, armL, armR, driverHead, driverHair, driverShades);
     this.seatedDriver.visible = false;
     this.chassisGroup.add(this.seatedDriver);
   }

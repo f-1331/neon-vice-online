@@ -356,13 +356,16 @@ export class ViceCityWorld {
   }
 
   _buildSkyAndLighting() {
-    // Authentic 1986 GTA Vice City Golden-Hour Tropical Miami Sky Dome
+    // Authentic 1986 GTA Vice City Golden-Hour Tropical Miami Sky Dome with Drifting Sunlit Clouds
     const skyGeo = this._track(new THREE.SphereGeometry(520, 32, 20));
     this.skyUniforms = {
+      uTime: { value: 0 },
       topColor: { value: new THREE.Color('#1878be') },
       midColor: { value: new THREE.Color('#ff8f8a') },
       horizonColor: { value: new THREE.Color('#ffd380') },
       glowColor: { value: new THREE.Color('#fff2ba') },
+      cloudLight: { value: new THREE.Color('#ffe8c6') },
+      cloudShade: { value: new THREE.Color('#f08ca4') },
       starStrength: { value: 0.0 },
       sunDir: { value: new THREE.Vector3(0.92, 0.18, -0.34).normalize() },
     };
@@ -380,15 +383,38 @@ export class ViceCityWorld {
           }
         `,
         fragmentShader: `
+          uniform float uTime;
           uniform vec3 topColor;
           uniform vec3 midColor;
           uniform vec3 horizonColor;
           uniform vec3 glowColor;
+          uniform vec3 cloudLight;
+          uniform vec3 cloudShade;
           uniform float starStrength;
           uniform vec3 sunDir;
           varying vec3 vWorldDir;
           float hash(vec2 p) {
             return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise(p);
+              p = p * 2.04 + vec2(13.7, 7.3);
+              a *= 0.5;
+            }
+            return v;
           }
           void main() {
             vec3 dir = normalize(vWorldDir);
@@ -397,10 +423,15 @@ export class ViceCityWorld {
             col = mix(col, topColor, smoothstep(0.22, 0.72, h));
             float sunAmt = max(dot(dir, sunDir), 0.0);
             col += glowColor * pow(sunAmt, 8.0) * 0.6;
-            // Soft tropical Miami trade-wind cirrus wisps
-            float cloudBand = smoothstep(0.06, 0.18, h) * (1.0 - smoothstep(0.24, 0.45, h));
-            float wisp = sin(dir.x * 11.0 + dir.z * 7.0) * cos(dir.z * 9.0 - dir.x * 5.0);
-            col += vec3(1.0, 0.9, 0.85) * cloudBand * max(0.0, wisp) * 0.16;
+            // Drifting volumetric sunlit Miami coastal clouds
+            if (h > 0.03) {
+              vec2 cloudUv = dir.xz / (h + 0.24) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
+              float n = fbm(cloudUv);
+              float cloudMask = smoothstep(0.47, 0.78, n) * smoothstep(0.03, 0.14, h) * (1.0 - smoothstep(0.55, 0.92, h));
+              float sunRim = pow(sunAmt, 3.0) * 0.55 + 0.45;
+              vec3 cCol = mix(cloudShade, cloudLight, clamp(n * 0.75 + sunRim * 0.5, 0.0, 1.0));
+              col = mix(col, cCol, cloudMask * 0.72);
+            }
             // Crisp evening stars (only visible in Twilight / Midnight modes)
             if (starStrength > 0.05 && h > 0.28) {
               vec2 starUv = floor(dir.xz / (h + 0.1) * 90.0);
@@ -1206,18 +1237,29 @@ export class ViceCityWorld {
           })
         );
         const awningW = Math.min(b.d * 0.44, 9.2);
-        const awningSlope = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.75, 0.12, awningW)), awningMat);
-        awningSlope.position.set(eastFaceX + 0.85, 3.92, b.z);
-        awningSlope.rotation.z = -0.26;
+        const isOceanView = b.id === 'od-3';
+        const awningDepth = isOceanView ? 1.32 : 1.7;
+        const awningY = isOceanView ? 4.45 : 4.05;
+        const awningSlope = new THREE.Mesh(this._track(new THREE.BoxGeometry(awningDepth, 0.12, awningW)), awningMat);
+        awningSlope.position.set(eastFaceX + awningDepth * 0.5, awningY, b.z);
+        awningSlope.rotation.z = -0.24;
         awningSlope.castShadow = true;
         this.group.add(awningSlope);
 
         const awningValance = new THREE.Mesh(
-          this._track(new THREE.BoxGeometry(0.08, 0.34, awningW)),
+          this._track(new THREE.BoxGeometry(0.08, 0.3, awningW)),
           awningMat
         );
-        awningValance.position.set(eastFaceX + 1.7, 3.55, b.z);
+        awningValance.position.set(eastFaceX + awningDepth, awningY - 0.32, b.z);
         this.group.add(awningValance);
+
+        // Signature Ocean Drive Art Deco Vertical Neon Corner Tubes flanking hotel facade
+        const cornerTubeGeo = this._track(new THREE.BoxGeometry(0.16, b.h - 2.4, 0.16));
+        for (const cSide of [-1, 1]) {
+          const tube = new THREE.Mesh(cornerTubeGeo, trimMat);
+          tube.position.set(eastFaceX + 0.12, (b.h + 1.2) / 2, b.z + cSide * (b.d / 2 - 0.35));
+          this.group.add(tube);
+        }
 
         // 3. Central Art Deco Vertical Stepped Neon Pylon Fin rising past roofline
         const pylonH = b.h - 4.4 + 2.6;
@@ -1680,45 +1722,89 @@ export class ViceCityWorld {
     for (let z = -124; z <= 124; z += 22) {
       const nearStreet = ROADS.horizontal.some((h) => Math.abs(z - h.z) < 9);
       if (nearStreet) continue;
-      lamps.push({ x: 48.8, z });
-      lamps.push({ x: 31.2, z });
-      lamps.push({ x: -28.8, z });
-      lamps.push({ x: -88.8, z });
+      lamps.push({ x: 48.8, z, dir: -1 }); // East side arms lean west over Ocean Drive
+      lamps.push({ x: 31.2, z, dir: 1 });  // West side arms lean east over Ocean Drive
+      lamps.push({ x: -28.8, z, dir: 1 });
+      lamps.push({ x: -88.8, z, dir: 1 });
     }
 
     const count = lamps.length;
-    const poleGeo = this._track(new THREE.CylinderGeometry(0.08, 0.12, 6.2, 6));
-    poleGeo.translate(0, 3.1, 0);
+    // Iconic 1986 Miami Beach Art Deco Gooseneck Curved Lamp Posts
+    const lampCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 5.4, 0),
+      new THREE.Vector3(0.35, 6.45, 0),
+      new THREE.Vector3(1.15, 6.65, 0),
+      new THREE.Vector3(1.55, 6.32, 0),
+    ]);
+    const poleGeo = this._track(new THREE.TubeGeometry(lampCurve, 12, 0.085, 7, false));
+    const baseGeo = this._track(new THREE.CylinderGeometry(0.18, 0.24, 0.65, 8));
+    baseGeo.translate(0, 0.32, 0);
     const poleMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#33294d', metalness: 0.65, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: '#2b5559', metalness: 0.55, roughness: 0.38 })
     );
 
-    const bulbGeo = this._track(new THREE.SphereGeometry(0.32, 8, 8));
-    bulbGeo.translate(0, 6.35, 0);
+    const hoodGeo = this._track(new THREE.ConeGeometry(0.36, 0.24, 8));
+    hoodGeo.translate(1.55, 6.26, 0);
+    const bulbGeo = this._track(new THREE.SphereGeometry(0.22, 8, 8));
+    bulbGeo.translate(1.55, 6.08, 0);
     const bulbMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#ffe8b5',
-        emissive: '#ffb347',
-        emissiveIntensity: 2.2,
+        color: '#fff4cf',
+        emissive: '#ffbe66',
+        emissiveIntensity: 2.3,
       })
     );
 
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, count);
-    const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, count);
+    const poles = this._track(new THREE.InstancedMesh(poleGeo, poleMat, count));
+    const bases = this._track(new THREE.InstancedMesh(baseGeo, poleMat, count));
+    const hoods = this._track(new THREE.InstancedMesh(hoodGeo, poleMat, count));
+    const bulbs = this._track(new THREE.InstancedMesh(bulbGeo, bulbMat, count));
 
     const dummy = new THREE.Object3D();
     lamps.forEach((p, i) => {
       dummy.position.set(p.x, 0, p.z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.set(0, p.dir > 0 ? 0 : Math.PI, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       poles.setMatrixAt(i, dummy.matrix);
+      bases.setMatrixAt(i, dummy.matrix);
+      hoods.setMatrixAt(i, dummy.matrix);
       bulbs.setMatrixAt(i, dummy.matrix);
     });
 
     poles.instanceMatrix.needsUpdate = true;
+    bases.instanceMatrix.needsUpdate = true;
+    hoods.instanceMatrix.needsUpdate = true;
     bulbs.instanceMatrix.needsUpdate = true;
-    this.group.add(poles, bulbs);
+    this.group.add(poles, bases, hoods, bulbs);
+
+    // Lush Tropical Hibiscus & Palm Planter Boxes lining Ocean Drive Promenade
+    const planters = [];
+    for (let z = -110; z <= 110; z += 22) {
+      if (Math.abs(z + 10) < 10 || Math.abs(z - 32) < 9) continue;
+      planters.push({ x: 56.2, z });
+    }
+    const pBoxGeo = this._track(new THREE.BoxGeometry(1.15, 0.56, 2.2));
+    pBoxGeo.translate(0, 0.34, 0);
+    const pBushGeo = this._track(new THREE.DodecahedronGeometry(0.68, 1));
+    pBushGeo.scale(1.0, 0.72, 1.45);
+    pBushGeo.translate(0, 0.84, 0);
+    const pBoxMat = this._track(new THREE.MeshStandardMaterial({ color: '#f5ece0', roughness: 0.72 }));
+    const pBushMat = this._track(new THREE.MeshStandardMaterial({ color: '#2b8a3e', roughness: 0.82 }));
+    const boxInst = this._track(new THREE.InstancedMesh(pBoxGeo, pBoxMat, planters.length));
+    const bushInst = this._track(new THREE.InstancedMesh(pBushGeo, pBushMat, planters.length));
+    planters.forEach((pt, i) => {
+      dummy.position.set(pt.x, 0.08, pt.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      boxInst.setMatrixAt(i, dummy.matrix);
+      bushInst.setMatrixAt(i, dummy.matrix);
+    });
+    boxInst.instanceMatrix.needsUpdate = true;
+    bushInst.instanceMatrix.needsUpdate = true;
+    this.group.add(boxInst, bushInst);
   }
 
   _buildPayNSprayGarage() {
@@ -2179,6 +2265,8 @@ export class ViceCityWorld {
         mid: '#ff8f8a',
         horizon: '#ffd380',
         glow: '#fff2ba',
+        cloudLight: '#ffe8c6',
+        cloudShade: '#f08ca4',
         fog: '#f4b496',
         stars: 0.0,
         sunInt: 2.25,
@@ -2191,6 +2279,8 @@ export class ViceCityWorld {
         mid: '#7a257d',
         horizon: '#ff668c',
         glow: '#ffb65c',
+        cloudLight: '#ff8fab',
+        cloudShade: '#3d1659',
         fog: '#4a1f57',
         stars: 0.7,
         sunInt: 1.55,
@@ -2203,6 +2293,8 @@ export class ViceCityWorld {
         mid: '#150830',
         horizon: '#4a1259',
         glow: '#ff2a85',
+        cloudLight: '#4e1f6e',
+        cloudShade: '#110724',
         fog: '#120724',
         stars: 0.95,
         sunInt: 0.6,
@@ -2216,6 +2308,8 @@ export class ViceCityWorld {
       this.skyUniforms.midColor.value.set(p.mid);
       this.skyUniforms.horizonColor.value.set(p.horizon);
       this.skyUniforms.glowColor.value.set(p.glow);
+      if (this.skyUniforms.cloudLight) this.skyUniforms.cloudLight.value.set(p.cloudLight);
+      if (this.skyUniforms.cloudShade) this.skyUniforms.cloudShade.value.set(p.cloudShade);
       if (this.skyUniforms.starStrength) this.skyUniforms.starStrength.value = p.stars;
     }
     if (this.scene.fog) this.scene.fog.color.set(p.fog);
@@ -2228,6 +2322,9 @@ export class ViceCityWorld {
   }
 
   update(elapsedSec, dt = 0.016) {
+    if (this.skyUniforms?.uTime) {
+      this.skyUniforms.uTime.value = elapsedSec;
+    }
     if (this.oceanUniforms) {
       this.oceanUniforms.uTime.value = elapsedSec;
     }

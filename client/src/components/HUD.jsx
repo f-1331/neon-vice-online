@@ -228,15 +228,18 @@ export default function HUD({
               </button>
             </form>
           ) : (
-            <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/72 border border-white/15 backdrop-blur-sm text-[10px] text-white/85">
+            <div
+              className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/20 shadow-md backdrop-blur-md text-[10px] text-white"
+              style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+            >
               <MessageSquare className="w-3 h-3 text-[#00f0ff] shrink-0" />
               <span>
-                <span className="font-mono font-bold text-cyan-300">T</span> Chat &bull;{' '}
-                <span className="font-mono font-bold text-cyan-300">B</span> Shop &bull;{' '}
-                <span className="font-mono font-bold text-cyan-300">V</span> Cam &bull;{' '}
-                <span className="font-mono font-bold text-cyan-300">K</span> Rain &bull;{' '}
-                <span className="font-mono font-bold text-cyan-300">J</span> Radio &bull;{' '}
-                <span className="font-mono font-bold text-cyan-300">Tab</span> Board
+                <span className="font-mono font-bold text-[#7ee8fa]">T</span> Chat &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">B</span> Shop &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">V</span> Cam &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">K</span> Rain &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">J</span> Radio &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">Tab</span> Board
               </span>
             </div>
           )}
@@ -285,23 +288,35 @@ export default function HUD({
         )}
       </div>
 
-      {/* TOP-CENTER: Toast Notification & Compact Mouse Lock Hint (zero overlap on any screen!) */}
-      <div className="absolute top-16 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
-        {toastText && (
-          <div className="px-4 py-1.5 rounded-full bg-[#090616]/90 border border-[#00f0ff]/70 text-xs font-display font-bold tracking-wide text-[#00f0ff] shadow-neon-cyan backdrop-blur-md">
-            {toastText}
-          </div>
-        )}
+      {/* TOP-CENTER: Toast Notification & Compact Mouse Lock Hint (high & clear of horizon/archway!) */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
         {!pointerLocked && !paused && !chatOpen && !shopOpen && wastedState.seconds === 0 && (
           <button
             type="button"
             onClick={onRequestPointerLock}
-            className="pointer-events-auto px-3.5 py-1 rounded-full bg-[#090616]/80 hover:bg-[#ff2a85]/25 border border-[#00f0ff]/70 text-[10px] font-display font-bold uppercase tracking-wider text-[#00f0ff] shadow-neon-cyan backdrop-blur-md transition"
+            className="pointer-events-auto px-3.5 py-1 rounded-full bg-[#090616]/88 hover:bg-[#ff2a85]/35 border border-[#00f0ff]/75 text-[10px] font-display font-bold uppercase tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md transition"
           >
             Lock Mouse &bull; Right-Drag Look
           </button>
         )}
+        {toastText && (
+          <div className="px-4 py-1.5 rounded-full bg-[#090616]/92 border border-[#ff5fa2]/80 text-xs font-display font-bold tracking-wide text-[#ffd84d] shadow-xl backdrop-blur-md">
+            {toastText}
+          </div>
+        )}
       </div>
+
+      {/* CLASSIC GTA VICE CITY CENTER MISSION PASSED BANNER */}
+      {storyDialogue?.type === 'completed' && !paused && !shopOpen && (
+        <div className="fixed inset-x-0 top-1/3 flex flex-col items-center pointer-events-none">
+          <div className="font-script text-5xl sm:text-6xl text-[#ffd84d] vc-outline drop-shadow-[0_4px_20px_rgba(255,95,162,0.75)]">
+            Mission Passed!
+          </div>
+          <div className="mt-1 font-display text-2xl font-black text-[#52e685] vc-outline">
+            +${storyDialogue.rewardCash}
+          </div>
+        </div>
+      )}
 
       {/* TOP-RIGHT: Room Status + Classic Vice City HUD Cluster */}
       <div className="absolute top-3 right-4 flex flex-col items-end gap-3">

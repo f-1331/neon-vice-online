@@ -145,17 +145,49 @@ export default function MainMenu({
   };
 
   return (
-    <div className="relative w-full h-full overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#090418] via-[#1b0b36] to-[#3a124d] text-white">
-      {/* Sunset sky glow & retro sun */}
+    <div className="relative w-full h-full overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#164b84] via-[#b83b7c] to-[#261134] text-white">
+      {/* Authentic 1986 Vice City Pastel Sunset Poster Backdrop with Palm Silhouettes */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className="absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] rounded-full vice-sun opacity-75 blur-[0.5px]"
-          style={{ boxShadow: '0 0 110px rgba(255, 42, 133, 0.55)' }}
+          className="absolute inset-0 opacity-85"
+          style={{
+            background:
+              'linear-gradient(180deg, #165e9e 0%, #5b3b8c 28%, #e8558f 56%, #ffae6e 74%, #1b1130 75%, #0e081d 100%)',
+          }}
         />
-        <div className="absolute inset-x-0 top-[46%] h-[58%] overflow-hidden opacity-60">
-          <div className="w-[200%] -ml-[50%] h-full vice-grid-bg" />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#090616] via-[#090616]/55 to-transparent" />
+        <div
+          className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full opacity-90"
+          style={{
+            background: 'linear-gradient(180deg, #fff5b8 0%, #ffb56b 55%, #ff4d94 100%)',
+            boxShadow: '0 0 120px rgba(255, 168, 92, 0.72)',
+          }}
+        />
+        {/* Left & Right Miami Palm Tree Silhouettes */}
+        <svg
+          viewBox="0 0 400 600"
+          className="absolute -left-10 bottom-0 h-[82%] w-auto opacity-35 fill-[#10071f]"
+          aria-hidden="true"
+        >
+          <path d="M90 600 Q118 400 165 215 L182 218 Q138 400 122 600 Z" />
+          <path d="M172 218 Q95 160 22 195 Q92 196 168 232 Z" />
+          <path d="M174 214 Q145 125 82 95 Q138 148 168 222 Z" />
+          <path d="M176 212 Q220 125 292 135 Q232 162 182 222 Z" />
+          <path d="M178 218 Q258 175 335 228 Q254 214 182 232 Z" />
+          <path d="M174 222 Q225 258 265 322 Q212 274 172 234 Z" />
+        </svg>
+        <svg
+          viewBox="0 0 400 600"
+          className="absolute -right-10 bottom-0 h-[82%] w-auto opacity-35 fill-[#10071f] scale-x-[-1]"
+          aria-hidden="true"
+        >
+          <path d="M90 600 Q118 400 165 215 L182 218 Q138 400 122 600 Z" />
+          <path d="M172 218 Q95 160 22 195 Q92 196 168 232 Z" />
+          <path d="M174 214 Q145 125 82 95 Q138 148 168 222 Z" />
+          <path d="M176 212 Q220 125 292 135 Q232 162 182 222 Z" />
+          <path d="M178 218 Q258 175 335 228 Q254 214 182 232 Z" />
+          <path d="M174 222 Q225 258 265 322 Q212 274 172 234 Z" />
+        </svg>
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d071c]/90 via-[#120926]/30 to-[#0c1d3d]/35" />
       </div>
 
       {/* Main Content */}
@@ -164,15 +196,15 @@ export default function MainMenu({
         <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex items-baseline gap-3">
-              <h1 className="font-display text-3xl sm:text-5xl font-black tracking-wider uppercase bg-gradient-to-r from-[#00f0ff] via-[#ff70b8] to-[#ffb347] bg-clip-text text-transparent drop-shadow">
+              <h1 className="font-display text-3xl sm:text-5xl font-black tracking-wider uppercase text-white vc-outline">
                 NEON VICE
               </h1>
-              <span className="font-script text-xl sm:text-2xl text-[#ff2a85] neon-text-pink -rotate-3">
-                Online
+              <span className="font-script text-2xl sm:text-4xl text-[#ff5fa2] vc-outline -rotate-3">
+                Vice City Online
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-cyan-200/75 tracking-widest uppercase mt-0.5">
-              1986 Miami Multiplayer Sandbox &bull; Browser 3D Engine
+            <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
+              1986 Ocean Beach, Miami &bull; 3D Multiplayer Sandbox
             </p>
           </div>
 
