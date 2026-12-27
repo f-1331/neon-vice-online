@@ -3,6 +3,7 @@ import {
   BUILDING_AABBS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
+  OCEAN_BOUNDS,
   PAY_N_SPRAY,
   POLICE_PATROL_SPAWNS,
   RESPRAY_COLORS,
@@ -11,6 +12,8 @@ import {
   WEAPON_IDS,
   WEAPON_STATS,
   WORLD_BOUNDS,
+  clampToNearestWater,
+  isPointInWater,
   isPointOnLand,
   resolveCircleWorldCollision,
 } from './worldData.js';
@@ -32,18 +35,18 @@ const CASH_PICKUP_RESPAWN_MS = 60000;
 const WANTED_DECAY_MS = 28000;
 const KILLSTREAK_BOUNTY_THRESHOLD = 3;
 const KILLSTREAK_BOUNTY_AMOUNT = 500;
-const CAUSEWAY_BRIDGE_ZS = [-160, -85, 15, 110];
+const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
 
 const AMMO_SHOP_ITEM = { id: 'ammo', cost: 200, name: 'Full Ammo Pack' };
 
 const SERVER_PROPERTIES = [
-  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 150 },
-  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 250 },
-  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 300 },
-  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 450 },
-  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 600 },
-  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 850 },
-  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 1400 },
+  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 150, x: 250, z: 148 },
+  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 250, x: -250, z: 148 },
+  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 300, x: -362, z: -102 },
+  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 450, x: -362, z: 148 },
+  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 600, x: -362, z: 20 },
+  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 850, x: 250, z: -102 },
+  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 1400, x: 0, z: 38 },
 ];
 
 const SERVER_VIP_DELIVERIES = [
@@ -56,8 +59,12 @@ const SERVER_VIP_DELIVERIES = [
 ];
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
-  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+  const minX = Math.max(OCEAN_BOUNDS.minX + radius, -650);
+  const maxX = Math.min(OCEAN_BOUNDS.maxX - radius, 650);
+  const minZ = Math.max(OCEAN_BOUNDS.minZ + radius, -650);
+  const maxZ = Math.min(OCEAN_BOUNDS.maxZ - radius, 650);
+  let nx = Math.max(minX, Math.min(maxX, x));
+  let nz = Math.max(minZ, Math.min(maxZ, z));
 
   for (let i = 0; i < BUILDING_AABBS.length; i++) {
     const b = BUILDING_AABBS[i];
@@ -92,13 +99,11 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 }
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  const nx = Math.max(-198 + radius, Math.min(198 - radius, x));
-  const nz = Math.max(-190 + radius, Math.min(190 - radius, z));
-  return resolveOpenWorldCollision(nx, nz, radius, 0);
+  return resolveOpenWorldCollision(x, z, radius, 0);
 }
 
 function islandOf(x) {
-  return x < -50 ? -1 : x > 50 ? 1 : 0;
+  return x < -135 ? -1 : x > 135 ? 1 : 0;
 }
 
 // Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
@@ -206,30 +211,30 @@ function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
 // Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
 const VCPD_PATROL_ROUTES = {
   'vcpd-1': [
-    { x: 132, z: 15 },
-    { x: 132, z: 110 },
-    { x: 72, z: 110 },
-    { x: 72, z: 15 },
-    { x: 72, z: -85 },
-    { x: 132, z: -85 },
+    { x: 305, z: 78 },
+    { x: 305, z: 222 },
+    { x: 195, z: 222 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 305, z: -165 },
   ],
   'vcpd-2': [
-    { x: -72, z: -85 },
-    { x: -72, z: 15 },
-    { x: 0, z: 15 },
-    { x: 72, z: 15 },
-    { x: 72, z: -85 },
-    { x: 0, z: -85 },
+    { x: -195, z: -165 },
+    { x: -195, z: 78 },
+    { x: 0, z: 78 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 0, z: -165 },
   ],
   'vcpd-3': [
-    { x: 122, z: 66 },
-    { x: 122, z: 118 },
+    { x: 286, z: 172 },
+    { x: 286, z: 256 },
   ],
   'vcpd-4': [
-    { x: -72, z: 110 },
-    { x: -72, z: 15 },
-    { x: -72, z: -85 },
-    { x: -72, z: 15 },
+    { x: -195, z: 222 },
+    { x: -195, z: 78 },
+    { x: -195, z: -165 },
+    { x: -195, z: -295 },
   ],
 };
 
@@ -524,7 +529,8 @@ export class RoomManager {
     if (vehicle.driverId) return { error: 'Vehicle is already occupied.' };
 
     const dist = Math.hypot(player.x - vehicle.x, player.z - vehicle.z);
-    if (dist > 6.5) return { error: 'Move closer to enter this vehicle.' };
+    const maxEnterDist = vehicle.model === 'squalo' ? 11.5 : 6.5;
+    if (dist > maxEnterDist) return { error: 'Move closer to enter this vehicle.' };
 
     vehicle.driverId = socketId;
     vehicle.lastUpdate = Date.now();
@@ -548,7 +554,7 @@ export class RoomManager {
     if (vehicle) {
       const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
       const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
-      const safe = vehicle.model === 'squalo'
+      const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
         ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
         : resolveCircleWorldCollision(sideX, sideZ, 0.6);
       player.x = safe.x;
@@ -602,15 +608,18 @@ export class RoomManager {
 
     const isHeli = vehicle.model === 'maverick';
     const isBoat = vehicle.model === 'squalo';
+    const isRhino = vehicle.model === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
     const rawY = Number(payload.y);
     const nextY = isHeli && Number.isFinite(rawY)
       ? Math.max(0, Math.min(72, rawY))
       : 0;
-    const radius = vehicle.model === 'pcj600' ? 1.15 : isHeli ? 2.4 : 1.85;
-    const bypassLand = isBoat || (isHeli && nextY > 0.6);
-    const resolved = bypassLand
-      ? resolveOpenWorldCollision(nextX, nextZ, radius, nextY)
-      : resolveCircleWorldCollision(nextX, nextZ, radius);
+    const radius = vehicle.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
+    const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload.seaways);
+    const resolved = isBoat
+      ? clampToNearestWater(nextX, nextZ, 2.6)
+      : bypassLand
+        ? resolveOpenWorldCollision(nextX, nextZ, radius, nextY)
+        : resolveCircleWorldCollision(nextX, nextZ, radius);
     vehicle.x = resolved.x;
     vehicle.y = nextY;
     vehicle.z = resolved.z;
@@ -691,7 +700,9 @@ export class RoomManager {
         if (driver) {
           const sideX = vehicle.x - Math.cos(vehicle.yaw) * 2.45;
           const sideZ = vehicle.z + Math.sin(vehicle.yaw) * 2.45;
-          const safe = resolveCircleWorldCollision(sideX, sideZ, 0.6);
+          const safe = vehicle.model === 'squalo' || isPointInWater(sideX, sideZ)
+            ? resolveSwimmableWorldCollision(sideX, sideZ, 0.6)
+            : resolveCircleWorldCollision(sideX, sideZ, 0.6);
           driver.x = safe.x;
           driver.y = 0;
           driver.z = safe.z;
@@ -901,7 +912,7 @@ export class RoomManager {
     const isRhino = vip.model === 'rhino';
     const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
     const pos = isBoat
-      ? resolveOpenWorldCollision(rawX, rawZ, radius, 0)
+      ? clampToNearestWater(rawX, rawZ, 2.6)
       : resolveCircleWorldCollision(rawX, rawZ, radius);
     const maxHp = isRhino ? 500 : 100;
     const vehicle = {
@@ -1528,7 +1539,7 @@ export class RoomManager {
 
   _pickSafeSpawn(room, ignoreSocketId = null) {
     if (room.players.size === 0) {
-      return SAFE_SPAWNS[0]; // Outside Ocean View Hotel (122, 46)
+      return SAFE_SPAWNS[0]; // Outside Ocean View Hotel (288, 148)
     }
     let chosen = SAFE_SPAWNS[Math.floor(Math.random() * SAFE_SPAWNS.length)];
     let bestDist = -1;

@@ -15,10 +15,13 @@ import {
   BUILDING_AABBS,
   INITIAL_VEHICLES,
   LAND_ZONES,
+  OCEAN_BOUNDS,
   PAY_N_SPRAY,
   WEAPON_STATS,
   WORLD_BOUNDS,
+  clampToNearestWater,
   getDistrictAt,
+  isPointInWater,
   isPointOnLand,
 } from '../src/config/worldData.js';
 import { HIDDEN_PACKAGES, STUNT_RAMPS } from '../src/config/sideActivities.js';
@@ -40,13 +43,13 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('All 20 Hidden Packages, 8 Stunt Ramps, 17 Vehicles (14 cars/bikes + 2 Mavericks + 1 Squalo), 5 Weapons & Pay n Spray (60, 58) are valid on LAND_ZONES & outside buildings', () => {
+test('All 20 Hidden Packages, 8 Stunt Ramps, 20 Vehicles (17 on-land cars/bikes/Mavericks + 3 in-water Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
   assert.ok(LAND_ZONES.length >= 10);
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);
-  assert.equal(INITIAL_VEHICLES.length, 17);
-  assert.equal(PAY_N_SPRAY.x, 60);
-  assert.equal(PAY_N_SPRAY.z, 58);
+  assert.equal(INITIAL_VEHICLES.length, 20);
+  assert.equal(PAY_N_SPRAY.x, 170);
+  assert.equal(PAY_N_SPRAY.z, 185);
 
   // Verify all 5 iconic Vice City weapons exist in WEAPON_STATS
   for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg']) {
@@ -54,17 +57,27 @@ test('All 20 Hidden Packages, 8 Stunt Ramps, 17 Vehicles (14 cars/bikes + 2 Mave
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
 
-  // Verify Downtown district lookup
-  assert.equal(getDistrictAt(-84, -16), 'Downtown');
+  // Verify Downtown district lookup at VCN Tower (-224, -230)
+  assert.equal(getDistrictAt(-224, -230), 'Downtown');
 
-  // Verify both flyable Maverick helicopters and Squalo speedboat exist & are valid
+  // Verify 3 flyable Maverick helicopters (on land) & 3 Squalo speedboats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
-  assert.equal(mavericks.length, 2, 'Expected 2 Maverick helicopters in INITIAL_VEHICLES');
-  assert.equal(squalos.length, 1, 'Expected 1 Squalo speedboat in INITIAL_VEHICLES');
-  for (const special of [...mavericks, ...squalos]) {
-    assert.equal(isPointOnLand(special.x, special.z), true, `${special.id} must be on LAND_ZONES`);
-    assert.equal(overlapsBuilding(special.x, special.z, 1.0), null, `${special.id} overlaps building`);
+  const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
+  assert.equal(mavericks.length, 3, 'Expected 3 Maverick helicopters in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 3, 'Expected 3 Squalo speedboats in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 17, 'Expected 17 land/heli vehicles in INITIAL_VEHICLES');
+
+  for (const heli of mavericks) {
+    assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
+    assert.equal(overlapsBuilding(heli.x, heli.z, 1.0), null, `${heli.id} overlaps building`);
+  }
+  for (const boat of squalos) {
+    assert.ok(boat.x > OCEAN_BOUNDS.minX && boat.x < OCEAN_BOUNDS.maxX, `Boat ${boat.id} X bounds`);
+    assert.ok(boat.z > OCEAN_BOUNDS.minZ && boat.z < OCEAN_BOUNDS.maxZ, `Boat ${boat.id} Z bounds`);
+    assert.equal(isPointInWater(boat.x, boat.z), true, `Boat ${boat.id} must spawn strictly IN WATER`);
+    assert.equal(isPointOnLand(boat.x, boat.z), false, `Boat ${boat.id} must NOT spawn on land`);
+    assert.equal(overlapsBuilding(boat.x, boat.z, 1.0), null, `${boat.id} overlaps building`);
   }
 
   assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
@@ -82,10 +95,10 @@ test('All 20 Hidden Packages, 8 Stunt Ramps, 17 Vehicles (14 cars/bikes + 2 Mave
     assert.ok(p.z > WORLD_BOUNDS.minZ && p.z < WORLD_BOUNDS.maxZ, `Pkg ${p.id} Z bounds`);
     assert.equal(isPointOnLand(p.x, p.z), true, `Pkg ${p.id} must be on LAND_ZONES`);
     assert.equal(overlapsBuilding(p.x, p.z, 0.8), null, `Pkg ${p.id} overlaps building`);
-    assert.ok(Math.hypot(p.x - 122, p.z - 46) >= 5, `Pkg ${p.id} must not auto-collect on Ocean View spawn`);
+    assert.ok(Math.hypot(p.x - 288, p.z - 148) >= 5, `Pkg ${p.id} must not auto-collect on Ocean View spawn`);
   }
 
-  for (const v of INITIAL_VEHICLES) {
+  for (const v of landVehicles) {
     assert.ok(v.x > WORLD_BOUNDS.minX && v.x < WORLD_BOUNDS.maxX, `Vehicle ${v.id} X bounds`);
     assert.ok(v.z > WORLD_BOUNDS.minZ && v.z < WORLD_BOUNDS.maxZ, `Vehicle ${v.id} Z bounds`);
     assert.equal(isPointOnLand(v.x, v.z), true, `Vehicle ${v.id} must be on LAND_ZONES`);
@@ -118,29 +131,30 @@ test('All 7 Canonical Story Chapters have portrait, giverRole & valid on-land no
   }
 });
 
-test('CollisionSystem pushes players out of Ocean View Hotel (102, 46), Vercetti Estate (0, -11), clamps water (45, 50) & camera rays', () => {
+test('CollisionSystem pushes players out of Ocean View Hotel (250, 148), Vercetti Estate (0, 38), clamps water (115, 160) & camera rays', () => {
   const cs = new CollisionSystem();
 
-  // 1. Ocean View Hotel (x: 102, z: 46, w: 30, d: 26 -> X: 87..117, Z: 33..59)
-  const hotelRes = cs.resolvePlayerCircle(102, 46, 0.55);
+  // 1. Ocean View Hotel (x: 250, z: 148, w: 44, d: 36 -> X: 228..272, Z: 130..166)
+  const hotelRes = cs.resolvePlayerCircle(250, 148, 0.55);
   assert.equal(hotelRes.collided, true);
   assert.equal(overlapsBuilding(hotelRes.x, hotelRes.z, 0.1), null);
 
-  // Camera ray outside Ocean View Hotel looking into the wall stops cleanly outside X >= 117
-  const clamped = cs.clampCameraPosition({ x: 122, y: 2, z: 46 }, { x: 102, y: 2, z: 46 });
-  assert.ok(clamped.x > 116.5, `Camera should stop cleanly outside Ocean View Hotel wall, got ${clamped.x}`);
+  // Camera ray outside Ocean View Hotel looking into the wall stops cleanly outside X >= 272
+  const clamped = cs.clampCameraPosition({ x: 288, y: 2, z: 148 }, { x: 250, y: 2, z: 148 });
+  assert.ok(clamped.x > 271.5, `Camera should stop cleanly outside Ocean View Hotel wall, got ${clamped.x}`);
 
-  // 2. Vercetti Estate on Starfish Island (x: 0, z: -11, w: 34, d: 22 -> X: -17..17, Z: -22..0)
-  const estateRes = cs.resolvePlayerCircle(0, -11, 0.55);
+  // 2. Vercetti Estate on Starfish Island (x: 0, z: 38, w: 48, d: 30 -> X: -24..24, Z: 23..53)
+  const estateRes = cs.resolvePlayerCircle(0, 38, 0.55);
   assert.equal(estateRes.collided, true);
   assert.equal(isPointOnLand(estateRes.x, estateRes.z), true);
   assert.equal(overlapsBuilding(estateRes.x, estateRes.z, 0.1), null);
 
-  // 3. Water-Boundary Land Clamping (Vice Bay water at x: 45, z: 50 clamps back to nearest land)
-  const waterRes = cs.resolvePlayerCircle(45, 50, 0.55);
+  // 3. Water-Boundary Land Clamping (Vice Bay water at x: 115, z: 160 clamps back to nearest land)
+  const waterRes = cs.resolvePlayerCircle(115, 160, 0.55);
   assert.equal(waterRes.collided, true);
-  assert.equal(isPointOnLand(waterRes.x, waterRes.z, 0.5), true, 'Water point must clamp cleanly onto land');
-  assert.ok(waterRes.x >= 52 || waterRes.x <= 38, `Expected clamped seawall X, got ${waterRes.x}`);
+  assert.equal(isPointOnLand(waterRes.x, waterRes.z), true, 'Water point must clamp cleanly onto land');
+  assert.equal(isPointInWater(waterRes.x, waterRes.z), false, 'Clamped land point must no longer be in water');
+  assert.ok(waterRes.x >= 135 || waterRes.x <= 96, `Expected clamped seawall X, got ${waterRes.x}`);
 });
 
 test('CameraDirector cycles 3 modes, handles rear-view flip, nitro FOV & trauma shake', () => {
@@ -153,16 +167,16 @@ test('CameraDirector cycles 3 modes, handles rear-view flip, nitro FOV & trauma 
   assert.equal(dir.cycleMode(), 'Cinematic Wide');
   assert.equal(dir.cycleMode(), 'Standard TPS');
 
-  dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
+  dir.update({ dt: 0.016, targetPos: { x: 305, y: 0, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
   const zForward = camera.position.z;
   dir.setRearView(true);
-  dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
-  assert.ok(camera.position.z < 46 && zForward > 46, 'Rear view flips camera to opposite side');
+  dir.update({ dt: 0.016, targetPos: { x: 305, y: 0, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: true, speedAbs: 45, maxSpeed: 47, nitroActive: true });
+  assert.ok(camera.position.z < 148 && zForward > 148, 'Rear view flips camera to opposite side');
   assert.ok(camera.fov > 70, 'High-speed Nitro raises camera FOV');
 
   dir.addShake(0.6);
   for (let i = 0; i < 60; i++) {
-    dir.update({ dt: 0.016, targetPos: { x: 132, y: 0, z: 46 }, camYaw: 0, camPitch: 0.2, isDriving: false });
+    dir.update({ dt: 0.016, targetPos: { x: 305, y: 0, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: false });
   }
   assert.equal(dir._trauma, 0);
 });
@@ -193,12 +207,12 @@ test('StuntSystem ramp height sampling & package pickup deduplication', () => {
   stunts.dispose();
 });
 
-test('LocalSoloSocket: Ocean View spawn (122, 46), vehicle HP combat, Pay n Spray (60, 58), /unstuck & side-activity rewards', () => {
+test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spray (170, 185), /unstuck & side-activity rewards', () => {
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
   try {
-    assert.equal(solo.player.x, 122);
-    assert.equal(solo.player.z, 46);
+    assert.equal(solo.player.x, 288);
+    assert.equal(solo.player.z, 148);
 
     const firstCarId = INITIAL_VEHICLES[0].id;
     let fireRes = null;
@@ -207,23 +221,23 @@ test('LocalSoloSocket: Ocean View spawn (122, 46), vehicle HP combat, Pay n Spra
     assert.equal(fireRes.hit, true);
     assert.equal(fireRes.vehicleHit.hp, 75);
 
-    // Enter, drive to Pay 'n' Spray (60, 58) & repair
+    // Enter, drive to Pay 'n' Spray (170, 185) & repair
     solo.emit('vehicle:enter', { vehicleId: firstCarId }, () => {});
-    solo.emit('vehicle:update', { x: 60, z: 58, yaw: 0, speed: 0, steer: 0, drifting: false, nitro: false });
+    solo.emit('vehicle:update', { x: 170, z: 185, yaw: 0, speed: 0, steer: 0, drifting: false, nitro: false });
     assert.equal(solo.player.x, PAY_N_SPRAY.x);
     assert.equal(solo.player.z, PAY_N_SPRAY.z);
     solo.emit('world:payNSpray', {}, () => {});
     assert.equal(solo.vehicles.get(firstCarId).hp, 100);
 
-    // Exit & test /unstuck returns to Ocean View Hotel safe spawn (122, 46)
+    // Exit & test /unstuck returns to Ocean View Hotel safe spawn (288, 148)
     solo.emit('vehicle:exit', {}, () => {});
     solo.player.x = -50;
     solo.player.z = 50;
     let cmdRes = null;
     solo.emit('chat:send', { text: '/unstuck' }, (r) => { cmdRes = r; });
     assert.equal(cmdRes.ok, true);
-    assert.equal(solo.player.x, 122);
-    assert.equal(solo.player.z, 46);
+    assert.equal(solo.player.x, 288);
+    assert.equal(solo.player.z, 148);
 
     // Package & stunt rewards grant cash without inflating storyChapter
     const cashBefore = solo.player.cash;
@@ -375,23 +389,24 @@ test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager 
   assert.deepEqual(loadSaveData().ownedProperties, []);
 });
 
-test('LocalSoloSocket swimming (45, 50, y: -0.58) does not snap on-foot player to land & chasing VCPD stays strictly land-locked', () => {
+test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player to land & chasing VCPD stays strictly land-locked', () => {
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
   try {
-    assert.equal(isPointOnLand(45, 50), false, 'Vice Bay (45, 50) must be water');
+    assert.equal(isPointInWater(115, 160), true, 'Vice Bay (115, 160) must be water');
+    assert.equal(isPointOnLand(115, 160), false, 'Vice Bay (115, 160) must not be land');
 
-    // On-foot player swims into Vice Bay water (45, 50, y: -0.58)
+    // On-foot player swims into Vice Bay water (115, 160, y: -0.58)
     solo.emit('player:move', {
-      x: 45,
+      x: 115,
       y: -0.58,
-      z: 50,
+      z: 160,
       yaw: 0,
       anim: 'swim',
       swimming: true,
     });
-    assert.equal(solo.player.x, 45, 'Swimming player X must stay in Vice Bay water without snapping to land');
-    assert.equal(solo.player.z, 50, 'Swimming player Z must stay in Vice Bay water without snapping to land');
+    assert.equal(solo.player.x, 115, 'Swimming player X must stay in Vice Bay water without snapping to land');
+    assert.equal(solo.player.z, 160, 'Swimming player Z must stay in Vice Bay water without snapping to land');
     assert.ok(solo.player.y < 0, `Expected underwater swim depth y < 0, got ${solo.player.y}`);
 
     // Trigger 5-star VCPD chase while player swims in Vice Bay
@@ -410,6 +425,69 @@ test('LocalSoloSocket swimming (45, 50, y: -0.58) does not snap on-foot player t
         );
       }
     }
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reject Ocean Beach land (305, 148) and sail far into open Atlantic Ocean (540, 0)', () => {
+  resetSaveData();
+  assert.equal(isPointOnLand(305, 148), true, 'Ocean Beach (305, 148) must be land');
+  const clamped = clampToNearestWater(305, 148, 2.6);
+  assert.equal(isPointInWater(clamped.x, clamped.z), true, 'clampToNearestWater must push land coordinate into water');
+  assert.equal(isPointOnLand(clamped.x, clamped.z), false, 'clamped boat point must not be on land');
+
+  const ocean = clampToNearestWater(540, 0, 2.6);
+  assert.equal(ocean.x, 540, 'Open Atlantic Ocean X (540) must not hit an invisible wall');
+  assert.equal(ocean.z, 0, 'Open Atlantic Ocean Z (0) must not hit an invisible wall');
+  assert.equal(isPointInWater(ocean.x, ocean.z), true, 'Open Atlantic Ocean (540, 0) must be water');
+
+  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  try {
+    const boat = solo.vehicles.get('boat-1');
+    assert.ok(boat && boat.model === 'squalo', 'boat-1 Squalo must exist');
+    assert.equal(isPointInWater(boat.x, boat.z), true, 'boat-1 must start in water');
+
+    let enterRes = null;
+    solo.emit('vehicle:enter', { vehicleId: 'boat-1' }, (r) => { enterRes = r; });
+    assert.equal(enterRes.ok, true);
+
+    // Steering boat-1 onto Ocean Beach land (305, 148) pushes it cleanly back into water
+    solo.emit('vehicle:update', {
+      x: 305,
+      z: 148,
+      yaw: Math.PI / 2,
+      speed: 22,
+      steer: 0,
+      drifting: false,
+      nitro: false,
+    });
+    assert.equal(isPointInWater(boat.x, boat.z), true, `boat-1 must stay strictly in water, got (${boat.x}, ${boat.z})`);
+    assert.equal(isPointOnLand(boat.x, boat.z), false, 'boat-1 must NEVER drive onto land');
+
+    // Sailing boat-1 far out into the open Atlantic Ocean (540, 0) succeeds without hitting an invisible wall
+    solo.emit('vehicle:update', {
+      x: 540,
+      z: 0,
+      yaw: Math.PI / 2,
+      speed: 32,
+      steer: 0,
+      drifting: false,
+      nitro: true,
+    });
+    assert.equal(boat.x, 540, 'boat-1 must sail freely to open Atlantic Ocean x=540');
+    assert.equal(boat.z, 0, 'boat-1 must sail freely to open Atlantic Ocean z=0');
+    assert.equal(isPointInWater(boat.x, boat.z), true);
+
+    // VIP Squalo delivery spawns strictly in nearest open water
+    solo.emit('vehicle:exit', {}, () => {});
+    solo.player.x = 288;
+    solo.player.z = 148;
+    solo.player.cash = 10000;
+    let vipRes = null;
+    solo.emit('shop:buyVipVehicle', { vipId: 'vip-squalo' }, (r) => { vipRes = r; });
+    assert.equal(vipRes.ok, true);
+    assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Squalo must spawn strictly in open water');
   } finally {
     solo.destroy();
   }

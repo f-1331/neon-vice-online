@@ -17,7 +17,17 @@ import { StuntSystem } from './StuntRamps';
 import { SoundFX } from './SoundFX';
 import { createSunsetEnvMap } from './ProceduralTextures';
 import { loadSaveData, writeSaveData } from '../net/SaveManager';
-import { BUILDING_AABBS, PAY_N_SPRAY, WEAPON_STATS, WORLD_BOUNDS, clampToNearestLand, isPointOnLand } from '../config/worldData';
+import {
+  BUILDING_AABBS,
+  OCEAN_BOUNDS,
+  PAY_N_SPRAY,
+  WEAPON_STATS,
+  WORLD_BOUNDS,
+  clampToNearestLand,
+  clampToNearestWater,
+  isPointInWater,
+  isPointOnLand,
+} from '../config/worldData';
 import { STORY_CHAPTERS } from '../config/storyMissions';
 import { HIDDEN_PACKAGES, STUNT_BONUS_TEXT, STUNT_REWARD } from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
@@ -52,38 +62,50 @@ const CAR_STEER_RATE = 2.45;
 const CAR_DRIFT_STEER_MULT = 1.48;
 const INTRO_DURATION = 5.5;
 
-const SIDE_JOB_LANDMARKS = [
-  { name: 'Ocean View Hotel', x: 128, z: 46 },
-  { name: 'Malibu Club', x: 128, z: -55 },
-  { name: 'Vercetti Estate', x: 0, z: 12 },
-  { name: 'Hyman Stadium', x: -136, z: -124 },
-  { name: 'Sunshine Autos', x: -136, z: 62 },
-  { name: "Escobar Int'l Airport", x: -136, z: 136 },
-  { name: "Cortez's Yacht Pier", x: 46, z: 140 },
-  { name: 'North Point Mall', x: 128, z: -124 },
+const TAXI_DESTINATIONS = [
+  { name: 'Ocean View Hotel', x: 288, z: 148 },
+  { name: 'Malibu Club', x: 286, z: -102 },
+  { name: 'North Point Mall', x: 286, z: -355 },
+  { name: 'Vercetti Estate', x: 0, z: 68 },
+  { name: "Cortez's Yacht Pier", x: 128, z: 256 },
+  { name: 'Hyman Stadium', x: -322, z: -355 },
+  { name: 'Sunshine Autos', x: -322, z: 148 },
+  { name: "Escobar Int'l Airport", x: -340, z: 332 },
 ];
 
-const VIGILANTE_ROAD_SPOTS = [
-  { x: 132, z: -120 },
-  { x: 132, z: -45 },
-  { x: 132, z: 15 },
-  { x: 132, z: 92 },
-  { x: 132, z: 152 },
-  { x: 72, z: -115 },
-  { x: 72, z: -35 },
-  { x: 72, z: 45 },
-  { x: 72, z: 110 },
-  { x: 0, z: 15 },
-  { x: 0, z: -85 },
-  { x: -72, z: -120 },
-  { x: -72, z: -40 },
-  { x: -72, z: 15 },
-  { x: -72, z: 85 },
-  { x: -72, z: 145 },
-  { x: -132, z: -120 },
-  { x: -132, z: -35 },
-  { x: -132, z: 48 },
-  { x: -132, z: 125 },
+const VIGILANTE_ROADS = [
+  // Ocean Drive (x = 305)
+  { x: 305, z: -340 },
+  { x: 305, z: -220 },
+  { x: 305, z: -102 },
+  { x: 305, z: 20 },
+  { x: 305, z: 148 },
+  { x: 305, z: 274 },
+  // Washington Ave (x = 195)
+  { x: 195, z: -320 },
+  { x: 195, z: -165 },
+  { x: 195, z: -38 },
+  { x: 195, z: 78 },
+  { x: 195, z: 222 },
+  { x: 195, z: 330 },
+  // 4 Vice Bay Causeway Bridges (z = -295, -165, 78, 222)
+  { x: 0, z: -295 },
+  { x: 0, z: -165 },
+  { x: 0, z: 78 },
+  { x: 0, z: 222 },
+  // Bayshore Blvd (x = -195)
+  { x: -195, z: -320 },
+  { x: -195, z: -165 },
+  { x: -195, z: -38 },
+  { x: -195, z: 78 },
+  { x: -195, z: 222 },
+  // Mainland Ave (x = -305)
+  { x: -305, z: -340 },
+  { x: -305, z: -220 },
+  { x: -305, z: -102 },
+  { x: -305, z: 20 },
+  { x: -305, z: 148 },
+  { x: -305, z: 278 },
 ];
 
 function smoothstep(edge0, edge1, x) {
@@ -132,14 +154,14 @@ export class GameEngine {
     this.currentFps = 60;
     this.gamepadPrevBtn = {};
 
-    this.camYaw = 0;
+    this.camYaw = Math.PI * 1.5;
     this.camPitch = 0.24;
     this.camDistance = 5.2;
 
     this.localState = {
-      x: 122,
+      x: 288,
       y: 0,
-      z: 46,
+      z: 148,
       vy: 0,
       yaw: Math.PI / 2,
       onGround: true,
@@ -241,7 +263,7 @@ export class GameEngine {
       65,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.1,
-      900
+      1500
     );
 
     const saved = loadSaveData();
@@ -587,20 +609,27 @@ export class GameEngine {
   teleportToPoint(point) {
     if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.z))) return;
     const isDriving = Boolean(this.localState.vehicleId);
-    const radius = isDriving ? 2.0 : 0.7;
-    const margin = isDriving ? 2.5 : 1.2;
+    const activeVeh = isDriving ? this.vehicles.get(this.localState.vehicleId) : null;
+    const isBoat = activeVeh?.meta?.model === 'squalo';
+    const radius = isBoat ? 2.6 : isDriving ? 2.0 : 0.7;
+    const margin = isBoat ? 3.2 : isDriving ? 2.5 : 1.2;
+    const bounds = isBoat ? OCEAN_BOUNDS : WORLD_BOUNDS;
     const rawX = THREE.MathUtils.clamp(
       Number(point.x),
-      WORLD_BOUNDS.minX + margin,
-      WORLD_BOUNDS.maxX - margin
+      bounds.minX + margin,
+      bounds.maxX - margin
     );
     const rawZ = THREE.MathUtils.clamp(
       Number(point.z),
-      WORLD_BOUNDS.minZ + margin,
-      WORLD_BOUNDS.maxZ - margin
+      bounds.minZ + margin,
+      bounds.maxZ - margin
     );
-    const landed = clampToNearestLand(rawX, rawZ, radius);
-    const resolved = this.collision.resolvePlayerCircle(landed.x, landed.z, radius);
+    const resolved = isBoat
+      ? this.collision.resolveBoatCircle(rawX, rawZ, 2.6)
+      : (() => {
+          const landed = clampToNearestLand(rawX, rawZ, radius);
+          return this.collision.resolvePlayerCircle(landed.x, landed.z, radius);
+        })();
 
     if (this.introActive) {
       this.introActive = false;
@@ -792,17 +821,40 @@ export class GameEngine {
     return new Promise((resolve) => {
       this.socket.emit('shop:buyVipVehicle', { vipId: vip.id }, (res) => {
         if (res?.ok) {
+          const isBoat = vip.model === 'squalo';
           const spawned = res.vehicle;
-          if (spawned && !this.vehicles.has(spawned.id)) {
-            this._spawnLocalVehicle(spawned, false);
-          } else if (!spawned) {
+          let fx = this.localState.x + Math.sin(this.localState.yaw) * 6.0;
+          let fz = this.localState.z + Math.cos(this.localState.yaw) * 6.0;
+
+          if (spawned) {
+            if (isBoat) {
+              const waterPos = clampToNearestWater(spawned.x, spawned.z, 3.2);
+              spawned.x = waterPos.x;
+              spawned.z = waterPos.z;
+            }
+            if (!this.vehicles.has(spawned.id)) {
+              this._spawnLocalVehicle(spawned, false);
+            } else if (isBoat) {
+              const existing = this.vehicles.get(spawned.id);
+              if (existing) {
+                existing.current.x = spawned.x;
+                existing.current.z = spawned.z;
+                existing.target.x = spawned.x;
+                existing.target.z = spawned.z;
+                existing.meta.x = spawned.x;
+                existing.meta.z = spawned.z;
+                existing.rig.group.position.set(spawned.x, 0, spawned.z);
+              }
+            }
+            fx = spawned.x;
+            fz = spawned.z;
+          } else {
             const yaw = this.localState.vehicleId ? this.carState.yaw : this.localState.yaw;
             const rawX = this.localState.x + Math.sin(yaw) * 6.0;
             const rawZ = this.localState.z + Math.cos(yaw) * 6.0;
-            const isBoat = vip.model === 'squalo';
-            const radius = vip.model === 'pcj600' ? 1.15 : vip.model === 'rhino' ? 2.5 : 2.0;
+            const radius = vip.model === 'pcj600' ? 1.15 : vip.model === 'rhino' ? 2.5 : isBoat ? 3.2 : 2.0;
             const pos = isBoat
-              ? this._resolveSeawaysCircle(rawX, rawZ, radius)
+              ? clampToNearestWater(rawX, rawZ, 3.2)
               : this.collision.resolvePlayerCircle(rawX, rawZ, radius);
             this._spawnLocalVehicle(
               {
@@ -819,12 +871,16 @@ export class GameEngine {
               },
               false
             );
+            fx = pos.x;
+            fz = pos.z;
           }
-          const fx = spawned?.x ?? this.localState.x + Math.sin(this.localState.yaw) * 6.0;
-          const fz = spawned?.z ?? this.localState.z + Math.cos(this.localState.yaw) * 6.0;
           this.sfx.playCheatChime();
           this.effects?.spawnDriftPuff?.(fx, fz, vip.neon || '#ffd84d');
-          this.onToast?.(`🚘 VIP Delivery: ${vip.name} arrived curbside!`);
+          this.onToast?.(
+            isBoat
+              ? `🚤 VIP Delivery: ${vip.name} moored in nearest open water!`
+              : `🚘 VIP Delivery: ${vip.name} arrived curbside!`
+          );
           this.lastHudEmit = 0;
           this._emitHudSnapshot(performance.now());
         }
@@ -964,7 +1020,9 @@ export class GameEngine {
   }
 
   _isLocalOnlyVehicle(vehicleId) {
-    return typeof vehicleId === 'string' && (vehicleId.startsWith('hijack-') || vehicleId.startsWith('panzer-'));
+    if (typeof vehicleId !== 'string') return false;
+    if (vehicleId.startsWith('hijack-') || vehicleId.startsWith('panzer-')) return true;
+    return Boolean(this.vehicles.get(vehicleId)?.meta?.localOnly);
   }
 
   _isDrivingRhino() {
@@ -991,8 +1049,12 @@ export class GameEngine {
   }
 
   _resolveHelicopterCollision(x, z, y, radius = 2.4) {
-    let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-    let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
+    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
+    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
+    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    let nx = Math.max(minX, Math.min(maxX, x));
+    let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
     // While airborne (y > 0.6), bypass clampToNearestLand so helicopters soar over Vice Bay & oceans!
@@ -1147,10 +1209,10 @@ export class GameEngine {
 
   _startTaxiJob(level = 1) {
     this._cleanupVigilanteTarget();
-    const candidates = SIDE_JOB_LANDMARKS.filter(
-      (lm) => Math.hypot(lm.x - this.localState.x, lm.z - this.localState.z) >= 60
+    const candidates = TAXI_DESTINATIONS.filter(
+      (lm) => Math.hypot(lm.x - this.localState.x, lm.z - this.localState.z) >= 90
     );
-    const pool = candidates.length > 0 ? candidates : SIDE_JOB_LANDMARKS;
+    const pool = candidates.length > 0 ? candidates : TAXI_DESTINATIONS;
     const picked = pool[Math.floor(Math.random() * pool.length)];
 
     this.sideJob = {
@@ -1159,7 +1221,7 @@ export class GameEngine {
       label: picked.name,
       targetX: picked.x,
       targetZ: picked.z,
-      timeLeft: 55,
+      timeLeft: 75,
       target: null,
     };
     this._setSideJobMarkerStyle(0xfacc15, picked.x, picked.z);
@@ -1170,14 +1232,14 @@ export class GameEngine {
 
   _startVigilanteJob(level = 1) {
     this._cleanupVigilanteTarget();
-    const candidates = VIGILANTE_ROAD_SPOTS.filter((pt) => {
+    const candidates = VIGILANTE_ROADS.filter((pt) => {
       const d = Math.hypot(pt.x - this.localState.x, pt.z - this.localState.z);
-      return d >= 60 && d <= 140;
+      return d >= 80 && d <= 280;
     });
-    const fallback = VIGILANTE_ROAD_SPOTS.filter(
-      (pt) => Math.hypot(pt.x - this.localState.x, pt.z - this.localState.z) >= 45
+    const fallback = VIGILANTE_ROADS.filter(
+      (pt) => Math.hypot(pt.x - this.localState.x, pt.z - this.localState.z) >= 50
     );
-    const pool = candidates.length > 0 ? candidates : fallback.length > 0 ? fallback : VIGILANTE_ROAD_SPOTS;
+    const pool = candidates.length > 0 ? candidates : fallback.length > 0 ? fallback : VIGILANTE_ROADS;
     const spot = pool[Math.floor(Math.random() * pool.length)];
     const safe = this.collision.resolvePlayerCircle(spot.x, spot.z, 0.65);
 
@@ -1360,8 +1422,12 @@ export class GameEngine {
   }
 
   _resolveOpenOnFootCircle(x, z, radius = 0.55) {
-    let nx = Math.max(-198 + radius, Math.min(198 - radius, x));
-    let nz = Math.max(-190 + radius, Math.min(190 - radius, z));
+    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
+    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
+    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
+    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    let nx = Math.max(minX, Math.min(maxX, x));
+    let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
     const nearby = this.collision._queryNearby
@@ -1398,8 +1464,12 @@ export class GameEngine {
   }
 
   _resolveSeawaysCircle(x, z, radius = 1.85) {
-    let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-    let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+    const minX = Math.max(OCEAN_BOUNDS.minX + 10, -650) + radius;
+    const maxX = Math.min(OCEAN_BOUNDS.maxX - 10, 650) - radius;
+    const minZ = Math.max(OCEAN_BOUNDS.minZ + 10, -650) + radius;
+    const maxZ = Math.min(OCEAN_BOUNDS.maxZ - 10, 650) - radius;
+    let nx = Math.max(minX, Math.min(maxX, x));
+    let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
     const nearby = this.collision._queryNearby
@@ -1950,11 +2020,12 @@ export class GameEngine {
 
   _findNearestEnterableVehicle() {
     let best = null;
-    let bestDist = 5.4;
+    let bestDist = Infinity;
     for (const entry of this.vehicles.values()) {
       if (entry.meta.driverId || (entry.meta.hp ?? 100) <= 0) continue;
+      const maxReach = entry.meta.model === 'squalo' ? 10.5 : 5.4;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
-      if (d < bestDist) {
+      if (d <= maxReach && d < bestDist) {
         bestDist = d;
         best = entry;
       }
@@ -1962,11 +2033,32 @@ export class GameEngine {
     return best;
   }
 
+  _computeBoatExitPosition(boatX, boatZ, boatYaw) {
+    // If a pier or shore is within 4m, step cleanly onto land; otherwise swim beside the boat!
+    const nearestShore = clampToNearestLand(boatX, boatZ, 0.7);
+    const shoreDist = Math.hypot(nearestShore.x - boatX, nearestShore.z - boatZ);
+    if (shoreDist <= 4.0 && isPointOnLand(nearestShore.x, nearestShore.z, 0.45)) {
+      const safeShore = this.collision.resolvePlayerCircle(nearestShore.x, nearestShore.z, 0.6);
+      if (Math.hypot(safeShore.x - boatX, safeShore.z - boatZ) <= 4.6) {
+        return { x: safeShore.x, y: 0, z: safeShore.z, swimming: false };
+      }
+    }
+    const sideX = boatX - Math.cos(boatYaw) * 2.8;
+    const sideZ = boatZ + Math.sin(boatYaw) * 2.8;
+    const openPos = this._resolveOpenOnFootCircle(sideX, sideZ, 0.6);
+    const onLand = isPointOnLand(openPos.x, openPos.z, 0.25);
+    return { x: openPos.x, y: onLand ? 0 : -0.58, z: openPos.z, swimming: !onLand };
+  }
+
   _toggleVehicle() {
     if (!this.localState.alive || this.vehicleToggleBusy) return;
 
     if (this.localState.vehicleId) {
       const prevVehicle = this.vehicles.get(this.localState.vehicleId);
+      const isBoatExit = prevVehicle?.meta?.model === 'squalo';
+      const savedBoatX = this.carState.x;
+      const savedBoatZ = this.carState.z;
+      const savedBoatYaw = this.carState.yaw;
       if (prevVehicle?.meta?.model === 'maverick') {
         if (this.carState.y >= 2.5) {
           this.onToast?.('Descend with [Shift] before exiting Helicopter!');
@@ -1986,7 +2078,9 @@ export class GameEngine {
         const exitYaw = this.carState.yaw;
         const exitRawX = this.carState.x - Math.cos(exitYaw) * 2.6;
         const exitRawZ = this.carState.z + Math.sin(exitYaw) * 2.6;
-        const safeExit = this.collision.resolvePlayerCircle(exitRawX, exitRawZ, 0.6);
+        const safeExit = isBoatExit
+          ? this._computeBoatExitPosition(savedBoatX, savedBoatZ, savedBoatYaw)
+          : { ...this.collision.resolvePlayerCircle(exitRawX, exitRawZ, 0.6), y: 0, swimming: false };
         if (prevVehicle) {
           prevVehicle.meta.driverId = null;
           prevVehicle.current.speed = 0;
@@ -2002,12 +2096,14 @@ export class GameEngine {
         }
         this.localState.vehicleId = null;
         this.localState.x = safeExit.x;
-        this.localState.y = 0;
+        this.localState.y = safeExit.y;
         this.localState.z = safeExit.z;
         this.localState.vy = 0;
         this.localState.onGround = true;
+        this.localState.swimming = Boolean(safeExit.swimming);
+        this.localState.anim = safeExit.swimming ? 'swim' : 'idle';
         this.localRig.group.visible = true;
-        this.localRig.group.position.set(safeExit.x, 0, safeExit.z);
+        this.localRig.group.position.set(safeExit.x, safeExit.y, safeExit.z);
         this.carState.id = null;
         this.carState.y = 0;
         this.carState.vy = 0;
@@ -2034,13 +2130,29 @@ export class GameEngine {
             prevVehicle.rig.group.rotation.x = 0;
             prevVehicle.rig.group.rotation.z = 0;
           }
+          const boatExit = isBoatExit
+            ? this._computeBoatExitPosition(savedBoatX, savedBoatZ, savedBoatYaw)
+            : null;
           this.localState.vehicleId = null;
-          this.localState.x = res.player.x;
-          this.localState.y = 0;
-          this.localState.z = res.player.z;
+          this.localState.x = boatExit ? boatExit.x : res.player.x;
+          this.localState.y = boatExit ? boatExit.y : 0;
+          this.localState.z = boatExit ? boatExit.z : res.player.z;
           this.localState.vy = 0;
           this.localState.onGround = true;
+          this.localState.swimming = Boolean(boatExit?.swimming);
+          this.localState.anim = boatExit?.swimming ? 'swim' : 'idle';
           this.localRig.group.visible = true;
+          this.localRig.group.position.set(this.localState.x, this.localState.y, this.localState.z);
+          if (boatExit) {
+            this.socket.emit('player:move', {
+              x: Number(boatExit.x.toFixed(3)),
+              y: Number(boatExit.y.toFixed(3)),
+              z: Number(boatExit.z.toFixed(3)),
+              yaw: Number(this.localState.yaw.toFixed(3)),
+              anim: boatExit.swimming ? 'swim' : 'idle',
+              weapon: this.localState.weapon,
+            });
+          }
           this.carState.id = null;
           this.carState.y = 0;
           this.carState.vy = 0;
@@ -2062,6 +2174,12 @@ export class GameEngine {
     const nearest = this._findNearestEnterableVehicle();
     if (nearest) {
       if (this._isLocalOnlyVehicle(nearest.meta.id)) {
+        if (nearest.meta.model === 'squalo') {
+          const waterSafe = this.collision.resolveBoatCircle(nearest.current.x, nearest.current.z, 2.6);
+          nearest.current.x = waterSafe.x;
+          nearest.current.z = waterSafe.z;
+          nearest.rig.group.position.set(waterSafe.x, 0, waterSafe.z);
+        }
         this._enterLocalOnlyVehicle(nearest);
         return;
       }
@@ -2070,15 +2188,19 @@ export class GameEngine {
       this.socket.emit('vehicle:enter', { vehicleId: nearest.meta.id }, (res) => {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.vehicle) {
+          const isBoatEnter = res.vehicle.model === 'squalo';
+          const startPos = isBoatEnter
+            ? this.collision.resolveBoatCircle(res.vehicle.x, res.vehicle.z, 2.6)
+            : { x: res.vehicle.x, z: res.vehicle.z };
           this.localState.vehicleId = res.vehicle.id;
           this.localState.swimming = false;
           this.localRig.group.visible = false;
           const enteredEntry = this.vehicles.get(res.vehicle.id);
           enteredEntry?.rig?.setHeadlights?.(this.headlightsOn);
           this.carState.id = res.vehicle.id;
-          this.carState.x = res.vehicle.x;
-          this.carState.y = res.vehicle.y || 0;
-          this.carState.z = res.vehicle.z;
+          this.carState.x = startPos.x;
+          this.carState.y = isBoatEnter ? 0 : res.vehicle.y || 0;
+          this.carState.z = startPos.z;
           this.carState.vy = 0;
           this.carState.yaw = res.vehicle.yaw;
           this.carState.speed = 0;
@@ -2097,7 +2219,7 @@ export class GameEngine {
           this.sfx.playCarDoor();
           if (res.vehicle.model === 'maverick') {
             this.onToast?.('🚁 Maverick Ready: [Space] Ascend · [Shift] Descend · [WASD] Fly!');
-          } else if (res.vehicle.model === 'squalo') {
+          } else if (isBoatEnter) {
             this.onToast?.('🚤 Squalo Speedboat: Cruise freely across Vice Bay & Atlantic Ocean!');
           } else if (res.vehicle.model === 'taxi') {
             this.onToast?.('🚕 Kaufman Cab: Press [G] anytime to start Taxi Driver Fares!');
@@ -3146,35 +3268,41 @@ export class GameEngine {
     for (const v of snapshot.vehicles || []) {
       let entry = this.vehicles.get(v.id);
       const vy = Number.isFinite(Number(v.y)) ? Number(v.y) : 0;
+      const safeBoatPos =
+        v.model === 'squalo' && !isPointInWater(v.x, v.z, 2.6)
+          ? clampToNearestWater(v.x, v.z, 2.6)
+          : { x: v.x, z: v.z };
+      const vx = safeBoatPos.x;
+      const vz = safeBoatPos.z;
       if (!entry) {
-        const rig = new VehicleRig(v);
-        rig.group.position.set(v.x, vy, v.z);
+        const rig = new VehicleRig({ ...v, x: vx, z: vz });
+        rig.group.position.set(vx, vy, vz);
         rig.group.rotation.y = v.yaw;
         this.scene.add(rig.group);
 
         entry = {
           rig,
-          current: { x: v.x, y: vy, z: v.z, yaw: v.yaw, speed: v.speed || 0, steer: v.steer || 0 },
+          current: { x: vx, y: vy, z: vz, yaw: v.yaw, speed: v.speed || 0, steer: v.steer || 0 },
           target: {
-            x: v.x,
+            x: vx,
             y: vy,
-            z: v.z,
+            z: vz,
             yaw: v.yaw,
             speed: v.speed || 0,
             steer: v.steer || 0,
             drifting: Boolean(v.drifting),
             nitro: Boolean(v.nitro),
           },
-          meta: v,
+          meta: { ...v, x: vx, z: vz },
         };
         this.vehicles.set(v.id, entry);
       } else {
-        entry.meta = v;
+        entry.meta = { ...v, x: vx, z: vz };
         entry.rig.setColors(v.color, v.neon);
         if (v.id !== this.localState.vehicleId) {
-          entry.target.x = v.x;
+          entry.target.x = vx;
           entry.target.y = vy;
-          entry.target.z = v.z;
+          entry.target.z = vz;
           entry.target.yaw = v.yaw;
           entry.target.speed = v.speed || 0;
           entry.target.steer = v.steer || 0;
@@ -3536,13 +3664,13 @@ export class GameEngine {
     const isBike = entry.meta.model === 'pcj600';
     const isTank = entry.meta.model === 'rhino';
     const isBoat = entry.meta.model === 'squalo';
-    const accel = isTank ? CAR_ACCEL * 0.72 : isBoat ? CAR_ACCEL * 1.08 : isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL;
+    const accel = isTank ? CAR_ACCEL * 0.72 : isBoat ? CAR_ACCEL * 1.15 : isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL;
     const brakeRate = isTank ? CAR_BRAKE * 0.9 : isBoat ? CAR_BRAKE * 0.78 : isBike ? CAR_BRAKE * 1.15 : CAR_BRAKE;
-    const baseMaxSpd = isTank ? CAR_MAX_SPEED * 0.72 : isBoat ? 36.0 : isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED;
-    const nitroMaxSpd = isTank ? CAR_NITRO_SPEED * 0.7 : isBoat ? 45.0 : isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED;
+    const baseMaxSpd = isTank ? CAR_MAX_SPEED * 0.72 : isBoat ? 42.0 : isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED;
+    const nitroMaxSpd = isTank ? CAR_NITRO_SPEED * 0.7 : isBoat ? 54.0 : isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED;
     const steerRate = isTank ? CAR_STEER_RATE * 0.72 : isBoat ? 2.35 : isBike ? CAR_STEER_RATE * 1.38 : CAR_STEER_RATE;
-    const vehicleRadius = isTank ? 2.5 : isBoat ? 2.0 : isBike ? 1.15 : 1.85;
-    const minSepCar = isTank ? 3.8 : isBoat ? 3.5 : isBike ? 2.45 : 3.2;
+    const vehicleRadius = isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85;
+    const minSepCar = isTank ? 3.8 : isBoat ? 3.8 : isBike ? 2.45 : 3.2;
 
     if (wantNitro) {
       this.nitroCharge = Math.max(0, this.nitroCharge - dt * 28);
@@ -3589,25 +3717,51 @@ export class GameEngine {
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
     this.carState.vz = THREE.MathUtils.lerp(this.carState.vz, desiredVz, blend);
 
-    let nextX = this.carState.x + this.carState.vx * dt;
-    let nextZ = this.carState.z + this.carState.vz * dt;
-    const res = this.cheats.seaways || isBoat
-      ? this._resolveSeawaysCircle(nextX, nextZ, vehicleRadius)
-      : this.collision.resolvePlayerCircle(nextX, nextZ, vehicleRadius);
-    nextX = res.x;
-    nextZ = res.z;
+    const candX = this.carState.x + this.carState.vx * dt;
+    const candZ = this.carState.z + this.carState.vz * dt;
+    const res = isBoat
+      ? this.collision.resolveBoatCircle(candX, candZ, 2.6)
+      : this.cheats.seaways
+        ? this._resolveSeawaysCircle(candX, candZ, vehicleRadius)
+        : this.collision.resolvePlayerCircle(candX, candZ, vehicleRadius);
+    let nextX = res.x;
+    let nextZ = res.z;
 
     if (res.collided) {
       const impactSpeed = Math.abs(this.carState.speed);
-      if (impactSpeed > 7.5) {
-        if (this.effects?.spawnSparks) this.effects.spawnSparks(nextX, this.carState.y + 0.72, nextZ);
-        else this.effects.spawnWallSparks(nextX, this.carState.y + 0.72, nextZ);
-        this.sfx.playCrash(Math.min(1.2, impactSpeed / 26));
-        this.cameraDirector.addShake(Math.min(0.45, impactSpeed * 0.014));
+      if (isBoat) {
+        // Strict water-only shoreline/seawall/pier bounce: gently damp speed & slide cleanly along the water edge!
+        const pushX = nextX - candX;
+        const pushZ = nextZ - candZ;
+        const pushLen = Math.hypot(pushX, pushZ);
+        if (pushLen > 0.0001) {
+          const nx = pushX / pushLen;
+          const nz = pushZ / pushLen;
+          const vn = this.carState.vx * nx + this.carState.vz * nz;
+          if (vn < 0) {
+            this.carState.vx -= vn * nx * 1.12;
+            this.carState.vz -= vn * nz * 1.12;
+          }
+        }
+        if (impactSpeed > 8.5) {
+          this.effects?.spawnDriftPuff?.(nextX, nextZ, '#a5f3fc');
+          this.sfx.playWaterSplash?.();
+          this.cameraDirector.addShake(Math.min(0.22, impactSpeed * 0.0075));
+        }
+        this.carState.speed *= 0.8;
+        this.carState.vx *= 0.86;
+        this.carState.vz *= 0.86;
+      } else {
+        if (impactSpeed > 7.5) {
+          if (this.effects?.spawnSparks) this.effects.spawnSparks(nextX, this.carState.y + 0.72, nextZ);
+          else this.effects.spawnWallSparks(nextX, this.carState.y + 0.72, nextZ);
+          this.sfx.playCrash(Math.min(1.2, impactSpeed / 26));
+          this.cameraDirector.addShake(Math.min(0.45, impactSpeed * 0.014));
+        }
+        this.carState.speed *= 0.45;
+        this.carState.vx *= 0.35;
+        this.carState.vz *= 0.35;
       }
-      this.carState.speed *= 0.45;
-      this.carState.vx *= 0.35;
-      this.carState.vz *= 0.35;
     }
 
     for (const [otherId, other] of this.vehicles.entries()) {
@@ -3630,8 +3784,14 @@ export class GameEngine {
       }
     }
 
-    // Physical collisions with AI traffic, sidewalk pedestrians & breakable street props (only when low to the road)
-    if (this.carState.y < 1.35) {
+    if (isBoat) {
+      const waterGuard = this.collision.resolveBoatCircle(nextX, nextZ, 2.6);
+      nextX = waterGuard.x;
+      nextZ = waterGuard.z;
+    }
+
+    // Physical collisions with AI traffic, sidewalk pedestrians & breakable street props (land vehicles only)
+    if (!isBoat && this.carState.y < 1.35) {
       const nowBump = performance.now();
 
       // 1. Pedestrian run-over physics + VCPD crime trigger
@@ -3771,15 +3931,24 @@ export class GameEngine {
     }
     this.wasNitroActive = wantNitro;
 
-    // Neon Stunt Ramp elevation & airborne physics
-    const rampInfo = this.stunts.sampleRampHeight(nextX, nextZ);
+    // Neon Stunt Ramp elevation & airborne physics (boats stay strictly on water surface)
+    const rampInfo = isBoat
+      ? { onRamp: false, height: 0, launchVzBoost: 0, rampName: null }
+      : this.stunts.sampleRampHeight(nextX, nextZ);
     const speedAbs = Math.abs(this.carState.speed);
-    // COMEFLYWITHME cheat: low-gravity flying car lift & glide above 14 speed
-    if (this.cheats.flyingCars && speedAbs > 14 && throttle > 0 && this.carState.y < 32) {
+    // COMEFLYWITHME cheat: low-gravity flying car lift & glide above 14 speed (cars only)
+    if (!isBoat && this.cheats.flyingCars && speedAbs > 14 && throttle > 0 && this.carState.y < 32) {
       this.carState.vy = Math.min(11.5, this.carState.vy + 16.5 * dt);
     }
 
-    if (rampInfo.onRamp && this.carState.y <= rampInfo.height + 0.4) {
+    if (isBoat) {
+      this.carState.y = 0;
+      this.carState.vy = 0;
+      this.carState.airTime = 0;
+      this.carState.stuntActive = false;
+      this.carState.wasOnRamp = false;
+      this.carState.lastRampName = null;
+    } else if (rampInfo.onRamp && this.carState.y <= rampInfo.height + 0.4) {
       this.carState.y = rampInfo.height;
       this.carState.vy = 0;
       this.carState.airTime = 0;
@@ -3914,7 +4083,7 @@ export class GameEngine {
           this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, wantNitro ? '#00f0ff' : entry.meta.neon);
           this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : '#e2e8f0');
         }
-        if ((drifting || hardBraking) && this.carState.y < 0.08) {
+        if (!isBoat && (drifting || hardBraking) && this.carState.y < 0.08) {
           if (this.effects?.spawnTireSkid) {
             this.effects.spawnTireSkid(rearX, rearZ, this.carState.yaw);
           } else {
@@ -4242,17 +4411,17 @@ export class GameEngine {
     const sweepT = smoothstep(0.0, 0.85, u);
     const inv = 1 - sweepT;
 
-    // Smooth quadratic Bezier aerial sweep over Ocean Beach & Vice Bay:
-    // P0: High over Ocean Beach & Atlantic looking across Vice Bay -> P1: Gliding along Ocean Drive past the parked Oceanic/Admiral/PCJ-600 -> P2: Behind Tommy at (122, 46)
-    const p0x = 196;
-    const p0y = 36;
-    const p0z = 98;
-    const p1x = 150;
-    const p1y = 11.5;
-    const p1z = 62;
-    const p2x = this._introFollowPos.x + 6;
-    const p2y = this._introFollowPos.y + 3.0;
-    const p2z = this._introFollowPos.z + 5;
+    // Smooth quadratic Bezier aerial sweep over Ocean Beach & Atlantic Ocean:
+    // P0(395, 42, 220) -> P1(338, 15, 178) -> P2(followPos)
+    const p0x = 395;
+    const p0y = 42;
+    const p0z = 220;
+    const p1x = 338;
+    const p1y = 15;
+    const p1z = 178;
+    const p2x = this._introFollowPos.x;
+    const p2y = this._introFollowPos.y;
+    const p2z = this._introFollowPos.z;
 
     this._introPos.set(
       inv * inv * p0x + 2 * inv * sweepT * p1x + sweepT * sweepT * p2x,
@@ -4260,12 +4429,12 @@ export class GameEngine {
       inv * inv * p0z + 2 * inv * sweepT * p1z + sweepT * sweepT * p2z
     );
 
-    // Look target glides from Ocean View Hotel (x:102, z:46) & the turquoise Oceanic/Admiral/PCJ-600 down to Tommy
+    // Look target glides from Ocean View Hotel (250, 14, 148) & the parked Oceanic / Admiral / PCJ-600 down to Tommy
     const lookT = smoothstep(0.14, 0.92, u);
     this._introLook.set(
-      THREE.MathUtils.lerp(102, this._introFollowLook.x, lookT),
-      THREE.MathUtils.lerp(10.5, this._introFollowLook.y, lookT),
-      THREE.MathUtils.lerp(46, this._introFollowLook.z, lookT)
+      THREE.MathUtils.lerp(250, this._introFollowLook.x, lookT),
+      THREE.MathUtils.lerp(14, this._introFollowLook.y, lookT),
+      THREE.MathUtils.lerp(148, this._introFollowLook.z, lookT)
     );
 
     // Final blend into exact third-person follow camera for zero jump when cutscene completes

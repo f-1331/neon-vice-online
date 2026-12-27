@@ -1,4 +1,11 @@
-import { BUILDING_AABBS, WORLD_BOUNDS, clampToNearestLand } from '../config/worldData.js';
+import {
+  BUILDING_AABBS,
+  OCEAN_BOUNDS,
+  WORLD_BOUNDS,
+  clampToNearestLand,
+  clampToNearestWater,
+  isPointInWater,
+} from '../config/worldData.js';
 
 const CELL_SIZE = 24;
 
@@ -78,6 +85,31 @@ export class CollisionSystem {
           else nz = b.maxZ + radius;
         }
       }
+    }
+
+    return { x: nx, z: nz, collided };
+  }
+
+  // Strict water-only collision for boats (`squalo`): sails freely across OCEAN_BOUNDS
+  // (-660..660) and NEVER drives onto beaches, piers, islands, bridges, or roads.
+  resolveBoatCircle(x, z, radius = 2.6) {
+    let nx = Math.max(OCEAN_BOUNDS.minX + radius, Math.min(OCEAN_BOUNDS.maxX - radius, x));
+    let nz = Math.max(OCEAN_BOUNDS.minZ + radius, Math.min(OCEAN_BOUNDS.maxZ - radius, z));
+    let collided = nx !== x || nz !== z;
+
+    if (!isPointInWater(nx, nz, radius)) {
+      const watered = clampToNearestWater(nx, nz, radius);
+      collided = true;
+      nx = watered.x;
+      nz = watered.z;
+    }
+
+    const clampedX = Math.max(OCEAN_BOUNDS.minX + radius, Math.min(OCEAN_BOUNDS.maxX - radius, nx));
+    const clampedZ = Math.max(OCEAN_BOUNDS.minZ + radius, Math.min(OCEAN_BOUNDS.maxZ - radius, nz));
+    if (clampedX !== nx || clampedZ !== nz) {
+      collided = true;
+      nx = clampedX;
+      nz = clampedZ;
     }
 
     return { x: nx, z: nz, collided };

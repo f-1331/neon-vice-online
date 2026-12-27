@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 
-// 100% original procedural 1986 GTA Vice City animated landmarks aligned 1:1 with worldData.js:
+// 100% original procedural 1986 GTA Vice City animated landmarks aligned 1:1 with 1km worldData.js:
 // 1. Authentic 1986 VCPD Green & White (#1c7c54 + #f8fafc) Patrol Helicopter ("VCPD AIR 1")
-// 2. Malibu Club Outdoor Synthwave Neon Dancefloor Patio & Skyward Lasers (at ei-malibu: x=102, z=-55)
+// 2. Malibu Club Outdoor Synthwave Neon Dancefloor Patio & Skyward Lasers (at ei-malibu: x=276, z=-102)
 // 3. Giant Animated Downtown & Ocean Beach Rooftop Neon Billboards (wi-banco, wi-vcn, ei-washmall)
-// 4. Hyman Memorial Stadium Sweeping Skyward Searchlights (wi-stadium plaza)
-// 5. Ocean Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats
+// 4. Hyman Memorial Stadium Sweeping Skyward Searchlights ((-322, -372) & (-322, -338))
+// 5. Ocean Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats (near x=142, z=290..312)
 // 6. Circling Coastal Seagulls over Vice Beach & Vice Bay
 
 const ROOFTOP_BILLBOARDS = [
   {
     id: 'wi-banco',
-    x: -102,
-    z: -55,
-    w: 28,
-    d: 26,
-    h: 48,
+    x: -250,
+    z: -102,
+    w: 42,
+    d: 38,
+    h: 56,
     title: 'VICE BEACH 86',
     subtitle: 'WELCOME TO NEON PARADISE',
     accent: '#ff2a85',
@@ -24,11 +24,11 @@ const ROOFTOP_BILLBOARDS = [
   },
   {
     id: 'wi-vcn',
-    x: -102,
-    z: -16,
-    w: 26,
-    d: 24,
-    h: 56,
+    x: -250,
+    z: -230,
+    w: 40,
+    d: 38,
+    h: 66,
     title: 'SUNSET EXPRESS',
     subtitle: 'OCEAN DRIVE NIGHT CRUISERS',
     accent: '#ffb347',
@@ -37,11 +37,11 @@ const ROOFTOP_BILLBOARDS = [
   },
   {
     id: 'ei-washmall',
-    x: 102,
-    z: -16,
-    w: 30,
-    d: 24,
-    h: 24,
+    x: 250,
+    z: 20,
+    w: 44,
+    d: 36,
+    h: 26,
     title: 'VICE FM 98.6',
     subtitle: '24/7 SYNTHWAVE & CLASSIC HITS',
     accent: '#00f0ff',
@@ -66,7 +66,7 @@ export class CityLandmarks {
     this._tmpVecA = new THREE.Vector3();
     this._tmpVecB = new THREE.Vector3();
     this._tmpQuat = new THREE.Quaternion();
-    this._heliResult = { helicopter: { x: 124, z: 10, yaw: 0 } };
+    this._heliResult = { helicopter: { x: 260, z: 0, yaw: 0 } };
 
     // Animated landmark handles
     this.helicopter = null;
@@ -614,8 +614,8 @@ export class CityLandmarks {
     lens.position.y = -0.22;
     searchlightPivot.add(turret, lens);
 
-    const coneLen = 48;
-    const searchConeGeo = this._track(new THREE.CylinderGeometry(0.24, 5.8, coneLen, 20, 1, true));
+    const coneLen = 68;
+    const searchConeGeo = this._track(new THREE.CylinderGeometry(0.28, 7.2, coneLen, 20, 1, true));
     searchConeGeo.translate(0, -coneLen / 2, 0);
     const searchCone = new THREE.Mesh(searchConeGeo, this._createVolumetricBeamMaterial('#cffafe', 0.24, 1.5));
     searchlightPivot.add(searchCone);
@@ -623,7 +623,7 @@ export class CityLandmarks {
 
     const poolTex = this._createRadialGlowTexture('#00f0ff', 'rgba(0, 240, 255, 0.08)');
     const groundPool = new THREE.Mesh(
-      this._track(new THREE.CircleGeometry(6.8, 24)),
+      this._track(new THREE.CircleGeometry(8.2, 24)),
       this._track(
         new THREE.MeshBasicMaterial({
           map: poolTex,
@@ -635,11 +635,11 @@ export class CityLandmarks {
       )
     );
     groundPool.rotation.x = -Math.PI / 2;
-    groundPool.position.set(124, 0.08, 10);
+    groundPool.position.set(260, 0.08, 0);
     this.group.add(groundPool);
 
     this.group.add(root);
-    // Clean scenic orbit over Ocean Drive, Starfish Island, Vice Bay & Bayshore Blvd (clears all Downtown towers!)
+    // Grand scenic 1km patrol orbit over Vice Bay, Starfish Island, Ocean Beach & Downtown (altitude 58)
     this.helicopter = {
       root,
       mainRotor,
@@ -650,21 +650,21 @@ export class CityLandmarks {
       blueStrobeMat,
       redHaloMat,
       blueHaloMat,
-      cx: 22,
-      cz: 10,
-      rx: 102,
-      rz: 110,
-      altitude: 44,
-      omega: 0.18,
+      cx: 20,
+      cz: 0,
+      rx: 240,
+      rz: 220,
+      altitude: 58,
+      omega: 0.11,
     };
   }
 
   // =========================================================================
-  // 2. MALIBU CLUB OUTDOOR NEON DANCEFLOOR PATIO (at ei-malibu: x=120.5, z=-55)
+  // 2. MALIBU CLUB OUTDOOR NEON DANCEFLOOR PATIO (at ei-malibu: x=276, z=-102)
   // =========================================================================
   _buildMalibuDancefloorPatio() {
     const patio = new THREE.Group();
-    patio.position.set(120.5, 0, -55);
+    patio.position.set(276, 0, -102);
     this.group.add(patio);
 
     const frameMat = this._track(
@@ -811,17 +811,17 @@ export class CityLandmarks {
 
     for (let bIdx = 0; bIdx < ROOFTOP_BILLBOARDS.length; bIdx++) {
       const cfg = ROOFTOP_BILLBOARDS[bIdx];
-      const boardW = Math.min(cfg.d - 3.0, 19.5);
-      const boardH = 9.5;
+      const boardW = Math.min(cfg.d - 4.0, 24.0);
+      const boardH = 11.2;
       // Mount cleanly on East rooftop edge, strictly clear of center helipads & spires
       const mountX = cfg.x + cfg.w * 0.36;
       const roofY = cfg.h;
-      const boardCenterY = roofY + 8.6;
+      const boardCenterY = roofY + 9.6;
 
       const bbGroup = new THREE.Group();
       bbGroup.position.set(mountX, 0, cfg.z);
 
-      const colHeight = 13.0;
+      const colHeight = 14.8;
       const colGeo = this._track(new THREE.BoxGeometry(0.45, colHeight, 0.45));
       const braceGeo = this._track(new THREE.BoxGeometry(0.28, 11.4, 0.28));
       const legOffsetsZ = [-boardW * 0.42, -boardW * 0.14, boardW * 0.14, boardW * 0.42];
@@ -935,24 +935,24 @@ export class CityLandmarks {
     const baseMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.65 })
     );
-    const beamH = 74;
-    const beamGeo = this._track(new THREE.CylinderGeometry(0.28, 3.6, beamH, 14, 1, true));
+    const beamH = 96;
+    const beamGeo = this._track(new THREE.CylinderGeometry(0.32, 4.4, beamH, 14, 1, true));
     beamGeo.rotateX(Math.PI);
     beamGeo.translate(0, beamH / 2, 0);
     const cyanBeamMat = this._createVolumetricBeamMaterial('#00f0ff', 0.22, 1.45);
     const goldBeamMat = this._createVolumetricBeamMaterial('#ffd84d', 0.22, 1.45);
 
     const spots = [
-      { x: -144, z: -142, mat: cyanBeamMat, phase: 0.0 },
-      { x: -144, z: -106, mat: goldBeamMat, phase: 2.4 },
+      { x: -322, z: -372, mat: cyanBeamMat, phase: 0.0 },
+      { x: -322, z: -338, mat: goldBeamMat, phase: 2.4 },
     ];
     for (const sp of spots) {
       const g = new THREE.Group();
       g.position.set(sp.x, 0, sp.z);
-      const pod = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.75, 0.95, 1.1, 10)), baseMat);
-      pod.position.y = 0.55;
+      const pod = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.82, 1.05, 1.15, 10)), baseMat);
+      pod.position.y = 0.575;
       const pivot = new THREE.Group();
-      pivot.position.y = 1.1;
+      pivot.position.y = 1.15;
       pivot.add(new THREE.Mesh(beamGeo, sp.mat));
       g.add(pod, pivot);
       this.group.add(g);
@@ -962,31 +962,31 @@ export class CityLandmarks {
 
   // =========================================================================
   // 5. OCEAN BEACH MARINA SOUTH FINGER SLIPS & MOORED PASTEL SPEEDBOATS
-  //    Tucked neatly off East Island west seawall (X: 38..52, Z: 158..178)
+  //    Tucked neatly off East Island west seawall (near X: 130..148, Z: 290..312)
   // =========================================================================
   _buildMarinaSouthSlipsAndBoats() {
     const woodTex = this._createWoodDockTexture();
-    woodTex.repeat.set(4, 1.4);
+    woodTex.repeat.set(5, 1.4);
     const woodMat = this._track(new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.84 }));
     const pilingMat = this._track(new THREE.MeshStandardMaterial({ color: '#473225', roughness: 0.92 }));
 
-    // Two finger piers extending west from East Island seawall (X: 52 -> 38) south of Pier 2!
-    const pilingGeo = this._track(new THREE.CylinderGeometry(0.18, 0.21, 2.2, 8));
-    for (const dz of [162, 174]) {
-      const dock = new THREE.Mesh(this._track(new THREE.BoxGeometry(14.0, 0.22, 2.6)), woodMat);
-      dock.position.set(45.0, -0.04, dz);
+    // Two finger piers extending west from East Island seawall (X: 148 -> 130) south of Pier 2!
+    const pilingGeo = this._track(new THREE.CylinderGeometry(0.18, 0.21, 2.4, 8));
+    for (const dz of [292, 308]) {
+      const dock = new THREE.Mesh(this._track(new THREE.BoxGeometry(18.0, 0.24, 2.8)), woodMat);
+      dock.position.set(139.0, -0.04, dz);
       this.group.add(dock);
 
-      for (const px of [38.5, 44.5, 50.5]) {
+      for (const px of [130.8, 136.8, 142.8, 147.2]) {
         for (const side of [-1, 1]) {
           const p = new THREE.Mesh(pilingGeo, pilingMat);
-          p.position.set(px, -0.8, dz + side * 1.15);
+          p.position.set(px, -0.85, dz + side * 1.25);
           this.group.add(p);
         }
       }
     }
 
-    // 3 Moored Pastel 1986 Speedboats bobbing cleanly in the marina slips
+    // 3 Moored Pastel 1986 Speedboats bobbing cleanly in the marina south finger slips
     const deckMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28 }));
     const glassMat = this._track(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.85 }));
     const hullGeo = this._track(new THREE.BoxGeometry(2.3, 0.72, 6.0));
@@ -996,9 +996,9 @@ export class CityLandmarks {
     bowGeo.scale(1.12, 0.52, 1.0);
 
     const boats = [
-      { x: 43.5, z: 157.5, hull: '#6fffe9', stripe: '#ff2a85', phase: 0.3 },
-      { x: 43.5, z: 168.0, hull: '#ff5c8a', stripe: '#00f0ff', phase: 2.1 },
-      { x: 43.5, z: 178.5, hull: '#ffd166', stripe: '#ff2a85', phase: 4.0 },
+      { x: 136.0, z: 286.2, hull: '#6fffe9', stripe: '#ff2a85', phase: 0.3 },
+      { x: 136.0, z: 300.0, hull: '#ff5c8a', stripe: '#00f0ff', phase: 2.1 },
+      { x: 136.0, z: 313.8, hull: '#ffd166', stripe: '#ff2a85', phase: 4.0 },
     ];
     for (const cfg of boats) {
       const boat = new THREE.Group();
@@ -1028,7 +1028,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 6. CIRCLING COASTAL SEAGULLS OVER VICE BEACH, STARFISH ISLAND & VICE BAY
+  // 6. CIRCLING COASTAL SEAGULLS OVER 1KM VICE BEACH, STARFISH ISLAND & VICE BAY
   // =========================================================================
   _buildCoastalSeagulls() {
     const bodyMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 }));
@@ -1039,12 +1039,16 @@ export class CityLandmarks {
     wingGeo.translate(0.575, 0, 0);
 
     const flock = [
-      { cx: 175, cz: 30, rx: 32, rz: 48, y: 24, speed: 0.34, phase: 0.0 },
-      { cx: 180, cz: -55, rx: 28, rz: 40, y: 28, speed: 0.3, phase: 1.4 },
-      { cx: 174, cz: 135, rx: 26, rz: 36, y: 22, speed: 0.38, phase: 2.9 },
-      { cx: 10, cz: 15, rx: 40, rz: 38, y: 26, speed: 0.28, phase: 4.1 },
-      { cx: -5, cz: -85, rx: 34, rz: 30, y: 23, speed: 0.32, phase: 5.3 },
-      { cx: 30, cz: 138, rx: 24, rz: 28, y: 19, speed: 0.4, phase: 0.9 },
+      { cx: 382, cz: 148, rx: 42, rz: 68, y: 26, speed: 0.32, phase: 0.0 },
+      { cx: 392, cz: -120, rx: 38, rz: 62, y: 30, speed: 0.28, phase: 1.3 },
+      { cx: 368, cz: -310, rx: 36, rz: 52, y: 25, speed: 0.34, phase: 2.6 },
+      { cx: 356, cz: 355, rx: 34, rz: 48, y: 24, speed: 0.36, phase: 3.8 },
+      { cx: 15, cz: 68, rx: 64, rz: 58, y: 29, speed: 0.26, phase: 4.7 },
+      { cx: 0, cz: -135, rx: 56, rz: 52, y: 27, speed: 0.3, phase: 5.4 },
+      { cx: 95, cz: 255, rx: 40, rz: 44, y: 22, speed: 0.37, phase: 0.8 },
+      { cx: -92, cz: 310, rx: 42, rz: 46, y: 25, speed: 0.31, phase: 2.1 },
+      { cx: -85, cz: -20, rx: 48, rz: 56, y: 28, speed: 0.29, phase: 3.3 },
+      { cx: 92, cz: -240, rx: 44, rz: 50, y: 26, speed: 0.33, phase: 5.9 },
     ];
 
     for (const fg of flock) {

@@ -3,6 +3,8 @@ import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react'
 import {
   BRIDGES,
   BUILDINGS,
+  ISLAND_POLYGONS,
+  OCEAN_BOUNDS,
   PAY_N_SPRAY,
   ROADS,
   getDistrictAt,
@@ -12,37 +14,58 @@ import { EASTER_EGGS } from '../config/easterEggs';
 import { MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
 
-// Map world projection bounds covering the entire 1986 Two-Island + Starfish + Leaf Links + Prawn archipelago
-const MAP_MIN_X = -212;
-const MAP_MAX_X = 212;
-const MAP_MIN_Z = -202;
-const MAP_MAX_Z = 202;
-const CANVAS_W = 848;
-const CANVAS_H = 620;
+// Square 1:1 world projection bounds framing the entire 1km organic 1986 GTA Vice City archipelago + wide turquoise ocean
+const MAP_MIN_X = -465;
+const MAP_MAX_X = 465;
+const MAP_MIN_Z = -465;
+const MAP_MAX_Z = 465;
+const CANVAS_W = 860;
+const CANVAS_H = 640;
+
+// Uniform pixels-per-meter scale so islands, ovals, and diagonal runways have ZERO stretch (clean ocean margins left & right)
+const PX_PER_UNIT = Math.min(
+  CANVAS_W / (MAP_MAX_X - MAP_MIN_X),
+  CANVAS_H / (MAP_MAX_Z - MAP_MIN_Z)
+);
+const ORIGIN_X = CANVAS_W * 0.5 - ((MAP_MIN_X + MAP_MAX_X) * 0.5) * PX_PER_UNIT;
+const ORIGIN_Y = CANVAS_H * 0.5 - ((MAP_MIN_Z + MAP_MAX_Z) * 0.5) * PX_PER_UNIT;
 
 const QUICK_LANDMARKS = [
-  { id: 'ocean-view', label: 'Ocean View Hotel', x: 122, z: 46, color: '#ff5fa2' },
-  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 12, color: '#ffd84d' },
-  { id: 'malibu', label: 'Malibu Club', x: 122, z: -55, color: '#c084fc' },
-  { id: 'cortez-pier', label: "Cortez's Yacht Pier", x: 44, z: 140, color: '#00f0ff' },
-  { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 60, z: 58, color: '#f59e0b' },
-  { id: 'hyman-stadium', label: 'Hyman Stadium', x: -144, z: -124, color: '#38bdf8' },
-  { id: 'sunshine-autos', label: 'Sunshine Autos', x: -144, z: 62, color: '#52e685' },
-  { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -150, z: 168, color: '#94a3b8' },
+  { id: 'ocean-view', label: 'Ocean View Hotel', x: 288, z: 148, color: '#ff5fa2' },
+  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
+  { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
+  { id: 'cortez-pier', label: "Cortez's Yacht & Squalo", x: 124, z: 256, color: '#00f0ff' },
+  { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 170, z: 185, color: '#f59e0b' },
+  { id: 'hyman-stadium', label: 'Hyman Stadium', x: -322, z: -355, color: '#38bdf8' },
+  { id: 'sunshine-autos', label: 'Sunshine Autos', x: -322, z: 148, color: '#52e685' },
+  { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
+];
+
+const LEAF_LINKS_CONNECTOR = [
+  [-16, -145],
+  [16, -145],
+  [16, -112],
+  [-16, -112],
+];
+
+const ESCOBAR_RUNWAYS = [
+  { x0: -415, z0: 345, x1: -265, z1: 412 },
+  { x0: -415, z0: 408, x1: -275, z1: 342 },
 ];
 
 function worldToCanvas(wx, wz) {
-  const nx = (wx - MAP_MIN_X) / (MAP_MAX_X - MAP_MIN_X);
-  const nz = (wz - MAP_MIN_Z) / (MAP_MAX_Z - MAP_MIN_Z);
-  return { x: nx * CANVAS_W, y: nz * CANVAS_H };
+  return {
+    x: ORIGIN_X + wx * PX_PER_UNIT,
+    y: ORIGIN_Y + wz * PX_PER_UNIT,
+  };
 }
 
 function canvasToWorld(cx, cy) {
-  const wx = MAP_MIN_X + (cx / CANVAS_W) * (MAP_MAX_X - MAP_MIN_X);
-  const wz = MAP_MIN_Z + (cy / CANVAS_H) * (MAP_MAX_Z - MAP_MIN_Z);
+  const wx = (cx - ORIGIN_X) / PX_PER_UNIT;
+  const wz = (cy - ORIGIN_Y) / PX_PER_UNIT;
   return {
-    x: Math.max(-196, Math.min(196, Math.round(wx))),
-    z: Math.max(-188, Math.min(188, Math.round(wz))),
+    x: Math.max(OCEAN_BOUNDS.minX + 20, Math.min(OCEAN_BOUNDS.maxX - 20, Math.round(wx))),
+    z: Math.max(OCEAN_BOUNDS.minZ + 20, Math.min(OCEAN_BOUNDS.maxZ - 20, Math.round(wz))),
   };
 }
 
@@ -60,45 +83,28 @@ export default function MapModal({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = CANVAS_W * dpr;
     canvas.height = CANVAS_H * dpr;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return undefined;
 
     let rafId = 0;
 
-    const drawMap = (now) => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      // 1. Deep Turquoise Atlantic Ocean & Vice Bay Backdrop
-    const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, 0);
-    waterGrad.addColorStop(0.0, '#0a4870');
-    waterGrad.addColorStop(0.32, '#0f6c96');
-    waterGrad.addColorStop(0.5, '#1393b3');
-    waterGrad.addColorStop(0.75, '#159fc0');
-    waterGrad.addColorStop(1.0, '#0c7fa6');
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Subtle nautical chart grid across ocean & bay
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-    ctx.lineWidth = 1;
-    for (let gx = 0; gx < CANVAS_W; gx += 42) {
+    const tracePolygon = (points) => {
+      if (!points || points.length === 0) return;
+      const p0 = worldToCanvas(points[0][0], points[0][1]);
       ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, CANVAS_H);
-      ctx.stroke();
-    }
-    for (let gy = 0; gy < CANVAS_H; gy += 42) {
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.lineTo(CANVAS_W, gy);
-      ctx.stroke();
-    }
+      ctx.moveTo(p0.x, p0.y);
+      for (let i = 1; i < points.length; i++) {
+        const pt = worldToCanvas(points[i][0], points[i][1]);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+    };
 
-    const rectWorld = (x0, z0, x1, z1, fill, stroke = null, strokeW = 1.5) => {
+    const rectWorld = (x0, z0, x1, z1, fill, stroke = null, strokeW = 1.4) => {
       const a = worldToCanvas(x0, z0);
       const b = worldToCanvas(x1, z1);
       ctx.fillStyle = fill;
@@ -110,632 +116,890 @@ export default function MapModal({
       }
     };
 
-    const drawIslandHalo = (x0, z0, x1, z1) => {
+    const drawRunway = (x0, z0, x1, z1) => {
       const a = worldToCanvas(x0, z0);
       const b = worldToCanvas(x1, z1);
-      ctx.fillStyle = 'rgba(94, 234, 245, 0.24)';
-      ctx.fillRect(a.x - 4, a.y - 4, b.x - a.x + 8, b.y - a.y + 8);
-    };
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const rwWidth = Math.max(9, 14 * PX_PER_UNIT);
 
-    // Subtle turquoise shallow-water halos around all 5 islands
-    drawIslandHalo(52, -190, 198, 190);
-    drawIslandHalo(-198, -190, -52, 190);
-    drawIslandHalo(-38, -26, 38, 56);
-    drawIslandHalo(-32, -116, 32, -54);
-    drawIslandHalo(-28, -182, 28, -138);
-
-    // 2. Iconic 1986 GTA Vice City Archipelago Landmasses
-    // === WEST ISLAND (Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l) ===
-    rectWorld(-198, -190, -52, 190, '#c8baa5', '#6e6357', 1.6);
-
-    // Escobar International Airport Tarmac & Runway (-196..-120, 154..186)
-    rectWorld(-196, 154, -120, 186, '#2b303a', '#475569', 1.2);
-    // Runway centerline dashes & threshold markings
-    {
-      const rStart = worldToCanvas(-193, 170);
-      const rEnd = worldToCanvas(-123, 170);
       ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(ang);
+
+      // Runway outer shoulder & dark tarmac surface
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, -rwWidth / 2 - 1.2, len, rwWidth + 2.4);
+      ctx.fillStyle = '#1f242e';
+      ctx.fillRect(0, -rwWidth / 2, len, rwWidth);
+
+      // Crisp white centerline dashes
       ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([7, 5]);
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 4.5]);
       ctx.beginPath();
-      ctx.moveTo(rStart.x, rStart.y);
-      ctx.lineTo(rEnd.x, rEnd.y);
+      ctx.moveTo(8, 0);
+      ctx.lineTo(len - 8, 0);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Threshold bars on west & east ends
+
+      // Runway threshold piano-key markings on both ends
       ctx.fillStyle = '#e2e8f0';
-      const thW = worldToCanvas(-194, 158);
-      const thE = worldToCanvas(-124, 158);
-      const thH = worldToCanvas(-194, 182).y - thW.y;
-      for (let i = 0; i < 4; i++) {
-        const yy = thW.y + (thH / 4) * i + 2;
-        ctx.fillRect(thW.x, yy, 6, 2.2);
-        ctx.fillRect(thE.x - 4, yy, 6, 2.2);
+      for (let i = -1; i <= 1; i++) {
+        ctx.fillRect(2, i * 2.4 - 0.7, 4.5, 1.4);
+        ctx.fillRect(len - 6.5, i * 2.4 - 0.7, 4.5, 1.4);
       }
       ctx.restore();
-    }
+    };
 
-    // === EAST ISLAND (Vice Point, Ocean Beach, Washington Beach, Lummus Park, Vice Beach) ===
-    rectWorld(52, -190, 146, 190, '#c8baa5', '#6e6357', 1.5);
-    // Lush Emerald Lummus Park Strip (146..154)
-    rectWorld(146, -190, 154, 190, '#4ca649');
-    // Golden Vice Beach Sand (154..198)
-    rectWorld(154, -190, 198, 190, '#edd299', '#a68d5b', 1.2);
-    // White ocean surf foam along eastern shoreline
-    {
-      const surfTop = worldToCanvas(198, -190);
-      const surfBot = worldToCanvas(198, 190);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(surfTop.x + 1.5, surfTop.y);
-      ctx.lineTo(surfBot.x + 1.5, surfBot.y);
-      ctx.stroke();
-    }
+    const drawMap = (now) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Ocean Beach Marina Pier 2 (24..54, 132..148) + Colonel Cortez's White Docked Yacht
-    rectWorld(24, 132, 54, 148, '#9b7250', '#5e432c', 1.3);
-    {
-      // White luxury yacht silhouette docked along Pier 2
-      const yp = worldToCanvas(35, 154);
-      ctx.save();
-      ctx.translate(yp.x, yp.y);
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0e4c78';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      ctx.quadraticCurveTo(-8, -6, 12, -5);
-      ctx.lineTo(15, 0);
-      ctx.lineTo(12, 5);
-      ctx.quadraticCurveTo(-8, 6, -16, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(-5, -2.5, 11, 5);
-      ctx.restore();
-    }
+      // 1. Deep Caribbean Turquoise Atlantic Ocean & Vice Bay Backdrop
+      const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
+      waterGrad.addColorStop(0.0, '#07486d');
+      waterGrad.addColorStop(0.25, '#0b6e98');
+      waterGrad.addColorStop(0.5, '#1297b8');
+      waterGrad.addColorStop(0.76, '#14a3c4');
+      waterGrad.addColorStop(1.0, '#097099');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // === CENTER ISLANDS ===
-    // Starfish Island (-38..38, -26..56): Lush green estate park
-    rectWorld(-38, -26, 38, 56, '#56a852', '#3a7038', 1.6);
-    // Estate central courtyard lawn accent
-    rectWorld(-24, -22, 24, 24, '#79bf6c');
+      // Subtle brighter Caribbean turquoise bloom in central Vice Bay
+      const bayCenter = worldToCanvas(0, 20);
+      const bayGrad = ctx.createRadialGradient(
+        bayCenter.x,
+        bayCenter.y,
+        24,
+        bayCenter.x,
+        bayCenter.y,
+        280
+      );
+      bayGrad.addColorStop(0, 'rgba(56, 240, 232, 0.22)');
+      bayGrad.addColorStop(0.65, 'rgba(20, 184, 212, 0.08)');
+      bayGrad.addColorStop(1, 'rgba(7, 72, 109, 0)');
+      ctx.fillStyle = bayGrad;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // Leaf Links Golf Course (-32..32, -116..-54): Vibrant emerald fairway + sand traps
-    rectWorld(-32, -116, 32, -54, '#3ab556', '#2a7a3e', 1.5);
-    // Mowed fairway stripes & tiny sand traps
-    rectWorld(-26, -110, 26, -96, '#4cc967');
-    rectWorld(-26, -74, 26, -60, '#4cc967');
-    const sandTraps = [
-      { x: -16, z: -102, rx: 5, rz: 3.5 },
-      { x: 18, z: -100, rx: 4.5, rz: 3 },
-      { x: -14, z: -66, rx: 5, rz: 3.5 },
-      { x: 15, z: -68, rx: 4.5, rz: 3 },
-    ];
-    for (const trap of sandTraps) {
-      const tp = worldToCanvas(trap.x, trap.z);
-      ctx.beginPath();
-      ctx.ellipse(tp.x, tp.y, trap.rx, trap.rz, 0.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#f3dca8';
-      ctx.fill();
-      ctx.strokeStyle = '#bfa26b';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-    }
-
-    // Prawn Island (-28..28, -182..-138): Film Studio Island
-    rectWorld(-28, -182, 28, -138, '#c8b49e', '#746455', 1.5);
-
-    // 3. 4 Iconic Vice Bay Causeway Bridges (z = -160, -85, 15, 110)
-    for (const br of BRIDGES) {
-      // Concrete bridge outer deck rails
-      rectWorld(br.minX, br.z - br.width / 2 - 1.5, br.maxX, br.z + br.width / 2 + 1.5, '#d6cfc2', '#475569', 1.2);
-      // Dark asphalt roadway
-      rectWorld(br.minX, br.z - br.width / 2 + 1, br.maxX, br.z + br.width / 2 - 1, '#3b3e48');
-    }
-
-    // 4. All Vice City Roads & Avenues
-    for (const r of ROADS.vertical) {
-      rectWorld(r.x - r.width / 2, r.minZ, r.x + r.width / 2, r.maxZ, '#3a3e47');
-    }
-    for (const r of ROADS.horizontal) {
-      rectWorld(r.minX, r.z - r.width / 2, r.maxX, r.z + r.width / 2, '#3a3e47');
-    }
-
-    // Subtle golden-yellow centerlines on avenues & causeways
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.lineWidth = 1.1;
-    for (const r of ROADS.vertical) {
-      const p1 = worldToCanvas(r.x, r.minZ);
-      const p2 = worldToCanvas(r.x, r.maxZ);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-    }
-    for (const r of ROADS.horizontal) {
-      const p1 = worldToCanvas(r.minX, r.z);
-      const p2 = worldToCanvas(r.maxX, r.z);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-    }
-
-    // 5. All 22 Iconic Art Deco Buildings & Landmark Footprints
-    for (const b of BUILDINGS) {
-      const a = worldToCanvas(b.x - b.w / 2, b.z - b.d / 2);
-      const c = worldToCanvas(b.x + b.w / 2, b.z + b.d / 2);
-      const w = c.x - a.x;
-      const h = c.y - a.y;
-
-      let fill = '#efe3d2';
-      let border = '#1e1b2e';
-      let textColor = '#150d26';
-
-      if (b.id === 'si-vercetti') {
-        fill = '#ffe8b8';
-        border = '#d97706';
-      } else if (b.id === 'ei-oceanview') {
-        fill = '#ffd4e5';
-        border = '#db2777';
-      } else if (b.id === 'ei-malibu') {
-        fill = '#f3d0ff';
-        border = '#9333ea';
-      } else if (b.id === 'wi-stadium') {
-        fill = '#bae6fd';
-        border = '#0369a1';
-      } else if (b.id === 'wi-vcpd') {
-        fill = '#dcfce7';
-        border = '#15803d';
-      } else if (b.deco === 'skyscraper') {
-        fill = '#5f7189';
-        textColor = '#f8fafc';
-      } else if (b.deco === 'airport') {
-        fill = '#cbd5e1';
-        border = '#0284c7';
-      }
-
-      ctx.fillStyle = fill;
-      ctx.fillRect(a.x, a.y, w, h);
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(a.x, a.y, w, h);
-
-      // Stadium inner oval detail
-      if (b.id === 'wi-stadium') {
+      // Faint nautical chart coordinate grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+      ctx.lineWidth = 1;
+      for (let wx = -600; wx <= 600; wx += 100) {
+        const pt = worldToCanvas(wx, 0);
+        if (pt.x < 0 || pt.x > CANVAS_W) continue;
         ctx.beginPath();
-        ctx.ellipse(a.x + w / 2, a.y + h / 2, w * 0.38, h * 0.34, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(3, 105, 161, 0.55)';
-        ctx.lineWidth = 1.2;
+        ctx.moveTo(pt.x, 0);
+        ctx.lineTo(pt.x, CANVAS_H);
+        ctx.stroke();
+      }
+      for (let wz = -500; wz <= 500; wz += 100) {
+        const pt = worldToCanvas(0, wz);
+        if (pt.y < 0 || pt.y > CANVAS_H) continue;
+        ctx.beginPath();
+        ctx.moveTo(0, pt.y);
+        ctx.lineTo(CANVAS_W, pt.y);
         ctx.stroke();
       }
 
-      if (b.sign) {
-        ctx.fillStyle = textColor;
-        ctx.font = '700 7.2px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(b.sign, a.x + w / 2, a.y + h / 2);
-      }
-    }
-
-    // Vercetti Estate Golden Crown emblem on Starfish Island
-    {
-      const crown = worldToCanvas(0, -19);
+      // 2. Soft Shallow-Water Cyan Shoreline Glow around EVERY Organic Island Polygon
       ctx.save();
-      ctx.translate(crown.x, crown.y);
-      ctx.fillStyle = '#ffd84d';
-      ctx.strokeStyle = '#78350f';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const poly of ISLAND_POLYGONS) {
+        tracePolygon(poly.points);
+        ctx.strokeStyle = 'rgba(56, 240, 232, 0.18)';
+        ctx.lineWidth = 18;
+        ctx.stroke();
+
+        tracePolygon(poly.points);
+        ctx.strokeStyle = 'rgba(56, 240, 232, 0.45)';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+      }
+      tracePolygon(LEAF_LINKS_CONNECTOR);
+      ctx.strokeStyle = 'rgba(56, 240, 232, 0.45)';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.restore();
+
+      // Leaf Links Golf Fairway Connector between North & South islets
+      tracePolygon(LEAF_LINKS_CONNECTOR);
+      ctx.fillStyle = '#43a84a';
+      ctx.fill();
+      ctx.strokeStyle = '#266d2e';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-7, 4);
-      ctx.lineTo(-8, -4);
-      ctx.lineTo(-3, 0);
-      ctx.lineTo(0, -6);
-      ctx.lineTo(3, 0);
-      ctx.lineTo(8, -4);
-      ctx.lineTo(7, 4);
-      ctx.closePath();
-      ctx.fill();
       ctx.stroke();
-      ctx.restore();
-    }
 
-    // Ocean Beach Lighthouse Icon at (184, 180)
-    {
-      const lh = worldToCanvas(184, 180);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(lh.x, lh.y, 11, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 216, 77, 0.30)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(lh.x, lh.y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ef4444';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(lh.x, lh.y, 2.3, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd84d';
-      ctx.fill();
-      ctx.restore();
-    }
+      // 3. Exact Organic 1986 GTA Vice City Island Polygons
+      for (const poly of ISLAND_POLYGONS) {
+        if (poly.id === 'east-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#cbbba3';
+          ctx.fill();
 
-    // 6. Classic Bold GTA Vice City District Watermarks
-    const districts = [
-      { label: 'VICE POINT', x: 102, z: -101 },
-      { label: 'OCEAN BEACH', x: 102, z: 26 },
-      { label: 'WASHINGTON BEACH', x: 102, z: 101 },
-      { label: 'VICE BEACH', x: 176, z: -22 },
-      { label: 'STARFISH ISLAND', x: 0, z: 50 },
-      { label: 'LEAF LINKS', x: 0, z: -64 },
-      { label: 'PRAWN ISLAND', x: 0, z: -172 },
-      { label: 'DOWNTOWN', x: -102, z: -101 },
-      { label: 'LITTLE HAITI', x: -166, z: -72 },
-      { label: 'LITTLE HAVANA', x: -166, z: 30 },
-      { label: 'VICEPORT', x: -102, z: 174 },
-      { label: "ESCOBAR INT'L", x: -158, z: 183 },
-    ];
-    ctx.save();
-    ctx.font = '900 10.5px Orbitron, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const d of districts) {
-      const pt = worldToCanvas(d.x, d.z);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
-      ctx.strokeText(d.label, pt.x, pt.y);
-      ctx.fillStyle = '#ffe8f5';
-      ctx.fillText(d.label, pt.x, pt.y);
-    }
-    ctx.restore();
+          // Clip Lummus Park & Sweeping Curved Golden Vice Beach Sand strictly inside East Island polygon
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
 
-    // 7. Optional Stunt Ramps (8) & Hidden Packages (20) overlay
-    if (showCollectibles) {
-      for (const r of STUNT_RAMPS) {
-        const pt = worldToCanvas(r.x, r.z);
-        ctx.fillStyle = '#00f0ff';
-        ctx.strokeStyle = '#090616';
+          // Sweeping Emerald Lummus Park strip (x: 315..327)
+          rectWorld(315, -450, 327, 450, '#4ca649');
+          rectWorld(318, -450, 323, 450, '#5ec25a');
+
+          // Wide Curved Golden Vice Beach Sand (x >= 327) along the entire eastern shore
+          rectWorld(327, -450, 440, 450, '#edd29b');
+
+          // Soft beach sand berm contour line
+          const bermTop = worldToCanvas(327, -445);
+          const bermBot = worldToCanvas(327, 445);
+          ctx.strokeStyle = 'rgba(166, 141, 91, 0.55)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(bermTop.x, bermTop.y);
+          ctx.lineTo(bermBot.x, bermBot.y);
+          ctx.stroke();
+          ctx.restore();
+
+          // Crisp Atlantic ocean surf foam highlight hugging the curved eastern shoreline
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.lineWidth = 2.0;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 2; i <= 8; i++) {
+            const pt = worldToCanvas(poly.points[i][0] + 2.5, poly.points[i][1]);
+            if (i === 2) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'west-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#c5b59d';
+          ctx.fill();
+
+          // Clip Escobar International Airport tarmac apron & diagonal X-runways inside West Island
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
+
+          // Southwest Airport Peninsula Apron Pad
+          rectWorld(-445, 316, -246, 445, '#3b4250');
+          // Subtle taxiway concrete apron right in front of Terminal
+          rectWorld(-398, 298, -310, 326, '#7a828f');
+
+          // Crisscrossing Diagonal X-Runways
+          for (const rw of ESCOBAR_RUNWAYS) {
+            drawRunway(rw.x0, rw.z0, rw.x1, rw.z1);
+          }
+
+          // Re-draw crisp intersection center patch so both runways cross cleanly
+          const xMid = worldToCanvas(-343, 376);
+          ctx.fillStyle = '#1f242e';
+          ctx.beginPath();
+          ctx.arc(xMid.x, xMid.y, 4.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'starfish-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#4ea654';
+          ctx.fill();
+
+          // Lush central estate park oval inside Starfish Island
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
+          const sc = worldToCanvas(0, 74);
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, 56 * PX_PER_UNIT, 48 * PX_PER_UNIT, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#65bf67';
+          ctx.fill();
+          // Mansion grand circular driveway
+          const dv = worldToCanvas(0, 62);
+          ctx.beginPath();
+          ctx.ellipse(dv.x, dv.y, 18 * PX_PER_UNIT, 9 * PX_PER_UNIT, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = '#dfd3be';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.restore();
+
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#2c6a32';
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'leaf-links-north' || poly.id === 'leaf-links-south') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#43a84a';
+          ctx.fill();
+
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
+
+          // Mowed emerald fairway bands & classic beige golf sand traps
+          const traps =
+            poly.id === 'leaf-links-north'
+              ? [
+                  { x: -24, z: -182, rx: 5.5, ry: 3.4, rot: 0.25 },
+                  { x: 28, z: -178, rx: 5.0, ry: 3.2, rot: -0.2 },
+                  { x: 14, z: -148, rx: 4.5, ry: 2.8, rot: 0.15 },
+                ]
+              : [
+                  { x: -26, z: -98, rx: 5.6, ry: 3.4, rot: -0.22 },
+                  { x: 30, z: -86, rx: 5.2, ry: 3.2, rot: 0.25 },
+                  { x: -10, z: -60, rx: 4.8, ry: 3.0, rot: -0.1 },
+                ];
+
+          const stripeY = poly.id === 'leaf-links-north' ? [-202, -172, -144] : [-114, -84, -56];
+          for (const sy of stripeY) {
+            rectWorld(-70, sy, 70, sy + 13, 'rgba(116, 224, 120, 0.28)');
+          }
+          for (const trap of traps) {
+            const tp = worldToCanvas(trap.x, trap.z);
+            ctx.beginPath();
+            ctx.ellipse(tp.x, tp.y, trap.rx, trap.ry, trap.rot, 0, Math.PI * 2);
+            ctx.fillStyle = '#f3dca8';
+            ctx.fill();
+            ctx.strokeStyle = '#bfa26b';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#256b2e';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'prawn-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#c6b39d';
+          ctx.fill();
+          ctx.strokeStyle = '#746455';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'cortez-pier') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#9b7250';
+          ctx.fill();
+          ctx.strokeStyle = '#5e432c';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // Subtle wooden plank lines on Ocean Beach Marina Pier 2
+          ctx.strokeStyle = 'rgba(72, 46, 26, 0.45)';
+          ctx.lineWidth = 0.9;
+          for (let px = 110; px <= 150; px += 8) {
+            const top = worldToCanvas(px, 245);
+            const bot = worldToCanvas(px, 267);
+            ctx.beginPath();
+            ctx.moveTo(top.x, top.y);
+            ctx.lineTo(bot.x, bot.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Docked White Colonel Cortez Yacht at (76, 256) right beside Ocean Beach Marina Pier 2!
+      {
+        const yp = worldToCanvas(76, 256);
+        ctx.save();
+        ctx.translate(yp.x, yp.y);
+
+        // Soft cyan harbor water wake around the hull
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 21, 9, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+        ctx.fill();
+
+        // Luxury white yacht hull silhouette
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.quadraticCurveTo(-9, -6.5, 13, -5.5);
+        ctx.lineTo(17, 0);
+        ctx.lineTo(13, 5.5);
+        ctx.quadraticCurveTo(-9, 6.5, -18, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Upper deck cabin & sky-blue bridge glass
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(-7, -3.2, 16, 6.4);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-5, -2.2, 8, 4.4);
+        ctx.restore();
+      }
+
+      // 4. All 4 Sweeping Vice Bay Causeway Bridges
+      for (const br of BRIDGES) {
+        // Concrete outer bridge guardrails
+        rectWorld(
+          br.minX,
+          br.z - br.width / 2 - 2.2,
+          br.maxX,
+          br.z + br.width / 2 + 2.2,
+          '#d8d0c3',
+          '#475569',
+          1.1
+        );
+        // Dark asphalt bridge deck
+        rectWorld(br.minX, br.z - br.width / 2 + 1.2, br.maxX, br.z + br.width / 2 - 1.2, '#393d47');
+      }
+
+      // 5. All Vice City Avenues & Crosstown Roads
+      for (const r of ROADS.vertical) {
+        rectWorld(r.x - r.width / 2, r.minZ, r.x + r.width / 2, r.maxZ, '#3a3e48');
+      }
+      for (const r of ROADS.horizontal) {
+        rectWorld(r.minX, r.z - r.width / 2, r.maxX, r.z + r.width / 2, '#3a3e48');
+      }
+
+      // Golden-yellow centerlines on all avenues & causeways
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.58)';
+      ctx.lineWidth = 1.05;
+      for (const r of ROADS.vertical) {
+        const p1 = worldToCanvas(r.x, r.minZ);
+        const p2 = worldToCanvas(r.x, r.maxZ);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+      for (const r of ROADS.horizontal) {
+        const p1 = worldToCanvas(r.minX, r.z);
+        const p2 = worldToCanvas(r.maxX, r.z);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+
+      // 6. All 28 Iconic 1986 GTA Vice City Buildings & Landmarks
+      for (const b of BUILDINGS) {
+        const a = worldToCanvas(b.x - b.w / 2, b.z - b.d / 2);
+        const c = worldToCanvas(b.x + b.w / 2, b.z + b.d / 2);
+        const w = c.x - a.x;
+        const h = c.y - a.y;
+
+        let fill = '#efe3d2';
+        let border = '#1e1b2e';
+        let textColor = '#150d26';
+
+        if (b.id === 'si-vercetti') {
+          fill = '#ffe8b8';
+          border = '#d97706';
+        } else if (b.id === 'ei-oceanview') {
+          fill = '#ffd4e5';
+          border = '#db2777';
+        } else if (b.id === 'ei-malibu') {
+          fill = '#f3d0ff';
+          border = '#9333ea';
+        } else if (b.id === 'wi-stadium') {
+          fill = '#bae6fd';
+          border = '#0369a1';
+        } else if (b.deco === 'vcpd') {
+          fill = '#dcfce7';
+          border = '#15803d';
+        } else if (b.deco === 'skyscraper') {
+          fill = '#52647d';
+          border = '#0f172a';
+          textColor = '#f8fafc';
+        } else if (b.deco === 'airport') {
+          fill = '#cbd5e1';
+          border = '#0284c7';
+        } else if (b.deco === 'mall') {
+          fill = '#ffe4d6';
+          border = '#ea580c';
+        } else if (b.deco === 'showroom') {
+          fill = '#fce7f3';
+          border = '#0284c7';
+        } else if (b.deco === 'villa') {
+          fill = '#f6e1cd';
+          border = '#b45309';
+        }
+
+        ctx.fillStyle = fill;
+        ctx.fillRect(a.x, a.y, w, h);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.35;
+        ctx.strokeRect(a.x, a.y, w, h);
+
+        // Hyman Memorial Stadium inner arena oval detail
+        if (b.id === 'wi-stadium') {
+          ctx.beginPath();
+          ctx.ellipse(a.x + w / 2, a.y + h / 2, w * 0.39, h * 0.36, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(3, 105, 161, 0.7)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // Crisp building label for major buildings (skip tiny Starfish villas to avoid clutter)
+        if (b.sign && w >= 24) {
+          ctx.fillStyle = textColor;
+          ctx.font = '700 6px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.sign, a.x + w / 2, a.y + h / 2);
+        }
+      }
+
+      // Golden Crown Emblem on Vercetti Estate (Starfish Island)
+      {
+        const crown = worldToCanvas(0, 23);
+        ctx.save();
+        ctx.translate(crown.x, crown.y);
+        ctx.fillStyle = '#ffd84d';
+        ctx.strokeStyle = '#78350f';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(pt.x, pt.y - 5);
-        ctx.lineTo(pt.x + 5, pt.y + 4);
-        ctx.lineTo(pt.x - 5, pt.y + 4);
+        ctx.moveTo(-6.5, 3.8);
+        ctx.lineTo(-7.5, -3.5);
+        ctx.lineTo(-2.8, 0);
+        ctx.lineTo(0, -5.8);
+        ctx.lineTo(2.8, 0);
+        ctx.lineTo(7.5, -3.5);
+        ctx.lineTo(6.5, 3.8);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-      }
-      for (const pkg of HIDDEN_PACKAGES) {
-        const pt = worldToCanvas(pkg.x, pkg.z);
-        ctx.fillStyle = '#ff5fa2';
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const discoveredEggs = new Set(radarData?.secrets?.ids || []);
-      for (const egg of EASTER_EGGS) {
-        if (egg.trigger === 'shoot_moon') continue;
-        const pt = worldToCanvas(egg.x, egg.z);
-        const found = discoveredEggs.has(egg.id);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 8.5, 0, Math.PI * 2);
-        ctx.fillStyle = found ? 'rgba(255, 216, 77, 0.25)' : 'rgba(192, 132, 252, 0.28)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 5.8, 0, Math.PI * 2);
-        ctx.fillStyle = found ? '#291c05' : '#24103a';
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = found ? '#ffd84d' : '#c084fc';
-        ctx.stroke();
-        ctx.fillStyle = found ? '#ffd84d' : '#e9d5ff';
-        ctx.font = '900 8.5px Orbitron, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(found ? '✓' : '?', pt.x, pt.y + 0.5);
         ctx.restore();
       }
-    }
 
-    // 8. Pay 'n' Spray Marker ("P")
-    const pns = worldToCanvas(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
-    ctx.beginPath();
-    ctx.arc(pns.x, pns.y, 9.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#090616';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffd84d';
-    ctx.stroke();
-    ctx.fillStyle = '#00f0ff';
-    ctx.font = '900 10.5px Orbitron, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('P', pns.x, pns.y + 0.5);
-
-    // 8b. 5 Iconic Glowing Pink Mission Start Letters (L, C, M, D, V)
-    for (const mk of MISSION_START_MARKERS) {
-      const mp = worldToCanvas(mk.x, mk.z);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(mp.x, mp.y, 13.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 42, 133, 0.30)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(mp.x, mp.y, 9.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#1b0724';
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = '#ff2a85';
-      ctx.stroke();
-      ctx.fillStyle = '#ff99cc';
-      ctx.font = '900 10.5px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(mk.letter, mp.x, mp.y + 0.5);
-      ctx.restore();
-    }
-
-    // 8c. Owned Vice City Empire Properties (Emerald "$" Asset Icons)
-    const ownedPropList = Array.isArray(radarData?.ownedProperties)
-      ? radarData.ownedProperties
-      : Array.isArray(ownedProperties)
-      ? ownedProperties
-      : loadSaveData().ownedProperties || [];
-    const ownedPropSet = new Set(ownedPropList);
-    for (const prop of PROPERTIES) {
-      if (!ownedPropSet.has(prop.id)) continue;
-      const pp = worldToCanvas(prop.x, prop.z);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(pp.x, pp.y, 9.2, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pp.x, pp.y, 6.4, 0, Math.PI * 2);
-      ctx.fillStyle = '#064e3b';
-      ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = '#34d399';
-      ctx.stroke();
-      ctx.fillStyle = '#6ee7b7';
-      ctx.font = '900 9px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('$', pp.x, pp.y + 0.5);
-      ctx.restore();
-    }
-
-    // 9. Vehicles, Flyable Mavericks (cyan diamond+rotor), Squalo Speedboat (pink triangle), VCPD & Players
-    for (const v of radarData?.vehicles || []) {
-      const pt = worldToCanvas(v.x, v.z);
-      const isMaverick = v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
-      const isSqualo = v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
-
-      if (isMaverick) {
-        // Bright cyan diamond + rotor cross icon for flyable Maverick helicopters
+      // Ocean Beach Lighthouse Beacon at (332, 405)
+      {
+        const lh = worldToCanvas(332, 405);
         ctx.save();
-        ctx.translate(pt.x, pt.y);
         ctx.beginPath();
-        ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
-        ctx.fill();
-        // Rotor X blades
-        ctx.strokeStyle = '#80ecff';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-7.5, -7.5);
-        ctx.lineTo(7.5, 7.5);
-        ctx.moveTo(7.5, -7.5);
-        ctx.lineTo(-7.5, 7.5);
-        ctx.stroke();
-        // Cyan diamond fuselage
-        ctx.beginPath();
-        ctx.moveTo(0, -6.5);
-        ctx.lineTo(6.5, 0);
-        ctx.lineTo(0, 6.5);
-        ctx.lineTo(-6.5, 0);
-        ctx.closePath();
-        ctx.fillStyle = v.occupied ? '#ffd84d' : '#00f0ff';
-        ctx.fill();
-        ctx.strokeStyle = '#090616';
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-        ctx.restore();
-      } else if (isSqualo) {
-        // Hot pink speedboat triangle icon for Squalo
-        ctx.save();
-        ctx.translate(pt.x, pt.y);
-        ctx.beginPath();
-        ctx.arc(0, 0, 9, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 42, 133, 0.22)';
+        ctx.arc(lh.x, lh.y, 11.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 216, 77, 0.34)';
         ctx.fill();
         ctx.beginPath();
-        ctx.moveTo(0, -7);
-        ctx.lineTo(6.2, 5.5);
-        ctx.lineTo(-6.2, 5.5);
-        ctx.closePath();
-        ctx.fillStyle = v.occupied ? '#ffd84d' : '#ff2a85';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
-        ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
-        ctx.strokeStyle = '#090616';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(pt.x - 3, pt.y - 3, 6, 6);
-      }
-    }
-
-    for (const cop of radarData?.police || []) {
-      const pt = worldToCanvas(cop.x, cop.z);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = cop.sirenOn ? '#ff1e42' : '#16a34a';
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-
-    if (radarData?.helicopter) {
-      const hp = worldToCanvas(radarData.helicopter.x, radarData.helicopter.z);
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 6.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
-      ctx.fill();
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 9px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('H', hp.x, hp.y + 0.5);
-    }
-
-    for (const p of radarData?.others || []) {
-      const pt = worldToCanvas(p.x, p.z);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = p.isHost ? '#ffb347' : p.color || '#00f0ff';
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-
-    // 10. Active Story Mission Marker (Big Gold Circle + "★")
-    if (radarData?.mission?.waypoint) {
-      const wp = worldToCanvas(radarData.mission.waypoint.x, radarData.mission.waypoint.z);
-      ctx.beginPath();
-      ctx.arc(wp.x, wp.y, 13.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 216, 77, 0.30)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(wp.x, wp.y, 8.8, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd84d';
-      ctx.fill();
-      ctx.strokeStyle = '#ff2a85';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      ctx.fillStyle = '#090616';
-      ctx.font = '900 10px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('★', wp.x, wp.y + 0.5);
-    }
-
-    // 10b. Active Side Job Marker (Pulsing Yellow "T" for Taxi or Crimson "V" Target for Vigilante)
-    if (
-      radarData?.sideJob &&
-      Number.isFinite(radarData.sideJob.targetX) &&
-      Number.isFinite(radarData.sideJob.targetZ)
-    ) {
-      const sj = radarData.sideJob;
-      const sp = worldToCanvas(sj.targetX, sj.targetZ);
-      const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-      ctx.save();
-      if (sj.kind === 'taxi') {
-        // Pulsing yellow halo
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 11 + pulse * 5.5, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(250, 204, 21, ${(0.85 - pulse * 0.5).toFixed(2)})`;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 8.8, 0, Math.PI * 2);
-        ctx.fillStyle = '#facc15';
-        ctx.fill();
-        ctx.strokeStyle = '#090616';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#090616';
-        ctx.font = '900 10.5px Orbitron, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('T', sp.x, sp.y + 0.5);
-      } else {
-        // Pulsing crimson Vigilante target reticle
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 11.5 + pulse * 6, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.88 - pulse * 0.5).toFixed(2)})`;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 9, 0, Math.PI * 2);
-        ctx.fillStyle = '#e11d48';
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        // Crosshair ticks
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(sp.x - 13, sp.y);
-        ctx.lineTo(sp.x - 9.5, sp.y);
-        ctx.moveTo(sp.x + 9.5, sp.y);
-        ctx.lineTo(sp.x + 13, sp.y);
-        ctx.moveTo(sp.x, sp.y - 13);
-        ctx.lineTo(sp.x, sp.y - 9.5);
-        ctx.moveTo(sp.x, sp.y + 9.5);
-        ctx.lineTo(sp.x, sp.y + 13);
-        ctx.stroke();
+        ctx.arc(lh.x, lh.y, 5.8, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ef4444';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(lh.x, lh.y, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd84d';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks
+      const landDistricts = [
+        { label: 'NORTH POINT', x: 250, z: -404 },
+        { label: 'VICE POINT', x: 250, z: -165 },
+        { label: 'WASHINGTON BEACH', x: 250, z: 86 },
+        { label: 'OCEAN BEACH', x: 250, z: 325 },
+        { label: 'VICE BEACH', x: 372, z: -15 },
+        { label: 'STARFISH ISLAND', x: 0, z: 128 },
+        { label: 'LEAF LINKS', x: 0, z: -134 },
+        { label: 'PRAWN ISLAND', x: 0, z: -302 },
+        { label: 'DOWNTOWN', x: -272, z: -294 },
+        { label: 'LITTLE HAITI', x: -306, z: -165 },
+        { label: 'LITTLE HAVANA', x: -306, z: 86 },
+        { label: 'VICEPORT', x: -206, z: 356 },
+        { label: "ESCOBAR INT'L", x: -346, z: 422 },
+      ];
+      ctx.save();
+      ctx.font = '900 9.6px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const d of landDistricts) {
+        const pt = worldToCanvas(d.x, d.z);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
+        ctx.strokeText(d.label, pt.x, pt.y);
+        ctx.fillStyle = '#ffe8f5';
+        ctx.fillText(d.label, pt.x, pt.y);
+      }
+
+      // Oceanic Watermarks: VICE BAY & ATLANTIC OCEAN
+      const waterLabels = [
+        { label: 'VICE BAY', x: -4, z: 300, angle: 0 },
+        { label: 'ATLANTIC OCEAN', x: 520, z: 0, angle: -Math.PI / 2 },
+      ];
+      ctx.font = 'italic 900 11.5px Orbitron, sans-serif';
+      for (const wl of waterLabels) {
+        const pt = worldToCanvas(wl.x, wl.z);
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        if (wl.angle) ctx.rotate(wl.angle);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(6, 40, 68, 0.72)';
+        ctx.strokeText(wl.label, 0, 0);
+        ctx.fillStyle = 'rgba(186, 245, 255, 0.78)';
+        ctx.fillText(wl.label, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 8. Optional Collectibles: 8 Stunt Ramps, 20 Hidden Packages & 7 Easter Egg "?" Rumors
+      if (showCollectibles) {
+        for (const r of STUNT_RAMPS) {
+          const pt = worldToCanvas(r.x, r.z);
+          ctx.fillStyle = '#00f0ff';
+          ctx.strokeStyle = '#090616';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y - 4.8);
+          ctx.lineTo(pt.x + 4.8, pt.y + 3.8);
+          ctx.lineTo(pt.x - 4.8, pt.y + 3.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        for (const pkg of HIDDEN_PACKAGES) {
+          const pt = worldToCanvas(pkg.x, pkg.z);
+          ctx.fillStyle = '#ff5fa2';
+          ctx.strokeStyle = '#090616';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        const discoveredEggs = new Set(radarData?.secrets?.ids || []);
+        for (const egg of EASTER_EGGS) {
+          const pt = worldToCanvas(egg.x, egg.z);
+          const found = discoveredEggs.has(egg.id);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 8.0, 0, Math.PI * 2);
+          ctx.fillStyle = found ? 'rgba(255, 216, 77, 0.24)' : 'rgba(192, 132, 252, 0.28)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 5.4, 0, Math.PI * 2);
+          ctx.fillStyle = found ? '#291c05' : '#24103a';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = found ? '#ffd84d' : '#c084fc';
+          ctx.stroke();
+          ctx.fillStyle = found ? '#ffd84d' : '#e9d5ff';
+          ctx.font = '900 8px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(found ? '✓' : '?', pt.x, pt.y + 0.5);
+          ctx.restore();
+        }
+      }
+
+      // 9. Pay 'n' Spray Marker ("P")
+      {
+        const pns = worldToCanvas(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
+        ctx.beginPath();
+        ctx.arc(pns.x, pns.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#090616';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffd84d';
+        ctx.stroke();
+        ctx.fillStyle = '#00f0ff';
         ctx.font = '900 10px Orbitron, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('V', sp.x, sp.y + 0.5);
+        ctx.fillText('P', pns.x, pns.y + 0.5);
       }
-      ctx.restore();
-    }
 
-    // 11. Custom Pink GPS Waypoint Pin
-    if (customWaypoint) {
-      const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
-      ctx.beginPath();
-      ctx.arc(gp.x, gp.y, 13, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ff2e97';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(gp.x, gp.y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff2e97';
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
+      // 9b. 5 Iconic Glowing Pink Mission Start Givers (L, C, M, D, V)
+      for (const mk of MISSION_START_MARKERS) {
+        const mp = worldToCanvas(mk.x, mk.z);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 12.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 42, 133, 0.30)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 8.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#1b0724';
+        ctx.fill();
+        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = '#ff2a85';
+        ctx.stroke();
+        ctx.fillStyle = '#ff99cc';
+        ctx.font = '900 10px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mk.letter, mp.x, mp.y + 0.5);
+        ctx.restore();
+      }
 
-    // 12. Local Player Arrow
-    if (radarData?.self) {
-      const me = worldToCanvas(radarData.self.x, radarData.self.z);
-      ctx.save();
-      ctx.translate(me.x, me.y);
-      ctx.rotate(-(radarData.self.camYaw || 0));
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#ff2a85';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -10);
-      ctx.lineTo(7.5, 7.5);
-      ctx.lineTo(0, 3.5);
-      ctx.lineTo(-7.5, 7.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
+      // 9c. Owned Vice City Empire Properties (Emerald "$" Asset Icons)
+      const ownedPropList = Array.isArray(radarData?.ownedProperties)
+        ? radarData.ownedProperties
+        : Array.isArray(ownedProperties)
+        ? ownedProperties
+        : loadSaveData().ownedProperties || [];
+      const ownedPropSet = new Set(ownedPropList);
+      for (const prop of PROPERTIES) {
+        if (!ownedPropSet.has(prop.id)) continue;
+        const pp = worldToCanvas(prop.x, prop.z);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 8.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 6.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#064e3b';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#34d399';
+        ctx.stroke();
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '900 8.8px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', pp.x, pp.y + 0.5);
+        ctx.restore();
+      }
+
+      // 10. All 20 Vehicles: Cars/Bikes, 3 Cyan Maverick Diamonds, 3 Hot-Pink Squalo Boat Triangles in Vice Bay!
+      for (const v of radarData?.vehicles || []) {
+        const pt = worldToCanvas(v.x, v.z);
+        const isMaverick =
+          v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
+        const isSqualo =
+          v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
+
+        if (isMaverick) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0, 240, 255, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = '#80ecff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-7, -7);
+          ctx.lineTo(7, 7);
+          ctx.moveTo(7, -7);
+          ctx.lineTo(-7, 7);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -6.2);
+          ctx.lineTo(6.2, 0);
+          ctx.lineTo(0, 6.2);
+          ctx.lineTo(-6.2, 0);
+          ctx.closePath();
+          ctx.fillStyle = v.occupied ? '#ffd84d' : '#00f0ff';
+          ctx.fill();
+          ctx.strokeStyle = '#090616';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        } else if (isSqualo) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.8, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 42, 133, 0.24)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(0, -6.8);
+          ctx.lineTo(6.0, 5.2);
+          ctx.lineTo(-6.0, 5.2);
+          ctx.closePath();
+          ctx.fillStyle = v.occupied ? '#ffd84d' : '#ff2a85';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
+          ctx.fillRect(pt.x - 2.8, pt.y - 2.8, 5.6, 5.6);
+          ctx.strokeStyle = '#090616';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pt.x - 2.8, pt.y - 2.8, 5.6, 5.6);
+        }
+      }
+
+      // Green VCPD Units
+      for (const cop of radarData?.police || []) {
+        const pt = worldToCanvas(cop.x, cop.z);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = cop.sirenOn ? '#ff1e42' : '#16a34a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // VCPD Police Helicopter ("H")
+      if (radarData?.helicopter) {
+        const hp = worldToCanvas(radarData.helicopter.x, radarData.helicopter.z);
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+        ctx.fill();
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('H', hp.x, hp.y + 0.5);
+      }
+
+      // Other Multiplayer Players
+      for (const p of radarData?.others || []) {
+        const pt = worldToCanvas(p.x, p.z);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = p.isHost ? '#ffb347' : p.color || '#00f0ff';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // 11. Active Story Mission Marker (Big Gold Circle + "★")
+      if (radarData?.mission?.waypoint) {
+        const wp = worldToCanvas(radarData.mission.waypoint.x, radarData.mission.waypoint.z);
+        ctx.beginPath();
+        ctx.arc(wp.x, wp.y, 13, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 216, 77, 0.30)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(wp.x, wp.y, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd84d';
+        ctx.fill();
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = '#090616';
+        ctx.font = '900 9.8px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', wp.x, wp.y + 0.5);
+      }
+
+      // 11b. Active Side Job Marker (Pulsing Yellow "T" for Taxi or Crimson "V" for Vigilante)
+      if (
+        radarData?.sideJob &&
+        Number.isFinite(radarData.sideJob.targetX) &&
+        Number.isFinite(radarData.sideJob.targetZ)
+      ) {
+        const sj = radarData.sideJob;
+        const sp = worldToCanvas(sj.targetX, sj.targetZ);
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+        ctx.save();
+        if (sj.kind === 'taxi') {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 10.5 + pulse * 5.2, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(250, 204, 21, ${(0.85 - pulse * 0.5).toFixed(2)})`;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 8.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#facc15';
+          ctx.fill();
+          ctx.strokeStyle = '#090616';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#090616';
+          ctx.font = '900 10px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('T', sp.x, sp.y + 0.5);
+        } else {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 11 + pulse * 5.6, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${(0.88 - pulse * 0.5).toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 8.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#e11d48';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(sp.x - 12.5, sp.y);
+          ctx.lineTo(sp.x - 9, sp.y);
+          ctx.moveTo(sp.x + 9, sp.y);
+          ctx.lineTo(sp.x + 12.5, sp.y);
+          ctx.moveTo(sp.x, sp.y - 12.5);
+          ctx.lineTo(sp.x, sp.y - 9);
+          ctx.moveTo(sp.x, sp.y + 9);
+          ctx.lineTo(sp.x, sp.y + 12.5);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 9.8px Orbitron, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('V', sp.x, sp.y + 0.5);
+        }
+        ctx.restore();
+      }
+
+      // 12. Custom Pink GPS Waypoint Pin (works on land OR open ocean water!)
+      if (customWaypoint) {
+        const gp = worldToCanvas(customWaypoint.x, customWaypoint.z);
+        ctx.beginPath();
+        ctx.arc(gp.x, gp.y, 12.5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ff2e97';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(gp.x, gp.y, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff2e97';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // 13. Local Player Arrow
+      if (radarData?.self) {
+        const me = worldToCanvas(radarData.self.x, radarData.self.z);
+        ctx.save();
+        ctx.translate(me.x, me.y);
+        ctx.rotate(-(radarData.self.camYaw || 0));
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(0, -9.5);
+        ctx.lineTo(7, 7);
+        ctx.lineTo(0, 3.2);
+        ctx.lineTo(-7, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     };
 
     const hasPulse = Boolean(
@@ -763,7 +1027,11 @@ export default function MapModal({
     const cx = ((e.clientX - rect.left) / rect.width) * CANVAS_W;
     const cy = ((e.clientY - rect.top) / rect.height) * CANVAS_H;
     const pt = canvasToWorld(cx, cy);
-    onSetWaypoint?.({ x: pt.x, z: pt.z, label: `${getDistrictAt(pt.x, pt.z)} (${pt.x}, ${pt.z})` });
+    onSetWaypoint?.({
+      x: pt.x,
+      z: pt.z,
+      label: `${getDistrictAt(pt.x, pt.z)} (${pt.x}, ${pt.z})`,
+    });
   };
 
   const handleCanvasMove = (e) => {
@@ -795,10 +1063,10 @@ export default function MapModal({
             <Compass className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
               <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
-                Vice City — Two-Island Map
+                Vice City — 1986 Archipelago Map
               </h2>
               <p className="text-[11px] text-cyan-200 mt-0.5">
-                East Island, Starfish Island, Leaf Links &amp; Mainland &bull; Click map to drop pink 3D GPS &bull;{' '}
+                East Beach Island, Starfish Island, Leaf Links, Prawn Island &amp; Mainland &bull; Click land or water for pink GPS &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
@@ -842,7 +1110,7 @@ export default function MapModal({
         <div className="p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto">
           {/* Interactive Map Canvas */}
           <div className="lg:col-span-9 flex flex-col gap-2">
-            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#0c5d85] shadow-xl flex items-center justify-center">
+            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#08557c] shadow-xl flex items-center justify-center">
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
@@ -899,7 +1167,7 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff2e97] border border-white" /> Custom GPS
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono font-bold text-[#ffd84d]">P</span> Pay 'n' Spray
+                <span className="font-mono font-bold text-[#ffd84d]">P</span> Pay &apos;n&apos; Spray
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#38bdf8]" /> Cars

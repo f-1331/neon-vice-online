@@ -1,40 +1,246 @@
-// Authentic 1986 GTA Vice City Two-Island + Starfish Island + Leaf Links + Prawn Island World Geometry
-// Mirrors client/src/config/worldData.js 1:1
+// MASSIVE 1km x 1km Authentic 1986 GTA Vice City Organic Archipelago Geometry (Mirrors client 1:1)
 
 export const WORLD_BOUNDS = {
-  minX: -202,
-  maxX: 202,
-  minZ: -194,
-  maxZ: 194,
+  minX: -455,
+  maxX: 455,
+  minZ: -455,
+  maxZ: 455,
   groundY: 0,
 };
 
-export const LAND_ZONES = [
-  { id: 'east-island', minX: 52, maxX: 198, minZ: -190, maxZ: 190 },
-  { id: 'cortez-pier', minX: 24, maxX: 56, minZ: 132, maxZ: 148 },
-  { id: 'west-island', minX: -198, maxX: -52, minZ: -190, maxZ: 190 },
-  { id: 'starfish-island', minX: -38, maxX: 38, minZ: -26, maxZ: 56 },
-  { id: 'leaf-links', minX: -32, maxX: 32, minZ: -116, maxZ: -54 },
-  { id: 'prawn-island', minX: -28, maxX: 28, minZ: -182, maxZ: -138 },
-  { id: 'bridge-north', minX: -62, maxX: 62, minZ: -168, maxZ: -152 },
-  { id: 'bridge-links', minX: -62, maxX: 62, minZ: -93, maxZ: -77 },
-  { id: 'bridge-starfish', minX: -62, maxX: 62, minZ: 7, maxZ: 23 },
-  { id: 'bridge-south', minX: -62, maxX: 62, minZ: 102, maxZ: 118 },
+export const OCEAN_BOUNDS = {
+  minX: -660,
+  maxX: 660,
+  minZ: -660,
+  maxZ: 660,
+};
+
+export const ISLAND_POLYGONS = [
+  {
+    id: 'east-island',
+    name: 'Vice City Beach Island',
+    kind: 'city',
+    points: [
+      [158, -425],
+      [285, -432],
+      [372, -395],
+      [405, -280],
+      [415, -120],
+      [412, 40],
+      [402, 200],
+      [388, 335],
+      [352, 422],
+      [268, 435],
+      [172, 412],
+      [148, 320],
+      [142, 232],
+      [158, 195],
+      [145, 70],
+      [142, -90],
+      [146, -245],
+      [138, -360],
+    ],
+  },
+  {
+    id: 'cortez-pier',
+    name: 'Ocean Beach Marina Pier 2',
+    kind: 'pier',
+    points: [
+      [104, 244],
+      [156, 244],
+      [156, 268],
+      [104, 268],
+    ],
+  },
+  {
+    id: 'west-island',
+    name: 'Vice City Mainland',
+    kind: 'city',
+    points: [
+      [-410, -425],
+      [-235, -435],
+      [-148, -385],
+      [-142, -265],
+      [-146, -110],
+      [-142, 65],
+      [-145, 195],
+      [-122, 285],
+      [-132, 368],
+      [-196, 392],
+      [-248, 432],
+      [-398, 435],
+      [-435, 365],
+      [-438, 195],
+      [-418, 60],
+      [-416, -125],
+      [-424, -295],
+    ],
+  },
+  {
+    id: 'starfish-island',
+    name: 'Starfish Island',
+    kind: 'estate',
+    points: [
+      [-62, 12],
+      [0, 2],
+      [62, 12],
+      [92, 44],
+      [96, 82],
+      [84, 122],
+      [44, 142],
+      [0, 148],
+      [-44, 142],
+      [-84, 122],
+      [-96, 82],
+      [-92, 44],
+    ],
+  },
+  {
+    id: 'leaf-links-north',
+    name: 'Leaf Links North',
+    kind: 'golf',
+    points: [
+      [-42, -205],
+      [12, -212],
+      [56, -192],
+      [62, -148],
+      [20, -132],
+      [-36, -138],
+      [-58, -168],
+    ],
+  },
+  {
+    id: 'leaf-links-south',
+    name: 'Leaf Links South',
+    kind: 'golf',
+    points: [
+      [-46, -118],
+      [26, -122],
+      [64, -95],
+      [52, -48],
+      [-12, -42],
+      [-54, -64],
+      [-62, -96],
+    ],
+  },
+  {
+    id: 'prawn-island',
+    name: 'Prawn Island',
+    kind: 'studio',
+    points: [
+      [-54, -342],
+      [0, -352],
+      [56, -340],
+      [68, -295],
+      [54, -252],
+      [-52, -252],
+      [-68, -295],
+    ],
+  },
 ];
 
-export function isPointOnLand(x, z, margin = 0) {
-  for (let i = 0; i < LAND_ZONES.length; i++) {
-    const lz = LAND_ZONES[i];
-    if (
-      x >= lz.minX + margin &&
-      x <= lz.maxX - margin &&
-      z >= lz.minZ + margin &&
-      z <= lz.maxZ - margin
-    ) {
-      return true;
+export const BRIDGES = [
+  { id: 'bridge-north', name: 'North Prawn Causeway', z: -295, width: 18, minX: -158, maxX: 158 },
+  { id: 'bridge-links', name: 'Leaf Links Bridge', z: -165, width: 18, minX: -158, maxX: 158 },
+  { id: 'bridge-starfish', name: 'Starfish Island Bridge', z: 78, width: 20, minX: -158, maxX: 158 },
+  { id: 'bridge-south', name: 'Viceport Ocean Bridge', z: 222, width: 18, minX: -158, maxX: 158 },
+];
+
+const LAND_POLY_CACHE = [
+  ...ISLAND_POLYGONS.map((p) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [px, pz] of p.points) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (pz < minZ) minZ = pz;
+      if (pz > maxZ) maxZ = pz;
     }
+    return { id: p.id, points: p.points, minX, maxX, minZ, maxZ };
+  }),
+  ...BRIDGES.map((b) => ({
+    id: b.id,
+    minX: b.minX,
+    maxX: b.maxX,
+    minZ: b.z - b.width / 2,
+    maxZ: b.z + b.width / 2,
+    points: [
+      [b.minX, b.z - b.width / 2],
+      [b.maxX, b.z - b.width / 2],
+      [b.maxX, b.z + b.width / 2],
+      [b.minX, b.z + b.width / 2],
+    ],
+  })),
+  {
+    id: 'leaf-links-connector',
+    minX: -16,
+    maxX: 16,
+    minZ: -145,
+    maxZ: -112,
+    points: [
+      [-16, -145],
+      [16, -145],
+      [16, -112],
+      [-16, -112],
+    ],
+  },
+];
+
+export const LAND_ZONES = LAND_POLY_CACHE.map(({ id, minX, maxX, minZ, maxZ }) => ({
+  id,
+  minX,
+  maxX,
+  minZ,
+  maxZ,
+}));
+
+function pointInPolygon(x, z, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], zi = pts[i][1];
+    const xj = pts[j][0], zj = pts[j][1];
+    const intersect = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function closestPointOnSegment(px, pz, ax, az, bx, bz) {
+  const abx = bx - ax;
+  const abz = bz - az;
+  const lenSq = abx * abx + abz * abz;
+  const t = lenSq > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / lenSq)) : 0;
+  return { x: ax + abx * t, z: az + abz * t };
+}
+
+function isRawPointOnLand(x, z) {
+  for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
+    const poly = LAND_POLY_CACHE[i];
+    if (x < poly.minX || x > poly.maxX || z < poly.minZ || z > poly.maxZ) continue;
+    if (pointInPolygon(x, z, poly.points)) return true;
   }
   return false;
+}
+
+export function isPointOnLand(x, z, margin = 0) {
+  if (!isRawPointOnLand(x, z)) return false;
+  if (margin <= 0.05) return true;
+  return (
+    isRawPointOnLand(x + margin, z) &&
+    isRawPointOnLand(x - margin, z) &&
+    isRawPointOnLand(x, z + margin) &&
+    isRawPointOnLand(x, z - margin)
+  );
+}
+
+export function isPointInWater(x, z, margin = 0) {
+  if (isRawPointOnLand(x, z)) return false;
+  if (margin <= 0.05) return true;
+  return (
+    !isRawPointOnLand(x + margin, z) &&
+    !isRawPointOnLand(x - margin, z) &&
+    !isRawPointOnLand(x, z + margin) &&
+    !isRawPointOnLand(x, z - margin)
+  );
 }
 
 export function clampToNearestLand(x, z, margin = 0.6) {
@@ -42,17 +248,79 @@ export function clampToNearestLand(x, z, margin = 0.6) {
   let bestX = x;
   let bestZ = z;
   let bestDistSq = Infinity;
-  for (let i = 0; i < LAND_ZONES.length; i++) {
-    const lz = LAND_ZONES[i];
-    const cx = Math.max(lz.minX + margin, Math.min(lz.maxX - margin, x));
-    const cz = Math.max(lz.minZ + margin, Math.min(lz.maxZ - margin, z));
-    const dx = x - cx;
-    const dz = z - cz;
-    const dSq = dx * dx + dz * dz;
-    if (dSq < bestDistSq) {
-      bestDistSq = dSq;
-      bestX = cx;
-      bestZ = cz;
+  let bestPoly = null;
+
+  for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
+    const poly = LAND_POLY_CACHE[i];
+    const pts = poly.points;
+    for (let j = 0; j < pts.length; j++) {
+      const a = pts[j];
+      const b = pts[(j + 1) % pts.length];
+      const c = closestPointOnSegment(x, z, a[0], a[1], b[0], b[1]);
+      const dx = x - c.x;
+      const dz = z - c.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestX = c.x;
+        bestZ = c.z;
+        bestPoly = poly;
+      }
+    }
+  }
+
+  if (bestPoly && margin > 0) {
+    const cx = (bestPoly.minX + bestPoly.maxX) * 0.5;
+    const cz = (bestPoly.minZ + bestPoly.maxZ) * 0.5;
+    const ix = cx - bestX;
+    const iz = cz - bestZ;
+    const il = Math.hypot(ix, iz) || 1;
+    const candX = bestX + (ix / il) * (margin + 0.15);
+    const candZ = bestZ + (iz / il) * (margin + 0.15);
+    if (isRawPointOnLand(candX, candZ)) {
+      return { x: candX, z: candZ };
+    }
+  }
+  return { x: bestX, z: bestZ };
+}
+
+export function clampToNearestWater(x, z, margin = 2.6) {
+  const cx = Math.max(OCEAN_BOUNDS.minX + margin, Math.min(OCEAN_BOUNDS.maxX - margin, x));
+  const cz = Math.max(OCEAN_BOUNDS.minZ + margin, Math.min(OCEAN_BOUNDS.maxZ - margin, z));
+  if (isPointInWater(cx, cz, margin)) return { x: cx, z: cz };
+
+  let bestX = cx;
+  let bestZ = cz;
+  let bestDistSq = Infinity;
+
+  for (let i = 0; i < LAND_POLY_CACHE.length; i++) {
+    const poly = LAND_POLY_CACHE[i];
+    const pts = poly.points;
+    const polyCx = (poly.minX + poly.maxX) * 0.5;
+    const polyCz = (poly.minZ + poly.maxZ) * 0.5;
+    for (let j = 0; j < pts.length; j++) {
+      const a = pts[j];
+      const b = pts[(j + 1) % pts.length];
+      const pt = closestPointOnSegment(cx, cz, a[0], a[1], b[0], b[1]);
+      const ex = b[0] - a[0];
+      const ez = b[1] - a[1];
+      const el = Math.hypot(ex, ez) || 1;
+      let nx = ez / el;
+      let nz = -ex / el;
+      if ((pt.x + nx * 2 - polyCx) ** 2 + (pt.z + nz * 2 - polyCz) ** 2 < (pt.x - polyCx) ** 2 + (pt.z - polyCz) ** 2) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const wx = pt.x + nx * (margin + 0.8);
+      const wz = pt.z + nz * (margin + 0.8);
+      if (!isRawPointOnLand(wx, wz)) {
+        const dSq = (cx - wx) ** 2 + (cz - wz) ** 2;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestX = wx;
+          bestZ = wz;
+        }
+      }
     }
   }
   return { x: bestX, z: bestZ };
@@ -131,46 +399,55 @@ export const WEAPON_IDS = Object.keys(WEAPON_STATS);
 
 export const ROADS = {
   vertical: [
-    { x: 132, width: 14, minZ: -186, maxZ: 186, name: 'Ocean Drive' },
-    { x: 72, width: 14, minZ: -186, maxZ: 186, name: 'Washington Ave' },
-    { x: -72, width: 14, minZ: -186, maxZ: 186, name: 'Bayshore Blvd' },
-    { x: -132, width: 14, minZ: -186, maxZ: 186, name: 'Mainland Ave' },
+    { x: 305, width: 16, minZ: -380, maxZ: 385, name: 'Ocean Drive' },
+    { x: 195, width: 16, minZ: -380, maxZ: 385, name: 'Washington Ave' },
+    { x: -195, width: 16, minZ: -380, maxZ: 350, name: 'Bayshore Blvd' },
+    { x: -305, width: 16, minZ: -380, maxZ: 380, name: 'Mainland Ave' },
   ],
   horizontal: [
-    { z: -160, width: 14, minX: -186, maxX: 140, name: 'North Prawn Causeway' },
-    { z: -85, width: 14, minX: -186, maxX: 140, name: 'Leaf Links Bridge Blvd' },
-    { z: 15, width: 14, minX: -186, maxX: 140, name: 'Starfish Island Causeway' },
-    { z: 110, width: 14, minX: -186, maxX: 140, name: 'South Viceport Bridge' },
+    { z: -295, width: 16, minX: -390, maxX: 315, name: 'North Prawn Causeway' },
+    { z: -165, width: 16, minX: -390, maxX: 315, name: 'Leaf Links Bridge Blvd' },
+    { z: 78, width: 18, minX: -390, maxX: 315, name: 'Starfish Island Causeway' },
+    { z: 222, width: 16, minX: -390, maxX: 315, name: 'Viceport Ocean Causeway' },
+    { z: -38, width: 14, minX: 187, maxX: 313, name: 'Malibu Crosstown St' },
+    { z: 330, width: 14, minX: 187, maxX: 313, name: 'Ocean Beach South Loop' },
+    { z: -38, width: 14, minX: -390, maxX: -187, name: 'Haiti / Havana Blvd' },
   ],
 };
 
 export const BUILDINGS = [
-  { id: 'ei-northpoint', x: 102, z: -124, w: 32, d: 28, h: 20, color: '#ffe6d8', trim: '#00e5ff', neon: '#ff4d94', sign: 'NORTH POINT MALL', deco: 'mall', district: 'North Point' },
-  { id: 'ei-malibu', x: 102, z: -55, w: 30, d: 26, h: 18, color: '#ffe0ea', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'malibu', district: 'Vice Point' },
-  { id: 'ei-washmall', x: 102, z: -16, w: 30, d: 24, h: 24, color: '#d4f3ea', trim: '#ff6b9e', neon: '#00e5ff', sign: 'WASHINGTON MALL', deco: 'tower', district: 'Vice Point' },
-  { id: 'ei-oceanview', x: 102, z: 46, w: 30, d: 26, h: 26, color: '#fff3e4', trim: '#ff70a6', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'oceanview', district: 'Ocean Beach' },
-  { id: 'ei-kenoffice', x: 102, z: 82, w: 28, d: 22, h: 16, color: '#ffe9c6', trim: '#22d3ee', neon: '#ffb347', sign: 'K. ROSENBERG & CO', deco: 'stepped', district: 'Washington Beach' },
-  { id: 'ei-polepos', x: 102, z: 136, w: 28, d: 22, h: 14, color: '#f8d2eb', trim: '#ff2a85', neon: '#ff2a85', sign: 'POLE POSITION', deco: 'club', district: 'Ocean Beach' },
-  { id: 'ei-ammunation', x: 102, z: 168, w: 26, d: 18, h: 12, color: '#e6dcc8', trim: '#ef4444', neon: '#ffd84d', sign: 'AMMU-NATION', deco: 'commercial', district: 'Ocean Beach' },
+  { id: 'ei-northpoint', x: 250, z: -355, w: 58, d: 44, h: 24, color: '#ffe6d8', trim: '#00e5ff', neon: '#ff4d94', sign: 'NORTH POINT MALL', deco: 'mall', district: 'North Point' },
+  { id: 'ei-vp-hotel', x: 250, z: -230, w: 44, d: 38, h: 28, color: '#d4f3ea', trim: '#ff6b9e', neon: '#00e5ff', sign: 'CORAL BAY RESORT', deco: 'tower', district: 'Vice Point' },
+  { id: 'ei-malibu', x: 250, z: -102, w: 46, d: 36, h: 20, color: '#ffe0ea', trim: '#ffb347', neon: '#ff2a85', sign: 'MALIBU CLUB', deco: 'malibu', district: 'Vice Point' },
+  { id: 'ei-washmall', x: 250, z: 20, w: 44, d: 36, h: 26, color: '#d8f5ec', trim: '#ff6b9e', neon: '#00e5ff', sign: 'WASHINGTON MALL', deco: 'tower', district: 'Washington Beach' },
+  { id: 'ei-oceanview', x: 250, z: 148, w: 44, d: 36, h: 28, color: '#fff3e4', trim: '#ff70a6', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'oceanview', district: 'Ocean Beach' },
+  { id: 'ei-kenoffice', x: 250, z: 274, w: 42, d: 32, h: 18, color: '#ffe9c6', trim: '#22d3ee', neon: '#ffb347', sign: 'K. ROSENBERG & CO', deco: 'stepped', district: 'Ocean Beach' },
+  { id: 'ei-polepos', x: 225, z: 376, w: 36, d: 26, h: 15, color: '#f8d2eb', trim: '#ff2a85', neon: '#ff2a85', sign: 'POLE POSITION', deco: 'club', district: 'Ocean Beach' },
+  { id: 'ei-ammunation', x: 278, z: 376, w: 34, d: 24, h: 13, color: '#e6dcc8', trim: '#ef4444', neon: '#ffd84d', sign: 'AMMU-NATION', deco: 'commercial', district: 'Ocean Beach' },
+  { id: 'ei-bayhotel-n', x: 168, z: -230, w: 26, d: 34, h: 22, color: '#fce2ef', trim: '#00e5ff', neon: '#ff5fa2', sign: 'PALM PLAZA', deco: 'stepped', district: 'Vice Point' },
+  { id: 'ei-washpd', x: 168, z: 20, w: 28, d: 32, h: 20, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'VCPD BEACH', deco: 'vcpd', district: 'Washington Beach' },
 
-  { id: 'si-vercetti', x: 0, z: -11, w: 34, d: 22, h: 20, color: '#fff4eb', trim: '#ff94b8', neon: '#ffd84d', sign: 'VERCETTI ESTATE', deco: 'mansion', district: 'Starfish Island' },
-  { id: 'si-villa-sw', x: -22, z: 38, w: 18, d: 16, h: 11, color: '#ffdfd0', trim: '#d97757', neon: '#00f0ff', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
-  { id: 'si-villa-se', x: 22, z: 38, w: 18, d: 16, h: 11, color: '#d7f4ec', trim: '#d97757', neon: '#ff5fa2', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
+  { id: 'si-vercetti', x: 0, z: 38, w: 48, d: 30, h: 24, color: '#fff4eb', trim: '#ff94b8', neon: '#ffd84d', sign: 'VERCETTI ESTATE', deco: 'mansion', district: 'Starfish Island' },
+  { id: 'si-villa-nw', x: -58, z: 42, w: 24, d: 20, h: 12, color: '#ffdfd0', trim: '#d97757', neon: '#00f0ff', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
+  { id: 'si-villa-ne', x: 58, z: 42, w: 24, d: 20, h: 12, color: '#d7f4ec', trim: '#d97757', neon: '#ff5fa2', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
+  { id: 'si-villa-sw', x: -48, z: 112, w: 24, d: 20, h: 12, color: '#ffe8c8', trim: '#d97757', neon: '#ffb347', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
+  { id: 'si-villa-se', x: 48, z: 112, w: 24, d: 20, h: 12, color: '#e2d9ff', trim: '#d97757', neon: '#00f0ff', sign: 'STARFISH VILLA', deco: 'villa', district: 'Starfish Island' },
 
-  { id: 'pi-studio', x: 0, z: -145, w: 28, d: 10, h: 12, color: '#f5d6c6', trim: '#ff4d94', neon: '#ffd84d', sign: 'INTERGLOBAL FILMS', deco: 'commercial', district: 'Prawn Island' },
+  { id: 'pi-studio', x: 0, z: -268, w: 42, d: 18, h: 14, color: '#f5d6c6', trim: '#ff4d94', neon: '#ffd84d', sign: 'INTERGLOBAL FILMS', deco: 'commercial', district: 'Prawn Island' },
+  { id: 'pi-mansion', x: -24, z: -324, w: 26, d: 18, h: 14, color: '#d9ccb8', trim: '#94a3b8', neon: '#c084fc', sign: 'MENDEZ MANSION', deco: 'villa', district: 'Prawn Island' },
 
-  { id: 'wi-vcpd', x: -102, z: -126, w: 30, d: 24, h: 24, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'VCPD HQ', deco: 'vcpd', district: 'Downtown' },
-  { id: 'wi-banco', x: -102, z: -55, w: 28, d: 26, h: 48, color: '#4c5f76', trim: '#ffb347', neon: '#00e5ff', sign: 'EL BANCO', deco: 'skyscraper', district: 'Downtown' },
-  { id: 'wi-vcn', x: -102, z: -16, w: 26, d: 24, h: 56, color: '#45546a', trim: '#ff4d94', neon: '#ff4d94', sign: 'VCN TOWER', deco: 'skyscraper', district: 'Downtown' },
-  { id: 'wi-robina', x: -102, z: 46, w: 26, d: 22, h: 13, color: '#ffe4b5', trim: '#ef4444', neon: '#ffb347', sign: 'CAFE ROBINA', deco: 'commercial', district: 'Little Havana' },
-  { id: 'wi-cherry', x: -102, z: 82, w: 26, d: 20, h: 14, color: '#ffd9ec', trim: '#ff2a85', neon: '#ff5fa2', sign: 'CHERRY POPPER', deco: 'commercial', district: 'Little Havana' },
-  { id: 'wi-viceport', x: -102, z: 140, w: 28, d: 24, h: 18, color: '#64748b', trim: '#f59e0b', neon: '#38bdf8', sign: 'VICEPORT', deco: 'warehouse', district: 'Viceport' },
+  { id: 'wi-vcpd', x: -250, z: -355, w: 44, d: 34, h: 28, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'VCPD HQ', deco: 'vcpd', district: 'Downtown' },
+  { id: 'wi-vcn', x: -250, z: -230, w: 40, d: 38, h: 66, color: '#45546a', trim: '#ff4d94', neon: '#ff4d94', sign: 'VCN TOWER', deco: 'skyscraper', district: 'Downtown' },
+  { id: 'wi-banco', x: -250, z: -102, w: 42, d: 38, h: 56, color: '#4c5f76', trim: '#ffb347', neon: '#00e5ff', sign: 'EL BANCO', deco: 'skyscraper', district: 'Little Haiti' },
+  { id: 'wi-robina', x: -250, z: 20, w: 40, d: 32, h: 15, color: '#ffe4b5', trim: '#ef4444', neon: '#ffb347', sign: 'CAFE ROBINA', deco: 'commercial', district: 'Little Havana' },
+  { id: 'wi-cherry', x: -250, z: 148, w: 40, d: 32, h: 16, color: '#ffd9ec', trim: '#ff2a85', neon: '#ff5fa2', sign: 'CHERRY POPPER', deco: 'commercial', district: 'Little Havana' },
+  { id: 'wi-viceport', x: -220, z: 295, w: 50, d: 40, h: 20, color: '#64748b', trim: '#f59e0b', neon: '#38bdf8', sign: 'VICEPORT', deco: 'warehouse', district: 'Viceport' },
 
-  { id: 'wi-stadium', x: -166, z: -124, w: 38, d: 34, h: 26, color: '#e2e8f0', trim: '#0284c7', neon: '#00f0ff', sign: 'HYMAN STADIUM', deco: 'stadium', district: 'Downtown' },
-  { id: 'wi-kaufman', x: -166, z: -48, w: 30, d: 24, h: 14, color: '#fef08a', trim: '#0f172a', neon: '#facc15', sign: 'KAUFMAN CABS', deco: 'commercial', district: 'Little Haiti' },
-  { id: 'wi-printworks', x: -166, z: -14, w: 30, d: 22, h: 18, color: '#d8b4a0', trim: '#38bdf8', neon: '#ff4d94', sign: 'PRINT WORKS', deco: 'warehouse', district: 'Little Haiti' },
-  { id: 'wi-sunshine', x: -166, z: 62, w: 32, d: 26, h: 16, color: '#fce7f3', trim: '#00f0ff', neon: '#ff2a85', sign: 'SUNSHINE AUTOS', deco: 'showroom', district: 'Little Havana' },
-  { id: 'wi-airport', x: -166, z: 136, w: 34, d: 20, h: 18, color: '#e2e8f0', trim: '#0ea5e9', neon: '#00f0ff', sign: 'ESCOBAR INTL', deco: 'airport', district: "Escobar Int'l Airport" },
+  { id: 'wi-stadium', x: -362, z: -355, w: 66, d: 56, h: 32, color: '#e2e8f0', trim: '#0284c7', neon: '#00f0ff', sign: 'HYMAN STADIUM', deco: 'stadium', district: 'Downtown' },
+  { id: 'wi-kaufman', x: -362, z: -102, w: 46, d: 36, h: 16, color: '#fef08a', trim: '#0f172a', neon: '#facc15', sign: 'KAUFMAN CABS', deco: 'commercial', district: 'Little Haiti' },
+  { id: 'wi-printworks', x: -362, z: 20, w: 46, d: 34, h: 20, color: '#d8b4a0', trim: '#38bdf8', neon: '#ff4d94', sign: 'PRINT WORKS', deco: 'warehouse', district: 'Little Havana' },
+  { id: 'wi-sunshine', x: -362, z: 148, w: 50, d: 38, h: 18, color: '#fce7f3', trim: '#00f0ff', neon: '#ff2a85', sign: 'SUNSHINE AUTOS', deco: 'showroom', district: 'Little Havana' },
+  { id: 'wi-airport', x: -362, z: 278, w: 58, d: 32, h: 22, color: '#e2e8f0', trim: '#0ea5e9', neon: '#00f0ff', sign: 'ESCOBAR INTL', deco: 'airport', district: "Escobar Int'l Airport" },
 ];
 
 export const BUILDING_AABBS = BUILDINGS.map((b) => ({
@@ -183,63 +460,65 @@ export const BUILDING_AABBS = BUILDINGS.map((b) => ({
 }));
 
 export const PAY_N_SPRAY = {
-  x: 60,
-  z: 58,
-  radius: 6.0,
+  x: 170,
+  z: 185,
+  radius: 6.5,
   cost: 150,
 };
 
 export const INITIAL_VEHICLES = [
-  { id: 'car-1', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 127.2, z: 41.5, yaw: 0 },
-  { id: 'car-2', model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff', x: 127.2, z: 52.5, yaw: 0 },
-  { id: 'car-3', model: 'pcj600', name: 'PCJ-600', color: '#ff2a85', neon: '#00f0ff', x: 126.5, z: 33.5, yaw: 0 },
-  { id: 'car-4', model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#00f0ff', x: 127.5, z: -55, yaw: 0 },
-  { id: 'car-5', model: 'stinger', name: 'Stinger', color: '#ff3b7f', neon: '#ffb347', x: 135.5, z: -120, yaw: Math.PI },
-  { id: 'car-6', model: 'cheetah', name: 'Cheetah', color: '#dc2626', neon: '#ffb347', x: 127.5, z: 86, yaw: 0 },
-  { id: 'car-7', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347', x: 75.5, z: 82, yaw: Math.PI },
-  { id: 'car-8', model: 'pcj600', name: 'PCJ-600', color: '#00e5ff', neon: '#ff2a85', x: 127.5, z: 138, yaw: Math.PI },
-  { id: 'car-9', model: 'infernus', name: 'Infernus', color: '#fde047', neon: '#ff2a85', x: -8, z: 4.5, yaw: Math.PI / 2 },
-  { id: 'car-10', model: 'cheetah', name: 'Cheetah', color: '#f8fafc', neon: '#00f0ff', x: 8, z: 4.5, yaw: -Math.PI / 2 },
-  { id: 'car-11', model: 'admiral', name: 'Admiral', color: '#1e3a5f', neon: '#00f0ff', x: -75.5, z: -55, yaw: 0 },
-  { id: 'car-12', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15', x: -135.5, z: -48, yaw: 0 },
-  { id: 'car-13', model: 'stinger', name: 'Stinger', color: '#00d9ff', neon: '#ff2a85', x: -135.5, z: 62, yaw: 0 },
-  { id: 'car-14', model: 'cheetah', name: 'Cheetah', color: '#a855f7', neon: '#00f0ff', x: -135.5, z: 136, yaw: Math.PI },
-  { id: 'heli-1', model: 'maverick', name: 'Vercetti Maverick', color: '#f8fafc', neon: '#ff2a85', x: 28, z: -10, yaw: Math.PI },
-  { id: 'heli-2', model: 'maverick', name: 'Vice News Maverick', color: '#0ea5e9', neon: '#00f0ff', x: -146, z: 158, yaw: Math.PI / 2 },
-  { id: 'boat-1', model: 'squalo', name: 'Squalo Speedboat', color: '#ff2a85', neon: '#00f0ff', x: 26, z: 140, yaw: -Math.PI / 2 },
+  { id: 'car-1', model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85', x: 298.5, z: 142, yaw: 0 },
+  { id: 'car-2', model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff', x: 298.5, z: 156, yaw: 0 },
+  { id: 'car-3', model: 'pcj600', name: 'PCJ-600', color: '#ff2a85', neon: '#00f0ff', x: 296.5, z: 128, yaw: 0 },
+  { id: 'car-4', model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#00f0ff', x: 298.5, z: -102, yaw: 0 },
+  { id: 'car-5', model: 'stinger', name: 'Stinger', color: '#ff3b7f', neon: '#ffb347', x: 311, z: -345, yaw: Math.PI },
+  { id: 'car-6', model: 'cheetah', name: 'Cheetah', color: '#dc2626', neon: '#ffb347', x: 298.5, z: 274, yaw: 0 },
+  { id: 'car-7', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347', x: 201, z: 274, yaw: Math.PI },
+  { id: 'car-8', model: 'pcj600', name: 'PCJ-600', color: '#00e5ff', neon: '#ff2a85', x: 298.5, z: 360, yaw: Math.PI },
+  { id: 'car-9', model: 'infernus', name: 'Infernus', color: '#fde047', neon: '#ff2a85', x: -16, z: 62, yaw: Math.PI / 2 },
+  { id: 'car-10', model: 'cheetah', name: 'Cheetah', color: '#f8fafc', neon: '#00f0ff', x: 16, z: 62, yaw: -Math.PI / 2 },
+  { id: 'car-11', model: 'admiral', name: 'Admiral', color: '#1e3a5f', neon: '#00f0ff', x: -201, z: -230, yaw: 0 },
+  { id: 'car-12', model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15', x: -311, z: -102, yaw: 0 },
+  { id: 'car-13', model: 'stinger', name: 'Stinger', color: '#00d9ff', neon: '#ff2a85', x: -311, z: 148, yaw: 0 },
+  { id: 'car-14', model: 'cheetah', name: 'Cheetah', color: '#a855f7', neon: '#00f0ff', x: -311, z: 278, yaw: Math.PI },
+  { id: 'heli-1', model: 'maverick', name: 'Vercetti Maverick', color: '#f8fafc', neon: '#ff2a85', x: 34, z: 18, yaw: Math.PI },
+  { id: 'heli-2', model: 'maverick', name: 'Vice News Maverick', color: '#0ea5e9', neon: '#00f0ff', x: -340, z: 332, yaw: Math.PI / 2 },
+  { id: 'heli-3', model: 'maverick', name: 'Downtown Maverick', color: '#ff2a85', neon: '#ffd84d', x: -305, z: -355, yaw: 0 },
+  { id: 'boat-1', model: 'squalo', name: 'Squalo Speedboat', color: '#ff2a85', neon: '#00f0ff', x: 96, z: 256, yaw: -Math.PI / 2 },
+  { id: 'boat-2', model: 'squalo', name: 'Starfish Squalo', color: '#00e5ff', neon: '#ff2a85', x: 0, z: 158, yaw: Math.PI },
+  { id: 'boat-3', model: 'squalo', name: 'Viceport Speeder', color: '#fde047', neon: '#00f0ff', x: -102, z: 285, yaw: Math.PI / 2 },
 ];
 
-// Authentic VCPD Green & White Cruiser, Khaki Officer & SWAT Patrol Spawns across both islands
 export const POLICE_PATROL_SPAWNS = [
-  { id: 'vcpd-1', kind: 'cruiser', x: 132, z: -10, yaw: 0 },
-  { id: 'vcpd-2', kind: 'cruiser', x: -72, z: -120, yaw: 0 },
-  { id: 'vcpd-3', kind: 'officer', x: 122, z: 98, yaw: 0 },
-  { id: 'vcpd-4', kind: 'swat', x: -72, z: 20, yaw: Math.PI },
+  { id: 'vcpd-1', kind: 'cruiser', x: 305, z: 20, yaw: 0 },
+  { id: 'vcpd-2', kind: 'cruiser', x: -195, z: -260, yaw: 0 },
+  { id: 'vcpd-3', kind: 'officer', x: 286, z: 242, yaw: 0 },
+  { id: 'vcpd-4', kind: 'swat', x: -195, z: 80, yaw: Math.PI },
 ];
 
 export const INITIAL_PICKUPS = [
-  { id: 'pk-med-1', type: 'health', x: 122, z: 32, value: 50 },
-  { id: 'pk-med-2', type: 'health', x: 162, z: 46, value: 50 },
-  { id: 'pk-med-3', type: 'health', x: 122, z: -55, value: 50 },
-  { id: 'pk-arm-1', type: 'armor', x: 0, z: 6, value: 100 },
-  { id: 'pk-arm-2', type: 'armor', x: -82, z: -126, value: 100 },
-  { id: 'pk-cash-1', type: 'cash', x: 42, z: 140, value: 300 },
-  { id: 'pk-cash-2', type: 'cash', x: 168, z: 168, value: 350 },
-  { id: 'pk-cash-3', type: 'cash', x: -144, z: -124, value: 400 },
-  { id: 'pk-cash-4', type: 'cash', x: -144, z: 62, value: 450 },
+  { id: 'pk-med-1', type: 'health', x: 288, z: 122, value: 50 },
+  { id: 'pk-med-2', type: 'health', x: 358, z: 148, value: 50 },
+  { id: 'pk-med-3', type: 'health', x: 288, z: -102, value: 50 },
+  { id: 'pk-arm-1', type: 'armor', x: 0, z: 62, value: 100 },
+  { id: 'pk-arm-2', type: 'armor', x: -214, z: -355, value: 100 },
+  { id: 'pk-cash-1', type: 'cash', x: 124, z: 256, value: 125 },
+  { id: 'pk-cash-2', type: 'cash', x: 356, z: 375, value: 125 },
+  { id: 'pk-cash-3', type: 'cash', x: -318, z: -355, value: 125 },
+  { id: 'pk-cash-4', type: 'cash', x: -322, z: 148, value: 125 },
 ];
 
 export const SAFE_SPAWNS = [
-  { x: 122, y: 0, z: 46, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
-  { x: 122, y: 0, z: 82, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
-  { x: 122, y: 0, z: -55, yaw: Math.PI / 2 }, // Outside Malibu Club
-  { x: 146, y: 0, z: 46, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
-  { x: 0, y: 0, z: 4, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
-  { x: -12, y: 0, z: 15, yaw: Math.PI / 2 }, // Starfish Causeway
-  { x: -82, y: 0, z: -55, yaw: Math.PI / 2 }, // Downtown El Banco
-  { x: -82, y: 0, z: 46, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
-  { x: -144, y: 0, z: 62, yaw: Math.PI / 2 }, // Sunshine Autos
-  { x: 164, y: 0, z: 15, yaw: -Math.PI / 2 }, // Vice Beach
+  { x: 288, y: 0, z: 148, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
+  { x: 288, y: 0, z: 274, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
+  { x: 288, y: 0, z: -102, yaw: Math.PI / 2 }, // Outside Malibu Club
+  { x: 332, y: 0, z: 148, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
+  { x: 0, y: 0, z: 62, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
+  { x: -32, y: 0, z: 78, yaw: Math.PI / 2 }, // Starfish Causeway
+  { x: -216, y: 0, z: -230, yaw: Math.PI / 2 }, // Downtown VCN Tower
+  { x: -216, y: 0, z: 20, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
+  { x: -322, y: 0, z: 148, yaw: Math.PI / 2 }, // Sunshine Autos
+  { x: 355, y: 0, z: 78, yaw: -Math.PI / 2 }, // Vice Beach
 ];
 
 export const SHOP_ITEMS = {
@@ -247,6 +526,7 @@ export const SHOP_ITEMS = {
   medkit: { id: 'medkit', cost: 200, name: 'Hospital Medkit' },
   bribe: { id: 'bribe', cost: 400, name: 'Police Bribe Star' },
   nitro: { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill' },
+  ammo: { id: 'ammo', cost: 200, name: 'Full 5-Weapon Ammo Pack' },
 };
 
 export const RESPRAY_COLORS = [
@@ -262,7 +542,6 @@ export function resolveCircleWorldCollision(x, z, radius = 0.55) {
   let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
   let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
 
-  // Keep entities cleanly on Vice City islands, beach, pier & causeway bridges
   const landed = clampToNearestLand(nx, nz, radius);
   nx = landed.x;
   nz = landed.z;

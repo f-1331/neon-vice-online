@@ -22,58 +22,62 @@ const DRIVER_OUTFITS = [
 ];
 
 export const TRAFFIC_ROUTES = [
-  // East Island — Ocean Drive (x = 132) — lively traffic right past Ocean View Hotel!
-  { id: 'ai-1', axis: 'z', laneX: 130.0, min: -175, max: 175, pos: 14, dir: 1, speed: 12.2, model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85' },
-  { id: 'ai-2', axis: 'z', laneX: 134.2, min: -175, max: 175, pos: 78, dir: -1, speed: 13.0, model: 'cheetah', name: 'Cheetah', color: '#ff5f8d', neon: '#00f0ff' },
-  // East Island — Washington Ave (x = 72)
-  { id: 'ai-3', axis: 'z', laneX: 70.0, min: -175, max: 175, pos: -70, dir: 1, speed: 11.8, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
-  { id: 'ai-4', axis: 'z', laneX: 74.2, min: -175, max: 175, pos: 80, dir: -1, speed: 12.0, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
-  // West Island — Bayshore Blvd (x = -72)
-  { id: 'ai-5', axis: 'z', laneX: -74.0, min: -175, max: 175, pos: -55, dir: 1, speed: 12.4, model: 'stinger', name: 'Stinger', color: '#38bdf8', neon: '#ff2a85' },
-  { id: 'ai-6', axis: 'z', laneX: -69.8, min: -175, max: 175, pos: 70, dir: -1, speed: 11.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15' },
-  // West Island — Mainland Ave (x = -132)
-  { id: 'ai-7', axis: 'z', laneX: -134.0, min: -175, max: 175, pos: -10, dir: 1, speed: 12.2, model: 'admiral', name: 'Admiral', color: '#fb923c', neon: '#00f0ff' },
-  // Starfish Island Bridge (z = 15) — East <-> West Causeway
-  { id: 'ai-8', axis: 'x', laneZ: 17.4, min: -175, max: 132, pos: -45, dir: 1, speed: 12.6, model: 'cheetah', name: 'Cheetah', color: '#f43f5e', neon: '#00f0ff' },
-  { id: 'ai-9', axis: 'x', laneZ: 12.6, min: -175, max: 132, pos: 45, dir: -1, speed: 11.5, model: 'oceanic', name: 'Oceanic', color: '#2dd4bf', neon: '#ff2a85' },
-  // Leaf Links Bridge (z = -85) — East <-> West Causeway
-  { id: 'ai-10', axis: 'x', laneZ: -82.6, min: -175, max: 132, pos: -20, dir: 1, speed: 12.0, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
+  // East Island — Ocean Drive (x = 305) — lively traffic right past Ocean View Hotel!
+  { id: 'ai-1', axis: 'z', laneX: 302.5, min: -350, max: 350, pos: 132, dir: 1, speed: 13.4, model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85' },
+  { id: 'ai-2', axis: 'z', laneX: 307.5, min: -350, max: 350, pos: 210, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#ff5f8d', neon: '#00f0ff' },
+  // East Island — Washington Ave (x = 195)
+  { id: 'ai-3', axis: 'z', laneX: 192.5, min: -350, max: 350, pos: -120, dir: 1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-4', axis: 'z', laneX: 197.5, min: -350, max: 350, pos: 165, dir: -1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
+  // West Island — Bayshore Blvd (x = -195)
+  { id: 'ai-5', axis: 'z', laneX: -197.5, min: -350, max: 260, pos: -140, dir: 1, speed: 13.2, model: 'stinger', name: 'Stinger', color: '#38bdf8', neon: '#ff2a85' },
+  { id: 'ai-6', axis: 'z', laneX: -192.5, min: -350, max: 260, pos: 140, dir: -1, speed: 12.4, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15' },
+  // West Island — Mainland Ave (x = -305)
+  { id: 'ai-7', axis: 'z', laneX: -307.5, min: -350, max: 350, pos: -80, dir: 1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#fb923c', neon: '#00f0ff' },
+  { id: 'ai-8', axis: 'z', laneX: -302.5, min: -350, max: 350, pos: 190, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#a855f7', neon: '#ff2a85' },
+  // North Prawn Causeway (z = -295) — East <-> West Causeway
+  { id: 'ai-9', axis: 'x', laneZ: -292.5, min: -315, max: 315, pos: -60, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#2dd4bf', neon: '#ff2a85' },
+  // Leaf Links Bridge (z = -165) — East <-> West Causeway
+  { id: 'ai-10', axis: 'x', laneZ: -162.5, min: -315, max: 315, pos: 75, dir: -1, speed: 12.8, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
+  // Starfish Island Bridge (z = 78) — East <-> West Causeway
+  { id: 'ai-11', axis: 'x', laneZ: 80.6, min: -315, max: 315, pos: -85, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#f43f5e', neon: '#00f0ff' },
+  // Viceport Ocean Bridge (z = 222) — East <-> West Causeway
+  { id: 'ai-12', axis: 'x', laneZ: 224.5, min: -315, max: 315, pos: 90, dir: -1, speed: 12.6, model: 'admiral', name: 'Admiral', color: '#34d399', neon: '#ffb347' },
 ];
 
 export const PEDESTRIAN_ROUTES = [
-  // === 1. OCEAN DRIVE SIDEWALKS AROUND OCEAN VIEW HOTEL & K. ROSENBERG (6) ===
-  { id: 'ped-ov-1', axis: 'z', laneX: 121.4, min: 24, max: 66, pos: 38, dir: 1, speed: 2.1, outfit: 'neon-pink' },
-  { id: 'ped-ov-2', axis: 'z', laneX: 123.4, min: 28, max: 82, pos: 54, dir: -1, speed: 2.0, outfit: 'vice-white' },
-  { id: 'ped-ov-3', axis: 'z', laneX: 141.4, min: 22, max: 94, pos: 46, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
-  { id: 'ped-ov-4', axis: 'z', laneX: 121.8, min: 64, max: 102, pos: 80, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
-  { id: 'ped-ov-5', axis: 'z', laneX: 143.2, min: 34, max: 100, pos: 70, dir: 1, speed: 2.3, outfit: 'tommy-hawaiian' },
-  { id: 'ped-ov-6', axis: 'z', laneX: 122.4, min: 118, max: 162, pos: 136, dir: -1, speed: 2.1, outfit: 'midnight-purple' },
+  // === 1. OCEAN VIEW HOTEL & OCEAN DRIVE SIDEWALKS (6) ===
+  { id: 'ped-ov-1', axis: 'z', laneX: 283.5, min: 105, max: 195, pos: 136, dir: 1, speed: 2.1, outfit: 'neon-pink' },
+  { id: 'ped-ov-2', axis: 'z', laneX: 287.5, min: 120, max: 210, pos: 158, dir: -1, speed: 2.0, outfit: 'vice-white' },
+  { id: 'ped-ov-3', axis: 'z', laneX: 317.5, min: 100, max: 210, pos: 148, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
+  { id: 'ped-ov-4', axis: 'z', laneX: 285.0, min: 235, max: 320, pos: 274, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
+  { id: 'ped-ov-5', axis: 'z', laneX: 319.0, min: 235, max: 325, pos: 282, dir: 1, speed: 2.3, outfit: 'tommy-hawaiian' },
+  { id: 'ped-ov-6', axis: 'z', laneX: 283.5, min: -135, max: -55, pos: -102, dir: -1, speed: 2.1, outfit: 'midnight-purple' },
 
-  // === 2. VICE BEACH BOARDWALK & GOLDEN SAND (5) ===
-  { id: 'ped-beach-1', axis: 'z', laneX: 149.5, min: -74, max: 32, pos: -20, dir: 1, speed: 2.4, outfit: 'miami-cyan' },
-  { id: 'ped-beach-2', axis: 'z', laneX: 152.0, min: 22, max: 126, pos: 52, dir: -1, speed: 2.3, outfit: 'tommy-hawaiian' },
-  { id: 'ped-beach-3', axis: 'z', laneX: 159.5, min: -18, max: 88, pos: 36, dir: 1, speed: 2.5, outfit: 'vice-white' },
-  { id: 'ped-beach-4', axis: 'z', laneX: 168.0, min: -65, max: 60, pos: 8, dir: -1, speed: 2.1, outfit: 'neon-pink' },
-  { id: 'ped-beach-5', axis: 'z', laneX: 174.5, min: 40, max: 148, pos: 96, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
+  // === 2. VICE BEACH BOARDWALK & GOLDEN SAND (x = 330..365) (6) ===
+  { id: 'ped-beach-1', axis: 'z', laneX: 332.0, min: -140, max: 40, pos: -50, dir: 1, speed: 2.4, outfit: 'miami-cyan' },
+  { id: 'ped-beach-2', axis: 'z', laneX: 336.0, min: 60, max: 230, pos: 148, dir: -1, speed: 2.3, outfit: 'tommy-hawaiian' },
+  { id: 'ped-beach-3', axis: 'z', laneX: 348.0, min: -80, max: 140, pos: 35, dir: 1, speed: 2.5, outfit: 'vice-white' },
+  { id: 'ped-beach-4', axis: 'z', laneX: 358.0, min: -180, max: 60, pos: -60, dir: -1, speed: 2.1, outfit: 'neon-pink' },
+  { id: 'ped-beach-5', axis: 'z', laneX: 364.0, min: 80, max: 280, pos: 175, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
+  { id: 'ped-beach-6', axis: 'z', laneX: 342.0, min: -280, max: -140, pos: -210, dir: 1, speed: 2.2, outfit: 'miami-cyan' },
 
-  // === 3. WASHINGTON BEACH / MALIBU CLUB (4) ===
-  { id: 'ped-wash-1', axis: 'z', laneX: 81.8, min: 24, max: 98, pos: 56, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
-  { id: 'ped-wash-2', axis: 'z', laneX: 121.6, min: -74, max: -30, pos: -54, dir: 1, speed: 2.2, outfit: 'neon-pink' },
-  { id: 'ped-wash-3', axis: 'z', laneX: 82.6, min: -76, max: -20, pos: -48, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
-  { id: 'ped-wash-4', axis: 'z', laneX: 122.2, min: -34, max: 6, pos: -14, dir: 1, speed: 2.0, outfit: 'vice-white' },
+  // === 3. WASHINGTON BEACH, VICE POINT & NORTH POINT SIDEWALKS (3) ===
+  { id: 'ped-wash-1', axis: 'z', laneX: 214.0, min: -135, max: 50, pos: -40, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
+  { id: 'ped-wash-2', axis: 'z', laneX: 214.5, min: 95, max: 210, pos: 150, dir: -1, speed: 2.2, outfit: 'neon-pink' },
+  { id: 'ped-wash-3', axis: 'z', laneX: 286.0, min: -370, max: -200, pos: -285, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
 
-  // === 4. STARFISH ISLAND / VERCETTI ESTATE (4) ===
-  { id: 'ped-star-1', axis: 'x', laneZ: 5.5, min: -28, max: 28, pos: -12, dir: 1, speed: 2.0, outfit: 'vice-white' },
-  { id: 'ped-star-2', axis: 'x', laneZ: 25.5, min: -28, max: 28, pos: 14, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
-  { id: 'ped-star-3', axis: 'z', laneX: 0.0, min: 25, max: 51, pos: 38, dir: 1, speed: 1.9, outfit: 'neon-pink' },
-  { id: 'ped-star-4', axis: 'x', laneZ: 50.5, min: -30, max: 30, pos: -8, dir: 1, speed: 2.0, outfit: 'miami-cyan' },
+  // === 4. STARFISH ISLAND / VERCETTI ESTATE (x = -40..40, z = 62..96) (4) ===
+  { id: 'ped-star-1', axis: 'x', laneZ: 63.0, min: -38, max: 38, pos: -14, dir: 1, speed: 2.0, outfit: 'vice-white' },
+  { id: 'ped-star-2', axis: 'x', laneZ: 66.5, min: -34, max: 34, pos: 16, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-star-3', axis: 'x', laneZ: 91.5, min: -38, max: 38, pos: 12, dir: 1, speed: 1.9, outfit: 'neon-pink' },
+  { id: 'ped-star-4', axis: 'x', laneZ: 95.5, min: -36, max: 36, pos: -18, dir: -1, speed: 2.0, outfit: 'miami-cyan' },
 
-  // === 5. DOWNTOWN & LITTLE HAVANA (5) ===
-  { id: 'ped-dt-1', axis: 'z', laneX: -82.0, min: -136, max: -94, pos: -116, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
-  { id: 'ped-dt-2', axis: 'z', laneX: -82.0, min: -74, max: -6, pos: -42, dir: -1, speed: 2.2, outfit: 'vice-white' },
-  { id: 'ped-dt-3', axis: 'z', laneX: -121.5, min: -74, max: 6, pos: -32, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
-  { id: 'ped-lh-1', axis: 'z', laneX: -82.4, min: 24, max: 98, pos: 58, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
-  { id: 'ped-lh-2', axis: 'z', laneX: -142.5, min: 26, max: 98, pos: 64, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
+  // === 5. DOWNTOWN, LITTLE HAITI & LITTLE HAVANA SIDEWALKS (5) ===
+  { id: 'ped-dt-1', axis: 'z', laneX: -214.0, min: -370, max: -200, pos: -280, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
+  { id: 'ped-dt-2', axis: 'z', laneX: -286.0, min: -370, max: -195, pos: -260, dir: -1, speed: 2.2, outfit: 'vice-white' },
+  { id: 'ped-dt-3', axis: 'z', laneX: -322.0, min: -370, max: -200, pos: -310, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
+  { id: 'ped-lh-1', axis: 'z', laneX: -214.0, min: -140, max: 60, pos: -40, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
+  { id: 'ped-lh-2', axis: 'z', laneX: -322.0, min: -135, max: 200, pos: 45, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
 ];
 
 function getRouteYaw(axis, dir) {

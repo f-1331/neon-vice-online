@@ -1,4 +1,4 @@
-// 1986 GTA Vice City Real Economy: Ownable Empire Properties, VIP Rides & Ammu-Nation Upgrades
+// 1986 GTA Vice City Real Economy: Ownable Empire Properties, VIP Rides & 5 Pink Mission Start Markers (1km Map)
 
 export const PROPERTIES = [
   {
@@ -8,8 +8,8 @@ export const PROPERTIES = [
     cost: 1500,
     incomePerCycle: 150,
     perk: '+$150 every 30s • Free full heal at Ocean View Save Cassette',
-    x: 102,
-    z: 46,
+    x: 250,
+    z: 148,
     color: '#ff5fa2',
   },
   {
@@ -19,8 +19,8 @@ export const PROPERTIES = [
     cost: 2500,
     incomePerCycle: 250,
     perk: '+$250 every 30s • Passive street distribution cash',
-    x: -102,
-    z: 82,
+    x: -250,
+    z: 148,
     color: '#f472b6',
   },
   {
@@ -30,8 +30,8 @@ export const PROPERTIES = [
     cost: 3000,
     incomePerCycle: 300,
     perk: '+$300 every 30s • 2x Taxi Driver Fare payouts',
-    x: -166,
-    z: -48,
+    x: -362,
+    z: -102,
     color: '#facc15',
   },
   {
@@ -41,19 +41,19 @@ export const PROPERTIES = [
     cost: 4500,
     incomePerCycle: 450,
     perk: '+$450 every 30s • Free Pay n Spray repairs & paint jobs',
-    x: -166,
-    z: 62,
+    x: -362,
+    z: 148,
     color: '#00f0ff',
   },
   {
     id: 'prop-printworks',
     name: 'Vice City Print Works',
-    district: 'Little Haiti',
+    district: 'Little Havana',
     cost: 6000,
     incomePerCycle: 600,
     perk: '+$600 every 30s • High-yield Vice City cash operation',
-    x: -166,
-    z: -14,
+    x: -362,
+    z: 20,
     color: '#38bdf8',
   },
   {
@@ -63,8 +63,8 @@ export const PROPERTIES = [
     cost: 8000,
     incomePerCycle: 850,
     perk: '+$850 every 30s • +50% Bonus on Story & Vigilante rewards',
-    x: 102,
-    z: -55,
+    x: 250,
+    z: -102,
     color: '#c084fc',
   },
   {
@@ -75,7 +75,7 @@ export const PROPERTIES = [
     incomePerCycle: 1400,
     perk: '+$1,400 every 30s • Undisputed Kingpin of Vice City',
     x: 0,
-    z: -11,
+    z: 38,
     color: '#ffd84d',
   },
 ];
@@ -115,7 +115,7 @@ export const VIP_DELIVERIES = [
     color: '#00f0ff',
     neon: '#ff2a85',
     cost: 3500,
-    desc: 'High-speed cigarette boat for Vice Bay & Atlantic waters',
+    desc: 'High-speed offshore cigarette boat delivered into nearest Vice Bay water',
   },
   {
     id: 'vip-maverick',
@@ -139,9 +139,9 @@ export const VIP_DELIVERIES = [
 
 // Iconic glowing pink GTA Vice City street-level Mission Start Markers
 export const MISSION_START_MARKERS = [
-  { id: 'mk-ken', letter: 'L', chapterIndex: 0, label: 'K. Rosenberg & Co.', x: 120.5, z: 82, color: '#ff2a85' },
-  { id: 'mk-cortez', letter: 'C', chapterIndex: 1, label: "Cortez's Yacht Pier 2", x: 46, z: 140, color: '#00f0ff' },
-  { id: 'mk-malibu', letter: 'M', chapterIndex: 2, label: 'Malibu Club', x: 120.5, z: -55, color: '#c084fc' },
-  { id: 'mk-diaz', letter: 'D', chapterIndex: 3, label: 'Starfish Island Mansion', x: 0, z: 9, color: '#ffb347' },
-  { id: 'mk-vercetti', letter: 'V', chapterIndex: 4, label: 'Vercetti Estate Takeover', x: -12, z: 9, color: '#ffd84d' },
+  { id: 'mk-ken', letter: 'L', chapterIndex: 0, label: 'K. Rosenberg & Co.', x: 282, z: 274, color: '#ff2a85' },
+  { id: 'mk-cortez', letter: 'C', chapterIndex: 1, label: "Cortez's Yacht Pier 2", x: 132, z: 256, color: '#00f0ff' },
+  { id: 'mk-malibu', letter: 'M', chapterIndex: 2, label: 'Malibu Club', x: 282, z: -102, color: '#c084fc' },
+  { id: 'mk-diaz', letter: 'D', chapterIndex: 3, label: 'Starfish Island Mansion', x: 0, z: 68, color: '#ffb347' },
+  { id: 'mk-vercetti', letter: 'V', chapterIndex: 4, label: 'Vercetti Estate Takeover', x: -16, z: 68, color: '#ffd84d' },
 ];

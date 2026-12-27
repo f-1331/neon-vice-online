@@ -6,11 +6,14 @@ import {
   BUILDING_AABBS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
+  OCEAN_BOUNDS,
   PAY_N_SPRAY,
   SHOP_ITEMS,
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestLand,
+  clampToNearestWater,
+  isPointInWater,
   isPointOnLand,
 } from '../config/worldData.js';
 import { PROPERTIES, VIP_DELIVERIES } from '../config/economy.js';
@@ -24,7 +27,7 @@ const AMMO_SHOP_ITEM = {
 };
 
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
-const CAUSEWAY_BRIDGE_ZS = [-160, -85, 15, 110];
+const CAUSEWAY_BRIDGE_ZS = [-295, -165, 78, 222];
 
 function loadSavedOwnedProperties(saved) {
   const result = new Set();
@@ -70,52 +73,52 @@ const RESPRAY_COLORS = [
 ];
 
 const SAFE_SPAWNS = [
-  { x: 122, y: 0, z: 46, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
-  { x: 122, y: 0, z: 82, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
-  { x: 122, y: 0, z: -55, yaw: Math.PI / 2 }, // Outside Malibu Club
-  { x: 146, y: 0, z: 46, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
-  { x: 0, y: 0, z: 4, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
-  { x: -12, y: 0, z: 15, yaw: Math.PI / 2 }, // Starfish Causeway
-  { x: -82, y: 0, z: -55, yaw: Math.PI / 2 }, // Downtown El Banco
-  { x: -82, y: 0, z: 46, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
-  { x: -144, y: 0, z: 62, yaw: Math.PI / 2 }, // Sunshine Autos
-  { x: 164, y: 0, z: 15, yaw: -Math.PI / 2 }, // Vice Beach
+  { x: 288, y: 0, z: 148, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
+  { x: 288, y: 0, z: 274, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
+  { x: 288, y: 0, z: -102, yaw: Math.PI / 2 }, // Outside Malibu Club
+  { x: 332, y: 0, z: 148, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
+  { x: 0, y: 0, z: 62, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
+  { x: -32, y: 0, z: 78, yaw: Math.PI / 2 }, // Starfish Causeway
+  { x: -216, y: 0, z: -230, yaw: Math.PI / 2 }, // Downtown VCN Tower
+  { x: -216, y: 0, z: 20, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
+  { x: -322, y: 0, z: 148, yaw: Math.PI / 2 }, // Sunshine Autos
+  { x: 355, y: 0, z: 78, yaw: -Math.PI / 2 }, // Vice Beach
 ];
 
 const POLICE_PATROL_SPAWNS = [
-  { id: 'vcpd-1', kind: 'cruiser', x: 132, z: -10, yaw: 0 },
-  { id: 'vcpd-2', kind: 'cruiser', x: -72, z: -120, yaw: 0 },
-  { id: 'vcpd-3', kind: 'officer', x: 122, z: 98, yaw: 0 },
-  { id: 'vcpd-4', kind: 'swat', x: -72, z: 20, yaw: Math.PI },
+  { id: 'vcpd-1', kind: 'cruiser', x: 305, z: 20, yaw: 0 },
+  { id: 'vcpd-2', kind: 'cruiser', x: -195, z: -260, yaw: 0 },
+  { id: 'vcpd-3', kind: 'officer', x: 286, z: 242, yaw: 0 },
+  { id: 'vcpd-4', kind: 'swat', x: -195, z: 80, yaw: Math.PI },
 ];
 
 // Clean road & bridge VCPD patrol waypoint loops strictly on LAND_ZONES & BRIDGES
 const VCPD_PATROL_ROUTES = {
   'vcpd-1': [
-    { x: 132, z: 15 },
-    { x: 132, z: 110 },
-    { x: 72, z: 110 },
-    { x: 72, z: 15 },
-    { x: 72, z: -85 },
-    { x: 132, z: -85 },
+    { x: 305, z: 78 },
+    { x: 305, z: 222 },
+    { x: 195, z: 222 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 305, z: -165 },
   ],
   'vcpd-2': [
-    { x: -72, z: -85 },
-    { x: -72, z: 15 },
-    { x: 0, z: 15 },
-    { x: 72, z: 15 },
-    { x: 72, z: -85 },
-    { x: 0, z: -85 },
+    { x: -195, z: -165 },
+    { x: -195, z: 78 },
+    { x: 0, z: 78 },
+    { x: 195, z: 78 },
+    { x: 195, z: -165 },
+    { x: 0, z: -165 },
   ],
   'vcpd-3': [
-    { x: 122, z: 66 },
-    { x: 122, z: 118 },
+    { x: 286, z: 172 },
+    { x: 286, z: 256 },
   ],
   'vcpd-4': [
-    { x: -72, z: 110 },
-    { x: -72, z: 15 },
-    { x: -72, z: -85 },
-    { x: -72, z: 15 },
+    { x: -195, z: 222 },
+    { x: -195, z: 78 },
+    { x: -195, z: -165 },
+    { x: -195, z: -295 },
   ],
 };
 
@@ -156,8 +159,12 @@ function resolveCircleWorldCollision(x, z, radius = 0.55) {
 }
 
 function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
-  let nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
-  let nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));
+  const minX = Math.max(OCEAN_BOUNDS.minX + radius, -650);
+  const maxX = Math.min(OCEAN_BOUNDS.maxX - radius, 650);
+  const minZ = Math.max(OCEAN_BOUNDS.minZ + radius, -650);
+  const maxZ = Math.min(OCEAN_BOUNDS.maxZ - radius, 650);
+  let nx = Math.max(minX, Math.min(maxX, x));
+  let nz = Math.max(minZ, Math.min(maxZ, z));
 
   for (let i = 0; i < BUILDING_AABBS.length; i++) {
     const b = BUILDING_AABBS[i];
@@ -189,13 +196,11 @@ function resolveOpenWorldCollision(x, z, radius = 1.85, y = 0) {
 }
 
 function resolveSwimmableWorldCollision(x, z, radius = 0.55) {
-  let nx = Math.max(-198 + radius, Math.min(198 - radius, x));
-  let nz = Math.max(-190 + radius, Math.min(190 - radius, z));
-  return resolveOpenWorldCollision(nx, nz, radius, 0);
+  return resolveOpenWorldCollision(x, z, radius, 0);
 }
 
 function islandOf(x) {
-  return x < -50 ? -1 : x > 50 ? 1 : 0;
+  return x < -135 ? -1 : x > 135 ? 1 : 0;
 }
 
 // Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
@@ -486,7 +491,7 @@ export class LocalSoloSocket {
       if (v) {
         const exitX = v.x - Math.cos(v.yaw) * 2.45;
         const exitZ = v.z + Math.sin(v.yaw) * 2.45;
-        const safe = v.model === 'squalo'
+        const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
           ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
           : resolveCircleWorldCollision(exitX, exitZ, 0.6);
         this.player.x = safe.x;
@@ -514,10 +519,12 @@ export class LocalSoloSocket {
       const rawY = Number(payload.y);
       const nextY = isHeli && Number.isFinite(rawY) ? Math.max(0, Math.min(72, rawY)) : 0;
       const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : 1.85;
-      const bypassLand = isBoat || (isHeli && nextY > 0.6) || Boolean(payload.seaways);
-      const safe = bypassLand
-        ? resolveOpenWorldCollision(payload.x, payload.z, radius, nextY)
-        : resolveCircleWorldCollision(payload.x, payload.z, radius);
+      const bypassLand = (isHeli && nextY > 0.6) || Boolean(payload.seaways);
+      const safe = isBoat
+        ? clampToNearestWater(payload.x, payload.z, 2.6)
+        : bypassLand
+          ? resolveOpenWorldCollision(payload.x, payload.z, radius, nextY)
+          : resolveCircleWorldCollision(payload.x, payload.z, radius);
       v.x = safe.x;
       v.y = nextY;
       v.z = safe.z;
@@ -806,7 +813,7 @@ export class LocalSoloSocket {
       const isRhino = vip.model === 'rhino';
       const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
       const pos = isBoat
-        ? resolveOpenWorldCollision(rawX, rawZ, radius, 0)
+        ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);
       const maxHp = isRhino ? 500 : 100;
       const veh = {

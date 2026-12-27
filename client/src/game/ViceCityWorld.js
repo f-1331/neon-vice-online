@@ -1,5 +1,13 @@
 import * as THREE from 'three';
-import { BRIDGES, BUILDINGS, INITIAL_PICKUPS, PAY_N_SPRAY, ROADS } from '../config/worldData';
+import {
+  BRIDGES,
+  BUILDINGS,
+  INITIAL_PICKUPS,
+  ISLAND_POLYGONS,
+  PAY_N_SPRAY,
+  ROADS,
+  isPointOnLand,
+} from '../config/worldData';
 import { MISSION_START_MARKERS } from '../config/economy';
 import {
   createArtDecoFacadeTexture,
@@ -973,7 +981,7 @@ export class ViceCityWorld {
     this._gpsBeaconParts = null;
     this.payNSprayRing = null;
     this.sunSprite = null;
-    this.sunBaseScale = 126;
+    this.sunBaseScale = 240;
     this.moonSizeIndex = 0;
     this.moonScales = [1.0, 1.65, 2.4, 3.3, 4.4];
     this._sunPopTimer = 0;
@@ -986,7 +994,7 @@ export class ViceCityWorld {
     this.starPoolWater = null;
     this.beachBallMesh = null;
     this.beachBallShadow = null;
-    this.beachBallPos = new THREE.Vector3(162, 0.55, 46);
+    this.beachBallPos = new THREE.Vector3(356, 0.55, 148);
     this.beachBallVel = new THREE.Vector3(0, 0, 0);
     this.beachBallCombo = 0;
     this.beachBallLastBounceTime = 0;
@@ -1024,10 +1032,10 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 1. SKY DOME, MIAMI GOLDEN SUN & COASTAL LIGHTING
+  // 1. SKY DOME (RADIUS 1200), MIAMI GOLDEN SUN & COASTAL LIGHTING
   // =========================================================================
   _buildSkyAndLighting() {
-    const skyGeo = this._track(new THREE.SphereGeometry(560, 32, 20));
+    const skyGeo = this._track(new THREE.SphereGeometry(1200, 32, 20));
     this.skyUniforms = {
       uTime: { value: 0 },
       topColor: { value: new THREE.Color('#1878be') },
@@ -1134,25 +1142,25 @@ export class ViceCityWorld {
     const sunSprite = new THREE.Sprite(
       this._track(new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }))
     );
-    sunSprite.position.set(390, 82, -135);
+    sunSprite.position.set(860, 180, -300);
     sunSprite.scale.set(this.sunBaseScale, this.sunBaseScale, 1);
     this.sunSprite = sunSprite;
     this.group.add(sunSprite);
 
-    this.scene.fog = new THREE.FogExp2('#f4b496', 0.00165);
+    this.scene.fog = new THREE.FogExp2('#f4b496', 0.00085);
 
     this.hemiLight = new THREE.HemisphereLight('#9be0ff', '#d6a87c', 1.18);
     this.group.add(this.hemiLight);
 
     const dir = new THREE.DirectionalLight('#ffebb8', 2.25);
     this.sunLight = dir;
-    dir.position.set(180, 115, -75);
+    dir.position.set(360, 230, -150);
     dir.castShadow = true;
     dir.shadow.mapSize.width = 2048;
     dir.shadow.mapSize.height = 2048;
-    dir.shadow.camera.near = 25;
-    dir.shadow.camera.far = 520;
-    const d = 220;
+    dir.shadow.camera.near = 40;
+    dir.shadow.camera.far = 1150;
+    const d = 460;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
@@ -1161,16 +1169,16 @@ export class ViceCityWorld {
     this.group.add(dir);
 
     const cityFill = new THREE.DirectionalLight('#8ce0ff', 0.45);
-    cityFill.position.set(-160, 65, 110);
+    cityFill.position.set(-320, 120, 220);
     this.group.add(cityFill);
   }
 
   // =========================================================================
-  // 2. TURQUOISE CARIBBEAN OCEAN, VICE BAY & 5-ISLAND ARCHIPELAGO
+  // 2. MASSIVE 1600x1600 TURQUOISE OCEAN & EXTRUDED ORGANIC 1KM ARCHIPELAGO
   // =========================================================================
   _buildOceanAndArchipelago() {
-    // Full-world shimmering turquoise Biscayne / Vice Bay & Atlantic Ocean plane (-460..+460)
-    const oceanGeo = this._track(new THREE.PlaneGeometry(920, 920, 64, 64));
+    // Huge shimmering turquoise Vice Bay & open Atlantic Ocean plane (-800..+800)
+    const oceanGeo = this._track(new THREE.PlaneGeometry(1600, 1600, 96, 96));
     this.oceanUniforms = {
       uTime: { value: 0 },
       uDeepColor: { value: new THREE.Color('#075985') },
@@ -1186,7 +1194,7 @@ export class ViceCityWorld {
           varying vec3 vWorldPos;
           void main() {
             vec3 pos = position;
-            float wave = sin(pos.x * 0.09 + uTime * 1.55) * 0.15 + cos(pos.y * 0.08 + uTime * 1.15) * 0.13;
+            float wave = sin(pos.x * 0.065 + uTime * 1.45) * 0.16 + cos(pos.y * 0.058 + uTime * 1.1) * 0.14;
             pos.z += wave;
             vec4 wp = modelMatrix * vec4(pos, 1.0);
             vWorldPos = wp.xyz;
@@ -1201,32 +1209,41 @@ export class ViceCityWorld {
           uniform vec3 uSunReflect;
           varying vec3 vWorldPos;
           void main() {
-            // Turquoise shallow glow inside Vice Bay (|x| < 56) & along Vice Beach surf (x ~ 198)
-            float inBay = 1.0 - smoothstep(42.0, 62.0, abs(vWorldPos.x));
-            float eastOcean = smoothstep(192.0, 260.0, vWorldPos.x);
-            float westOcean = smoothstep(-194.0, -260.0, vWorldPos.x);
-            float deepFactor = clamp(eastOcean + westOcean, 0.0, 1.0);
+            // Turquoise shallow Vice Bay (|x| < 155, |z| < 420) & deep Atlantic / West Sea
+            float inBayX = 1.0 - smoothstep(115.0, 162.0, abs(vWorldPos.x));
+            float inBayZ = 1.0 - smoothstep(370.0, 465.0, abs(vWorldPos.z));
+            float inBay = inBayX * inBayZ;
+
+            float eastOcean = smoothstep(392.0, 520.0, vWorldPos.x);
+            float westOcean = smoothstep(-415.0, -540.0, vWorldPos.x);
+            float nsOcean = smoothstep(425.0, 560.0, abs(vWorldPos.z));
+            float deepFactor = clamp(eastOcean + westOcean + nsOcean * 0.85, 0.0, 1.0);
 
             vec3 col = mix(uBayColor, uDeepColor, deepFactor);
-            col = mix(col, uShallowColor, inBay * 0.45);
+            col = mix(col, uShallowColor, inBay * 0.44);
 
-            // Turquoise surf shallows near East Beach edge (x = 194..216)
-            float beachShallow = (1.0 - smoothstep(194.0, 224.0, vWorldPos.x)) * step(186.0, vWorldPos.x);
-            col = mix(col, uShallowColor, beachShallow * 0.65);
+            // Curved East Island Atlantic Beach shoreline approximation (z in -405..425)
+            float shoreX = 415.0 - 0.00022 * vWorldPos.z * vWorldPos.z - 0.015 * vWorldPos.z;
+            float beachLatMask = smoothstep(-420.0, -375.0, vWorldPos.z) * (1.0 - smoothstep(395.0, 438.0, vWorldPos.z));
+            float distToShore = vWorldPos.x - shoreX;
+
+            // Turquoise surf shallows extending east of Vice Beach
+            float beachShallow = (1.0 - smoothstep(-6.0, 46.0, distToShore)) * step(-18.0, distToShore) * beachLatMask;
+            col = mix(col, uShallowColor, beachShallow * 0.62);
 
             // Animated sun glitter & tropical water caustics
-            float ripple = sin(vWorldPos.x * 0.34 - uTime * 2.2) * cos(vWorldPos.z * 0.28 + uTime * 1.6);
-            float glint = pow(max(0.0, sin(vWorldPos.x * 0.18 + uTime * 1.4) * sin(vWorldPos.z * 0.22 - uTime * 1.8)), 3.0);
-            col += vec3(0.18, 0.52, 0.55) * max(0.0, ripple) * 0.18;
+            float ripple = sin(vWorldPos.x * 0.24 - uTime * 2.1) * cos(vWorldPos.z * 0.20 + uTime * 1.55);
+            float glint = pow(max(0.0, sin(vWorldPos.x * 0.14 + uTime * 1.35) * sin(vWorldPos.z * 0.16 - uTime * 1.7)), 3.0);
+            col += vec3(0.18, 0.52, 0.55) * max(0.0, ripple) * 0.17;
             col += uSunReflect * glint * 0.34;
 
-            // Golden sun reflection shimmer path across the Atlantic
-            float sunBand = exp(-pow((vWorldPos.z + 60.0) * 0.0085, 2.0)) * smoothstep(170.0, 230.0, vWorldPos.x);
+            // Golden sun reflection shimmer path across the open Atlantic Ocean
+            float sunBand = exp(-pow((vWorldPos.z + 120.0) * 0.0048, 2.0)) * smoothstep(350.0, 460.0, vWorldPos.x);
             col += uSunReflect * sunBand * (0.24 + max(0.0, ripple) * 0.32);
 
-            // White Atlantic beach surf foam right along x = 196..202
-            float surfFoam = (1.0 - smoothstep(195.0, 203.0, vWorldPos.x)) * smoothstep(191.0, 196.0, vWorldPos.x);
-            float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 0.24 + uTime * 2.6);
+            // White Atlantic beach surf foam hugging the curved East Island coastline
+            float surfFoam = (1.0 - smoothstep(1.0, 11.0, distToShore)) * smoothstep(-6.0, 2.5, distToShore) * beachLatMask;
+            float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 0.18 + uTime * 2.5);
             col = mix(col, vec3(0.95, 0.98, 1.0), clamp(surfFoam * foamWave * 0.85, 0.0, 0.78));
 
             gl_FragColor = vec4(col, 1.0);
@@ -1242,6 +1259,9 @@ export class ViceCityWorld {
     const seawallMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#d8d0c4', roughness: 0.84 })
     );
+    const westSeawallMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#cbc4ba', roughness: 0.86 })
+    );
     const copingMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#f3ece0', roughness: 0.72 })
     );
@@ -1254,213 +1274,379 @@ export class ViceCityWorld {
     const grassMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#3ea84b', roughness: 0.9 })
     );
+    const estateGrassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#3d9e48', roughness: 0.88 })
+    );
+    const golfTex = this._track(createGolfTurfTexture());
+    golfTex.wrapS = THREE.RepeatWrapping;
+    golfTex.wrapT = THREE.RepeatWrapping;
+    golfTex.repeat.set(0.028, 0.028);
+    const golfMat = this._track(
+      new THREE.MeshStandardMaterial({ map: golfTex, roughness: 0.9 })
+    );
+    const pierWoodTex = this._track(createWoodPlankTexture());
+    pierWoodTex.wrapS = THREE.RepeatWrapping;
+    pierWoodTex.wrapT = THREE.RepeatWrapping;
+    pierWoodTex.repeat.set(0.16, 0.16);
+    const pierTopMat = this._track(
+      new THREE.MeshStandardMaterial({ map: pierWoodTex, roughness: 0.82 })
+    );
+    const pierSideMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#6b4c36', roughness: 0.9 })
+    );
     const sandTex = this._track(createBeachSandTexture());
-    sandTex.repeat.set(6, 26);
+    sandTex.wrapS = THREE.RepeatWrapping;
+    sandTex.wrapT = THREE.RepeatWrapping;
+    sandTex.repeat.set(0.045, 0.045);
     const sandMat = this._track(
       new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.92 })
     );
 
-    // Helper: creates a concrete landmass slab extending from y = -1.6 to y = 0 with clean seawall edges
-    const addIslandSlab = (minX, maxX, minZ, maxZ, topMat, topY = -0.02) => {
-      const w = maxX - minX;
-      const d = maxZ - minZ;
-      const cx = (minX + maxX) / 2;
-      const cz = (minZ + maxZ) / 2;
-      const depthH = 1.6 + topY;
-      const base = new THREE.Mesh(this._track(new THREE.BoxGeometry(w, depthH, d)), seawallMat);
-      base.position.set(cx, -1.6 + depthH / 2, cz);
-      base.receiveShadow = true;
-      this.group.add(base);
+    // Helper: builds an extruded 3D organic island DIRECTLY from ISLAND_POLYGONS points
+    // Shape (x, -z) rotated -PI/2 around X maps vertex (x, z) to exact world (x, topY, z)
+    // with extrude depth 2.2 extending down to y = topY - 2.2 for realistic concrete seawalls!
+    const buildExtrudedPolygon = (points, topMat, sideMat, topY = -0.02, depth = 2.2) => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < points.length; i++) {
+        const [px, pz] = points[i];
+        if (i === 0) shape.moveTo(px, -pz);
+        else shape.lineTo(px, -pz);
+      }
+      shape.closePath();
 
-      const top = new THREE.Mesh(this._track(new THREE.PlaneGeometry(w, d)), topMat);
-      top.rotation.x = -Math.PI / 2;
-      top.position.set(cx, topY + 0.005, cz);
-      top.receiveShadow = true;
-      this.group.add(top);
+      const geo = this._track(
+        new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+      );
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, topY - depth, 0);
+
+      const mesh = new THREE.Mesh(geo, [topMat, sideMat]);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      return mesh;
     };
 
-    // Helper: crisp white seawall coping trim around an island perimeter (skips bridge openings!)
-    const addSeawallCoping = (minX, maxX, minZ, maxZ, skipEast = false, bridgeGaps = true) => {
-      const copingH = 0.2;
-      const copingT = 0.55;
-      const addSeg = (x1, z1, x2, z2) => {
+    // Helper: crisp white Art Deco seawall coping rim following every organic polygon edge!
+    // Automatically skips East Island's Atlantic sandy beach, bridge openings, Pier 2 & Leaf Links connector.
+    const addOrganicSeawallRim = (poly) => {
+      const pts = poly.points;
+      const isEast = poly.id === 'east-island';
+      const isLeaf = poly.id === 'leaf-links-north' || poly.id === 'leaf-links-south';
+      const isBayIsland =
+        poly.id === 'starfish-island' || poly.id === 'leaf-links-north' || poly.id === 'prawn-island';
+
+      // Compute polygon centroid for slight inward inset so coping sits flush on seawall crest
+      let cx = 0;
+      let cz = 0;
+      for (const [px, pz] of pts) {
+        cx += px;
+        cz += pz;
+      }
+      cx /= pts.length;
+      cz /= pts.length;
+
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, z1] = pts[i];
+        const [x2, z2] = pts[(i + 1) % pts.length];
         const dx = x2 - x1;
         const dz = z2 - z1;
-        const len = Math.hypot(dx, dz);
-        if (len < 0.5) return;
-        const isEW = Math.abs(dx) > Math.abs(dz);
-        const geo = this._track(
-          new THREE.BoxGeometry(isEW ? len : copingT, copingH, isEW ? copingT : len)
-        );
-        const m = new THREE.Mesh(geo, copingMat);
-        m.position.set((x1 + x2) / 2, 0.06, (z1 + z2) / 2);
-        m.receiveShadow = true;
-        this.group.add(m);
-      };
+        const edgeLen = Math.hypot(dx, dz);
+        if (edgeLen < 1.0) continue;
 
-      // North & South walls
-      addSeg(minX, minZ + 0.25, maxX, minZ + 0.25);
-      addSeg(minX, maxZ - 0.25, maxX, maxZ - 0.25);
+        // Skip East Island's sandy Atlantic coastline (x >= 340 on both endpoints)
+        if (isEast && x1 >= 340 && x2 >= 340) continue;
 
-      const drawEdgeWithGaps = (xPos, gaps) => {
-        const sorted = [...gaps].sort((a, b) => a[0] - b[0]);
-        let cur = minZ;
-        for (const [g0, g1] of sorted) {
-          if (g0 > cur) addSeg(xPos, cur, xPos, Math.min(g0, maxZ));
+        // Collect t-parameter gap intervals [t0, t1] where bridges/piers connect to this edge
+        const gaps = [];
+        const addZGap = (gMinZ, gMaxZ) => {
+          const segMinZ = Math.min(z1, z2);
+          const segMaxZ = Math.max(z1, z2);
+          if (segMaxZ < gMinZ || segMinZ > gMaxZ) return;
+          if (Math.abs(dz) < 0.001) {
+            gaps.push([0, 1]);
+            return;
+          }
+          let tA = (gMinZ - z1) / dz;
+          let tB = (gMaxZ - z1) / dz;
+          if (tA > tB) [tA, tB] = [tB, tA];
+          gaps.push([Math.max(0, tA), Math.min(1, tB)]);
+        };
+        const addXGap = (gMinX, gMaxX) => {
+          const segMinX = Math.min(x1, x2);
+          const segMaxX = Math.max(x1, x2);
+          if (segMaxX < gMinX || segMinX > gMaxX) return;
+          if (Math.abs(dx) < 0.001) {
+            gaps.push([0, 1]);
+            return;
+          }
+          let tA = (gMinX - x1) / dx;
+          let tB = (gMaxX - x1) / dx;
+          if (tA > tB) [tA, tB] = [tB, tA];
+          gaps.push([Math.max(0, tA), Math.min(1, tB)]);
+        };
+
+        const midX = (x1 + x2) * 0.5;
+        const midZ = (z1 + z2) * 0.5;
+
+        // Cut bridge openings on bay-facing edges
+        const isBayFacing =
+          (isEast && midX < 180) ||
+          (poly.id === 'west-island' && midX > -175) ||
+          isBayIsland;
+        if (isBayFacing) {
+          for (const br of BRIDGES) {
+            addZGap(br.z - br.width * 0.5 - 1.2, br.z + br.width * 0.5 + 1.2);
+          }
+        }
+        // Cut Pier 2 opening on East Island west edge
+        if (isEast && midX < 165) {
+          addZGap(243.0, 269.0);
+        }
+        // Cut Leaf Links connector footbridge opening
+        if (isLeaf && midZ > -148 && midZ < -110) {
+          addXGap(-17.5, 17.5);
+        }
+
+        // Subtract gap intervals from [0, 1]
+        gaps.sort((a, b) => a[0] - b[0]);
+        let cur = 0;
+        const spans = [];
+        for (const [g0, g1] of gaps) {
+          if (g0 > cur + 0.005) spans.push([cur, Math.min(1, g0)]);
           cur = Math.max(cur, g1);
         }
-        if (cur < maxZ) addSeg(xPos, cur, xPos, maxZ);
-      };
+        if (cur < 0.995) spans.push([cur, 1]);
 
-      const bridgeZones = bridgeGaps
-        ? BRIDGES.map((b) => [b.z - b.width / 2 - 0.5, b.z + b.width / 2 + 0.5])
-        : [];
-      const westGaps = [...bridgeZones];
-      if (minX === 52) westGaps.push([131.5, 148.5]); // Pier 2 entrance gap on East Island
+        // Compute inward normal for 0.35m inset
+        let nx = -dz / edgeLen;
+        let nz = dx / edgeLen;
+        if ((midX + nx - cx) ** 2 + (midZ + nz - cz) ** 2 > (midX - cx) ** 2 + (midZ - cz) ** 2) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const rotY = Math.atan2(-dz, dx);
 
-      drawEdgeWithGaps(minX + 0.25, westGaps);
-      if (!skipEast) {
-        drawEdgeWithGaps(maxX - 0.25, bridgeZones);
+        for (const [ta, tb] of spans) {
+          const segLen = (tb - ta) * edgeLen;
+          if (segLen < 1.2) continue;
+          const tm = (ta + tb) * 0.5;
+          const sx = x1 + dx * tm + nx * 0.35;
+          const sz = z1 + dz * tm + nz * 0.35;
+          const curb = new THREE.Mesh(
+            this._track(new THREE.BoxGeometry(segLen + 0.25, 0.24, 0.62)),
+            copingMat
+          );
+          curb.position.set(sx, 0.08, sz);
+          curb.rotation.y = rotY;
+          curb.receiveShadow = true;
+          this.group.add(curb);
+        }
       }
     };
 
+    // Extrude EVERY organic island from ISLAND_POLYGONS!
+    for (const poly of ISLAND_POLYGONS) {
+      if (poly.id === 'east-island') {
+        buildExtrudedPolygon(poly.points, miamiConcreteMat, seawallMat, -0.02, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'west-island') {
+        buildExtrudedPolygon(poly.points, westConcreteMat, westSeawallMat, -0.02, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'cortez-pier') {
+        buildExtrudedPolygon(poly.points, pierTopMat, pierSideMat, 0.03, 1.4);
+      } else if (poly.id === 'starfish-island') {
+        buildExtrudedPolygon(poly.points, estateGrassMat, seawallMat, -0.015, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'leaf-links-north' || poly.id === 'leaf-links-south') {
+        buildExtrudedPolygon(poly.points, golfMat, seawallMat, -0.015, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'prawn-island') {
+        buildExtrudedPolygon(poly.points, miamiConcreteMat, seawallMat, -0.015, 2.2);
+        addOrganicSeawallRim(poly);
+      }
+    }
+
+    // Leaf Links Connector Footbridge / Cart Bridge (-16..16, -145..-112)
+    const leafBridgePts = [
+      [-16, -145],
+      [16, -145],
+      [16, -112],
+      [-16, -112],
+    ];
+    buildExtrudedPolygon(leafBridgePts, golfMat, seawallMat, -0.012, 0.72);
+    const leafRailMat = this._track(new THREE.MeshStandardMaterial({ color: '#f6f1e7', roughness: 0.6 }));
+    const leafTealMat = this._track(new THREE.MeshStandardMaterial({ color: '#14b8a6', roughness: 0.45 }));
+    for (const side of [-1, 1]) {
+      const rx = side * 15.65;
+      const rTop = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 0.22, 33)), leafRailMat);
+      rTop.position.set(rx, 0.95, -128.5);
+      const rMid = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.24, 0.16, 33)), leafTealMat);
+      rMid.position.set(rx, 0.55, -128.5);
+      this.group.add(rTop, rMid);
+    }
+    const leafPier = new THREE.Mesh(this._track(new THREE.BoxGeometry(28, 2.2, 2.4)), seawallMat);
+    leafPier.position.set(0, -1.45, -128.5);
+    this.group.add(leafPier);
+
     // -----------------------------------------------------------------------
-    // A. EAST ISLAND (X: 52..198, Z: -190..190) — Ocean Beach, Washington Beach, Vice Point, Vice Beach
+    // A. EAST ISLAND — CURVED GOLDEN VICE BEACH & LUMMUS PARK PROMENADE
     // -----------------------------------------------------------------------
-    // Concrete urban district (X: 52..146)
-    addIslandSlab(52, 146, -190, 190, miamiConcreteMat, -0.02);
-    // Lush emerald Lummus Park grass promenade (X: 146..154)
-    addIslandSlab(146, 154, -190, 190, grassMat, 0.02);
-    // Sunlit concrete boardwalk ribbon along west edge of Lummus Park (X: 141.5..146.5)
+    // Sunlit concrete boardwalk ribbon along East side of Ocean Drive (x: 313..316.5)
     const boardwalk = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(5.0, 0.14, 376)),
+      this._track(new THREE.BoxGeometry(3.6, 0.12, 766)),
       this._track(new THREE.MeshStandardMaterial({ color: '#e6d8c3', roughness: 0.84 }))
     );
-    boardwalk.position.set(144.0, 0.04, 0);
+    boardwalk.position.set(314.8, 0.04, 2);
     boardwalk.receiveShadow = true;
     this.group.add(boardwalk);
 
-    // Low white Art Deco seawall curb separating Lummus Park grass & golden Vice Beach sand (X: 154.0)
-    const beachCurb = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(0.48, 0.26, 374)),
-      copingMat
+    // Lush emerald Lummus Park grass promenade (x: 316.5..326.8, z: -380..386)
+    const lummusPark = new THREE.Mesh(
+      this._track(new THREE.BoxGeometry(10.4, 0.08, 766)),
+      grassMat
     );
-    beachCurb.position.set(154.0, 0.07, 0);
-    beachCurb.receiveShadow = true;
-    this.group.add(beachCurb);
+    lummusPark.position.set(321.7, 0.015, 2);
+    lummusPark.receiveShadow = true;
+    this.group.add(lummusPark);
 
-    // Wide Golden Vice Beach Sand (X: 154..198)
-    addIslandSlab(154, 198, -190, 190, sandMat, -0.03);
-    // Gently sloped wet sand shelf dipping east into the turquoise surf (X: 197..205)
-    const surfSlope = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(10, 0.35, 380)),
-      this._track(new THREE.MeshStandardMaterial({ color: '#d7be8f', roughness: 0.88 }))
-    );
-    surfSlope.position.set(201.5, -0.45, 0);
-    surfSlope.rotation.z = -0.1;
-    this.group.add(surfSlope);
+    // Low white Art Deco seawall curb separating Lummus Park & Golden Vice Beach (x: 326.8)
+    // Leaves a clean launch gap around ramp-ocean-drive (z = 78)!
+    for (const [z0, z1] of [[-380, 68], [88, 385]]) {
+      const beachCurb = new THREE.Mesh(
+        this._track(new THREE.BoxGeometry(0.5, 0.24, z1 - z0)),
+        copingMat
+      );
+      beachCurb.position.set(326.8, 0.08, (z0 + z1) * 0.5);
+      beachCurb.receiveShadow = true;
+      this.group.add(beachCurb);
+    }
 
-    addSeawallCoping(52, 198, -190, 190, true, true);
+    // Sculpted Curved Golden Sand Vice Beach following East Island's eastern Atlantic coastline!
+    const curvedBeachPoints = [
+      [325.5, -392],
+      [371.5, -394.5],
+      [404.5, -280],
+      [414.5, -120],
+      [411.5, 40],
+      [401.5, 200],
+      [387.5, 335],
+      [352.0, 420.5],
+      [325.5, 412],
+    ];
+    buildExtrudedPolygon(curvedBeachPoints, sandMat, sandMat, -0.004, 0.24);
 
-    // Ocean Beach Marina Pier 2 (X: 24..54, Z: 132..148) — Driveable concrete/timber yacht dock!
+    // Gently sloped wet sand shelf dipping east into the Atlantic surf along every beach segment!
+    const wetSandMat = this._track(new THREE.MeshStandardMaterial({ color: '#d7be8f', roughness: 0.88 }));
+    const beachShoreLine = [
+      [372, -395],
+      [405, -280],
+      [415, -120],
+      [412, 40],
+      [402, 200],
+      [388, 335],
+      [352, 422],
+    ];
+    for (let i = 0; i < beachShoreLine.length - 1; i++) {
+      const [x1, z1] = beachShoreLine[i];
+      const [x2, z2] = beachShoreLine[i + 1];
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      // Outward east normal
+      let nx = dz / len;
+      let nz = -dx / len;
+      if (nx < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const slope = new THREE.Mesh(this._track(new THREE.BoxGeometry(11.0, 0.34, len + 2.0)), wetSandMat);
+      slope.position.set((x1 + x2) * 0.5 + nx * 4.2, -0.46, (z1 + z2) * 0.5 + nz * 4.2);
+      slope.rotation.order = 'YXZ';
+      slope.rotation.y = Math.atan2(dx, dz);
+      slope.rotation.z = -0.11;
+      this.group.add(slope);
+    }
+
+    // Ocean Beach Marina Pier 2 Details (x: 104..156, z: 244..268)
     this._buildCortezMarinaPier2();
 
-    // Vice Beach Props: Lifeguard Towers, Striped Umbrellas, Lounge Chairs, Surfboards, Volleyball Court, Beach Stairways
-    this._addLifeguardTower(176, -55);
-    this._addLifeguardTower(176, 46);
-    this._addLifeguardTower(176, 128);
+    // Vice Beach Props: 4 Lifeguard Towers, Striped Umbrellas, Chairs, Surfboards, Volleyball (368, 210), Stairways
+    this._addLifeguardTower(376, -230);
+    this._addLifeguardTower(380, -102);
+    this._addLifeguardTower(378, 148);
+    this._addLifeguardTower(370, 290);
     this._buildViceBeachProps();
-    this._buildBeachVolleyballCourt(174, 8);
+    this._buildBeachVolleyballCourt(368, 210);
     this._buildBeachAccessStairways();
 
     // -----------------------------------------------------------------------
-    // B. WEST ISLAND (X: -198..-52, Z: -190..190) — Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l
+    // B. WEST ISLAND — BAYSHORE PARKS, VICEPORT CRANES & ESCOBAR X-RUNWAYS
     // -----------------------------------------------------------------------
-    addIslandSlab(-198, -52, -190, 190, westConcreteMat, -0.02);
-    addSeawallCoping(-198, -52, -190, 190, false, true);
-
-    // Lush emerald Bayshore Waterfront Park strips along West Island's eastern edge (X: -62..-53.5)
-    for (const [z0, z1] of [[-148, -96], [-74, 4], [26, 98], [122, 182]]) {
+    // Lush emerald Bayshore Waterfront Park strips along West Island's eastern seawall
+    for (const [z0, z1] of [[-360, -310], [-275, -182], [-146, 56], [96, 202]]) {
       const park = new THREE.Mesh(
-        this._track(new THREE.BoxGeometry(8.5, 0.1, z1 - z0)),
+        this._track(new THREE.BoxGeometry(12.0, 0.08, z1 - z0)),
         grassMat
       );
-      park.position.set(-57.8, 0.03, (z0 + z1) / 2);
+      park.position.set(-158.0, 0.02, (z0 + z1) * 0.5);
       park.receiveShadow = true;
       this.group.add(park);
     }
 
-    // Escobar International Airport Tarmac, Asphalt Runway & Parked 1986 Vice Airliner!
+    // Viceport Shipping Yard Gantry Container Cranes & Stacked Cargo Containers!
+    this._buildViceportContainerYard();
+
+    // Escobar International Airport Crisscrossing X-Runways & 2 Parked Vice Airliners!
     this._buildEscobarAirportRunwayAndAirliner();
 
     // -----------------------------------------------------------------------
-    // C. STARFISH ISLAND (X: -38..38, Z: -26..56) — Vercetti Estate & Waterfront Villas
+    // C. STARFISH ISLAND — GRAND VERCETTI ESTATE COURTYARD & VILLA DRIVES
     // -----------------------------------------------------------------------
-    const estateGrassMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#39a849', roughness: 0.88 })
-    );
-    addIslandSlab(-38, 38, -26, 56, estateGrassMat, -0.015);
-    addSeawallCoping(-38, 38, -26, 56, false, true);
-
-    // Grand Limestone Driveway Courtyard in front of Vercetti Estate (X: -16..16, Z: 0..10)
     const estatePlazaMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#e8dcc8', roughness: 0.78 })
     );
     const courtyard = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(30, 0.05, 11.5)),
+      this._track(new THREE.BoxGeometry(44, 0.05, 19.5)),
       estatePlazaMat
     );
-    courtyard.position.set(0, 0.012, 4.2);
+    courtyard.position.set(0, 0.012, 60.5);
     courtyard.receiveShadow = true;
     this.group.add(courtyard);
 
-    // South Starfish Villa Access Promenade (X: -4.5..4.5, Z: 22..49)
+    // South Starfish Villa Access Promenade (connecting z = 87..134)
     const villaDrive = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(9.0, 0.05, 27)),
+      this._track(new THREE.BoxGeometry(10.5, 0.05, 48)),
       estatePlazaMat
     );
-    villaDrive.position.set(0, 0.012, 35.5);
+    villaDrive.position.set(0, 0.012, 110);
     villaDrive.receiveShadow = true;
     this.group.add(villaDrive);
 
     // -----------------------------------------------------------------------
-    // D. LEAF LINKS GOLF ISLAND (X: -32..32, Z: -116..-54)
+    // D. LEAF LINKS GOLF ISLANDS — BUNKERS, GREENS & RED GOLF FLAGS
     // -----------------------------------------------------------------------
-    const golfTex = this._track(createGolfTurfTexture());
-    const golfMat = this._track(
-      new THREE.MeshStandardMaterial({ map: golfTex, roughness: 0.9 })
-    );
-    addIslandSlab(-32, 32, -116, -54, golfMat, -0.015);
-    addSeawallCoping(-32, 32, -116, -54, false, true);
     this._buildLeafLinksGolfDetails();
 
     // -----------------------------------------------------------------------
-    // E. PRAWN ISLAND (X: -28..28, Z: -182..-138) — InterGlobal Film Studios
+    // E. PRAWN ISLAND — STUDIO GARDENS & NORTH WATERFRONT DECK
     // -----------------------------------------------------------------------
-    addIslandSlab(-28, 28, -182, -138, miamiConcreteMat, -0.015);
-    addSeawallCoping(-28, 28, -182, -138, false, true);
-    // Tropical studio garden strips & north waterfront wooden deck (near pkg-14 at 0, -174)
-    const prawnGrassN = new THREE.Mesh(this._track(new THREE.BoxGeometry(50, 0.06, 10)), grassMat);
-    prawnGrassN.position.set(0, 0.01, -174);
+    const prawnGrassN = new THREE.Mesh(this._track(new THREE.BoxGeometry(72, 0.06, 24)), grassMat);
+    prawnGrassN.position.set(0, 0.01, -330);
     prawnGrassN.receiveShadow = true;
     const prawnDockTex = this._track(createWoodPlankTexture());
     prawnDockTex.repeat.set(4, 2);
     const prawnDock = new THREE.Mesh(
-      this._track(new THREE.BoxGeometry(12, 0.14, 7)),
+      this._track(new THREE.BoxGeometry(16, 0.14, 9)),
       this._track(new THREE.MeshStandardMaterial({ map: prawnDockTex, roughness: 0.84 }))
     );
-    prawnDock.position.set(0, 0.05, -176.5);
+    prawnDock.position.set(0, 0.05, -341);
     prawnDock.receiveShadow = true;
     this.group.add(prawnGrassN, prawnDock);
   }
 
   _buildCortezMarinaPier2() {
-    // Driveable Ocean Beach Marina Pier 2 (X: 24..54, Z: 132..148), deck flush at y = 0.04!
+    // Driveable Ocean Beach Marina Pier 2 (X: 104..156, Z: 244..268), deck flush at y = 0.04!
     const g = new THREE.Group();
-    const plankTex = this._track(createWoodPlankTexture());
-    plankTex.repeat.set(9, 4);
-    const deckMat = this._track(new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.82 }));
-    const concreteMat = this._track(new THREE.MeshStandardMaterial({ color: '#d6cdc0', roughness: 0.8 }));
     const pilingMat = this._track(new THREE.MeshStandardMaterial({ color: '#5b4031', roughness: 0.92 }));
     const brassMat = this._track(new THREE.MeshStandardMaterial({ color: '#263445', metalness: 0.6, roughness: 0.35 }));
     const glowMat = this._track(
@@ -1473,71 +1659,150 @@ export class ViceCityWorld {
     const cyanMat = this._track(
       new THREE.MeshStandardMaterial({
         color: '#00f0ff',
-        emissive: '#00f0ff',
+        emissive: '#00e5ff',
         emissiveIntensity: 1.5,
       })
     );
 
-    // Concrete structural slab under deck (flush at y = 0.04)
-    const slab = new THREE.Mesh(this._track(new THREE.BoxGeometry(30.4, 0.65, 16.0)), concreteMat);
-    slab.position.set(39.0, -0.29, 140);
-    slab.receiveShadow = true;
-    g.add(slab);
-
-    // Weathered timber plank surface flush at y = 0.045
-    const topDeck = new THREE.Mesh(this._track(new THREE.PlaneGeometry(30.0, 15.2)), deckMat);
-    topDeck.rotation.x = -Math.PI / 2;
-    topDeck.position.set(39.0, 0.046, 140);
-    topDeck.receiveShadow = true;
-    g.add(topDeck);
-
-    // Cyan marina neon side trim strips
-    const neonSideGeo = this._track(new THREE.BoxGeometry(30.2, 0.12, 0.14));
+    // Cyan marina neon side trim strips along north/south pier edges (z = 244 & 268)
+    const neonSideGeo = this._track(new THREE.BoxGeometry(52.0, 0.14, 0.16));
     for (const side of [-1, 1]) {
       const strip = new THREE.Mesh(neonSideGeo, cyanMat);
-      strip.position.set(39.0, -0.08, 140 + side * 8.02);
+      strip.position.set(130.0, -0.05, 256 + side * 12.06);
       g.add(strip);
     }
 
-    // Timber pilings & warm marina bollards along north/south edges (center 13.5m wide open!)
-    const pilingGeo = this._track(new THREE.CylinderGeometry(0.28, 0.32, 2.4, 8));
-    const bollardGeo = this._track(new THREE.CylinderGeometry(0.18, 0.22, 0.72, 8));
-    const lanternGeo = this._track(new THREE.SphereGeometry(0.2, 8, 8));
-    for (let px = 25.5; px <= 51.5; px += 5.2) {
+    // Timber pilings & warm marina bollards along north/south edges (center 21m wide open!)
+    const pilingGeo = this._track(new THREE.CylinderGeometry(0.3, 0.34, 2.6, 8));
+    const bollardGeo = this._track(new THREE.CylinderGeometry(0.2, 0.24, 0.78, 8));
+    const lanternGeo = this._track(new THREE.SphereGeometry(0.22, 8, 8));
+    for (let px = 106.5; px <= 150.5; px += 6.2) {
       for (const side of [-1, 1]) {
-        const pz = 140 + side * 7.45;
+        const pz = 256 + side * 11.2;
         const p = new THREE.Mesh(pilingGeo, pilingMat);
         p.position.set(px, -1.1, pz);
         g.add(p);
 
         const b = new THREE.Mesh(bollardGeo, brassMat);
-        b.position.set(px, 0.38, pz);
+        b.position.set(px, 0.42, pz);
         const l = new THREE.Mesh(lanternGeo, glowMat);
-        l.position.set(px, 0.84, pz);
+        l.position.set(px, 0.9, pz);
         g.add(b, l);
       }
     }
 
-    // Marina Pier 2 overhead entrance arch at East Island seawall (X = 52.5, clearance height 5.2m)
-    const archPostGeo = this._track(new THREE.BoxGeometry(0.45, 5.4, 0.45));
+    // Marina Pier 2 overhead entrance arch at East Island seawall (X = 152, clearance height 5.6m)
+    const archPostGeo = this._track(new THREE.BoxGeometry(0.5, 5.8, 0.5));
     const postN = new THREE.Mesh(archPostGeo, brassMat);
-    postN.position.set(52.5, 2.7, 132.4);
+    postN.position.set(152, 2.9, 244.6);
     const postS = new THREE.Mesh(archPostGeo, brassMat);
-    postS.position.set(52.5, 2.7, 147.6);
+    postS.position.set(152, 2.9, 267.4);
     const signTex = this._track(createNeonSignTexture('OCEAN BAY MARINA • PIER 2', '#00f0ff'));
     const signMat = this._track(
       new THREE.MeshStandardMaterial({
         map: signTex,
         emissiveMap: signTex,
         emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 1.4,
+        emissiveIntensity: 1.45,
         side: THREE.DoubleSide,
       })
     );
-    const banner = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.8, 1.55)), signMat);
+    const banner = new THREE.Mesh(this._track(new THREE.PlaneGeometry(22.2, 1.85)), signMat);
     banner.rotation.y = Math.PI / 2;
-    banner.position.set(52.5, 5.55, 140);
+    banner.position.set(152, 6.0, 256);
     g.add(postN, postS, banner);
+
+    this.group.add(g);
+  }
+
+  _buildViceportContainerYard() {
+    const g = new THREE.Group();
+    const craneOrangeMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.48, metalness: 0.45 })
+    );
+    const craneYellowMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.44, metalness: 0.35 })
+    );
+    const steelMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.45, metalness: 0.65 })
+    );
+    const cabGlassMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.5, roughness: 0.2 })
+    );
+
+    // Two Tall Viceport Gantry Container Cranes along the Viceport shipping dock (x = -148, z = 298 & 346)
+    const buildGantryCrane = (cx, cz) => {
+      const crane = new THREE.Group();
+      crane.position.set(cx, 0, cz);
+
+      const legGeo = this._track(new THREE.BoxGeometry(0.95, 22, 0.95));
+      for (const [lx, lz] of [[-5.5, -5.0], [5.5, -5.0], [-5.5, 5.0], [5.5, 5.0]]) {
+        const leg = new THREE.Mesh(legGeo, craneOrangeMat);
+        leg.position.set(lx, 11, lz);
+        leg.castShadow = true;
+        crane.add(leg);
+      }
+      // Cross portal beam & upper A-frame tower
+      const portalBeam = new THREE.Mesh(this._track(new THREE.BoxGeometry(12.2, 1.4, 11.2)), craneOrangeMat);
+      portalBeam.position.y = 14.5;
+      const topFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(12.0, 1.6, 10.8)), craneYellowMat);
+      topFrame.position.y = 22.0;
+      // Long horizontal boom overhanging Viceport cargo ship (+X out over Vice Bay!)
+      const boom = new THREE.Mesh(this._track(new THREE.BoxGeometry(44.0, 1.5, 2.8)), craneOrangeMat);
+      boom.position.set(11.0, 23.2, 0);
+      boom.castShadow = true;
+      const mastTop = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.4, 9.5, 10.2)), craneOrangeMat);
+      mastTop.position.set(0, 27.5, 0);
+      // Trolley cabin & hanging spreader cables
+      const trolley = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.4, 2.2, 2.8)), craneYellowMat);
+      trolley.position.set(15.0, 21.4, 0);
+      const cabWin = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.6, 1.2, 2.9)), cabGlassMat);
+      cabWin.position.set(16.0, 21.2, 0);
+      const cableGeo = this._track(new THREE.CylinderGeometry(0.06, 0.06, 8.5, 6));
+      for (const czOff of [-1.0, 1.0]) {
+        const c = new THREE.Mesh(cableGeo, steelMat);
+        c.position.set(15.0, 16.5, czOff);
+        crane.add(c);
+      }
+      const spreader = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.6, 0.55, 6.2)), craneYellowMat);
+      spreader.position.set(15.0, 12.2, 0);
+
+      crane.add(portalBeam, topFrame, boom, mastTop, trolley, cabWin, spreader);
+      g.add(crane);
+    };
+
+    buildGantryCrane(-146, 304);
+    buildGantryCrane(-148, 348);
+
+    // Colorful Stacked 40ft Shipping Containers in Viceport Dock Yard (x: -182..-164, z: 278..356)
+    const containerGeo = this._track(new THREE.BoxGeometry(2.8, 2.8, 11.5));
+    const containerColors = ['#dc2626', '#0284c7', '#16a34a', '#ea580c', '#eab308', '#7c3aed'];
+    const stacks = [
+      { x: -176, z: 286, layers: 2, color: 0 },
+      { x: -172.5, z: 286, layers: 1, color: 1 },
+      { x: -176, z: 304, layers: 2, color: 2 },
+      { x: -172.5, z: 304, layers: 2, color: 3 },
+      { x: -176, z: 330, layers: 1, color: 4 },
+      { x: -172.5, z: 330, layers: 2, color: 5 },
+      { x: -168, z: 348, layers: 2, color: 1 },
+      { x: -164.5, z: 348, layers: 1, color: 0 },
+    ];
+    for (const st of stacks) {
+      for (let ly = 0; ly < st.layers; ly++) {
+        const cMat = this._track(
+          new THREE.MeshStandardMaterial({
+            color: containerColors[(st.color + ly * 2) % containerColors.length],
+            roughness: 0.65,
+            metalness: 0.28,
+          })
+        );
+        const box = new THREE.Mesh(containerGeo, cMat);
+        box.position.set(st.x, 1.4 + ly * 2.82, st.z);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        g.add(box);
+      }
+    }
 
     this.group.add(g);
   }
@@ -1545,52 +1810,102 @@ export class ViceCityWorld {
   _buildEscobarAirportRunwayAndAirliner() {
     const g = new THREE.Group();
 
-    // Tarmac concrete apron (X: -196..-140, Z: 148..188)
+    // Sculpted Airport Tarmac Concrete Apron fitting West Island's Southwest Peninsula (X: -426..-254, Z: 316..424)
     const tarmacMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#555b66', roughness: 0.88 })
+      new THREE.MeshStandardMaterial({ color: '#525864', roughness: 0.88 })
     );
-    const tarmac = new THREE.Mesh(this._track(new THREE.PlaneGeometry(56, 40)), tarmacMat);
-    tarmac.rotation.x = -Math.PI / 2;
-    tarmac.position.set(-168, 0.01, 168);
-    tarmac.receiveShadow = true;
-    g.add(tarmac);
+    const apronShape = new THREE.Shape();
+    const apronPts = [
+      [-426, 316],
+      [-254, 316],
+      [-254, 422],
+      [-395, 426],
+      [-426, 366],
+    ];
+    apronPts.forEach(([px, pz], idx) => {
+      if (idx === 0) apronShape.moveTo(px, -pz);
+      else apronShape.lineTo(px, -pz);
+    });
+    apronShape.closePath();
+    const apronGeo = this._track(new THREE.ShapeGeometry(apronShape));
+    apronGeo.rotateX(-Math.PI / 2);
+    const apron = new THREE.Mesh(apronGeo, tarmacMat);
+    apron.position.y = 0.012;
+    apron.receiveShadow = true;
+    g.add(apron);
 
-    // Asphalt Runway 09/27 centered at Z = 170 (X: -195..-141, width 16m -> Z: 162..178)
-    const runwayTex = this._track(createRunwayTexture());
-    const runwayMat = this._track(
-      new THREE.MeshStandardMaterial({ map: runwayTex, roughness: 0.78 })
+    // Helipad circle for heli-2 (Vice News Maverick at -340, 332)
+    const helipadTex = this._track(createHelipadTexture());
+    const airportPad = new THREE.Mesh(
+      this._track(new THREE.PlaneGeometry(14, 14)),
+      this._track(new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.76 }))
     );
-    const runway = new THREE.Mesh(this._track(new THREE.PlaneGeometry(54, 15.6)), runwayMat);
-    runway.rotation.x = -Math.PI / 2;
-    runway.position.set(-168, 0.028, 170);
-    runway.receiveShadow = true;
-    g.add(runway);
+    airportPad.rotation.x = -Math.PI / 2;
+    airportPad.position.set(-340, 0.025, 332);
+    g.add(airportPad);
 
-    // Glowing Taxiway / Runway Edge Lights along Z = 161.6 & Z = 178.4
-    const blueLightMat = this._track(
-      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    // -----------------------------------------------------------------------
+    // TWO INTERSECTING CRISSCROSSING X-RUNWAYS across X: -425..-255, Z: 330..420
+    // -----------------------------------------------------------------------
+    const runwayTex1 = this._track(createRunwayTexture());
+    const runwayMat1 = this._track(
+      new THREE.MeshStandardMaterial({ map: runwayTex1, roughness: 0.78 })
     );
-    const amberLightMat = this._track(
-      new THREE.MeshBasicMaterial({ color: '#fbbf24' })
+    const runwayTex2 = this._track(createRunwayTexture());
+    const runwayMat2 = this._track(
+      new THREE.MeshStandardMaterial({ map: runwayTex2, roughness: 0.78 })
     );
-    const lightGeo = this._track(new THREE.CylinderGeometry(0.12, 0.15, 0.34, 6));
-    for (let lx = -193; lx <= -143; lx += 6.25) {
-      const mat = lx < -186 || lx > -150 ? amberLightMat : blueLightMat;
-      for (const lz of [161.6, 178.4]) {
+
+    // Runway A (09 / 27 — East-West straight through ramp-airport-runway at (-348, 378)!)
+    const rw1 = new THREE.Mesh(this._track(new THREE.PlaneGeometry(156, 16.5)), runwayMat1);
+    rw1.rotation.x = -Math.PI / 2;
+    rw1.position.set(-344, 0.032, 378);
+    rw1.receiveShadow = true;
+    g.add(rw1);
+
+    // Runway B (Intersecting diagonal forming an unmistakable X-Runway, strictly clear of both parked airliners!)
+    const rw2 = new THREE.Mesh(this._track(new THREE.PlaneGeometry(124, 15.5)), runwayMat2);
+    rw2.rotation.x = -Math.PI / 2;
+    rw2.rotation.z = 0.46; // SW (-400, 405) to NE (-288, 351), crossing Runway A at (-344, 378)
+    rw2.position.set(-344, 0.026, 378);
+    rw2.receiveShadow = true;
+    g.add(rw2);
+
+    // Glowing Blue Taxiway & Amber Threshold Edge Lights lining BOTH X-Runways!
+    const blueLightMat = this._track(new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+    const amberLightMat = this._track(new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+    const lightGeo = this._track(new THREE.CylinderGeometry(0.13, 0.16, 0.38, 6));
+
+    // Edge lights for Runway A (09/27)
+    for (let lx = -418; lx <= -270; lx += 12) {
+      const mat = lx < -404 || lx > -284 ? amberLightMat : blueLightMat;
+      for (const lz of [369.0, 387.0]) {
+        // Keep runway intersection clear
+        if (Math.abs(lx + 344) < 20) continue;
         const bulb = new THREE.Mesh(lightGeo, mat);
-        bulb.position.set(lx, 0.18, lz);
+        bulb.position.set(lx, 0.19, lz);
+        g.add(bulb);
+      }
+    }
+    // Edge lights for Diagonal Runway B
+    const cosR = Math.cos(-0.46);
+    const sinR = Math.sin(-0.46);
+    for (let t = -56; t <= 56; t += 14) {
+      if (Math.abs(t) < 22) continue;
+      const mat = Math.abs(t) > 42 ? amberLightMat : blueLightMat;
+      for (const side of [-8.4, 8.4]) {
+        const lx = -344 + t * cosR - side * sinR;
+        const lz = 378 + t * sinR + side * cosR;
+        const bulb = new THREE.Mesh(lightGeo, mat);
+        bulb.position.set(lx, 0.19, lz);
         g.add(bulb);
       }
     }
 
     // -----------------------------------------------------------------------
-    // 3D Parked 1986 White/Blue Vice Airliner on South Apron (X: -168, Z: 183.4)
-    // Strictly clear of Runway 09/27 (Z: 162..178) & Stunt Ramp (-162, 170)!
+    // 2 PARKED 3D WHITE/BLUE VICE AIRLINERS at (-395, 342) & (-292, 396)
+    // Strictly clear of ramp-airport-runway (-348, 378) & heli-2 (-340, 332)!
     // -----------------------------------------------------------------------
-    const plane = new THREE.Group();
-    plane.position.set(-168, 0, 183.4);
-    plane.rotation.y = 0; // Nose pointing East (+X)
-
     const whiteBodyMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28, metalness: 0.25 })
     );
@@ -1610,78 +1925,92 @@ export class ViceCityWorld {
       new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.9 })
     );
 
-    // Cylindrical fuselage along X
-    const fuse = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.42, 1.42, 16.0, 16)), whiteBodyMat);
-    fuse.rotation.z = Math.PI / 2;
-    fuse.position.set(0, 2.35, 0);
-    fuse.castShadow = true;
-    plane.add(fuse);
-
-    // Nose cone & tapered tail cone
-    const nose = new THREE.Mesh(this._track(new THREE.SphereGeometry(1.42, 14, 12)), whiteBodyMat);
-    nose.scale.set(1.85, 0.96, 0.96);
-    nose.position.set(8.0, 2.25, 0);
-    const tailCone = new THREE.Mesh(this._track(new THREE.ConeGeometry(1.42, 4.6, 14)), whiteBodyMat);
-    tailCone.rotation.z = Math.PI / 2;
-    tailCone.position.set(-10.2, 2.55, 0);
-    plane.add(nose, tailCone);
-
-    // Classic 1986 Vice Air blue & pink cheatline stripe along fuselage
-    const blueStripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(16.2, 0.36, 2.88)), viceBlueMat);
-    blueStripe.position.set(0, 2.22, 0);
-    const pinkStripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(15.6, 0.12, 2.9)), vicePinkMat);
-    pinkStripe.position.set(0, 1.98, 0);
-    plane.add(blueStripe, pinkStripe);
-
-    // Cockpit wraparound glass
-    const cockpit = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.4, 0.45, 1.65)), glassMat);
-    cockpit.position.set(8.6, 2.75, 0);
-    plane.add(cockpit);
-
-    // Swept main wings (span 13.0m total -> Z: -6.5..+6.5, stays inside apron!)
-    const wingGeo = this._track(new THREE.BoxGeometry(3.4, 0.24, 6.4));
-    for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(wingGeo, whiteBodyMat);
-      wing.position.set(0.4, 1.85, side * 3.8);
-      wing.rotation.y = side * -0.26;
-      wing.castShadow = true;
-      plane.add(wing);
-
-      // Underwing twin turbofan jet engines
-      const engine = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.54, 0.46, 2.5, 12)), metalMat);
-      engine.rotation.z = Math.PI / 2;
-      engine.position.set(1.1, 1.32, side * 3.2);
-      const cowling = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.56, 0.56, 0.9, 12)), viceBlueMat);
-      cowling.rotation.z = Math.PI / 2;
-      cowling.position.set(1.6, 1.32, side * 3.2);
-      plane.add(engine, cowling);
-    }
-
-    // Tall Vice-Blue Vertical Tail Fin & Horizontal Stabilizers
-    const tailFin = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.0, 3.6, 0.24)), viceBlueMat);
-    tailFin.position.set(-9.4, 4.45, 0);
-    tailFin.rotation.z = 0.28;
-    tailFin.castShadow = true;
-    const finStripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.8, 0.48, 0.28)), vicePinkMat);
-    finStripe.position.set(-9.4, 4.85, 0);
-    finStripe.rotation.z = 0.28;
-    const hStab = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.7, 0.16, 5.2)), whiteBodyMat);
-    hStab.position.set(-9.6, 2.85, 0);
-    plane.add(tailFin, finStripe, hStab);
-
-    // Landing gear struts & wheels
-    const strutGeo = this._track(new THREE.CylinderGeometry(0.1, 0.1, 1.45, 6));
-    const wheelGeo = this._track(new THREE.CylinderGeometry(0.38, 0.38, 0.34, 10));
+    const fuseGeo = this._track(new THREE.CylinderGeometry(1.5, 1.5, 17.5, 16));
+    const noseGeo = this._track(new THREE.SphereGeometry(1.5, 14, 12));
+    const tailConeGeo = this._track(new THREE.ConeGeometry(1.5, 5.0, 14));
+    const blueStripeGeo = this._track(new THREE.BoxGeometry(17.6, 0.38, 3.04));
+    const pinkStripeGeo = this._track(new THREE.BoxGeometry(17.0, 0.14, 3.06));
+    const cockpitGeo = this._track(new THREE.BoxGeometry(1.5, 0.48, 1.75));
+    const wingGeo = this._track(new THREE.BoxGeometry(3.8, 0.26, 7.6));
+    const engGeo = this._track(new THREE.CylinderGeometry(0.58, 0.48, 2.7, 12));
+    const cowlGeo = this._track(new THREE.CylinderGeometry(0.6, 0.6, 0.95, 12));
+    const finGeo = this._track(new THREE.BoxGeometry(3.2, 4.0, 0.26));
+    const finStripeGeo = this._track(new THREE.BoxGeometry(3.0, 0.52, 0.3));
+    const hStabGeo = this._track(new THREE.BoxGeometry(1.85, 0.18, 5.8));
+    const strutGeo = this._track(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 6));
+    const wheelGeo = this._track(new THREE.CylinderGeometry(0.4, 0.4, 0.36, 10));
     wheelGeo.rotateX(Math.PI / 2);
-    for (const [gx, gz] of [[6.6, 0], [-0.4, -2.0], [-0.4, 2.0]]) {
-      const strut = new THREE.Mesh(strutGeo, metalMat);
-      strut.position.set(gx, 0.9, gz);
-      const wheel = new THREE.Mesh(wheelGeo, tireMat);
-      wheel.position.set(gx, 0.38, gz);
-      plane.add(strut, wheel);
-    }
 
-    g.add(plane);
+    const buildViceAirliner = (px, pz, yaw) => {
+      const plane = new THREE.Group();
+      plane.position.set(px, 0, pz);
+      plane.rotation.y = yaw;
+
+      const fuse = new THREE.Mesh(fuseGeo, whiteBodyMat);
+      fuse.rotation.z = Math.PI / 2;
+      fuse.position.set(0, 2.45, 0);
+      fuse.castShadow = true;
+      plane.add(fuse);
+
+      const nose = new THREE.Mesh(noseGeo, whiteBodyMat);
+      nose.scale.set(1.85, 0.96, 0.96);
+      nose.position.set(8.75, 2.35, 0);
+      const tailCone = new THREE.Mesh(tailConeGeo, whiteBodyMat);
+      tailCone.rotation.z = Math.PI / 2;
+      tailCone.position.set(-11.1, 2.65, 0);
+      plane.add(nose, tailCone);
+
+      const blueStripe = new THREE.Mesh(blueStripeGeo, viceBlueMat);
+      blueStripe.position.set(0, 2.32, 0);
+      const pinkStripe = new THREE.Mesh(pinkStripeGeo, vicePinkMat);
+      pinkStripe.position.set(0, 2.06, 0);
+      plane.add(blueStripe, pinkStripe);
+
+      const cockpit = new THREE.Mesh(cockpitGeo, glassMat);
+      cockpit.position.set(9.35, 2.86, 0);
+      plane.add(cockpit);
+
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(wingGeo, whiteBodyMat);
+        wing.position.set(0.4, 1.92, side * 4.4);
+        wing.rotation.y = side * -0.26;
+        wing.castShadow = true;
+        plane.add(wing);
+
+        const engine = new THREE.Mesh(engGeo, metalMat);
+        engine.rotation.z = Math.PI / 2;
+        engine.position.set(1.2, 1.38, side * 3.6);
+        const cowling = new THREE.Mesh(cowlGeo, viceBlueMat);
+        cowling.rotation.z = Math.PI / 2;
+        cowling.position.set(1.75, 1.38, side * 3.6);
+        plane.add(engine, cowling);
+      }
+
+      const tailFin = new THREE.Mesh(finGeo, viceBlueMat);
+      tailFin.position.set(-10.2, 4.75, 0);
+      tailFin.rotation.z = 0.28;
+      tailFin.castShadow = true;
+      const finStripe = new THREE.Mesh(finStripeGeo, vicePinkMat);
+      finStripe.position.set(-10.2, 5.2, 0);
+      finStripe.rotation.z = 0.28;
+      const hStab = new THREE.Mesh(hStabGeo, whiteBodyMat);
+      hStab.position.set(-10.4, 2.95, 0);
+      plane.add(tailFin, finStripe, hStab);
+
+      for (const [gx, gz] of [[7.2, 0], [-0.4, -2.2], [-0.4, 2.2]]) {
+        const strut = new THREE.Mesh(strutGeo, metalMat);
+        strut.position.set(gx, 0.92, gz);
+        const wheel = new THREE.Mesh(wheelGeo, tireMat);
+        wheel.position.set(gx, 0.4, gz);
+        plane.add(strut, wheel);
+      }
+
+      g.add(plane);
+    };
+
+    buildViceAirliner(-395, 342, -0.22);
+    buildViceAirliner(-292, 396, Math.PI - 0.18);
+
     this.group.add(g);
   }
 
@@ -1704,12 +2033,15 @@ export class ViceCityWorld {
     );
     const cupMat = this._track(new THREE.MeshBasicMaterial({ color: '#0f172a' }));
 
-    // Beige sand bunkers (strictly clear of bridge z=-85 & stunt ramp at 0, -72)
+    // Beige sand bunkers across Leaf Links North & South (strictly clear of bridge z=-165 & ramp 0, -92)
     const bunkers = [
-      { x: -16, z: -102, sx: 4.5, sz: 3.1, rot: 0.3 },
-      { x: 16, z: -105, sx: 5.0, sz: 2.8, rot: -0.4 },
-      { x: -17, z: -64, sx: 4.8, sz: 3.2, rot: -0.25 },
-      { x: 12, z: -61, sx: 4.2, sz: 2.7, rot: 0.45 },
+      { x: -24, z: -192, sx: 6.5, sz: 4.2, rot: 0.3 },
+      { x: 26, z: -188, sx: 7.0, sz: 3.8, rot: -0.4 },
+      { x: -28, z: -146, sx: 6.0, sz: 3.6, rot: -0.25 },
+      { x: 28, z: -144, sx: 5.5, sz: 3.4, rot: 0.45 },
+      { x: -32, z: -98, sx: 6.8, sz: 4.0, rot: 0.2 },
+      { x: -22, z: -64, sx: 6.2, sz: 3.8, rot: -0.35 },
+      { x: 24, z: -64, sx: 5.8, sz: 3.6, rot: 0.35 },
     ];
     const discGeo = this._track(new THREE.CircleGeometry(1, 18));
     for (const b of bunkers) {
@@ -1717,62 +2049,63 @@ export class ViceCityWorld {
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = b.rot;
       mesh.scale.set(b.sx, b.sz, 1);
-      mesh.position.set(b.x, 0.01, b.z);
+      mesh.position.set(b.x, 0.012, b.z);
       mesh.receiveShadow = true;
       g.add(mesh);
     }
 
-    // Putting greens with cups & fluttering red golf flags!
+    // Putting greens with cups & fluttering red golf flags on Leaf Links North & South!
     const greens = [
-      { x: -20, z: -108, r: 4.6 },
-      { x: 19, z: -99, r: 4.8 },
-      { x: -20, z: -70, r: 4.5 },
-      { x: 19, z: -68, r: 5.0 }, // Right next to pkg-13 at (16, -68)!
+      { x: -28, z: -185, r: 6.2 },
+      { x: 32, z: -182, r: 6.4 },
+      { x: -34, z: -84, r: 6.5 },
+      { x: 30, z: -85, r: 6.8 }, // Right next to pkg-13 at (28, -85)!
+      { x: 4, z: -56, r: 6.0 },
     ];
-    const poleGeo = this._track(new THREE.CylinderGeometry(0.035, 0.04, 2.9, 6));
-    const cupGeo = this._track(new THREE.CircleGeometry(0.18, 10));
+    const poleGeo = this._track(new THREE.CylinderGeometry(0.04, 0.045, 3.2, 6));
+    const cupGeo = this._track(new THREE.CircleGeometry(0.2, 10));
 
     greens.forEach((gr, idx) => {
       const green = new THREE.Mesh(discGeo, greenMat);
       green.rotation.x = -Math.PI / 2;
       green.scale.set(gr.r, gr.r * 0.85, 1);
-      green.position.set(gr.x, 0.015, gr.z);
+      green.position.set(gr.x, 0.016, gr.z);
       green.receiveShadow = true;
       g.add(green);
 
       const cup = new THREE.Mesh(cupGeo, cupMat);
       cup.rotation.x = -Math.PI / 2;
-      cup.position.set(gr.x, 0.022, gr.z);
+      cup.position.set(gr.x, 0.024, gr.z);
       g.add(cup);
 
       const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(gr.x, 1.45, gr.z);
+      pole.position.set(gr.x, 1.6, gr.z);
       g.add(pole);
 
-      const flagGeo = this._track(new THREE.PlaneGeometry(0.85, 0.46, 5, 1));
-      flagGeo.translate(0.425, 0, 0);
+      const flagGeo = this._track(new THREE.PlaneGeometry(0.95, 0.52, 5, 1));
+      flagGeo.translate(0.475, 0, 0);
       const flag = new THREE.Mesh(flagGeo, flagMat);
-      flag.position.set(gr.x, 2.68, gr.z);
+      flag.position.set(gr.x, 2.95, gr.z);
       g.add(flag);
       this.golfFlags.push({ mesh: flag, phase: idx * 1.4 });
     });
 
-    // Golf cart paths looping North & South fairways
-    const pathN = new THREE.Mesh(this._track(new THREE.RingGeometry(9.5, 11.4, 28)), pathMat);
+    // Golf cart paths looping North & South islets
+    const pathN = new THREE.Mesh(this._track(new THREE.RingGeometry(15.0, 17.4, 32)), pathMat);
     pathN.rotation.x = -Math.PI / 2;
-    pathN.scale.set(1.5, 0.72, 1);
-    pathN.position.set(0, 0.008, -104);
-    const pathS = new THREE.Mesh(this._track(new THREE.RingGeometry(9.5, 11.4, 28)), pathMat);
+    pathN.scale.set(1.65, 0.78, 1);
+    pathN.position.set(0, 0.008, -184);
+    const pathS = new THREE.Mesh(this._track(new THREE.RingGeometry(15.0, 17.4, 32)), pathMat);
     pathS.rotation.x = -Math.PI / 2;
-    pathS.scale.set(1.5, 0.72, 1);
-    pathS.position.set(0, 0.008, -66);
+    pathS.scale.set(1.75, 0.82, 1);
+    pathS.position.set(0, 0.008, -82);
     g.add(pathN, pathS);
 
     this.group.add(g);
   }
 
   // =========================================================================
-  // 3. FOUR ICONIC 3D DRIVEABLE CAUSEWAY BRIDGES OVER VICE BAY
+  // 3. FOUR SWEEPING 3D DRIVEABLE CAUSEWAY BRIDGES OVER 1KM VICE BAY
   // =========================================================================
   _buildFourCausewayBridges() {
     const girderMat = this._track(
@@ -1805,21 +2138,21 @@ export class ViceCityWorld {
       })
     );
 
-    // Water-crossing spans for each bridge (so island interiors stay wide open & turnable!)
+    // Exact water-crossing spans for each bridge across the 1km Vice Bay (leaving island interiors wide open!)
     const bridgeSpans = {
-      'bridge-north': [[-55, -28], [28, 55]],
-      'bridge-links': [[-55, -32], [32, 55]],
-      'bridge-starfish': [[-55, -38], [38, 55]],
-      'bridge-south': [[-55, 55]],
+      'bridge-north': [[-152, -62], [62, 150]],
+      'bridge-links': [[-152, -52], [58, 150]],
+      'bridge-starfish': [[-150, -92], [92, 150]],
+      'bridge-south': [[-148, 148]],
     };
 
-    const pierGeo = this._track(new THREE.BoxGeometry(2.1, 2.4, 14.8));
-    const postGeo = this._track(new THREE.BoxGeometry(0.42, 1.05, 0.42));
-    const lampPoleGeo = this._track(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 6));
-    const lampBulbGeo = this._track(new THREE.SphereGeometry(0.24, 8, 8));
+    const pierGeo = this._track(new THREE.BoxGeometry(2.4, 2.6, 16.5));
+    const postGeo = this._track(new THREE.BoxGeometry(0.44, 1.1, 0.44));
+    const lampPoleGeo = this._track(new THREE.CylinderGeometry(0.085, 0.115, 5.4, 6));
+    const lampBulbGeo = this._track(new THREE.SphereGeometry(0.25, 8, 8));
 
     for (const br of BRIDGES) {
-      const spans = bridgeSpans[br.id] || [[-55, 55]];
+      const spans = bridgeSpans[br.id] || [[-150, 150]];
       const halfW = br.width / 2;
 
       for (const [x0, x1] of spans) {
@@ -1828,28 +2161,28 @@ export class ViceCityWorld {
 
         // Concrete bridge deck girder flush at top y = 0.02 (road asphalt sits cleanly at y = 0.04!)
         const deck = new THREE.Mesh(
-          this._track(new THREE.BoxGeometry(len, 0.72, br.width + 0.6)),
+          this._track(new THREE.BoxGeometry(len, 0.74, br.width + 0.6)),
           girderMat
         );
-        deck.position.set(cx, -0.34, br.z);
+        deck.position.set(cx, -0.35, br.z);
         deck.receiveShadow = true;
         this.group.add(deck);
 
         // Glowing cyan Art Deco trim strips along exterior bridge fascia
-        const fasciaGeo = this._track(new THREE.BoxGeometry(len, 0.14, 0.14));
+        const fasciaGeo = this._track(new THREE.BoxGeometry(len, 0.15, 0.15));
         for (const side of [-1, 1]) {
           const fascia = new THREE.Mesh(fasciaGeo, cyanFasciaMat);
           fascia.position.set(cx, -0.14, br.z + side * (halfW + 0.34));
           this.group.add(fascia);
         }
 
-        // White-and-teal Art Deco bridge side balustrades (strictly outside 16m roadway!)
+        // White-and-teal Art Deco bridge side balustrades (strictly outside roadway!)
         const topRailGeo = this._track(new THREE.BoxGeometry(len, 0.24, 0.36));
         const tealBarGeo = this._track(new THREE.BoxGeometry(len, 0.18, 0.28));
-        const curbGeo = this._track(new THREE.BoxGeometry(len, 0.36, 0.52));
+        const curbGeo = this._track(new THREE.BoxGeometry(len, 0.36, 0.54));
 
         for (const side of [-1, 1]) {
-          const rz = br.z + side * (halfW + 0.16);
+          const rz = br.z + side * (halfW + 0.18);
           const curb = new THREE.Mesh(curbGeo, railWhiteMat);
           curb.position.set(cx, 0.18, rz);
           const topRail = new THREE.Mesh(topRailGeo, railWhiteMat);
@@ -1858,31 +2191,31 @@ export class ViceCityWorld {
           tealBar.position.set(cx, 0.66, rz);
           this.group.add(curb, topRail, tealBar);
 
-          // Balustrade posts + bridge streetlamps spaced evenly across the water span
-          const postStep = 6.5;
+          // Balustrade posts + bridge streetlamps spaced cleanly across water span
+          const postStep = 9.0;
           let pIdx = 0;
-          for (let px = x0 + 2.2; px <= x1 - 2.0; px += postStep) {
+          for (let px = x0 + 3.0; px <= x1 - 3.0; px += postStep) {
             const post = new THREE.Mesh(postGeo, railWhiteMat);
             post.position.set(px, 0.56, rz);
             this.group.add(post);
 
             if (pIdx % 2 === 0) {
               const pole = new THREE.Mesh(lampPoleGeo, lampPoleMat);
-              pole.position.set(px, 3.1, rz);
+              pole.position.set(px, 3.2, rz);
               const bulb = new THREE.Mesh(lampBulbGeo, lampGlowMat);
-              bulb.position.set(px, 5.82, rz);
+              bulb.position.set(px, 6.02, rz);
               this.group.add(pole, bulb);
             }
             pIdx++;
           }
         }
 
-        // Concrete bridge support piers standing in the turquoise bay
-        const pierCount = Math.max(1, Math.floor(len / 18));
+        // Concrete bridge support piers standing in turquoise Vice Bay
+        const pierCount = Math.max(1, Math.floor(len / 26));
         for (let k = 1; k <= pierCount; k++) {
           const px = x0 + (k / (pierCount + 1)) * len;
           const pier = new THREE.Mesh(pierGeo, pierMat);
-          pier.position.set(px, -1.55, br.z);
+          pier.position.set(px, -1.65, br.z);
           this.group.add(pier);
         }
       }
@@ -1895,7 +2228,7 @@ export class ViceCityWorld {
   _buildRoadsAndSidewalks() {
     const roadTex = this._track(createAsphaltTextures());
     const sidewalkTex = this._track(createSidewalkTexture());
-    sidewalkTex.repeat.set(2, 65);
+    sidewalkTex.repeat.set(2, 110);
     const sidewalkMat = this._track(
       new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.82 })
     );
@@ -1922,20 +2255,23 @@ export class ViceCityWorld {
       mesh.receiveShadow = true;
       this.group.add(mesh);
 
-      // Raised sidewalks segmented neatly between horizontal avenues so intersections remain flush!
-      const hSorted = [...ROADS.horizontal].sort((a, b) => a.z - b.z);
+      // Raised sidewalks segmented neatly ONLY at horizontal avenues that actually intersect this road!
+      const hSorted = ROADS.horizontal
+        .filter((h) => r.x >= h.minX - 2 && r.x <= h.maxX + 2)
+        .sort((a, b) => a.z - b.z);
       let segStart = r.minZ;
       const segments = [];
       for (const h of hSorted) {
         const g0 = h.z - h.width / 2 - 0.5;
         const g1 = h.z + h.width / 2 + 0.5;
-        if (g0 > segStart) segments.push([segStart, g0]);
+        if (g0 > segStart) segments.push([segStart, Math.min(g0, r.maxZ)]);
         segStart = Math.max(segStart, g1);
       }
       if (segStart < r.maxZ) segments.push([segStart, r.maxZ]);
 
       for (const [z0, z1] of segments) {
         const segLen = z1 - z0;
+        if (segLen < 1.0) continue;
         const cz = (z0 + z1) / 2;
         const swGeo = this._track(new THREE.BoxGeometry(3.2, 0.14, segLen));
         const swLeft = new THREE.Mesh(swGeo, sidewalkMat);
@@ -1970,7 +2306,7 @@ export class ViceCityWorld {
     const stripeGeo = this._track(new THREE.PlaneGeometry(2.2, 0.55));
     for (const v of ROADS.vertical) {
       for (const h of ROADS.horizontal) {
-        if (v.x < h.minX || v.x > h.maxX) continue;
+        if (v.x < h.minX || v.x > h.maxX || h.z < v.minZ || h.z > v.maxZ) continue;
         const box = new THREE.Mesh(
           this._track(new THREE.PlaneGeometry(v.width + 0.5, h.width + 0.5)),
           intersectionMat
@@ -1999,13 +2335,15 @@ export class ViceCityWorld {
 
   _buildNeonStreetGlow() {
     const lightConfigs = [
-      { x: 124, y: 8.5, z: 46, color: '#ff2a85', baseIntensity: 45 },  // Ocean View Hotel
-      { x: 124, y: 8.5, z: -55, color: '#00f0ff', baseIntensity: 42 }, // Malibu Club
-      { x: 0, y: 9.0, z: 4, color: '#ffd84d', baseIntensity: 40 },     // Vercetti Estate Fountain
-      { x: -82, y: 8.5, z: -55, color: '#00e5ff', baseIntensity: 38 }, // Downtown Bayshore
+      { x: 282, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 52 },  // Ocean View Hotel
+      { x: 282, y: 9.5, z: -102, color: '#00f0ff', baseIntensity: 48 }, // Malibu Club
+      { x: 286, y: 9.5, z: -355, color: '#ff4d94', baseIntensity: 46 }, // North Point Mall
+      { x: 0, y: 10.0, z: 56, color: '#ffd84d', baseIntensity: 48 },    // Vercetti Estate Fountain
+      { x: -216, y: 10.0, z: -165, color: '#00e5ff', baseIntensity: 46 }, // Downtown VCN / El Banco
+      { x: -324, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 44 }, // Sunshine Autos
     ];
     for (const cfg of lightConfigs) {
-      const pt = new THREE.PointLight(cfg.color, cfg.baseIntensity * 0.32, 46, 1.8);
+      const pt = new THREE.PointLight(cfg.color, cfg.baseIntensity * 0.32, 62, 1.7);
       pt.position.set(cfg.x, cfg.y, cfg.z);
       pt.castShadow = false;
       this.group.add(pt);
@@ -2073,11 +2411,22 @@ export class ViceCityWorld {
   _buildViceBeachProps() {
     const umbrellaColors = ['#ff2a85', '#00f0ff', '#ffb347', '#c84bff', '#38bdf8'];
     const placements = [];
-    for (let i = 0; i < 18; i++) {
-      const uz = -160 + i * 19;
-      // Keep clear of beach ramp (-40), volleyball court (8), and lighthouse (180)
-      if (Math.abs(uz + 40) < 12 || Math.abs(uz - 8) < 12 || uz > 164) continue;
-      const ux = 166 + (i % 3) * 5.5;
+    for (let i = 0; i < 32; i++) {
+      const uz = -350 + i * 22;
+      // Keep strictly clear of ramp-vice-beach (-95), beach ball (148), volleyball (210), lighthouse (405), and lifeguard towers!
+      if (
+        Math.abs(uz + 230) < 14 ||
+        Math.abs(uz + 98) < 18 ||
+        Math.abs(uz - 78) < 16 ||
+        Math.abs(uz - 148) < 18 ||
+        Math.abs(uz - 210) < 18 ||
+        Math.abs(uz - 290) < 14 ||
+        uz > 356
+      ) {
+        continue;
+      }
+      const ux = 344 + (i % 3) * 8.5;
+      if (!isPointOnLand(ux + 4, uz, 4)) continue;
       placements.push({ x: ux, z: uz, color: umbrellaColors[i % umbrellaColors.length] });
     }
 
@@ -2149,12 +2498,14 @@ export class ViceCityWorld {
     surfGeo.translate(0, 1.05, 0);
     const surfMat = this._track(new THREE.MeshStandardMaterial({ map: this._track(createSurfboardTexture()), roughness: 0.28 }));
     const surfSpots = [
-      { x: 181, z: -59, color: '#ff2a85' },
-      { x: 182, z: -57.5, color: '#00f0ff' },
-      { x: 181, z: 42, color: '#ffb347' },
-      { x: 182, z: 43.5, color: '#c84bff' },
-      { x: 181, z: 124, color: '#38bdf8' },
-      { x: 182, z: 125.5, color: '#facc15' },
+      { x: 382, z: -234, color: '#ff2a85' },
+      { x: 383.5, z: -232.5, color: '#00f0ff' },
+      { x: 386, z: -106, color: '#ffb347' },
+      { x: 387.5, z: -104.5, color: '#c84bff' },
+      { x: 384, z: 144, color: '#38bdf8' },
+      { x: 385.5, z: 145.5, color: '#facc15' },
+      { x: 376, z: 286, color: '#ff2a85' },
+      { x: 377.5, z: 287.5, color: '#00f0ff' },
     ];
     const surfboards = this._track(new THREE.InstancedMesh(surfGeo, surfMat, surfSpots.length));
     surfSpots.forEach((sc, i) => {
@@ -2231,10 +2582,10 @@ export class ViceCityWorld {
     const treadGeo = this._track(new THREE.BoxGeometry(0.54, 0.12, stairWidth));
     const postGeo = this._track(new THREE.BoxGeometry(0.16, 1.15, 0.16));
 
-    // Aligned with Malibu Club (-55), Ocean View Hotel (46), and South Ocean Beach (128)
-    for (const sz of [-55, 46, 128]) {
+    // Aligned with Coral Bay (-230), Malibu Club (-102), Washington Mall (20), Ocean View Hotel (148) & South Ocean Beach (274)
+    for (const sz of [-230, -102, 20, 148, 274]) {
       const g = new THREE.Group();
-      g.position.set(154.0, 0, sz);
+      g.position.set(326.8, 0, sz);
 
       const landing = new THREE.Mesh(landingGeo, woodMat);
       landing.position.set(0, 0.24, 0);
@@ -2329,137 +2680,137 @@ export class ViceCityWorld {
       const faceEast = b.x > 50 || b.x < -50;
 
       // ---------------------------------------------------------------------
-      // LANDMARK A: VERCETTI ESTATE / DIAZ'S MANSION (si-vercetti, 0, -11)
+      // LANDMARK A: VERCETTI ESTATE / DIAZ'S MANSION (si-vercetti, 0, 38, 48x30x24)
       // ---------------------------------------------------------------------
       if (b.id === 'si-vercetti' || b.deco === 'mansion') {
         const coralWingMat = this._track(new THREE.MeshStandardMaterial({ color: '#ffd4c7', roughness: 0.62 }));
         const marbleMat = this._track(new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.45 }));
 
-        // Central grand villa core (w: 18, d: 19, h: 17) + flanking coral stucco wings (total w: 34, d: 22)
-        const mainBlock = new THREE.Mesh(this._track(new THREE.BoxGeometry(18, 16.5, 19.5)), marbleMat);
-        mainBlock.position.set(0, 8.25, -0.5);
+        // Central grand palace core (w: 24, d: 26, h: 20) + flanking coral stucco wings (total w: 48, d: 30)
+        const mainBlock = new THREE.Mesh(this._track(new THREE.BoxGeometry(24, 20.0, 26.0)), marbleMat);
+        mainBlock.position.set(0, 10.0, -0.5);
         mainBlock.castShadow = true;
         mainBlock.receiveShadow = true;
         bg.add(mainBlock);
 
         for (const side of [-1, 1]) {
-          const wing = new THREE.Mesh(this._track(new THREE.BoxGeometry(8.5, 12.2, 16.5)), coralWingMat);
-          wing.position.set(side * 12.6, 6.1, -0.2);
+          const wing = new THREE.Mesh(this._track(new THREE.BoxGeometry(12.2, 14.5, 22.0)), coralWingMat);
+          wing.position.set(side * 17.8, 7.25, -0.4);
           wing.castShadow = true;
           wing.receiveShadow = true;
           bg.add(wing);
 
           // Terracotta pitched Spanish-tile hipped roofs over wings
-          const wingRoof = new THREE.Mesh(this._track(new THREE.ConeGeometry(7.6, 3.6, 4)), terracottaMat);
-          wingRoof.position.set(side * 12.6, 14.0, -0.2);
+          const wingRoof = new THREE.Mesh(this._track(new THREE.ConeGeometry(10.6, 4.4, 4)), terracottaMat);
+          wingRoof.position.set(side * 17.8, 16.7, -0.4);
           wingRoof.rotation.y = Math.PI / 4;
-          wingRoof.scale.set(0.95, 1, 1.55);
+          wingRoof.scale.set(0.95, 1, 1.52);
           bg.add(wingRoof);
 
-          // Arched golden-lit wing windows facing south (+Z)
-          for (const wx of [-2.2, 2.2]) {
-            for (const wy of [4.2, 9.2]) {
-              const win = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.1, 3.0, 0.22)), warmGlassMat);
-              win.position.set(side * 12.6 + wx, wy, 8.1);
+          // Arched golden-lit wing windows facing south (+Z toward Starfish Causeway)
+          for (const wx of [-3.2, 3.2]) {
+            for (const wy of [4.8, 10.5]) {
+              const win = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.6, 3.4, 0.24)), warmGlassMat);
+              win.position.set(side * 17.8 + wx, wy, 10.7);
               bg.add(win);
             }
           }
         }
 
         // Main hipped terracotta roof around central palace + rooftop Helipad
-        const mainRoofTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(19.2, 1.4, 20.6)), terracottaMat);
-        mainRoofTrim.position.set(0, 17.0, -0.5);
+        const mainRoofTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(25.4, 1.6, 27.2)), terracottaMat);
+        mainRoofTrim.position.set(0, 20.6, -0.5);
         bg.add(mainRoofTrim);
 
-        const pad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(11.5, 11.5)), helipadMat);
+        const pad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 14.5)), helipadMat);
         pad.rotation.x = -Math.PI / 2;
-        pad.position.set(0, 17.75, -1.5);
+        pad.position.set(0, 21.45, -1.8);
         bg.add(pad);
 
         // Grand South Corinthian Portico facing Starfish Causeway (+Z)
-        const porticoDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(14.5, 1.8, 3.2)), marbleMat);
-        porticoDeck.position.set(0, 0.9, 9.8);
+        const porticoDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(19.0, 2.0, 3.8)), marbleMat);
+        porticoDeck.position.set(0, 1.0, 13.0);
         bg.add(porticoDeck);
 
-        const colGeo = this._track(new THREE.CylinderGeometry(0.42, 0.48, 12.8, 12));
-        for (const cx of [-6.0, -3.6, -1.2, 1.2, 3.6, 6.0]) {
+        const colGeo = this._track(new THREE.CylinderGeometry(0.5, 0.56, 15.6, 12));
+        for (const cx of [-8.0, -4.8, -1.6, 1.6, 4.8, 8.0]) {
           const col = new THREE.Mesh(colGeo, marbleMat);
-          col.position.set(cx, 8.2, 10.7);
+          col.position.set(cx, 9.8, 14.2);
           col.castShadow = true;
           bg.add(col);
         }
-        const entablature = new THREE.Mesh(this._track(new THREE.BoxGeometry(15.6, 1.5, 3.6)), marbleMat);
-        entablature.position.set(0, 15.1, 10.2);
+        const entablature = new THREE.Mesh(this._track(new THREE.BoxGeometry(20.4, 1.8, 4.2)), marbleMat);
+        entablature.position.set(0, 18.2, 13.6);
         bg.add(entablature);
 
         // Classical Triangular Pediment Crown
         const pedShape = new THREE.Shape();
-        pedShape.moveTo(-8.2, 0);
-        pedShape.lineTo(0, 3.8);
-        pedShape.lineTo(8.2, 0);
+        pedShape.moveTo(-10.6, 0);
+        pedShape.lineTo(0, 4.6);
+        pedShape.lineTo(10.6, 0);
         pedShape.closePath();
-        const pedGeo = this._track(new THREE.ExtrudeGeometry(pedShape, { depth: 3.2, bevelEnabled: false }));
-        pedGeo.translate(0, 0, -1.6);
+        const pedGeo = this._track(new THREE.ExtrudeGeometry(pedShape, { depth: 3.6, bevelEnabled: false }));
+        pedGeo.translate(0, 0, -1.8);
         const pediment = new THREE.Mesh(pedGeo, marbleMat);
-        pediment.position.set(0, 15.85, 10.2);
+        pediment.position.set(0, 19.1, 13.6);
         bg.add(pediment);
 
         // Glowing golden mansion entrance double doors & grand upper balcony window
-        const doors = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.4, 5.2, 0.35)), warmGlassMat);
-        doors.position.set(0, 4.4, 9.35);
-        const upperWin = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.2, 4.2, 0.35)), warmGlassMat);
-        upperWin.position.set(0, 10.8, 9.35);
+        const doors = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.2, 6.0, 0.38)), warmGlassMat);
+        doors.position.set(0, 5.0, 12.6);
+        const upperWin = new THREE.Mesh(this._track(new THREE.BoxGeometry(6.4, 4.8, 0.38)), warmGlassMat);
+        upperWin.position.set(0, 12.8, 12.6);
         bg.add(doors, upperWin);
 
-        // Twin Sweeping Front Grand Staircases framing the Glowing Turquoise Courtyard Fountain!
-        // Mansion is at z = -11, so local z = +14.2 is world z = +3.2 (fountain clear of pkg-11 at 0, 4!)
+        // Twin Sweeping Front Grand Staircases framing the Glowing Turquoise Courtyard Fountain at world (0, 56)!
+        // Mansion is at z = 38, so local z = +18.0 is exact world z = 56 (clear of pkg-11 & armor at (0, 62)!)
         for (const side of [-1, 1]) {
           for (let s = 0; s < 5; s++) {
-            const step = new THREE.Mesh(this._track(new THREE.BoxGeometry(3.8, 0.36, 0.72)), marbleMat);
-            step.position.set(side * (4.4 + s * 0.25), 1.62 - s * 0.36, 11.4 + s * 0.65);
+            const step = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.4, 0.4, 0.82)), marbleMat);
+            step.position.set(side * (5.6 + s * 0.28), 1.8 - s * 0.4, 15.0 + s * 0.72);
             bg.add(step);
           }
-          const rail = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 0.9, 3.8)), marbleMat);
-          rail.position.set(side * 6.4, 1.35, 12.6);
+          const rail = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.36, 1.0, 4.4)), marbleMat);
+          rail.position.set(side * 8.1, 1.45, 16.4);
           rail.rotation.x = 0.42;
           bg.add(rail);
         }
 
-        // Glowing Turquoise Courtyard Fountain at local (0, 0, 14.2) -> world (0, 0, 3.2)
-        const basinOuter = new THREE.Mesh(this._track(new THREE.CylinderGeometry(2.3, 2.55, 0.46, 20)), marbleMat);
-        basinOuter.position.set(0, 0.23, 14.2);
+        // Glowing Turquoise Courtyard Fountain at local (0, 0, 18.0) -> exact world (0, 0, 56)!
+        const basinOuter = new THREE.Mesh(this._track(new THREE.CylinderGeometry(2.7, 2.95, 0.52, 22)), marbleMat);
+        basinOuter.position.set(0, 0.26, 18.0);
         const waterDisc = new THREE.Mesh(
-          this._track(new THREE.CircleGeometry(2.05, 20)),
+          this._track(new THREE.CircleGeometry(2.42, 22)),
           this._track(
             new THREE.MeshStandardMaterial({
               color: '#22e5e0',
               emissive: '#00d4e8',
-              emissiveIntensity: 0.95,
+              emissiveIntensity: 0.98,
               roughness: 0.15,
             })
           )
         );
         waterDisc.rotation.x = -Math.PI / 2;
-        waterDisc.position.set(0, 0.48, 14.2);
-        const tierPed = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.45, 0.65, 1.55, 12)), marbleMat);
-        tierPed.position.set(0, 0.95, 14.2);
-        const tierBowl = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.1, 0.45, 0.35, 16)), marbleMat);
-        tierBowl.position.set(0, 1.72, 14.2);
+        waterDisc.position.set(0, 0.54, 18.0);
+        const tierPed = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.5, 0.72, 1.8, 12)), marbleMat);
+        tierPed.position.set(0, 1.1, 18.0);
+        const tierBowl = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.25, 0.52, 0.38, 16)), marbleMat);
+        tierBowl.position.set(0, 2.0, 18.0);
         const jet = new THREE.Mesh(
-          this._track(new THREE.CylinderGeometry(0.18, 0.45, 1.35, 10)),
+          this._track(new THREE.CylinderGeometry(0.22, 0.52, 1.55, 10)),
           this._track(
             new THREE.MeshBasicMaterial({
               color: '#aef8ff',
               transparent: true,
-              opacity: 0.72,
+              opacity: 0.76,
             })
           )
         );
-        jet.position.set(0, 2.45, 14.2);
+        jet.position.set(0, 2.85, 18.0);
         this.fountainWater = jet;
         bg.add(basinOuter, waterDisc, tierPed, tierBowl, jet);
 
-        addNeonSign(bg, b.sign, b.neon, 11.5, 2.1, 0, 15.1, 12.15, 0, '#1f102b');
+        addNeonSign(bg, b.sign, b.neon, 14.0, 2.4, 0, 18.2, 15.85, 0, '#1f102b');
       }
 
       // ---------------------------------------------------------------------
@@ -2596,7 +2947,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK D: STARFISH ISLAND WATERFRONT VILLAS (si-villa-sw / si-villa-se)
+      // LANDMARK D: STARFISH ISLAND WATERFRONT VILLAS & PRAWN MANSION
       // ---------------------------------------------------------------------
       else if (b.deco === 'villa') {
         const core = new THREE.Mesh(this._track(new THREE.BoxGeometry(b.w, b.h, b.d)), bodyMat);
@@ -2606,45 +2957,53 @@ export class ViceCityWorld {
         bg.add(core);
 
         // Pitched Spanish Terracotta Tile Roof
-        const roof = new THREE.Mesh(this._track(new THREE.ConeGeometry(b.w * 0.78, 4.4, 4)), terracottaMat);
-        roof.position.y = b.h + 2.2;
+        const roof = new THREE.Mesh(this._track(new THREE.ConeGeometry(b.w * 0.78, 4.6, 4)), terracottaMat);
+        roof.position.y = b.h + 2.3;
         roof.rotation.y = Math.PI / 4;
         roof.scale.set(1.0, 1.0, b.d / b.w);
         roof.castShadow = true;
         bg.add(roof);
 
-        // Arched front colonnade porch facing North (-Z toward Causeway)
-        for (const px of [-5.5, -1.8, 1.8, 5.5]) {
+        // Orient front porch toward Causeway & private turquoise pool toward waterfront!
+        const northOfCauseway = (b.id.startsWith('si-') && b.z < 78) || b.id === 'pi-mansion';
+        const porchDir = northOfCauseway ? 1 : -1;
+        const poolDir = -porchDir;
+
+        // Arched front colonnade porch facing Causeway
+        for (const px of [-6.0, -2.0, 2.0, 6.0]) {
           const col = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.24, 0.28, 4.8, 8)), whiteMat);
-          col.position.set(px, 2.4, -b.d / 2 - 0.55);
+          col.position.set(px, 2.4, porchDir * (b.d / 2 + 0.55));
           bg.add(col);
         }
         // Golden lit villa windows
-        for (const wx of [-4.8, 0, 4.8]) {
+        for (const wx of [-5.4, 0, 5.4]) {
           for (const side of [-1, 1]) {
-            const win = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.4, 2.5, 0.22)), warmGlassMat);
+            const win = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.6, 2.6, 0.22)), warmGlassMat);
             win.position.set(wx, 6.8, side * (b.d / 2 + 0.08));
             bg.add(win);
           }
         }
 
-        // Private Turquoise Backyard Swimming Pool on south waterfront yard (+Z)!
-        const poolDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(11.5, 0.14, 6.8)), creamMat);
-        poolDeck.position.set(0, 0.06, b.d / 2 + 4.4);
-        const poolWater = new THREE.Mesh(
-          this._track(new THREE.PlaneGeometry(9.2, 4.8)),
-          this._track(
-            new THREE.MeshStandardMaterial({
-              color: '#19e6e0',
-              emissive: '#06b6d4',
-              emissiveIntensity: 0.72,
-              roughness: 0.14,
-            })
-          )
-        );
-        poolWater.rotation.x = -Math.PI / 2;
-        poolWater.position.set(0, 0.15, b.d / 2 + 4.4);
-        bg.add(poolDeck, poolWater);
+        // Private Turquoise Backyard Swimming Pool overlooking Vice Bay!
+        if (b.id.startsWith('si-')) {
+          const poolZ = poolDir * (b.d / 2 + 4.8);
+          const poolDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(13.5, 0.14, 7.2)), creamMat);
+          poolDeck.position.set(0, 0.06, poolZ);
+          const poolWater = new THREE.Mesh(
+            this._track(new THREE.PlaneGeometry(10.8, 5.2)),
+            this._track(
+              new THREE.MeshStandardMaterial({
+                color: '#19e6e0',
+                emissive: '#06b6d4',
+                emissiveIntensity: 0.75,
+                roughness: 0.14,
+              })
+            )
+          );
+          poolWater.rotation.x = -Math.PI / 2;
+          poolWater.position.set(0, 0.15, poolZ);
+          bg.add(poolDeck, poolWater);
+        }
       }
 
       // ---------------------------------------------------------------------
@@ -2739,7 +3098,8 @@ export class ViceCityWorld {
         crest.position.set(b.w / 2 + 0.35, 13.8, 0);
         bg.add(crest);
 
-        addNeonSign(bg, 'VCPD HEADQUARTERS', '#22c55e', 16.0, 2.6, b.w / 2 + 0.35, b.h - 2.2, 0, Math.PI / 2, '#0a261a');
+        const vcpdLabel = b.id === 'wi-vcpd' ? 'VCPD HEADQUARTERS' : b.sign;
+        addNeonSign(bg, vcpdLabel, '#22c55e', Math.min(18.0, b.d - 4), 2.6, b.w / 2 + 0.35, b.h - 2.2, 0, Math.PI / 2, '#0a261a');
 
         // Rooftop Police Helipad & flashing red/blue police beacon mast
         const pad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14, 14)), helipadMat);
@@ -3159,11 +3519,11 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 8. OCEAN BEACH LIGHTHOUSE (184, 180) — Rotating Golden Searchlight Cone!
+  // 8. OCEAN BEACH LIGHTHOUSE (332, 405) — Rotating Golden Searchlight Cone!
   // =========================================================================
   _buildOceanBeachLighthouse() {
     const g = new THREE.Group();
-    g.position.set(184, 0, 180);
+    g.position.set(332, 0, 405);
 
     const stoneMat = this._track(new THREE.MeshStandardMaterial({ color: '#dfd6c8', roughness: 0.82 }));
     const darkMetalMat = this._track(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.7 }));
@@ -3229,8 +3589,8 @@ export class ViceCityWorld {
     // Rotating Golden Searchlight Cone!
     const beaconPivot = new THREE.Group();
     beaconPivot.position.y = 26.3;
-    const beamLen = 78;
-    const beamGeo = this._track(new THREE.CylinderGeometry(0.55, 9.2, beamLen, 20, 1, true));
+    const beamLen = 115;
+    const beamGeo = this._track(new THREE.CylinderGeometry(0.6, 12.0, beamLen, 20, 1, true));
     beamGeo.rotateX(-Math.PI / 2);
     beamGeo.translate(0, 0, beamLen / 2 + 1.0);
     const beamMat = this._track(createVolumetricBeamMaterial('#ffd166', 0.24));
@@ -3245,7 +3605,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 9. COLONEL CORTEZ'S 3D LUXURY WHITE YACHT (15, 140) & BAY / OCEAN BOATS
+  // 9. COLONEL CORTEZ'S LUXURY YACHT (76, 256), VICEPORT CARGO SHIP (-105, 345) & BAY BOATS
   // =========================================================================
   _buildCortezYachtAndBayBoats() {
     const whiteHullMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.22, metalness: 0.18 }));
@@ -3261,68 +3621,136 @@ export class ViceCityWorld {
     const helipadMat = this._track(new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.72 }));
 
     // -----------------------------------------------------------------------
-    // A. COLONEL CORTEZ'S LUXURY SUPERYACHT docked off Pier 2 at (15.5, 140)
+    // A. COLONEL CORTEZ'S LUXURY SUPERYACHT floating in Vice Bay off Pier 2 at (76, 256)
+    //    Strictly clear of boat-1 (Squalo Speedboat at (96, 256)) and Pier 2 (x: 104..156)!
     // -----------------------------------------------------------------------
     const cortez = new THREE.Group();
-    cortez.position.set(15.5, -0.52, 140);
+    cortez.position.set(76, -0.52, 256);
 
-    // Multi-deck sleek white superyacht hull (length 26m along Z, beam 7.4m along X)
-    const mainHull = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.2, 2.7, 21.0)), whiteHullMat);
-    mainHull.position.set(0, 1.1, -1.0);
+    // Multi-deck sleek white superyacht hull (length 28m along Z, beam 7.6m along X)
+    const mainHull = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.6, 2.8, 22.5)), whiteHullMat);
+    mainHull.position.set(0, 1.15, -1.0);
     mainHull.castShadow = true;
 
-    const bow = new THREE.Mesh(this._track(new THREE.ConeGeometry(4.8, 7.2, 4)), whiteHullMat);
+    const bow = new THREE.Mesh(this._track(new THREE.ConeGeometry(5.1, 7.6, 4)), whiteHullMat);
     bow.rotation.x = Math.PI / 2;
     bow.rotation.z = Math.PI / 4;
     bow.scale.set(0.75, 0.56, 1.0);
-    bow.position.set(0, 1.25, 12.8);
+    bow.position.set(0, 1.3, 13.8);
 
-    const teakDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(6.6, 0.22, 19.6)), teakDeckMat);
-    teakDeck.position.set(0, 2.52, -0.8);
+    const teakDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.0, 0.22, 21.0)), teakDeckMat);
+    teakDeck.position.set(0, 2.6, -0.8);
 
     // Cyan deck strip lights running full waterline length
-    const cyanStrip = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.38, 0.24, 20.6)), cyanStripMat);
-    cyanStrip.position.set(0, 2.05, -1.0);
+    const cyanStrip = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.78, 0.26, 22.0)), cyanStripMat);
+    cyanStrip.position.set(0, 2.1, -1.0);
 
     // Lower Saloon Deck + Upper Bridge Superstructure + Sun Deck
-    const deck1 = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.6, 2.2, 13.5)), whiteHullMat);
-    deck1.position.set(0, 3.65, -0.2);
+    const deck1 = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.9, 2.3, 14.2)), whiteHullMat);
+    deck1.position.set(0, 3.78, -0.2);
     deck1.castShadow = true;
-    const win1 = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.76, 0.85, 11.4)), bridgeGlassMat);
-    win1.position.set(0, 3.85, 0.1);
+    const win1 = new THREE.Mesh(this._track(new THREE.BoxGeometry(6.06, 0.88, 12.0)), bridgeGlassMat);
+    win1.position.set(0, 3.98, 0.1);
 
-    const deck2 = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.6, 1.85, 8.6)), whiteHullMat);
-    deck2.position.set(0, 5.65, 0.8);
-    const win2 = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.74, 0.78, 6.8)), bridgeGlassMat);
-    win2.position.set(0, 5.8, 1.2);
+    const deck2 = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.8, 1.9, 9.0)), whiteHullMat);
+    deck2.position.set(0, 5.82, 0.8);
+    const win2 = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.94, 0.82, 7.2)), bridgeGlassMat);
+    win2.position.set(0, 5.98, 1.2);
 
     // Swept Radar Arch & Mast on top of Superyacht
-    const archTop = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.2, 0.3, 0.65)), whiteHullMat);
-    archTop.position.set(0, 8.1, -0.8);
+    const archTop = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.4, 0.32, 0.68)), whiteHullMat);
+    archTop.position.set(0, 8.35, -0.8);
     for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 1.75, 0.55)), whiteHullMat);
-      leg.position.set(side * 1.9, 7.35, -0.7);
+      const leg = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.34, 1.85, 0.58)), whiteHullMat);
+      leg.position.set(side * 2.0, 7.55, -0.7);
       cortez.add(leg);
     }
-    const mast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.08, 0.14, 2.6, 8)), goldRailMat);
-    mast.position.set(0, 9.45, -0.8);
+    const mast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.09, 0.15, 2.8, 8)), goldRailMat);
+    mast.position.set(0, 9.75, -0.8);
 
     // Rear Sun Deck Helipad!
-    const sternPad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(4.8, 4.8)), helipadMat);
+    const sternPad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(5.2, 5.2)), helipadMat);
     sternPad.rotation.x = -Math.PI / 2;
-    sternPad.position.set(0, 2.68, -8.8);
+    sternPad.position.set(0, 2.75, -9.4);
 
-    // Boarding gangway connecting Cortez's Yacht starboard to Pier 2
-    const gangway = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.4, 0.16, 1.6)), teakDeckMat);
-    gangway.position.set(5.8, 1.45, 0);
-    gangway.rotation.z = -0.34;
+    // Starboard boarding platform (compact, stays well clear of boat-1 at x=96)
+    const platform = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.4, 0.2, 4.2)), teakDeckMat);
+    platform.position.set(4.8, 1.05, -2.0);
 
-    cortez.add(mainHull, bow, teakDeck, cyanStrip, deck1, win1, deck2, win2, archTop, mast, sternPad, gangway);
+    cortez.add(mainHull, bow, teakDeck, cyanStrip, deck1, win1, deck2, win2, archTop, mast, sternPad, platform);
     this.group.add(cortez);
-    this.yachts.push({ mesh: cortez, baseY: -0.52, phase: 0.4, rollScale: 0.55 });
+    this.yachts.push({ mesh: cortez, baseY: -0.52, phase: 0.4, rollScale: 0.5 });
 
     // -----------------------------------------------------------------------
-    // B. Additional Sleek Miami Yachts cruising Vice Bay & Atlantic Ocean
+    // B. DOCKED VICEPORT CONTAINER CARGO SHIP floating in Vice Bay at (-105, 345)
+    //    Strictly clear of boat-3 (-102, 285) and Viceport seawall (x ~ -129)!
+    // -----------------------------------------------------------------------
+    const cargoShip = new THREE.Group();
+    cargoShip.position.set(-105, -0.62, 345);
+
+    const rustRedMat = this._track(new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.78 }));
+    const darkNavyMat = this._track(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65, metalness: 0.3 }));
+    const deckGrayMat = this._track(new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 }));
+    const shipWhiteMat = this._track(new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.45 }));
+    const funnelOrangeMat = this._track(new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.5 }));
+
+    // Lower rust-red waterline hull + dark navy upper hull (beam 14m, length 48m)
+    const hullLower = new THREE.Mesh(this._track(new THREE.BoxGeometry(13.8, 2.0, 42.0)), rustRedMat);
+    hullLower.position.set(0, 0.8, 0);
+    const hullUpper = new THREE.Mesh(this._track(new THREE.BoxGeometry(14.2, 3.2, 42.6)), darkNavyMat);
+    hullUpper.position.set(0, 3.3, 0);
+    hullUpper.castShadow = true;
+    const shipBow = new THREE.Mesh(this._track(new THREE.ConeGeometry(9.6, 10.5, 4)), darkNavyMat);
+    shipBow.rotation.x = Math.PI / 2;
+    shipBow.rotation.z = Math.PI / 4;
+    shipBow.scale.set(0.74, 0.52, 1.0);
+    shipBow.position.set(0, 3.2, 26.2);
+    const shipDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(13.4, 0.25, 41.0)), deckGrayMat);
+    shipDeck.position.set(0, 4.95, 0);
+
+    // Tall White Stern Bridge Superstructure & Smokestack Funnel
+    const bridgeBase = new THREE.Mesh(this._track(new THREE.BoxGeometry(11.6, 8.8, 9.5)), shipWhiteMat);
+    bridgeBase.position.set(0, 9.3, -14.8);
+    bridgeBase.castShadow = true;
+    const bridgeWings = new THREE.Mesh(this._track(new THREE.BoxGeometry(15.2, 2.2, 4.2)), shipWhiteMat);
+    bridgeWings.position.set(0, 12.8, -13.6);
+    const bridgeGlass = new THREE.Mesh(this._track(new THREE.BoxGeometry(13.8, 1.1, 4.4)), bridgeGlassMat);
+    bridgeGlass.position.set(0, 13.0, -13.5);
+    const funnel = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.4, 1.9, 5.4, 12)), funnelOrangeMat);
+    funnel.position.set(0, 15.8, -16.8);
+    const funnelCap = new THREE.Mesh(this._track(new THREE.CylinderGeometry(1.45, 1.45, 1.0, 12)), darkNavyMat);
+    funnelCap.position.set(0, 18.6, -16.8);
+
+    cargoShip.add(hullLower, hullUpper, shipBow, shipDeck, bridgeBase, bridgeWings, bridgeGlass, funnel, funnelCap);
+
+    // Colorful Deck Shipping Containers stacked aboard the Cargo Ship!
+    const deckContGeo = this._track(new THREE.BoxGeometry(2.8, 2.7, 10.5));
+    const deckContColors = ['#0284c7', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#ea580c'];
+    let cIdx = 0;
+    for (const cz of [-2.5, 9.5]) {
+      for (const cx of [-4.2, -1.2, 1.8, 4.6]) {
+        const layers = (cIdx % 3 === 0) ? 2 : 1;
+        for (let ly = 0; ly < layers; ly++) {
+          const cm = this._track(
+            new THREE.MeshStandardMaterial({
+              color: deckContColors[(cIdx + ly * 2) % deckContColors.length],
+              roughness: 0.65,
+            })
+          );
+          const cont = new THREE.Mesh(deckContGeo, cm);
+          cont.position.set(cx, 6.4 + ly * 2.75, cz);
+          cont.castShadow = true;
+          cargoShip.add(cont);
+        }
+        cIdx++;
+      }
+    }
+
+    this.group.add(cargoShip);
+    this.yachts.push({ mesh: cargoShip, baseY: -0.62, phase: 1.7, rollScale: 0.25 });
+
+    // -----------------------------------------------------------------------
+    // C. Additional Sleek Miami Yachts cruising 1km Vice Bay & Open Atlantic Ocean
     // -----------------------------------------------------------------------
     const hullGeo = this._track(new THREE.BoxGeometry(4.2, 1.7, 12.2));
     const bowGeo = this._track(new THREE.ConeGeometry(2.7, 4.4, 4));
@@ -3331,12 +3759,21 @@ export class ViceCityWorld {
     const stripeGeo = this._track(new THREE.BoxGeometry(4.32, 0.18, 11.8));
 
     const boatConfigs = [
-      { x: 245, z: -90, yaw: 0.18, phase: 0.8, neon: '#ff2a85', scale: 1.05 },
-      { x: 260, z: 32, yaw: -0.24, phase: 2.1, neon: '#00f0ff', scale: 1.12 },
-      { x: 238, z: 120, yaw: 0.35, phase: 3.6, neon: '#ffb347', scale: 0.96 },
-      { x: -16, z: 82, yaw: 1.25, phase: 1.5, neon: '#00f0ff', scale: 0.88 },   // Vice Bay south of Starfish!
-      { x: 18, z: -40, yaw: -0.8, phase: 4.2, neon: '#ff2a85', scale: 0.82 },   // Vice Bay between Starfish & Leaf Links!
-      { x: -18, z: -128, yaw: 0.6, phase: 5.1, neon: '#ffb347', scale: 0.84 },  // Vice Bay near Prawn Island!
+      // Open Atlantic Ocean off Vice Beach
+      { x: 475, z: -240, yaw: 0.18, phase: 0.8, neon: '#ff2a85', scale: 1.15 },
+      { x: 495, z: 20, yaw: -0.24, phase: 2.1, neon: '#00f0ff', scale: 1.2 },
+      { x: 465, z: 220, yaw: 0.35, phase: 3.6, neon: '#ffb347', scale: 1.05 },
+      { x: 445, z: 385, yaw: -0.45, phase: 4.9, neon: '#ff2a85', scale: 1.0 },
+      // Wide Turquoise Vice Bay channels (strictly in open water!)
+      { x: 35, z: 185, yaw: 1.25, phase: 1.5, neon: '#00f0ff', scale: 0.94 },
+      { x: -65, z: 178, yaw: -1.1, phase: 2.9, neon: '#ff2a85', scale: 0.92 },
+      { x: 96, z: -38, yaw: -0.35, phase: 4.2, neon: '#ff2a85', scale: 0.9 },
+      { x: -92, z: -115, yaw: 0.45, phase: 5.1, neon: '#ffb347', scale: 0.92 },
+      { x: 98, z: -232, yaw: 0.25, phase: 0.6, neon: '#00f0ff', scale: 0.9 },
+      { x: -98, z: -232, yaw: -0.3, phase: 3.1, neon: '#ffb347', scale: 0.9 },
+      // West Sea off Mainland
+      { x: -495, z: -140, yaw: 0.2, phase: 1.9, neon: '#00f0ff', scale: 1.1 },
+      { x: -490, z: 145, yaw: -0.22, phase: 4.4, neon: '#ff2a85', scale: 1.08 },
     ];
 
     for (const cfg of boatConfigs) {
@@ -3378,14 +3815,26 @@ export class ViceCityWorld {
     const bulbGeo = this._track(new THREE.SphereGeometry(0.12, 8, 8));
 
     const intersections = [
-      { x: 140.5, z: 23.5 },
-      { x: 140.5, z: -76.5 },
-      { x: 80.5, z: 23.5 },
-      { x: 80.5, z: 118.5 },
-      { x: -63.5, z: 23.5 },
-      { x: -63.5, z: -76.5 },
-      { x: -123.5, z: 23.5 },
-      { x: -123.5, z: -76.5 },
+      // Ocean Drive (x = 305)
+      { x: 314.2, z: -285.5 },
+      { x: 314.2, z: -155.5 },
+      { x: 314.2, z: 88.5 },
+      { x: 314.2, z: 231.5 },
+      // Washington Ave (x = 195)
+      { x: 204.2, z: -285.5 },
+      { x: 204.2, z: -155.5 },
+      { x: 204.2, z: 88.5 },
+      { x: 204.2, z: 231.5 },
+      // Bayshore Blvd (x = -195)
+      { x: -185.8, z: -285.5 },
+      { x: -185.8, z: -155.5 },
+      { x: -185.8, z: 88.5 },
+      { x: -185.8, z: 231.5 },
+      // Mainland Ave (x = -305)
+      { x: -295.8, z: -285.5 },
+      { x: -295.8, z: -155.5 },
+      { x: -295.8, z: 88.5 },
+      { x: -295.8, z: 231.5 },
     ];
 
     intersections.forEach((pt, idx) => {
@@ -3412,9 +3861,9 @@ export class ViceCityWorld {
 
     // Instanced Boardwalk Benches along Ocean Drive Lummus Park Promenade
     const benchPositions = [];
-    for (let z = -170; z <= 170; z += 24) {
-      if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 12)) continue;
-      benchPositions.push({ x: 145.6, z });
+    for (let z = -364; z <= 370; z += 28) {
+      if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 14)) continue;
+      benchPositions.push({ x: 315.4, z });
     }
     const benchGeo = this._track(new THREE.BoxGeometry(0.75, 0.55, 2.4));
     benchGeo.translate(0, 0.32, 0);
@@ -3774,61 +4223,77 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 12. INSTANCED SWAYING TROPICAL MIAMI PALM TREES & GOOSENECK STREETLAMPS
+  // 12. INSTANCED SWAYING TROPICAL MIAMI PALM TREES & GOOSENECK STREETLAMPS (1KM)
   // =========================================================================
   _buildInstancedPalms() {
     const positions = [];
 
-    // East Island Ocean Drive & Lummus Park palm promenade + Vice Beach edge palms
-    for (let z = -178; z <= 178; z += 18) {
-      const nearStreet = ROADS.horizontal.some((h) => Math.abs(z - h.z) < 12);
+    // 1km East & West Island Avenues: Ocean Drive (305), Washington Ave (195), Bayshore (-195), Mainland (-305)
+    for (let z = -370; z <= 370; z += 24) {
+      const nearStreet = ROADS.horizontal.some((h) => Math.abs(z - h.z) < 14);
       if (!nearStreet) {
-        positions.push({ x: 147.8, z }); // Lummus Park beachside palms
-        positions.push({ x: 122.4, z }); // Ocean Drive west sidewalk palms
-        positions.push({ x: 62.6, z });  // Washington Ave west bayfront palms (skip Pay 'n' Spray!)
-        positions.push({ x: -62.2, z }); // West Island Bayshore waterfront palms
+        positions.push({ x: 321.5, z }); // Lummus Park beachside palms
+        positions.push({ x: 294.2, z }); // Ocean Drive west sidewalk palms
+        positions.push({ x: 184.0, z }); // Washington Ave west bayfront palms
+        positions.push({ x: -183.5, z }); // West Island Bayshore waterfront palms
+        if (z < 260) {
+          positions.push({ x: -294.2, z }); // Mainland Ave east sidewalk palms (stop before airport!)
+        }
       }
-      if (z % 36 === 0 && Math.abs(z + 40) > 12 && z < 164) {
-        positions.push({ x: 157.5, z: z + 6 }); // Beachfront sand palms
+      if (z % 48 === 0 && Math.abs(z + 95) > 16 && Math.abs(z - 148) > 18 && Math.abs(z - 210) > 18 && z < 355) {
+        positions.push({ x: 334.5, z: z + 8 }); // Golden Vice Beach edge palms
       }
     }
 
-    // Filter out any palm near Pay 'n' Spray (60, 58) or Malibu patio (120.5, -55) or buildings
-    const filtered = positions.filter((p) => {
-      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 10) return false;
-      if (Math.abs(p.x - 122.4) < 3 && Math.abs(p.z + 55) < 14) return false;
-      return true;
-    });
-
     // Starfish Island royal palm perimeter & Vercetti Estate flanking palms!
     const starfishPalms = [
-      { x: -17.5, z: 3.5 },
-      { x: 17.5, z: 3.5 },
-      { x: -24, z: -20 },
-      { x: 24, z: -20 },
-      { x: -34, z: -18 },
-      { x: 34, z: -18 },
-      { x: -34, z: 0 },
-      { x: 34, z: 0 },
-      { x: -34, z: 28 },
-      { x: 34, z: 28 },
-      { x: -34, z: 50 },
-      { x: 34, z: 50 },
-      { x: -8, z: 52 },
-      { x: 8, z: 52 },
-      // Leaf Links Golf Island perimeter palms
-      { x: -28, z: -112 },
-      { x: 0, z: -112 },
-      { x: 28, z: -112 },
-      { x: -28, z: -58 },
-      { x: 28, z: -58 },
+      { x: -24, z: 58 },
+      { x: 24, z: 58 },
+      { x: -34, z: 22 },
+      { x: 34, z: 22 },
+      { x: -78, z: 42 },
+      { x: 78, z: 42 },
+      { x: -82, z: 66 },
+      { x: 82, z: 66 },
+      { x: -82, z: 94 },
+      { x: 82, z: 94 },
+      { x: -70, z: 120 },
+      { x: 70, z: 120 },
+      { x: -18, z: 136 },
+      { x: 18, z: 136 },
+      // Leaf Links North & South Golf Island perimeter palms
+      { x: -44, z: -188 },
+      { x: 0, z: -202 },
+      { x: 44, z: -186 },
+      { x: -46, z: -102 },
+      { x: 48, z: -98 },
+      { x: -38, z: -58 },
+      { x: 38, z: -56 },
       // Prawn Island studio palms
-      { x: -22, z: -176 },
-      { x: 22, z: -176 },
-      { x: -22, z: -144 },
-      { x: 22, z: -144 },
+      { x: -44, z: -332 },
+      { x: 44, z: -330 },
+      { x: -44, z: -264 },
+      { x: 44, z: -264 },
     ];
-    filtered.push(...starfishPalms);
+    positions.push(...starfishPalms);
+
+    // Filter out any palm in water, near Pay 'n' Spray, Malibu dancefloor patio, stunt ramps, or inside buildings!
+    const filtered = positions.filter((p) => {
+      if (!isPointOnLand(p.x, p.z, 3.0)) return false;
+      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 12) return false;
+      if (Math.hypot(p.x - 276, p.z + 102) < 16) return false;
+      if (Math.hypot(p.x - 322, p.z - 78) < 16) return false;
+      if (Math.hypot(p.x - 332, p.z - 405) < 14) return false;
+      for (const b of BUILDINGS) {
+        if (
+          Math.abs(p.x - b.x) < b.w * 0.5 + 3.2 &&
+          Math.abs(p.z - b.z) < b.d * 0.5 + 3.2
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
 
     const count = filtered.length;
     const barkTex = this._track(createPalmBarkTexture());
@@ -3968,13 +4433,15 @@ export class ViceCityWorld {
 
   _buildInstancedStreetLamps() {
     const lamps = [];
-    for (let z = -170; z <= 170; z += 26) {
-      if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 12)) continue;
-      lamps.push({ x: 140.4, z, dir: -1 }); // Ocean Drive east side
-      lamps.push({ x: 123.6, z, dir: 1 });  // Ocean Drive west side
-      lamps.push({ x: 80.4, z, dir: -1 });  // Washington Ave
-      lamps.push({ x: -63.6, z, dir: -1 }); // Bayshore Blvd
-      lamps.push({ x: -123.6, z, dir: -1 }); // Mainland Ave
+    for (let z = -364; z <= 364; z += 34) {
+      if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 14)) continue;
+      lamps.push({ x: 314.2, z, dir: -1 }); // Ocean Drive east side
+      lamps.push({ x: 295.8, z, dir: 1 });  // Ocean Drive west side
+      lamps.push({ x: 204.2, z, dir: -1 }); // Washington Ave east side
+      if (z <= 338) {
+        lamps.push({ x: -185.8, z, dir: -1 }); // Bayshore Blvd east side
+      }
+      lamps.push({ x: -295.8, z, dir: -1 }); // Mainland Ave east side
     }
 
     const count = lamps.length;
@@ -4032,10 +4499,10 @@ export class ViceCityWorld {
     this._buildVercettiStarPoolAndFlamingo();
   }
 
-  // Easter Egg #1 — Famous Chocolate Easter Egg beside VCN Tower (-87.5, -16)
+  // Easter Egg #1 — Famous Chocolate Easter Egg beside VCN Tower (-224, -230)
   _buildChocolateEasterEgg() {
     const g = new THREE.Group();
-    g.position.set(-87.5, 0, -16);
+    g.position.set(-224, 0, -230);
 
     const marbleMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#f6efe4', roughness: 0.34, metalness: 0.08 })
@@ -4150,10 +4617,10 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #2 — InterGlobal Films Fake Moon Landing Set (0, -171) on Prawn Island
+  // Easter Egg #2 — InterGlobal Films Fake Moon Landing Set (24, -325) on Prawn Island
   _buildFakeMoonLandingSet() {
     const g = new THREE.Group();
-    g.position.set(0, 0, -171);
+    g.position.set(24, 0, -325);
 
     const lunarTex = this._track(createLunarSurfaceTexture());
     const lunarMat = this._track(new THREE.MeshStandardMaterial({ map: lunarTex, roughness: 0.94 }));
@@ -4328,9 +4795,10 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #3 — Swimming 3D Great White Shark & Sunken Shipwreck orbiting (28, -0.55, 122)
+  // Easter Egg #3 — Swimming 3D Great White Shark & Sunken Shipwreck in Vice Bay near Pier 2 (82, 204)
+  // Positioned 9m north of Viceport Ocean Bridge (z = 213..231) so mast & shark orbit stay 100% clear of bridge deck!
   _buildGreatWhiteSharkAndShipwreck() {
-    const center = { x: 28, y: -0.55, z: 122 };
+    const center = { x: 82, y: -0.55, z: 204 };
 
     // Sunken wooden shipwreck hull + broken mast + reef rocks visible above the turquoise bay waves
     const wreck = new THREE.Group();
@@ -4623,10 +5091,10 @@ export class ViceCityWorld {
     };
   }
 
-  // Easter Egg #5 — Apartment 3C Retro Neon Homage (118, 65) in Ocean Beach alley
+  // Easter Egg #5 — Apartment 3C Retro Neon Homage (282, 200) in Ocean Beach alley
   _buildApartment3CAlcove() {
     const g = new THREE.Group();
-    g.position.set(118, 0, 65);
+    g.position.set(282, 0, 200);
 
     const tileTex = this._track(createTurquoiseTileTexture());
     const tileMat = this._track(
@@ -4752,10 +5220,10 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #6 — Vercetti Star-Shaped Pool & Golden Flamingo (0, -23.5) on Starfish Island
+  // Easter Egg #6 — Vercetti Star-Shaped Pool & Golden Flamingo (0, 14) on Starfish Island
   _buildVercettiStarPoolAndFlamingo() {
     const g = new THREE.Group();
-    g.position.set(0, 0, -23.5);
+    g.position.set(0, 0, 14);
 
     const makeStarShape = (outerR, innerR) => {
       const shape = new THREE.Shape();
@@ -4920,26 +5388,30 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 12C. 12 SMASHABLE RED FIRE HYDRANTS ALONG VICE CITY CURBS
+  // 12C. 16 SMASHABLE RED FIRE HYDRANTS ALONG 1KM VICE CITY CURBS
   // =========================================================================
   _buildFireHydrants() {
     const spots = [
-      // Ocean Drive curbs
-      { x: 124.2, z: 58 },
-      { x: 124.2, z: -32 },
-      { x: 139.8, z: 42 },
-      { x: 139.8, z: -60 },
-      { x: 124.2, z: 124 },
-      // Washington Ave curbs
-      { x: 79.8, z: 46 },
-      { x: 79.8, z: -50 },
-      { x: 64.2, z: 86 },
-      // Starfish Island Causeway curbs
-      { x: -24, z: 7.4 },
-      { x: 24, z: 22.6 },
-      // Downtown Bayshore curbs
-      { x: -80.0, z: -48 },
-      { x: -80.0, z: -116 },
+      // Ocean Drive west sidewalk curbs (x = 294)
+      { x: 294, z: -315 },
+      { x: 294, z: -130 },
+      { x: 294, z: 45 },
+      { x: 294, z: 165 },
+      { x: 294, z: 290 },
+      // Washington Ave east sidewalk curbs (x = 205)
+      { x: 205, z: -245 },
+      { x: 205, z: -110 },
+      { x: 205, z: 120 },
+      { x: 205, z: 260 },
+      // Starfish Island Causeway curbs (z = 70, clear of mission markers!)
+      { x: -68, z: 70 },
+      { x: 28, z: 70 },
+      { x: 68, z: 70 },
+      // Downtown Bayshore Blvd west sidewalk curbs (x = -205)
+      { x: -205, z: -330 },
+      { x: -205, z: -208 },
+      { x: -205, z: -85 },
+      { x: -205, z: 130 },
     ];
 
     const redMat = this._track(
@@ -5015,10 +5487,10 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 12D. SPINNING PINK OCEAN VIEW HOTEL SAVE CASSETTE (118.5, 46)
+  // 12D. SPINNING PINK OCEAN VIEW HOTEL SAVE CASSETTE (278, 148)
   // =========================================================================
   _buildOceanViewSaveCassette() {
-    const pos = { x: 118.5, z: 46 };
+    const pos = { x: 278, z: 148 };
     const root = new THREE.Group();
     root.position.set(pos.x, 0, pos.z);
 
@@ -5097,7 +5569,7 @@ export class ViceCityWorld {
   }
 
   getSaveCassettePos() {
-    return { x: 118.5, z: 46 };
+    return { x: 278, z: 148 };
   }
 
   // =========================================================================
@@ -5201,19 +5673,19 @@ export class ViceCityWorld {
       this.beachBallVel.y -= 14.5 * stepDt;
       this.beachBallPos.addScaledVector(this.beachBallVel, stepDt);
 
-      // Keep ball on Vice Beach shoreline bounds
-      if (this.beachBallPos.x < 155.2) {
-        this.beachBallPos.x = 155.2;
+      // Keep ball on 1km Vice Beach shoreline bounds
+      if (this.beachBallPos.x < 327.5) {
+        this.beachBallPos.x = 327.5;
         this.beachBallVel.x = Math.abs(this.beachBallVel.x) * 0.65;
-      } else if (this.beachBallPos.x > 195.5) {
-        this.beachBallPos.x = 195.5;
+      } else if (this.beachBallPos.x > 398.0) {
+        this.beachBallPos.x = 398.0;
         this.beachBallVel.x = -Math.abs(this.beachBallVel.x) * 0.65;
       }
-      if (this.beachBallPos.z < -180) {
-        this.beachBallPos.z = -180;
+      if (this.beachBallPos.z < -375) {
+        this.beachBallPos.z = -375;
         this.beachBallVel.z = Math.abs(this.beachBallVel.z) * 0.65;
-      } else if (this.beachBallPos.z > 180) {
-        this.beachBallPos.z = 180;
+      } else if (this.beachBallPos.z > 395) {
+        this.beachBallPos.z = 395;
         this.beachBallVel.z = -Math.abs(this.beachBallVel.z) * 0.65;
       }
 
