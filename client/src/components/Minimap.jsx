@@ -509,6 +509,44 @@ export default function Minimap({ radarData }) {
           ctx.strokeStyle = '#5e432c';
           ctx.lineWidth = shorelineW;
           ctx.stroke();
+        } else if (poly.id === 'atlantic-paradise-key') {
+          traceWorldPolygon(ctx, poly.points);
+          ctx.fillStyle = '#d4c3ab';
+          ctx.fill();
+          ctx.save();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.clip();
+          ctx.fillStyle = '#edd29b';
+          ctx.fillRect(1135, -490, 140, 980);
+          ctx.restore();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = shorelineW;
+          ctx.stroke();
+        } else if (poly.id === 'west-industrial-island') {
+          traceWorldPolygon(ctx, poly.points);
+          ctx.fillStyle = '#b4aca1';
+          ctx.fill();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.strokeStyle = '#5c554d';
+          ctx.lineWidth = shorelineW;
+          ctx.stroke();
+        } else if (poly.id === 'north-bay-keys') {
+          traceWorldPolygon(ctx, poly.points);
+          ctx.fillStyle = '#d2c2aa';
+          ctx.fill();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = shorelineW;
+          ctx.stroke();
+        } else if (poly.id === 'south-vice-keys') {
+          traceWorldPolygon(ctx, poly.points);
+          ctx.fillStyle = '#4ea654';
+          ctx.fill();
+          traceWorldPolygon(ctx, poly.points);
+          ctx.strokeStyle = '#2c6a32';
+          ctx.lineWidth = shorelineW;
+          ctx.stroke();
         }
       }
 
@@ -548,14 +586,22 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
       }
 
-      // All 6 Iconic Vice Bay Causeway Bridges over turquoise water
+      // All 14 Causeway & Skyway Bridges (Horizontal & Vertical) over turquoise water
       for (let i = 0; i < BRIDGES.length; i++) {
         const br = BRIDGES[i];
-        const span = br.maxX - br.minX;
-        ctx.fillStyle = '#d8d0c3';
-        ctx.fillRect(br.minX, br.z - br.width / 2 - 1.8, span, br.width + 3.6);
-        ctx.fillStyle = '#393d47';
-        ctx.fillRect(br.minX, br.z - br.width / 2 + 1.2, span, br.width - 2.4);
+        if (br.orientation === 'vertical') {
+          const spanZ = br.maxZ - br.minZ;
+          ctx.fillStyle = '#d8d0c3';
+          ctx.fillRect(br.x - br.width / 2 - 1.8, br.minZ, br.width + 3.6, spanZ);
+          ctx.fillStyle = '#393d47';
+          ctx.fillRect(br.x - br.width / 2 + 1.2, br.minZ, br.width - 2.4, spanZ);
+        } else {
+          const span = br.maxX - br.minX;
+          ctx.fillStyle = '#d8d0c3';
+          ctx.fillRect(br.minX, br.z - br.width / 2 - 1.8, span, br.width + 3.6);
+          ctx.fillStyle = '#393d47';
+          ctx.fillRect(br.minX, br.z - br.width / 2 + 1.2, span, br.width - 2.4);
+        }
       }
 
       // Roads (classic sunlit Vice City asphalt + golden centerlines)

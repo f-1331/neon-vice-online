@@ -1509,7 +1509,7 @@ export class ViceCityWorld {
   // =========================================================================
   _buildOceanAndArchipelago() {
     // Huge shimmering turquoise Vice Bay & open Atlantic Ocean plane (-1400..+1400 covering OCEAN_BOUNDS ±1250!)
-    const oceanGeo = this._track(new THREE.PlaneGeometry(2800, 2800, 56, 56));
+    const oceanGeo = this._track(new THREE.PlaneGeometry(4600, 4600, 64, 64));
     this.oceanUniforms = {
       uTime: { value: 0 },
       uDeepColor: { value: new THREE.Color('#075985') },
@@ -1778,14 +1778,26 @@ export class ViceCityWorld {
         const midX = (x1 + x2) * 0.5;
         const midZ = (z1 + z2) * 0.5;
 
-        // Cut bridge openings on bay-facing edges
-        const isBayFacing =
-          (isEast && midX < 180) ||
-          (poly.id === 'west-island' && midX > -175) ||
+        // Cut bridge openings on bay-facing & expansion channel edges
+        const isHorizontalBridgeEdge =
+          isEast ||
+          poly.id === 'west-island' ||
+          poly.id === 'atlantic-paradise-key' ||
+          poly.id === 'west-industrial-island' ||
           isBayIsland;
-        if (isBayFacing) {
+        if (isHorizontalBridgeEdge) {
           for (const br of BRIDGES) {
-            addZGap(br.z - br.width * 0.5 - 1.2, br.z + br.width * 0.5 + 1.2);
+            if (br.orientation === 'vertical') continue;
+            if (midX >= br.minX - 30 && midX <= br.maxX + 30) {
+              addZGap(br.z - br.width * 0.5 - 1.5, br.z + br.width * 0.5 + 1.5);
+            }
+          }
+        }
+        // Cut vertical N-S skyway/overseas bridge openings on North/South island edges
+        for (const br of BRIDGES) {
+          if (br.orientation !== 'vertical') continue;
+          if (midZ >= br.minZ - 35 && midZ <= br.maxZ + 35) {
+            addXGap(br.x - br.width * 0.5 - 1.5, br.x + br.width * 0.5 + 1.5);
           }
         }
         // Cut Pier 2 opening on East Island west edge
@@ -1854,6 +1866,18 @@ export class ViceCityWorld {
         buildExtrudedPolygon(poly.points, miamiConcreteMat, seawallMat, -0.015, 2.2);
         addOrganicSeawallRim(poly);
       } else if (poly.id === 'key-vice-island') {
+        buildExtrudedPolygon(poly.points, estateGrassMat, seawallMat, -0.015, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'atlantic-paradise-key') {
+        buildExtrudedPolygon(poly.points, miamiConcreteMat, seawallMat, -0.02, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'west-industrial-island') {
+        buildExtrudedPolygon(poly.points, westConcreteMat, westSeawallMat, -0.02, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'north-bay-keys') {
+        buildExtrudedPolygon(poly.points, miamiConcreteMat, seawallMat, -0.02, 2.2);
+        addOrganicSeawallRim(poly);
+      } else if (poly.id === 'south-vice-keys') {
         buildExtrudedPolygon(poly.points, estateGrassMat, seawallMat, -0.015, 2.2);
         addOrganicSeawallRim(poly);
       }
@@ -2573,7 +2597,7 @@ export class ViceCityWorld {
       })
     );
 
-    // Exact water-crossing spans for all 6 causeway bridges across 1.8km Vice Bay (leaving island interiors wide open!)
+    // Exact water-crossing spans for all 14 causeway & skyway bridges across 3.2km Vice City (horizontal & vertical!)
     const bridgeSpans = {
       'bridge-far-north': [[-158, 158]],
       'bridge-north': [[-152, -62], [62, 150]],
@@ -2581,9 +2605,18 @@ export class ViceCityWorld {
       'bridge-starfish': [[-150, -92], [92, 150]],
       'bridge-south': [[-148, 148]],
       'bridge-far-south': [[-158, -88], [88, 158]],
+      'bridge-paradise-north': [[498, 704]],
+      'bridge-paradise-south': [[492, 704]],
+      'bridge-west-north': [[-904, -736]],
+      'bridge-west-south': [[-904, -736]],
+      'bridge-north-west-skyway': [[-936, -776]],
+      'bridge-north-east-skyway': [[-936, -776]],
+      'bridge-south-west-keys': [[724, 966]],
+      'bridge-south-east-keys': [[710, 966]],
     };
 
     const pierGeo = this._track(new THREE.BoxGeometry(2.4, 2.6, 16.5));
+    const pierGeoV = this._track(new THREE.BoxGeometry(16.5, 2.6, 2.4));
     const postGeo = this._track(new THREE.BoxGeometry(0.44, 1.1, 0.44));
     const lampPoleGeo = this._track(new THREE.CylinderGeometry(0.085, 0.115, 5.4, 6));
     const lampBulbGeo = this._track(new THREE.SphereGeometry(0.25, 8, 8));
@@ -2591,10 +2624,62 @@ export class ViceCityWorld {
     const postPositions = [];
     const lampPositions = [];
     const pierPositions = [];
+    const pierPositionsV = [];
 
     for (const br of BRIDGES) {
       const spans = bridgeSpans[br.id] || [[-150, 150]];
       const halfW = br.width / 2;
+
+      if (br.orientation === 'vertical') {
+        for (const [z0, z1] of spans) {
+          const len = z1 - z0;
+          const cz = (z0 + z1) / 2;
+
+          const deck = new THREE.Mesh(
+            this._track(new THREE.BoxGeometry(br.width + 0.6, 0.74, len)),
+            girderMat
+          );
+          deck.position.set(br.x, -0.35, cz);
+          deck.receiveShadow = true;
+          this.group.add(deck);
+
+          const fasciaGeo = this._track(new THREE.BoxGeometry(0.15, 0.15, len));
+          for (const side of [-1, 1]) {
+            const fascia = new THREE.Mesh(fasciaGeo, cyanFasciaMat);
+            fascia.position.set(br.x + side * (halfW + 0.34), -0.14, cz);
+            this.group.add(fascia);
+          }
+
+          const topRailGeo = this._track(new THREE.BoxGeometry(0.36, 0.24, len));
+          const tealBarGeo = this._track(new THREE.BoxGeometry(0.28, 0.18, len));
+          const curbGeo = this._track(new THREE.BoxGeometry(0.54, 0.36, len));
+          for (const side of [-1, 1]) {
+            const rx = br.x + side * (halfW + 0.18);
+            const curb = new THREE.Mesh(curbGeo, railWhiteMat);
+            curb.position.set(rx, 0.18, cz);
+            const topRail = new THREE.Mesh(topRailGeo, railWhiteMat);
+            topRail.position.set(rx, 1.08, cz);
+            const tealBar = new THREE.Mesh(tealBarGeo, railTealMat);
+            tealBar.position.set(rx, 0.66, cz);
+            this.group.add(curb, topRail, tealBar);
+
+            const postStep = 10.0;
+            let pIdx = 0;
+            for (let pz = z0 + 3.0; pz <= z1 - 3.0; pz += postStep) {
+              postPositions.push({ x: rx, y: 0.56, z: pz });
+              if (pIdx % 2 === 0) lampPositions.push({ x: rx, z: pz });
+              pIdx++;
+            }
+          }
+
+          const pierCount = Math.max(1, Math.floor(len / 28));
+          for (let k = 1; k <= pierCount; k++) {
+            const pz = z0 + (k / (pierCount + 1)) * len;
+            pierPositionsV.push({ x: br.x, y: -1.65, z: pz });
+          }
+        }
+        continue;
+      }
 
       for (const [x0, x1] of spans) {
         const len = x1 - x0;
@@ -2716,6 +2801,21 @@ export class ViceCityWorld {
       pierInst.instanceMatrix.needsUpdate = true;
       pierInst.computeBoundingSphere();
       this.group.add(pierInst);
+    }
+    if (pierPositionsV.length > 0) {
+      const pierInstV = this._track(
+        new THREE.InstancedMesh(pierGeoV, pierMat, pierPositionsV.length)
+      );
+      for (let i = 0; i < pierPositionsV.length; i++) {
+        const p = pierPositionsV[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pierInstV.setMatrixAt(i, dummy.matrix);
+      }
+      pierInstV.instanceMatrix.needsUpdate = true;
+      this.group.add(pierInstV);
     }
   }
 

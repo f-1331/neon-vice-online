@@ -56,9 +56,9 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers = 165 AABBs), 20 Packages, 8 Ramps, 26 Vehicles (22 land/heli + 4 Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
-  assert.ok(LAND_ZONES.length >= 15);
-  assert.equal(BRIDGES.length, 6, 'Expected 6 causeway bridges in Mega-Archipelago');
+test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), 20 Packages, 8 Ramps, 37 Vehicles (31 land/heli + 6 Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
+  assert.ok(LAND_ZONES.length >= 25);
+  assert.equal(BRIDGES.length, 14, 'Expected 14 causeway & skyway bridges in 3.2km Mega-Archipelago');
   const namedIslands = new Set(
     ISLAND_POLYGONS.map((p) => {
       if (p.id === 'cortez-pier') return 'east-island';
@@ -66,21 +66,21 @@ test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers =
       return p.id;
     })
   );
-  assert.equal(namedIslands.size, 6, 'Expected 6 distinct islands in Mega-Archipelago');
-  assert.equal(BUILDINGS.length, 40, 'Expected 40 iconic landmark buildings');
-  assert.ok(CITY_FILLER_BUILDINGS.length >= 100, `Expected >= 100 city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`);
+  assert.equal(namedIslands.size, 10, 'Expected 10 distinct islands in 3.2km Mega-Archipelago');
+  assert.equal(BUILDINGS.length, 56, 'Expected 56 iconic landmark buildings');
+  assert.ok(CITY_FILLER_BUILDINGS.length >= 220, `Expected >= 220 city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`);
   assert.equal(
     BUILDING_AABBS.length,
     BUILDINGS.length + CITY_FILLER_BUILDINGS.length,
     'Expected BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
   );
-  // Iconic 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista must remain completely open
-  const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.z > -375 && b.z < 395);
+  // Iconic 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista on East Island must remain completely open
+  const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.x < 680 && b.z > -375 && b.z < 395);
   assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must have zero filler buildings blocking the ocean view');
 
   assert.equal(STUNT_RAMPS.length, 8);
   assert.equal(HIDDEN_PACKAGES.length, 20);
-  assert.equal(INITIAL_VEHICLES.length, 26);
+  assert.equal(INITIAL_VEHICLES.length, 37);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -90,21 +90,25 @@ test('1.8km Mega-Archipelago (6 islands, 6 bridges, 40 landmarks + 125 fillers =
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
 
-  // Verify Downtown district lookup at VCN Tower (-224, -230) & Key Vice Island zone
+  // Verify Downtown district lookup at VCN Tower (-224, -230), Key Vice & all 4 new expansion islands
   assert.equal(getDistrictAt(-224, -230), 'Downtown');
   assert.equal(getLandZone(0, 560), 'key-vice');
+  assert.equal(getLandZone(865, 20), 'paradise');
+  assert.equal(getLandZone(-1095, 85), 'industrial');
+  assert.equal(getLandZone(0, -1115), 'north-keys');
+  assert.equal(getLandZone(0, 1120), 'south-keys');
 
-  // Verify 4 flyable Maverick helicopters, 1 Fort Baxter Rhino, 1 VCPD Cruiser (22 land/heli total) & 4 Squalo boats (strictly in water)
+  // Verify 6 flyable Maverick helicopters, 1 Fort Baxter Rhino, 2 VCPD Cruisers (31 land/heli total) & 6 Squalo boats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
   const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
   const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
   const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
-  assert.equal(mavericks.length, 4, 'Expected 4 Maverick helicopters in INITIAL_VEHICLES');
+  assert.equal(mavericks.length, 6, 'Expected 6 Maverick helicopters in INITIAL_VEHICLES');
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
-  assert.equal(vcpdCruisers.length, 1, 'Expected 1 VCPD Cruiser in INITIAL_VEHICLES');
-  assert.equal(squalos.length, 4, 'Expected 4 Squalo speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 22, 'Expected 22 land/heli vehicles in INITIAL_VEHICLES');
+  assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 31, 'Expected 31 land/heli vehicles in INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);

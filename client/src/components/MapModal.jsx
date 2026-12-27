@@ -20,8 +20,8 @@ import { EASTER_EGGS } from '../config/easterEggs';
 import { MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
 
-// Square 1:1 world projection bounds framing the entire 1.8km (±860) organic 1986 GTA Vice City 6-island mega-archipelago + ocean
-const MAP_EXTENT = 880;
+// Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Vice City Mega-Archipelago + ocean
+const MAP_EXTENT = 1520;
 const MAP_MIN_X = -MAP_EXTENT;
 const MAP_MAX_X = MAP_EXTENT;
 const MAP_MIN_Z = -MAP_EXTENT;
@@ -29,7 +29,7 @@ const MAP_MAX_Z = MAP_EXTENT;
 const CANVAS_W = 860;
 const CANVAS_H = 640;
 
-// Uniform pixels-per-meter scale so islands, ovals, and diagonal runways have ZERO stretch (clean ocean margins left & right)
+// Uniform pixels-per-meter scale so all 10 islands, ovals, and diagonal runways have ZERO stretch
 const PX_PER_UNIT = Math.min(
   CANVAS_W / (MAP_MAX_X - MAP_MIN_X),
   CANVAS_H / (MAP_MAX_Z - MAP_MIN_Z)
@@ -41,6 +41,10 @@ const QUICK_LANDMARKS = [
   { id: 'ocean-view', label: 'Ocean View Hotel', x: 288, z: 148, color: '#ff5fa2' },
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
+  { id: 'paradise-casino', label: 'Vice Grand Casino (Paradise)', x: 944, z: -275, color: '#ff2a85' },
+  { id: 'royal-casino', label: 'Royal Vice Casino (North Keys)', x: 305, z: -1010, color: '#f472b6' },
+  { id: 'sunshine-speedway', label: 'Sunshine Speedway (West)', x: -1202, z: 85, color: '#38bdf8' },
+  { id: 'south-keys-naval', label: 'Vice Keys Naval HQ (South)', x: 0, z: 1020, color: '#4ade80' },
   { id: 'cortez-pier', label: "Cortez's Yacht & Squalo", x: 124, z: 256, color: '#00f0ff' },
   { id: 'key-vice', label: 'Key Vice Island', x: 0, z: 548, color: '#22d3ee' },
   { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 170, z: 185, color: '#f59e0b' },
@@ -192,10 +196,10 @@ export default function MapModal({
       ctx.fillStyle = bayGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Faint nautical chart coordinate grid across the expanded 1.8km archipelago
+      // Faint nautical chart coordinate grid across the expanded 3.2km archipelago
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
       ctx.lineWidth = 1;
-      for (let wx = -1000; wx <= 1000; wx += 200) {
+      for (let wx = -1600; wx <= 1600; wx += 250) {
         const pt = worldToCanvas(wx, 0);
         if (pt.x < 0 || pt.x > CANVAS_W) continue;
         ctx.beginPath();
@@ -203,7 +207,7 @@ export default function MapModal({
         ctx.lineTo(pt.x, CANVAS_H);
         ctx.stroke();
       }
-      for (let wz = -1000; wz <= 1000; wz += 200) {
+      for (let wz = -1600; wz <= 1600; wz += 250) {
         const pt = worldToCanvas(0, wz);
         if (pt.y < 0 || pt.y > CANVAS_H) continue;
         ctx.beginPath();
@@ -437,6 +441,48 @@ export default function MapModal({
           ctx.lineWidth = 1.5;
           ctx.lineJoin = 'round';
           ctx.stroke();
+        } else if (poly.id === 'atlantic-paradise-key') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#d4c3ab';
+          ctx.fill();
+          ctx.save();
+          tracePolygon(poly.points);
+          ctx.clip();
+          rectWorld(1135, -490, 1265, 490, '#edd29b');
+          rectWorld(1118, -480, 1136, 480, '#52b855');
+          ctx.restore();
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'west-industrial-island') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#b4aca1';
+          ctx.fill();
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#5c554d';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'north-bay-keys') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#d2c2aa';
+          ctx.fill();
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#6e6357';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        } else if (poly.id === 'south-vice-keys') {
+          tracePolygon(poly.points);
+          ctx.fillStyle = '#4ea654';
+          ctx.fill();
+          tracePolygon(poly.points);
+          ctx.strokeStyle = '#2c6a32';
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
         } else if (poly.id === 'cortez-pier') {
           tracePolygon(poly.points);
           ctx.fillStyle = '#9b7250';
@@ -493,20 +539,33 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 4. All 6 Sweeping Vice Bay Causeway Bridges
+      // 4. All 14 Sweeping Causeway & Skyway Bridges (Horizontal & Vertical)
       for (const br of BRIDGES) {
-        // Concrete outer bridge guardrails
-        rectWorld(
-          br.minX,
-          br.z - br.width / 2 - 2.2,
-          br.maxX,
-          br.z + br.width / 2 + 2.2,
-          '#d8d0c3',
-          '#475569',
-          1.1
-        );
-        // Dark asphalt bridge deck
-        rectWorld(br.minX, br.z - br.width / 2 + 1.2, br.maxX, br.z + br.width / 2 - 1.2, '#393d47');
+        if (br.orientation === 'vertical') {
+          rectWorld(
+            br.x - br.width / 2 - 2.2,
+            br.minZ,
+            br.x + br.width / 2 + 2.2,
+            br.maxZ,
+            '#d8d0c3',
+            '#475569',
+            1.1
+          );
+          rectWorld(br.x - br.width / 2 + 1.2, br.minZ, br.x + br.width / 2 - 1.2, br.maxZ, '#393d47');
+        } else {
+          // Concrete outer bridge guardrails
+          rectWorld(
+            br.minX,
+            br.z - br.width / 2 - 2.2,
+            br.maxX,
+            br.z + br.width / 2 + 2.2,
+            '#d8d0c3',
+            '#475569',
+            1.1
+          );
+          // Dark asphalt bridge deck
+          rectWorld(br.minX, br.z - br.width / 2 + 1.2, br.maxX, br.z + br.width / 2 - 1.2, '#393d47');
+        }
       }
 
       // 5. All Vice City Avenues & Crosstown Roads
@@ -668,8 +727,12 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks (1.8km 6-Island Mega-Archipelago)
+      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
       const landDistricts = [
+        { label: 'NORTH BAY RESORT KEYS', x: 0, z: -1285 },
+        { label: 'PARADISE ISLAND', x: 965, z: -435 },
+        { label: 'WEST INDUSTRIAL', x: -1120, z: -520 },
+        { label: 'SOUTH VICE KEYS', x: 0, z: 1280 },
         { label: 'NORTH VICE POINT', x: 318, z: -685 },
         { label: 'NORTH POINT', x: 250, z: -404 },
         { label: 'VICE POINT', x: 250, z: -165 },
@@ -690,22 +753,23 @@ export default function MapModal({
         { label: 'FORT BAXTER AIR BASE', x: -570, z: 625 },
       ];
       ctx.save();
-      ctx.font = '900 8.5px Orbitron, sans-serif';
+      ctx.font = '900 8px Orbitron, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const d of landDistricts) {
         const pt = worldToCanvas(d.x, d.z);
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 2.6;
         ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
         ctx.strokeText(d.label, pt.x, pt.y);
         ctx.fillStyle = '#ffe8f5';
         ctx.fillText(d.label, pt.x, pt.y);
       }
 
-      // Oceanic Watermarks: VICE BAY & ATLANTIC OCEAN
+      // Oceanic Watermarks: VICE BAY, ATLANTIC OCEAN & WEST SEA
       const waterLabels = [
         { label: 'VICE BAY', x: -4, z: 365, angle: 0 },
-        { label: 'ATLANTIC OCEAN', x: 675, z: 0, angle: -Math.PI / 2 },
+        { label: 'ATLANTIC OCEAN', x: 1385, z: 0, angle: -Math.PI / 2 },
+        { label: 'WEST SEA', x: -1450, z: 0, angle: Math.PI / 2 },
       ];
       ctx.font = 'italic 900 11.5px Orbitron, sans-serif';
       for (const wl of waterLabels) {
@@ -1288,7 +1352,7 @@ export default function MapModal({
                 Vice City — 1986 Archipelago Map
               </h2>
               <p className="text-[11px] text-cyan-200 mt-0.5">
-                1.8 km 6-Island Mega-Archipelago &bull; East Beach, Starfish, Key Vice, Leaf Links, Prawn, Mainland &amp; Fort Baxter &bull; Click for pink GPS &bull;{' '}
+                3.2 km 10-Island, 14-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Vice City &bull; Click for pink GPS &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>

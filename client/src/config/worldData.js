@@ -1,24 +1,23 @@
-// MASSIVE 1.8km x 1.8km Authentic 1986 GTA Vice City 6-Island, 6-Bridge Mega-Archipelago Geometry
-// Exact East Island (North Vice Point / Vice Beach / Vice Point / Washington / Ocean Beach / South Marina),
-// Central Vice Bay (Prawn Island, Leaf Links Golf Islets, Starfish Island, Key Vice Island),
-// West Island Mainland (Financial District, Downtown, Little Haiti, Little Havana, Viceport, Escobar Int'l Airport, Fort Baxter Air Base)
-// + Huge Open Ocean (OCEAN_BOUNDS) for Water-Only Boats, Helicopters & Swimming!
+// MASSIVE 3.2km x 3.2km Authentic 1986 GTA Vice City 10-Island, 14-Bridge Mega-Archipelago Geometry
+// Core 6 Islands (East Island, West Island, Starfish, Leaf Links, Prawn Island, Key Vice)
+// + 4 Giant Expansion Islands: Paradise Island (East Atlantic), West Industrial Peninsula, North Bay Resort Keys & South Vice Keys!
+// + Massive 3.9km Open Ocean (OCEAN_BOUNDS) for Water-Only Boats, Helicopters & Swimming!
 // Mirrors server/src/worldData.js 1:1
 
 export const WORLD_BOUNDS = {
-  minX: -860,
-  maxX: 860,
-  minZ: -860,
-  maxZ: 860,
+  minX: -1520,
+  maxX: 1520,
+  minZ: -1460,
+  maxZ: 1460,
   groundY: 0,
 };
 
 // Wide open Atlantic Ocean & Vice Bay bounds for Boats, Helicopters & Swimming!
 export const OCEAN_BOUNDS = {
-  minX: -1250,
-  maxX: 1250,
-  minZ: -1250,
-  maxZ: 1250,
+  minX: -1950,
+  maxX: 1950,
+  minZ: -1900,
+  maxZ: 1900,
 };
 
 // Authentic organic 1986 GTA Vice City 6-Island Polygons (clockwise [x, z] points)
@@ -178,16 +177,102 @@ export const ISLAND_POLYGONS = [
       [-88, 532],
     ],
   },
+  // === 4 MASSIVE EXPANSION ISLANDS (10-ISLAND 3.2KM MEGA-VICE CITY!) ===
+  {
+    id: 'atlantic-paradise-key',
+    name: 'Paradise Island',
+    kind: 'resort',
+    points: [
+      [710, -455],
+      [960, -485],
+      [1185, -430],
+      [1245, -240],
+      [1250, 40],
+      [1235, 310],
+      [1155, 455],
+      [920, 480],
+      [720, 440],
+      [692, 260],
+      [696, 0],
+      [692, -260],
+    ],
+  },
+  {
+    id: 'west-industrial-island',
+    name: 'West Industrial Peninsula',
+    kind: 'industrial',
+    points: [
+      [-1330, -540],
+      [-1080, -575],
+      [-910, -530],
+      [-892, -310],
+      [-896, 0],
+      [-892, 310],
+      [-915, 535],
+      [-1120, 575],
+      [-1340, 520],
+      [-1365, 220],
+      [-1360, -220],
+    ],
+  },
+  {
+    id: 'north-bay-keys',
+    name: 'North Bay Resort Keys',
+    kind: 'resort',
+    points: [
+      [-480, -1290],
+      [-210, -1330],
+      [210, -1330],
+      [480, -1290],
+      [520, -1120],
+      [480, -945],
+      [240, -922],
+      [0, -935],
+      [-240, -922],
+      [-480, -945],
+      [-520, -1120],
+    ],
+  },
+  {
+    id: 'south-vice-keys',
+    name: 'South Vice Keys',
+    kind: 'estate',
+    points: [
+      [-455, 965],
+      [-210, 955],
+      [210, 955],
+      [455, 965],
+      [490, 1120],
+      [445, 1285],
+      [180, 1320],
+      [-180, 1320],
+      [-445, 1285],
+      [-490, 1120],
+    ],
+  },
 ];
 
-// 6 Sweeping Causeway Bridges spanning turquoise Vice Bay (plus Leaf Links fairway link)
+// 14 Sweeping Causeway & Skyway Bridges connecting all 10 Islands across the 3.2km Mega-Archipelago
 export const BRIDGES = [
+  // Core 6 Vice Bay Causeways
   { id: 'bridge-far-north', name: 'North Bay Expressway', z: -560, width: 18, minX: -165, maxX: 165 },
   { id: 'bridge-north', name: 'North Prawn Causeway', z: -295, width: 18, minX: -158, maxX: 158 },
   { id: 'bridge-links', name: 'Leaf Links Bridge', z: -165, width: 18, minX: -158, maxX: 158 },
   { id: 'bridge-starfish', name: 'Starfish Island Bridge', z: 78, width: 20, minX: -158, maxX: 158 },
   { id: 'bridge-south', name: 'Viceport Ocean Bridge', z: 222, width: 18, minX: -158, maxX: 158 },
   { id: 'bridge-far-south', name: 'Key Vice Causeway', z: 560, width: 18, minX: -165, maxX: 165 },
+  // 2 Eastern Atlantic Bridges -> Paradise Island
+  { id: 'bridge-paradise-north', name: 'Paradise North Causeway', z: -165, width: 18, minX: 488, maxX: 718 },
+  { id: 'bridge-paradise-south', name: 'Paradise South Causeway', z: 222, width: 18, minX: 482, maxX: 718 },
+  // 2 Western Industrial Bridges -> West Industrial Peninsula
+  { id: 'bridge-west-north', name: 'Sunshine West Causeway', z: -295, width: 18, minX: -918, maxX: -725 },
+  { id: 'bridge-west-south', name: 'Megaport West Causeway', z: 222, width: 18, minX: -918, maxX: -725 },
+  // 2 Northern Skyway Bridges -> North Bay Resort Keys (Vertical N-S)
+  { id: 'bridge-north-west-skyway', name: 'Financial Skyway', orientation: 'vertical', x: -305, width: 18, minZ: -950, maxZ: -768 },
+  { id: 'bridge-north-east-skyway', name: 'Ocean Drive Skyway', orientation: 'vertical', x: 305, width: 18, minZ: -950, maxZ: -768 },
+  // 2 Southern Overseas Highway Bridges -> South Vice Keys (Vertical N-S)
+  { id: 'bridge-south-west-keys', name: 'Baxter Overseas Bridge', orientation: 'vertical', x: -305, width: 18, minZ: 712, maxZ: 975 },
+  { id: 'bridge-south-east-keys', name: 'Marina Overseas Bridge', orientation: 'vertical', x: 305, width: 18, minZ: 698, maxZ: 975 },
 ];
 
 // Fast bounding-box pre-check + polygon ray-casting for 60 FPS land/water detection
@@ -202,20 +287,36 @@ const LAND_POLY_CACHE = [
     }
     return { id: p.id, points: p.points, minX, maxX, minZ, maxZ };
   }),
-  // 6 Bridges + Leaf Links connector footbridge as land rectangles
-  ...BRIDGES.map((b) => ({
-    id: b.id,
-    minX: b.minX,
-    maxX: b.maxX,
-    minZ: b.z - b.width / 2,
-    maxZ: b.z + b.width / 2,
-    points: [
-      [b.minX, b.z - b.width / 2],
-      [b.maxX, b.z - b.width / 2],
-      [b.maxX, b.z + b.width / 2],
-      [b.minX, b.z + b.width / 2],
-    ],
-  })),
+  // All 14 Bridges (horizontal & vertical) + Leaf Links connector footbridge as land rectangles
+  ...BRIDGES.map((b) =>
+    b.orientation === 'vertical'
+      ? {
+          id: b.id,
+          minX: b.x - b.width / 2,
+          maxX: b.x + b.width / 2,
+          minZ: b.minZ,
+          maxZ: b.maxZ,
+          points: [
+            [b.x - b.width / 2, b.minZ],
+            [b.x + b.width / 2, b.minZ],
+            [b.x + b.width / 2, b.maxZ],
+            [b.x - b.width / 2, b.maxZ],
+          ],
+        }
+      : {
+          id: b.id,
+          minX: b.minX,
+          maxX: b.maxX,
+          minZ: b.z - b.width / 2,
+          maxZ: b.z + b.width / 2,
+          points: [
+            [b.minX, b.z - b.width / 2],
+            [b.maxX, b.z - b.width / 2],
+            [b.maxX, b.z + b.width / 2],
+            [b.minX, b.z + b.width / 2],
+          ],
+        }
+  ),
   {
     id: 'leaf-links-connector',
     minX: -16,
@@ -278,12 +379,24 @@ const POLY_ID_TO_ZONE = {
   'leaf-links-south': 'leaf',
   'leaf-links-connector': 'leaf',
   'prawn-island': 'prawn',
+  'atlantic-paradise-key': 'paradise',
+  'west-industrial-island': 'industrial',
+  'north-bay-keys': 'north-keys',
+  'south-vice-keys': 'south-keys',
   'bridge-far-north': 'bridge',
   'bridge-north': 'bridge',
   'bridge-links': 'bridge',
   'bridge-starfish': 'bridge',
   'bridge-south': 'bridge',
   'bridge-far-south': 'bridge',
+  'bridge-paradise-north': 'bridge',
+  'bridge-paradise-south': 'bridge',
+  'bridge-west-north': 'bridge',
+  'bridge-west-south': 'bridge',
+  'bridge-north-west-skyway': 'bridge',
+  'bridge-north-east-skyway': 'bridge',
+  'bridge-south-west-keys': 'bridge',
+  'bridge-south-east-keys': 'bridge',
 };
 
 export function getLandZone(x, z) {
@@ -409,11 +522,18 @@ export function clampToLandZone(x, z, zone, margin = 0.6, refX = x, refZ = z) {
     let bestD = Infinity;
     for (let i = 0; i < BRIDGES.length; i++) {
       const b = BRIDGES[i];
-      const d = Math.abs(refZ - b.z);
+      const d =
+        b.orientation === 'vertical'
+          ? Math.abs(refX - b.x) + (refZ < b.minZ ? b.minZ - refZ : refZ > b.maxZ ? refZ - b.maxZ : 0)
+          : Math.abs(refZ - b.z) + (refX < b.minX ? b.minX - refX : refX > b.maxX ? refX - b.maxX : 0);
       if (d < bestD) {
         bestD = d;
         bestBridge = b;
       }
+    }
+    if (bestBridge.orientation === 'vertical') {
+      const bz = Math.max(bestBridge.minZ + margin, Math.min(bestBridge.maxZ - margin, z));
+      return { x: bestBridge.x, z: bz };
     }
     const bx = Math.max(bestBridge.minX + margin, Math.min(bestBridge.maxX - margin, x));
     return { x: bx, z: bestBridge.z };
@@ -488,9 +608,31 @@ export function clampToNearestWater(x, z, margin = 2.6) {
 
 export function getDistrictAt(x, z) {
   if (!isRawPointOnLand(x, z)) {
-    if (x > 495) return 'Atlantic Ocean';
-    if (x < -730) return 'West Sea';
+    if (x > 500) return 'Atlantic Ocean';
+    if (x < -740) return 'West Sea';
+    if (z < -810) return 'North Vice Bay';
+    if (z > 750) return 'Florida Straits';
     return 'Vice Bay';
+  }
+  if (x >= 685) {
+    if (x >= 1110) return 'Paradise Beach';
+    if (z < -120) return 'Paradise Casino Strip';
+    return 'Paradise Island';
+  }
+  if (x <= -885) {
+    if (z < -120) return 'Vice Oil Refinery';
+    if (z > 190) return 'Westside Megaport';
+    return 'Sunshine Motorway';
+  }
+  if (z <= -915) {
+    if (x < -120) return 'Sunset Arena District';
+    if (x > 120) return 'North Bay Marina';
+    return 'North Bay Resort Keys';
+  }
+  if (z >= 940) {
+    if (x < -120) return 'Vice Keys Naval Atoll';
+    if (x > 120) return 'Tropicana Keys';
+    return 'South Vice Keys';
   }
   if (x >= 135) {
     if (x >= 428) return 'Vice Beach';
@@ -594,28 +736,38 @@ export const SHOP_ITEMS = [
   { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill', desc: 'Refills 100% Vehicle Nitro boost' },
 ];
 
-// Expansive Multi-Avenue 1.8km Vice City Road Network across East Island, 6 Causeways & West Island!
+// Expansive Multi-Avenue 3.2km Vice City Road Network across ALL 10 Islands & 14 Bridges!
 export const ROADS = {
   vertical: [
-    // East Island (Collins Beach Blvd / Ocean Drive / Washington Ave)
+    // East Island (Collins Beach Blvd / Ocean Drive / Washington Ave) + North/South Skyways
     { x: 415, width: 14, minZ: -720, maxZ: 640, name: 'Collins Beach Blvd' },
-    { x: 305, width: 16, minZ: -740, maxZ: 660, name: 'Ocean Drive' },
+    { x: 305, width: 16, minZ: -1240, maxZ: 1240, name: 'Ocean Drive Skyway' },
     { x: 195, width: 16, minZ: -740, maxZ: 660, name: 'Washington Ave' },
-    // West Island Mainland (Bayshore Blvd / Mainland Ave / Westside Ave / Fort Baxter Hwy)
+    // West Island Mainland (Bayshore Blvd / Mainland Ave / Westside Ave / Fort Baxter Hwy) + North/South Skyways
     { x: -195, width: 16, minZ: -740, maxZ: 660, name: 'Bayshore Blvd' },
-    { x: -305, width: 16, minZ: -740, maxZ: 660, name: 'Mainland Ave' },
+    { x: -305, width: 16, minZ: -1240, maxZ: 1240, name: 'Mainland Skyway' },
     { x: -460, width: 16, minZ: -740, maxZ: 660, name: 'Westside Ave' },
     { x: -620, width: 16, minZ: -720, maxZ: 660, name: 'Fort Baxter Hwy' },
+    // Paradise Island (East Atlantic Resort Key)
+    { x: 785, width: 16, minZ: -410, maxZ: 410, name: 'Paradise Lagoon Blvd' },
+    { x: 950, width: 16, minZ: -410, maxZ: 410, name: 'Casino Strip Ave' },
+    { x: 1110, width: 14, minZ: -380, maxZ: 380, name: 'Atlantic Palms Dr' },
+    // West Industrial Peninsula
+    { x: -980, width: 16, minZ: -490, maxZ: 490, name: 'Industrial Wharf Rd' },
+    { x: -1210, width: 16, minZ: -490, maxZ: 490, name: 'Sunshine Motorway' },
+    // North Bay & South Keys Central Avenues
+    { x: 0, width: 16, minZ: -1240, maxZ: -965, name: 'Royal Casino Blvd' },
+    { x: 0, width: 16, minZ: 985, maxZ: 1240, name: 'Overseas Keys Hwy' },
   ],
   horizontal: [
-    // 6 Sweeping Causeway Crossings & Crosstown Expressways
+    // 6 Core Causeway Crossings & Crosstown Expressways (extended onto Paradise Island & West Industrial!)
     { z: -560, width: 18, minX: -660, maxX: 425, name: 'North Bay Expressway' },
-    { z: -295, width: 16, minX: -660, maxX: 425, name: 'North Prawn Causeway' },
-    { z: -165, width: 16, minX: -660, maxX: 425, name: 'Leaf Links Bridge Blvd' },
+    { z: -295, width: 16, minX: -1260, maxX: 425, name: 'North Prawn & Sunshine Causeway' },
+    { z: -165, width: 16, minX: -660, maxX: 1140, name: 'Leaf Links & Paradise North Causeway' },
     { z: 78, width: 18, minX: -660, maxX: 425, name: 'Starfish Island Causeway' },
-    { z: 222, width: 16, minX: -660, maxX: 425, name: 'Viceport Ocean Causeway' },
+    { z: 222, width: 16, minX: -1260, maxX: 1140, name: 'Grand Trans-Vice Mega-Causeway' },
     { z: 560, width: 18, minX: -660, maxX: 425, name: 'South Bay Causeway' },
-    // Extra Crosstown Boulevards & Rim Loops on East & West Islands
+    // Extra Crosstown Boulevards & Rim Loops on Core Islands
     { z: -700, width: 14, minX: -660, maxX: -187, name: 'North Rim Blvd' },
     { z: -700, width: 14, minX: 187, maxX: 425, name: 'North Point Loop' },
     { z: -38, width: 14, minX: 187, maxX: 313, name: 'Malibu Crosstown St' },
@@ -623,6 +775,19 @@ export const ROADS = {
     { z: 450, width: 14, minX: 187, maxX: 425, name: 'Ocean South Blvd' },
     { z: -38, width: 14, minX: -660, maxX: -187, name: 'Haiti / Havana Blvd' },
     { z: 450, width: 14, minX: -660, maxX: -187, name: 'Airport / Marina Blvd' },
+    // Paradise Island Cross Boulevards
+    { z: -380, width: 14, minX: 775, maxX: 1120, name: 'Paradise North Loop' },
+    { z: 380, width: 14, minX: 775, maxX: 1120, name: 'Paradise South Loop' },
+    // West Industrial Peninsula Cross Boulevards
+    { z: -475, width: 14, minX: -1220, maxX: -970, name: 'Refinery North Rd' },
+    { z: -38, width: 14, minX: -1220, maxX: -970, name: 'Speedway Blvd' },
+    { z: 475, width: 14, minX: -1220, maxX: -970, name: 'Megaport South Rd' },
+    // North Bay Resort Keys Boulevards
+    { z: -1010, width: 16, minX: -430, maxX: 430, name: 'North Bay Promenade' },
+    { z: -1220, width: 14, minX: -430, maxX: 430, name: 'Coral Keys Northern Pkwy' },
+    // South Vice Keys Boulevards
+    { z: 1020, width: 16, minX: -410, maxX: 410, name: 'Overseas Keys Promenade' },
+    { z: 1225, width: 14, minX: -410, maxX: 410, name: 'Southern Atoll Rim Rd' },
   ],
 };
 
@@ -679,6 +844,28 @@ export const BUILDINGS = [
   { id: 'wi-baxter-hq', x: -540, z: 365, w: 56, d: 36, h: 20, color: '#55624e', trim: '#facc15', neon: '#facc15', sign: 'FORT BAXTER HQ', deco: 'vcpd', district: 'Fort Baxter Air Base' },
   { id: 'wi-baxter-hangar', x: -540, z: 505, w: 62, d: 42, h: 22, color: '#64748b', trim: '#f59e0b', neon: '#38bdf8', sign: 'BAXTER HANGAR 86', deco: 'warehouse', district: 'Fort Baxter Air Base' },
   { id: 'wi-west-tower', x: -540, z: -230, w: 46, d: 38, h: 52, color: '#4c5f76', trim: '#ffb347', neon: '#ff2a85', sign: 'HAVANA SKY TOWER', deco: 'skyscraper', district: 'Little Haiti' },
+
+  // === 16 BRAND-NEW 3.2KM MEGA-ARCHIPELAGO LANDMARKS ACROSS ALL 4 EXPANSION ISLANDS! ===
+  // Paradise Island (East Atlantic Resort Key)
+  { id: 'pk-grand-casino', x: 865, z: -275, w: 56, d: 42, h: 48, color: '#ffe6f2', trim: '#ffd84d', neon: '#ff2a85', sign: 'VICE GRAND CASINO', deco: 'mall', district: 'Paradise Casino Strip' },
+  { id: 'pk-paradise-resort', x: 865, z: 20, w: 52, d: 40, h: 36, color: '#d8f5ec', trim: '#00f0ff', neon: '#00f0ff', sign: 'PARADISE RESORT', deco: 'tower', district: 'Paradise Island' },
+  { id: 'pk-dolphin-club', x: 865, z: 300, w: 46, d: 34, h: 20, color: '#fff3e4', trim: '#ff5fa2', neon: '#ffb347', sign: 'DOLPHIN BEACH CLUB', deco: 'club', district: 'Paradise Island' },
+  { id: 'pk-palm-tower', x: 1030, z: -20, w: 44, d: 38, h: 58, color: '#e0f2fe', trim: '#ff4d94', neon: '#00f0ff', sign: 'GOLDEN PALM TOWER', deco: 'skyscraper', district: 'Paradise Island' },
+  // West Industrial Peninsula
+  { id: 'wi-west-pd', x: -1095, z: -390, w: 46, d: 34, h: 24, color: '#edf5f0', trim: '#1c7c54', neon: '#22c55e', sign: 'WESTSIDE VCPD', deco: 'vcpd', district: 'Vice Oil Refinery' },
+  { id: 'wi-refinery', x: -1095, z: -175, w: 58, d: 42, h: 28, color: '#64748b', trim: '#f59e0b', neon: '#facc15', sign: 'VICE OIL REFINERY', deco: 'warehouse', district: 'Vice Oil Refinery' },
+  { id: 'wi-speedway', x: -1095, z: 85, w: 68, d: 56, h: 26, color: '#e2e8f0', trim: '#ff2a85', neon: '#00f0ff', sign: 'SUNSHINE SPEEDWAY', deco: 'stadium', district: 'Sunshine Motorway' },
+  { id: 'wi-megaport', x: -1095, z: 350, w: 60, d: 44, h: 24, color: '#526071', trim: '#38bdf8', neon: '#f59e0b', sign: 'WESTSIDE MEGAPORT', deco: 'warehouse', district: 'Westside Megaport' },
+  // North Bay Resort Keys
+  { id: 'nb-royal-casino', x: 140, z: -1115, w: 54, d: 42, h: 64, color: '#fce7f3', trim: '#ffd84d', neon: '#ff2a85', sign: 'ROYAL VICE CASINO', deco: 'skyscraper', district: 'North Bay Resort Keys' },
+  { id: 'nb-sunset-dome', x: -155, z: -1115, w: 64, d: 52, h: 32, color: '#e2e8f0', trim: '#00f0ff', neon: '#c084fc', sign: 'SUNSET ARENA', deco: 'stadium', district: 'Sunset Arena District' },
+  { id: 'nb-marina-hotel', x: 395, z: -1115, w: 44, d: 36, h: 30, color: '#fff3e4', trim: '#ff70a6', neon: '#00f0ff', sign: 'NORTH BAY MARINA', deco: 'oceanview', district: 'North Bay Marina' },
+  { id: 'nb-bay-plaza', x: -395, z: -1115, w: 44, d: 36, h: 26, color: '#d8f5ec', trim: '#ffb347', neon: '#ff4d94', sign: 'CORAL KEYS PLAZA', deco: 'mall', district: 'Sunset Arena District' },
+  // South Vice Keys
+  { id: 'sk-smuggler-hangar', x: 145, z: 1120, w: 56, d: 38, h: 20, color: '#d8cbb8', trim: '#0ea5e9', neon: '#00f0ff', sign: 'SMUGGLER COVE HANGAR', deco: 'airport', district: 'South Vice Keys' },
+  { id: 'sk-naval-hq', x: -155, z: 1120, w: 52, d: 38, h: 24, color: '#55624e', trim: '#facc15', neon: '#facc15', sign: 'VICE KEYS NAVAL HQ', deco: 'vcpd', district: 'Vice Keys Naval Atoll' },
+  { id: 'sk-tropicana', x: 385, z: 1120, w: 42, d: 36, h: 28, color: '#ffe6d8', trim: '#ff5fa2', neon: '#ffd84d', sign: 'TROPICANA PALMS', deco: 'oceanview', district: 'Tropicana Keys' },
+  { id: 'sk-coral-tower', x: -385, z: 1120, w: 42, d: 36, h: 42, color: '#3b4d63', trim: '#00f0ff', neon: '#ff2a85', sign: 'SOUTH KEYS TOWER', deco: 'skyscraper', district: 'Vice Keys Naval Atoll' },
 ];
 
 // 26 Iconic 1986 GTA Vice City Vehicles (Cars, PCJ-600 Bikes, VCPD Cruiser, Fort Baxter Rhino Tank, 4 Flyable Mavericks, AND 4 WATER-SPAWNED Boats!)
@@ -717,6 +904,18 @@ export const INITIAL_VEHICLES = [
   { id: 'tank-baxter', model: 'rhino', name: 'Fort Baxter Rhino', color: '#4b5a36', neon: '#facc15', x: -540, z: 425, yaw: Math.PI / 2 },
   { id: 'heli-4', model: 'maverick', name: 'Baxter Military Chopper', color: '#3f4f2f', neon: '#facc15', x: -600, z: 510, yaw: 0 },
   { id: 'boat-4', model: 'squalo', name: 'Key Vice Squalo', color: '#00f0ff', neon: '#ff2a85', x: 0, z: 645, yaw: Math.PI },
+  // 10 BRAND-NEW Vehicles across Paradise Island, West Industrial, North Bay Keys & South Vice Keys!
+  { id: 'car-18', model: 'infernus', name: 'Paradise Infernus', color: '#ff2a85', neon: '#00f0ff', x: 944, z: -275, yaw: 0 },
+  { id: 'car-19', model: 'cheetah', name: 'Lagoon Cheetah', color: '#00f0ff', neon: '#ff2a85', x: 792, z: 20, yaw: 0 },
+  { id: 'car-20', model: 'stinger', name: 'Speedway Stinger', color: '#facc15', neon: '#ff2a85', x: -1202, z: 85, yaw: 0 },
+  { id: 'car-21', model: 'vcpd', name: 'Westside VCPD', color: '#f8fafc', neon: '#00f0ff', x: -988, z: -390, yaw: 0 },
+  { id: 'car-22', model: 'pcj600', name: 'Refinery PCJ-600', color: '#22c55e', neon: '#facc15', x: -988, z: 350, yaw: Math.PI },
+  { id: 'car-23', model: 'infernus', name: 'Royal Casino Infernus', color: '#f8fafc', neon: '#ffd84d', x: 305, z: -1010, yaw: -Math.PI / 2 },
+  { id: 'heli-5', model: 'maverick', name: 'North Bay Maverick', color: '#c084fc', neon: '#00f0ff', x: 0, z: -1010, yaw: 0 },
+  { id: 'car-24', model: 'cheetah', name: 'Overseas Cheetah', color: '#ef4444', neon: '#ffd84d', x: 305, z: 1020, yaw: -Math.PI / 2 },
+  { id: 'heli-6', model: 'maverick', name: 'Vice Keys Naval Heli', color: '#3f4f2f', neon: '#00f0ff', x: 0, z: 1020, yaw: Math.PI },
+  { id: 'boat-5', model: 'squalo', name: 'Atlantic Lagoon Squalo', color: '#ff5fa2', neon: '#ffd84d', x: 605, z: 40, yaw: 0 },
+  { id: 'boat-6', model: 'squalo', name: 'South Keys Offshore', color: '#22d3ee', neon: '#ff2a85', x: 0, z: 920, yaw: Math.PI },
 ];
 
 export const INITIAL_PICKUPS = [
@@ -969,25 +1168,47 @@ function generateCityFillerBuildings() {
     return true;
   }
 
-  // City block columns across East Island (168, 250, 342/384) and West Island (-250, -354/-414, -508/-572, -680)
+  // City block columns across ALL 10 Islands (East, West, Paradise Island, West Industrial, North Bay Keys & South Vice Keys!)
   const columns = [
+    // East Island
     { x: 168, minW: 16, maxW: 20, island: 'east' },
     { x: 250, minW: 34, maxW: 44, island: 'east' },
     { x: 342, minW: 26, maxW: 32, island: 'east' },
     { x: 384, minW: 24, maxW: 30, island: 'east' },
+    { x: 454, minW: 24, maxW: 30, island: 'east' },
+    // West Island Mainland
     { x: -250, minW: 34, maxW: 44, island: 'west' },
     { x: -354, minW: 32, maxW: 40, island: 'west' },
     { x: -414, minW: 32, maxW: 40, island: 'west' },
     { x: -508, minW: 32, maxW: 42, island: 'west' },
     { x: -572, minW: 32, maxW: 42, island: 'west' },
     { x: -680, minW: 32, maxW: 44, island: 'west' },
+    // Paradise Island (East Atlantic Resort Key)
+    { x: 742, minW: 24, maxW: 30, island: 'east' },
+    { x: 865, minW: 34, maxW: 44, island: 'east' },
+    { x: 1030, minW: 34, maxW: 44, island: 'east' },
+    { x: 1170, minW: 26, maxW: 34, island: 'east' },
+    // West Industrial Peninsula
+    { x: -935, minW: 24, maxW: 30, island: 'west' },
+    { x: -1045, minW: 34, maxW: 44, island: 'west' },
+    { x: -1145, minW: 34, maxW: 44, island: 'west' },
+    { x: -1280, minW: 30, maxW: 40, island: 'west' },
+    // North Bay Keys & South Vice Keys central columns
+    { x: -395, minW: 32, maxW: 42, island: 'keys' },
+    { x: -215, minW: 32, maxW: 42, island: 'keys' },
+    { x: -95, minW: 32, maxW: 40, island: 'keys' },
+    { x: 95, minW: 32, maxW: 40, island: 'keys' },
+    { x: 215, minW: 32, maxW: 42, island: 'keys' },
+    { x: 395, minW: 32, maxW: 42, island: 'keys' },
   ];
 
-  // Clean Z row centers spanning -740..+645 between every horizontal boulevard
+  // Clean Z row centers spanning -1265..+1275 across ALL 10 Islands!
   const zRows = [
+    -1265, -1165, -1065, -965,
     -738, -662, -604, -518, -460, -404, -348,
     -254, -206, -124, -76, 18, 122, 178,
     276, 370, 412, 504, 602, 646,
+    1070, 1170, 1270,
   ];
 
   let idx = 1;
@@ -996,7 +1217,10 @@ function generateCityFillerBuildings() {
     for (let r = 0; r < zRows.length; r++) {
       const z = zRows[r];
       // Preserve iconic unobstructed 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista!
-      if (col.x > 315 && z > -375 && z < 395) continue;
+      if (col.x > 315 && col.x < 680 && z > -375 && z < 395) continue;
+      // Keep North/South Keys filler columns strictly on North Bay Keys & South Vice Keys!
+      if (col.island === 'keys' && z > -940 && z < 960) continue;
+      if (col.island !== 'keys' && (z < -800 || z > 800)) continue;
       const h1 = hash(col.x + 17, z + 31);
       const h2 = hash(col.x + 97, z + 53);
       const h3 = hash(col.x + 193, z + 79);
@@ -1015,12 +1239,12 @@ function generateCityFillerBuildings() {
       if (overlapsBoxList(minX, maxX, minZ, maxZ, results, 4)) continue;
 
       let color, neon, style, h;
-      if (col.island === 'east') {
+      if (col.island === 'east' || col.island === 'keys') {
         color = eastColors[Math.floor(h1 * eastColors.length)];
         neon = eastNeons[Math.floor(h2 * eastNeons.length)];
         const eastStyles = ['deco-hotel', 'pastel-condo', 'art-deco-tower', 'stepped-hotel'];
         style = eastStyles[Math.floor(h3 * eastStyles.length)];
-        h = z < -410 ? Math.round(22 + h3 * 22) : Math.round(14 + h3 * 20);
+        h = z < -410 || col.x > 700 ? Math.round(22 + h3 * 24) : Math.round(14 + h3 * 20);
       } else if (z < -410) {
         color = finColors[Math.floor(h1 * finColors.length)];
         neon = finNeons[Math.floor(h2 * finNeons.length)];
