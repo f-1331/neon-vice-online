@@ -4241,9 +4241,15 @@ export class GameEngine {
       this.carState.y = gy;
       this.carState.z = gz;
       this.carState.yaw = gYaw;
+      this.carState.vx = 0;
+      this.carState.vz = 0;
       this.carState.speed = 0;
       this.carState.vy = 0;
       this.carState.steer = 0;
+      this.carState.drifting = false;
+      this.carState.nitroActive = false;
+      this.carState.airTime = 0;
+      this.carState.stuntActive = false;
       this.localState.x = gx;
       this.localState.y = gy;
       this.localState.z = gz;
@@ -4305,21 +4311,24 @@ export class GameEngine {
       this.localState.yaw = gYaw;
       this.localState.swimming = false;
       this.localRig.group.visible = false;
-      this.carState = {
+      Object.assign(this.carState, {
         id: raceCarId,
         x: gx,
         y: gy,
         z: gz,
+        vy: 0,
         yaw: gYaw,
+        vx: 0,
+        vz: 0,
         speed: 0,
         steer: 0,
-        vy: 0,
-        onGround: true,
         drifting: false,
-        nitro: false,
-        pitch: 0,
-        roll: 0,
-      };
+        nitroActive: false,
+        airTime: 0,
+        stuntActive: false,
+        wasOnRamp: false,
+        lastRampName: null,
+      });
       this.camYaw = gYaw + Math.PI;
     }
 

@@ -7980,23 +7980,24 @@ export class ViceCityWorld {
       kiosk.position.set(sr.startX, kioskY, sr.startZ);
       kiosk.rotation.y = sr.startYaw || 0;
 
+      // Place the neon signpost just behind the glowing pit-entry halo (z = -2.2) so players stand cleanly inside the ring!
       const basePad = new THREE.Mesh(kioskBaseGeo, trussMat);
-      basePad.position.set(0, 0.12, 0);
+      basePad.position.set(0, 0.12, -2.2);
       const pole = new THREE.Mesh(kioskPoleGeo, pylonMat);
-      pole.position.set(0, 2.6, 0);
+      pole.position.set(0, 2.6, -2.2);
 
       // Double-sided glowing checkered roadside sign board facing traffic & sidewalk
       const signFront = new THREE.Mesh(kioskSignGeo, bannerMat);
-      signFront.position.set(0, 4.35, 0.24);
+      signFront.position.set(0, 4.35, -1.96);
       const signBack = new THREE.Mesh(kioskSignGeo, bannerMat);
-      signBack.position.set(0, 4.35, -0.24);
+      signBack.position.set(0, 4.35, -2.44);
       signBack.rotation.y = Math.PI;
       const signFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.8, 1.72, 0.34)), cyanNeonMat);
-      signFrame.position.set(0, 4.35, 0);
+      signFrame.position.set(0, 4.35, -2.2);
 
       // Floating rotating checkered trophy cube atop the roadside signpost
       const flagBeacon = new THREE.Mesh(kioskFlagGeo, checkerMat);
-      flagBeacon.position.set(0, 6.05, 0);
+      flagBeacon.position.set(0, 6.05, -2.2);
 
       // Ground pit-entry halo rings strictly on the roadside shoulder/plaza
       const outerRing = new THREE.Mesh(kioskRingGeo, kioskRingMat);
