@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import * as economyConfig from '../config/economy';
+import { DEALERSHIP_CATALOG, getFuelTypeInfo } from '../config/vehicleSpecs';
 
 const {
   CUSTOMS_PAINT_SWATCHES = [],
@@ -170,15 +171,18 @@ export default function ShopModal({
   ownedAccessories = ['aviators', 'none'],
   ownedPerks = [],
   activeVehicle = null,
+  initialTab = 'ammu',
+  dealershipName = null,
   onBuy,
   onEquipOutfit,
   onEquipAppearance,
   onBuyProperty,
   onBuyVipVehicle,
+  onBuyDealershipVehicle,
   onCustomizeVehicle,
   onClose,
 }) {
-  const [activeTab, setActiveTab] = useState('ammu');
+  const [activeTab, setActiveTab] = useState(initialTab || 'ammu');
   const [selectedPaint, setSelectedPaint] = useState(CUSTOMS_PAINT_SWATCHES[0]);
   const [msg, setMsg] = useState({ text: '', ok: true });
   const [busyId, setBusyId] = useState(null);
@@ -293,11 +297,24 @@ export default function ShopModal({
     }
   };
 
+  const handleBuyDealership = async (veh) => {
+    setBusyId(`dealer-${veh.model}`);
+    setMsg({ text: '', ok: true });
+    const res = await onBuyDealershipVehicle?.(veh.model, veh.defaultColor);
+    setBusyId(null);
+    if (res?.ok) {
+      onClose?.();
+    } else {
+      setMsg({ text: res?.error || res?.message || 'Dealership purchase failed.', ok: false });
+    }
+  };
+
   const tabs = [
     { id: 'ammu', label: 'AMMU-NATION', icon: Shield },
+    { id: 'dealership', label: 'DEALERSHIP', icon: Car },
     { id: 'style', label: 'STYLE & PERKS', icon: Shirt },
     { id: 'properties', label: `PROPERTIES (${ownedCount}/${PROPERTIES.length})`, icon: Building2 },
-    { id: 'vip', label: 'VIP CARS', icon: Car },
+    { id: 'vip', label: 'VIP CARS', icon: Sparkles },
     { id: 'customs', label: 'VICE CUSTOMS', icon: Wrench },
     { id: 'jobs', label: 'WORK / GUIDE', icon: DollarSign },
   ];
@@ -368,9 +385,9 @@ export default function ShopModal({
           <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 45s</span>
         </div>
 
-        {/* 6-Tab Switcher */}
+        {/* 7-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5"
+          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -1265,6 +1282,71 @@ export default function ShopModal({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {activeTab === 'dealership' && (
+            <div className="space-y-3">
+              <div
+                className="p-3 rounded-xl border border-[#00f0ff]/40 text-xs text-cyan-100 leading-relaxed flex flex-wrap items-center justify-between gap-2"
+                style={{ backgroundColor: 'rgba(6, 24, 38, 0.78)' }}
+              >
+                <div>
+                  <strong className="text-[#ffd84d] uppercase font-display tracking-wider">
+                    🚗 {dealershipName || 'Sunshine Autos & Ocean Drive Exotics'}
+                  </strong>
+                  <div className="text-[11px] text-white/75 mt-0.5">
+                    Every vehicle has authentic 1986 top speed, real weight (kg), fuel type &amp; custom engine sound. Delivered outside the showroom with 100% fuel!
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {DEALERSHIP_CATALOG.map((v) => {
+                  const canAfford = cash >= v.price;
+                  const fuelInfo = getFuelTypeInfo(v.fuelType);
+                  const topKmh = Math.round((v.maxSpeed || 30) * 3.6);
+                  const nitroKmh = Math.round((v.nitroSpeed || 36) * 3.6);
+                  return (
+                    <div
+                      key={v.model}
+                      className="p-3 rounded-xl border border-white/10 flex flex-col justify-between gap-2"
+                      style={{ backgroundColor: 'rgba(6, 4, 18, 0.80)' }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-display text-xs font-black uppercase tracking-wide text-white flex items-center gap-1.5">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-white/40 inline-block"
+                              style={{ backgroundColor: v.defaultColor || '#00f0ff' }}
+                            />
+                            {v.name}
+                          </div>
+                          <div className="text-[10px] font-mono text-white/60 uppercase mt-0.5">
+                            {v.category} &bull; {v.mass.toLocaleString()} kg &bull; ⛽ {fuelInfo.shortLabel}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 font-mono text-[10px] font-bold text-cyan-200 shrink-0">
+                          {topKmh}–{nitroKmh} km/h
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="font-mono text-xs font-bold text-emerald-300">
+                          ${v.price.toLocaleString()}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!canAfford || busyId === `dealer-${v.model}`}
+                          onClick={() => handleBuyDealership(v)}
+                          className="px-3 py-1.5 rounded-lg font-display text-[11px] font-black uppercase tracking-wider bg-gradient-to-r from-[#00f0ff] to-[#34d399] hover:from-[#5ef6ff] hover:to-[#6ee7b7] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                        >
+                          {busyId === `dealer-${v.model}` ? 'DELIVERING...' : 'BUY VEHICLE'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 

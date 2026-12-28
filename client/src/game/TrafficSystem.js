@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VehicleRig } from './VehicleMesh.js';
 import { CharacterRig } from './CharacterMesh.js';
 import { BUILDING_AABBS, clampToNearestLand } from '../config/worldData.js';
+import { getVehicleSpec } from '../config/vehicleSpecs.js';
 
 // Authentic 1986 GTA Vice City AI Traffic & Sidewalk Pedestrians across East Island,
 // Starfish Island, Leaf Links, Causeway Bridges & West Island Downtown.
@@ -11,7 +12,8 @@ const RAGDOLL_GRAVITY = 20.5;
 const MAX_CASH_DROPS = 24;
 const CASH_EXPIRE_SEC = 45;
 const MAX_EJECTED_DRIVERS = 6;
-const DOWNED_RESPAWN_SEC = 4.5;
+const DOWNED_RESPAWN_SEC = 5.5;
+const MAX_IMPACT_RINGS = 14;
 const ANGRY_DRIVER_CHANCE = 0.45;
 const ANGRY_DRIVER_SPEED = 6.2;
 const ANGRY_DRIVER_PUNCH_RANGE = 2.1;
@@ -122,6 +124,31 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-35', axis: 'x', laneZ: -167.5, min: -620, max: 405, pos: -160, dir: 1, speed: 13.0, model: 'oceanic', name: 'Oceanic', color: '#38bdf8', neon: '#ffd84d' },
   { id: 'ai-36', axis: 'z', laneX: 947.5, min: -380, max: 380, pos: -210, dir: 1, speed: 14.5, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
   { id: 'ai-37', axis: 'x', laneZ: 224.5, min: 305, max: 1110, pos: 840, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
+  // === 24 EXTRA CRUISERS -> 62 TOTAL LIVING VEHICLES (260m DISTANCE-CULLED -> 60 FPS!) ===
+  { id: 'ai-38', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -440, dir: 1, speed: 13.6, model: 'sabre', name: 'Sabre Turbo', color: '#dc2626', neon: '#ffd84d' },
+  { id: 'ai-39', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 420, dir: -1, speed: 14.2, model: 'comet', name: 'Comet Targa', color: '#facc15', neon: '#00f0ff' },
+  { id: 'ai-40', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: -380, dir: -1, speed: 12.2, model: 'rancher', name: 'Vice Rancher', color: '#2d6a4f', neon: '#ffd84d' },
+  { id: 'ai-41', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 470, dir: 1, speed: 13.8, model: 'deluxo', name: 'Deluxo GT', color: '#cbd5e1', neon: '#ff2a85' },
+  { id: 'ai-42', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: 410, dir: 1, speed: 14.4, model: 'banshee', name: 'Banshee', color: '#00d9ff', neon: '#ff2a85' },
+  { id: 'ai-43', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: -490, dir: -1, speed: 14.0, model: 'comet', name: 'Comet Targa', color: '#fb7185', neon: '#00f0ff' },
+  { id: 'ai-44', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: -430, dir: -1, speed: 13.4, model: 'sabre', name: 'Sabre Turbo', color: '#f97316', neon: '#ffb347' },
+  { id: 'ai-45', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: 420, dir: 1, speed: 12.4, model: 'rancher', name: 'Vice Rancher', color: '#475569', neon: '#00f0ff' },
+  { id: 'ai-46', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -520, dir: -1, speed: 14.2, model: 'banshee', name: 'Banshee', color: '#38bdf8', neon: '#ff2a85' },
+  { id: 'ai-47', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: 440, dir: 1, speed: 13.6, model: 'sabre', name: 'Sabre Turbo', color: '#b91c1c', neon: '#ffd84d' },
+  { id: 'ai-48', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: -490, dir: -1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-49', axis: 'z', laneX: -622.5, min: -660, max: 600, pos: -220, dir: 1, speed: 12.2, model: 'rancher', name: 'Vice Rancher', color: '#3f6212', neon: '#facc15' },
+  { id: 'ai-50', axis: 'x', laneZ: -35.5, min: -640, max: -200, pos: -380, dir: 1, speed: 12.8, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
+  { id: 'ai-51', axis: 'x', laneZ: 452.5, min: -640, max: -200, pos: -420, dir: -1, speed: 12.5, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
+  { id: 'ai-52', axis: 'x', laneZ: -297.5, min: -620, max: 405, pos: 190, dir: -1, speed: 13.8, model: 'deluxo', name: 'Deluxo GT', color: '#94a3b8', neon: '#ff2a85' },
+  { id: 'ai-53', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: 240, dir: 1, speed: 14.0, model: 'comet', name: 'Comet Targa', color: '#fde047', neon: '#00f0ff' },
+  { id: 'ai-54', axis: 'x', laneZ: 557.5, min: -620, max: 405, pos: -260, dir: 1, speed: 13.4, model: 'sabre', name: 'Sabre Turbo', color: '#ef4444', neon: '#ffd84d' },
+  { id: 'ai-55', axis: 'z', laneX: 787.5, min: -380, max: 380, pos: 220, dir: -1, speed: 14.4, model: 'comet', name: 'Comet Targa', color: '#facc15', neon: '#ff2a85' },
+  { id: 'ai-56', axis: 'z', laneX: 1107.5, min: -360, max: 360, pos: -90, dir: 1, speed: 14.6, model: 'banshee', name: 'Banshee', color: '#22d3ee', neon: '#ff2a85' },
+  { id: 'ai-57', axis: 'x', laneZ: -162.5, min: 310, max: 1110, pos: 720, dir: -1, speed: 14.0, model: 'deluxo', name: 'Deluxo GT', color: '#cbd5e1', neon: '#00f0ff' },
+  { id: 'ai-58', axis: 'z', laneX: -977.5, min: -460, max: 460, pos: 240, dir: -1, speed: 12.6, model: 'rancher', name: 'Vice Rancher', color: '#4d7c0f', neon: '#ffd84d' },
+  { id: 'ai-59', axis: 'z', laneX: -1212.5, min: -460, max: 460, pos: -240, dir: 1, speed: 14.2, model: 'sabre', name: 'Sabre Turbo', color: '#dc2626', neon: '#00f0ff' },
+  { id: 'ai-60', axis: 'z', laneX: 2.5, min: -1220, max: -980, pos: -1100, dir: -1, speed: 13.8, model: 'comet', name: 'Comet Targa', color: '#ff5fa2', neon: '#00f0ff' },
+  { id: 'ai-61', axis: 'x', laneZ: 1017.5, min: -390, max: 390, pos: -140, dir: 1, speed: 12.6, model: 'rancher', name: 'Vice Rancher', color: '#15803d', neon: '#ffd84d' },
 ];
 
 export const PEDESTRIAN_ROUTES = [
@@ -230,6 +257,7 @@ export class TrafficSystem {
     this.pedestrians = [];
     this.ejectedDrivers = [];
     this.droppedCash = [];
+    this.impactRings = [];
     this._elapsed = 0;
     this._frameCount = 0;
     this._driverSeq = 0;
@@ -242,6 +270,8 @@ export class TrafficSystem {
     this._cashBandGeo = new THREE.BoxGeometry(0.11, 0.155, 0.255);
     this._cashGlowGeo = new THREE.RingGeometry(0.24, 0.48, 16);
     this._cashGlowGeo.rotateX(-Math.PI / 2);
+    this._impactRingGeo = new THREE.CircleGeometry(0.55, 16);
+    this._impactRingGeo.rotateX(-Math.PI / 2);
 
     this._turfBandGeo = new THREE.TorusGeometry(0.095, 0.015, 6, 16);
     this._turfKnotGeo = new THREE.ConeGeometry(0.022, 0.075, 6);
@@ -313,9 +343,12 @@ export class TrafficSystem {
       this.scene.add(rig.group);
 
       const maxHp = cfg.customHp || 100;
+      const spec = getVehicleSpec(cfg.model);
       this.cars.push({
         ...cfg,
         rig,
+        mass: cfg.isSecuricar ? 3200 : spec?.mass || 1550,
+        radius: spec?.radius || 2.0,
         securicarBeaconMat,
         securicarDisposables,
         startPos: cfg.pos,
@@ -416,6 +449,34 @@ export class TrafficSystem {
       }
     }
     return rig;
+  }
+
+  _spawnImpactRing(x, z) {
+    while (this.impactRings.length >= MAX_IMPACT_RINGS) {
+      const oldest = this.impactRings.shift();
+      if (oldest) {
+        this.scene.remove(oldest.mesh);
+        oldest.mat.dispose();
+      }
+    }
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x7f1d1d,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const mesh = new THREE.Mesh(this._impactRingGeo, mat);
+    mesh.position.set(x, 0.032, z);
+    mesh.scale.setScalar(0.65);
+    this.scene.add(mesh);
+    this.impactRings.push({
+      mesh,
+      mat,
+      life: DOWNED_RESPAWN_SEC,
+      maxLife: DOWNED_RESPAWN_SEC,
+    });
   }
 
   _spawnCashDrop(x, z, customValue = null) {
@@ -1223,13 +1284,20 @@ export class TrafficSystem {
   // SOLID TRAFFIC CAR COLLISIONS, DAMAGE/EXPLOSIONS & CARJACKING (F/E)
   // =========================================================================
 
-  collidePlayerVehicleWithTraffic(carX, carZ, carVx, carVz, radius = 2.0, isTank = false) {
-    const minDist = radius + 2.1;
-    const minDistSq = minDist * minDist;
+  _resolveVehicleTrafficImpact(x, z, vx = 0, vz = 0, radius = 2.0, playerMass = 1450, isTank = false) {
+    const m1 = Math.max(150, Number(playerMass) || (isTank ? 18000 : 1450));
+    const pVx = Number(vx) || 0;
+    const pVz = Number(vz) || 0;
+    const pRadius = Math.max(0.6, Number(radius) || 2.0);
 
     let hit = false;
     let pushX = 0;
     let pushZ = 0;
+    let recoilVx = 0;
+    let recoilVz = 0;
+    let maxOtherMass = 0;
+    let maxRelSpeed = 0;
+    let maxCrashIntensity = 0;
     let sparkPos = null;
     const exploded = [];
 
@@ -1237,38 +1305,55 @@ export class TrafficSystem {
       const c = this.cars[i];
       if (c.wreckedTimer > 0 || c.hijackedTimer > 0) continue;
 
-      const dx = c.x - carX;
-      const dz = c.z - carZ;
+      const minDist = pRadius + (c.radius || 2.05);
+      const dx = c.x - x;
+      const dz = c.z - z;
       const dSq = dx * dx + dz * dz;
-      if (dSq >= minDistSq) continue;
+      if (dSq >= minDist * minDist) continue;
 
       const dist = Math.sqrt(dSq);
       const nx = dist > 0.001 ? dx / dist : 1;
       const nz = dist > 0.001 ? dz / dist : 0;
       const overlap = minDist - dist;
 
+      const m2 = c.mass || 1550;
+      const invM1 = 1 / m1;
+      const invM2 = 1 / m2;
+      const invSum = invM1 + invM2;
+
       const tvx = c.knockVx + Math.sin(c.yaw) * c.curSpeed;
       const tvz = c.knockVz + Math.cos(c.yaw) * c.curSpeed;
-      const relSpeed = Math.hypot(carVx - tvx, carVz - tvz);
-      const playerSpeed = Math.hypot(carVx, carVz);
+      const rvx = pVx - tvx;
+      const rvz = pVz - tvz;
+      const relSpeed = Math.hypot(rvx, rvz);
+      const playerSpeed = Math.hypot(pVx, pVz);
       const impactSpeed = Math.max(relSpeed, playerSpeed);
 
-      // Forcefully knock traffic car away + spin! Tank launches & wrecks instantly!
-      const pushForce = isTank
-        ? Math.max(24.0, impactSpeed * 1.45)
-        : Math.max(8.5, impactSpeed * 0.92);
-      c.knockVx = nx * pushForce + carVx * (isTank ? 0.55 : 0.35);
-      c.knockVz = nz * pushForce + carVz * (isTank ? 0.55 : 0.35);
+      // Newton's 3rd Law rigid-body impulse along contact normal (e = 0.42 damped metal crunch)
+      const vn = rvx * nx + rvz * nz;
+      const restitution = 0.42;
+      const impulse = vn > 0 ? ((1 + restitution) * vn) / invSum : 2.6 / invSum;
+      const jx = impulse * nx;
+      const jz = impulse * nz;
+
+      // Traffic car receives dv2 = +J / m2 (heavy Rancher/Admiral resists light bikes/cars!)
+      const dv2x = jx * invM2;
+      const dv2z = jz * invM2;
+      c.knockVx = tvx * 0.45 + dv2x + (isTank ? nx * 10.0 : 0);
+      c.knockVz = tvz * 0.45 + dv2z + (isTank ? nz * 10.0 : 0);
+
+      const massRatioForSpin = THREE.MathUtils.clamp(m1 / (m1 + m2), 0.12, 0.92);
       c.spinVel =
         (Math.random() > 0.5 ? 1 : -1) *
-        (isTank ? 7.8 : Math.min(5.6, 1.8 + impactSpeed * 0.14));
-      c.stunnedTimer = Math.max(c.stunnedTimer, isTank ? 3.5 : 1.8);
+        (isTank ? 7.8 : Math.min(5.8, (1.4 + impactSpeed * 0.14) * (0.4 + massRatioForSpin)));
+      c.stunnedTimer = Math.max(c.stunnedTimer, isTank ? 3.5 : 1.1 + massRatioForSpin * 1.1);
       c.curSpeed = 0;
 
-      // Immediately resolve overlap so cars never ghost through each other
-      const sepScale = isTank ? 1.15 : 0.72;
-      c.x += nx * (overlap * sepScale + 0.08);
-      c.z += nz * (overlap * sepScale + 0.08);
+      // Mass-weighted positional separation so heavy cars don't slide like paper
+      const sep2 = overlap * (invM2 / invSum) + 0.04;
+      const sep1 = overlap * (invM1 / invSum) + 0.04;
+      c.x += nx * sep2;
+      c.z += nz * sep2;
       const clamped = clampToNearestLand(c.x, c.z, 2.0);
       const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
       c.x = clear.x;
@@ -1276,18 +1361,21 @@ export class TrafficSystem {
       c.rig.group.position.set(c.x, 0, c.z);
 
       if (!isTank) {
-        pushX -= nx * (overlap * 0.45 + 0.1);
-        pushZ -= nz * (overlap * 0.45 + 0.1);
+        pushX -= nx * sep1;
+        pushZ -= nz * sep1;
+        // Player recoil dv1 = -J / m1 (light bike bounces sharply off heavy SUV!)
+        recoilVx -= jx * invM1;
+        recoilVz -= jz * invM1;
       }
 
       if (!sparkPos) {
         sparkPos = {
-          x: carX + nx * radius,
-          z: carZ + nz * radius,
+          x: x + nx * pRadius,
+          z: z + nz * pRadius,
         };
       }
 
-      const dmg = isTank ? 120 : Math.min(48, impactSpeed * 1.4);
+      const dmg = isTank ? 120 : Math.min(55, (impulse * invM2) * 2.15 + impactSpeed * 0.35);
       c.hp -= dmg;
       c.rig.setDamageState(1 - Math.max(0, c.hp) / c.maxHp);
 
@@ -1297,16 +1385,49 @@ export class TrafficSystem {
         c.burning = true;
       }
 
+      const intensity = THREE.MathUtils.clamp((relSpeed * (m2 / (m1 + m2))) / 22, 0.12, 1.5);
+      if (m2 > maxOtherMass) maxOtherMass = m2;
+      if (relSpeed > maxRelSpeed) maxRelSpeed = relSpeed;
+      if (intensity > maxCrashIntensity) maxCrashIntensity = intensity;
       hit = true;
     }
 
     return {
       hit,
+      otherMass: maxOtherMass,
       pushX,
       pushZ,
+      relSpeed: maxRelSpeed,
+      recoilVx,
+      recoilVz,
+      crashIntensity: maxCrashIntensity,
       sparkPos,
       exploded,
     };
+  }
+
+  hitTrafficCarByVehicle(x, z, radius = 2.0, vx = 0, vz = 0, playerMass = 1450) {
+    return this._resolveVehicleTrafficImpact(
+      x,
+      z,
+      vx,
+      vz,
+      radius,
+      playerMass,
+      Number(playerMass) >= 10000
+    );
+  }
+
+  collidePlayerVehicleWithTraffic(
+    carX,
+    carZ,
+    carVx,
+    carVz,
+    radius = 2.0,
+    isTank = false,
+    playerMass = isTank ? 18000 : 1450
+  ) {
+    return this._resolveVehicleTrafficImpact(carX, carZ, carVx, carVz, radius, playerMass, isTank);
   }
 
   hitTrafficCarByShot(origin, dir, range, damage) {
@@ -1521,7 +1642,7 @@ export class TrafficSystem {
     this._frameCount = (this._frameCount + 1) | 0;
     const hasPlayerPos = Number.isFinite(playerX) && Number.isFinite(playerZ);
     const oddFrame = (this._frameCount & 1) !== 0;
-    const CAR_CULL_DIST_SQ = 250 * 250;
+    const CAR_CULL_DIST_SQ = 260 * 260;
     const CAR_THROTTLE_DIST_SQ = 95 * 95;
     const PED_CULL_DIST_SQ = 175 * 175;
     const PED_THROTTLE_DIST_SQ = 80 * 80;
@@ -1759,9 +1880,9 @@ export class TrafficSystem {
         p.rig.group.rotation.x += p.spinX * safeDt;
         p.rig.group.rotation.z += p.spinZ * safeDt;
 
-        // Bounce ONCE on the pavement, then settle flat for 4.5s before clean respawn
-        if (p.y <= 0.22) {
-          p.y = 0.22;
+        // Bounce ONCE on the pavement, then settle cleanly with natural 'dead' pose for 5.5s
+        if (p.y <= 0.08) {
+          p.y = 0.08;
           if (!p.bounced && p.vy < -2.0) {
             p.bounced = true;
             p.vy = Math.min(4.2, -p.vy * 0.38);
@@ -1770,18 +1891,19 @@ export class TrafficSystem {
             p.spinX *= 0.6;
             p.spinZ *= 0.6;
           } else {
+            p.y = 0;
             p.vy = 0;
             p.spinX = 0;
             p.spinZ = 0;
             p.state = 'downed';
             p.timer = DOWNED_RESPAWN_SEC;
-            p.rig.group.rotation.x = Math.PI * 0.5;
-            p.rig.group.rotation.z = 0;
+            p.rig.group.rotation.set(0, p.yaw, 0);
+            this._spawnImpactRing(p.x, p.z);
           }
         }
 
         p.rig.group.position.set(p.x, p.y, p.z);
-        p.rig.updateAnimation('idle', safeDt);
+        p.rig.updateAnimation('dead', safeDt);
 
         if (p.timer <= 0) {
           this._respawnPedestrian(p);
@@ -1789,19 +1911,21 @@ export class TrafficSystem {
         continue;
       }
 
-      if (p.state === 'downed') {
+      if (p.state === 'downed' || p.state === 'down') {
         p.timer -= safeDt;
         const damp = Math.exp(-7.5 * safeDt);
         p.vx *= damp;
         p.vz *= damp;
         p.x += p.vx * safeDt;
         p.z += p.vz * safeDt;
+        const floorY = p.timer < 0.7 ? -(0.7 - p.timer) * 0.24 : 0;
         const visible = pedDistSq <= PED_CULL_DIST_SQ;
         p.rig.group.visible = visible;
         if (visible) {
-          p.rig.group.position.set(p.x, 0.18, p.z);
+          p.rig.group.position.set(p.x, floorY, p.z);
+          p.rig.group.rotation.set(0, p.yaw, 0);
           if (pedDistSq <= PED_THROTTLE_DIST_SQ || !oddFrame) {
-            p.rig.updateAnimation('idle', pedDistSq > PED_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt);
+            p.rig.updateAnimation('dead', pedDistSq > PED_THROTTLE_DIST_SQ ? Math.min(0.1, safeDt * 2) : safeDt);
           }
         }
 
@@ -1967,8 +2091,8 @@ export class TrafficSystem {
         d.rig.group.rotation.x += d.spinX * safeDt;
         d.rig.group.rotation.z += d.spinZ * safeDt;
 
-        if (d.y <= 0.22) {
-          d.y = 0.22;
+        if (d.y <= 0.08) {
+          d.y = 0.08;
           if (!d.bounced && d.vy < -2.0) {
             d.bounced = true;
             d.vy = Math.min(4.2, -d.vy * 0.38);
@@ -1977,18 +2101,19 @@ export class TrafficSystem {
             d.spinX *= 0.6;
             d.spinZ *= 0.6;
           } else {
+            d.y = 0;
             d.vy = 0;
             d.spinX = 0;
             d.spinZ = 0;
             d.state = 'downed';
             d.timer = DOWNED_RESPAWN_SEC;
-            d.rig.group.rotation.x = Math.PI * 0.5;
-            d.rig.group.rotation.z = 0;
+            d.rig.group.rotation.set(0, d.yaw, 0);
+            this._spawnImpactRing(d.x, d.z);
           }
         }
 
         d.rig.group.position.set(d.x, d.y, d.z);
-        d.rig.updateAnimation('idle', safeDt);
+        d.rig.updateAnimation('dead', safeDt);
 
         if (d.timer <= 0) {
           this._removeEjectedDriverAt(i);
@@ -1996,15 +2121,17 @@ export class TrafficSystem {
         continue;
       }
 
-      if (d.state === 'downed') {
+      if (d.state === 'downed' || d.state === 'down') {
         d.timer -= safeDt;
         const damp = Math.exp(-7.5 * safeDt);
         d.vx *= damp;
         d.vz *= damp;
         d.x += d.vx * safeDt;
         d.z += d.vz * safeDt;
-        d.rig.group.position.set(d.x, 0.18, d.z);
-        d.rig.updateAnimation('idle', safeDt);
+        const floorY = d.timer < 0.7 ? -(0.7 - d.timer) * 0.24 : 0;
+        d.rig.group.position.set(d.x, floorY, d.z);
+        d.rig.group.rotation.set(0, d.yaw, 0);
+        d.rig.updateAnimation('dead', safeDt);
 
         if (d.timer <= 0) {
           this._removeEjectedDriverAt(i);
@@ -2056,7 +2183,21 @@ export class TrafficSystem {
     }
     this._hostileSteppedThisFrame = false;
 
-    // 3. Spinning Glowing Green Cash Stacks
+    // 3. Spinning Glowing Green Cash Stacks & Downed Impact Rings
+    for (let i = this.impactRings.length - 1; i >= 0; i--) {
+      const ir = this.impactRings[i];
+      ir.life -= safeDt;
+      if (ir.life <= 0) {
+        this.scene.remove(ir.mesh);
+        ir.mat.dispose();
+        this.impactRings.splice(i, 1);
+        continue;
+      }
+      const prog = 1 - ir.life / ir.maxLife;
+      ir.mesh.scale.setScalar(0.65 + Math.min(1, prog * 3.0) * 0.35);
+      ir.mat.opacity = 0.48 * Math.min(1, ir.life / 1.0);
+    }
+
     for (let i = this.droppedCash.length - 1; i >= 0; i--) {
       const cash = this.droppedCash[i];
       cash.life -= safeDt;
@@ -2113,9 +2254,16 @@ export class TrafficSystem {
     }
     this.droppedCash = [];
 
+    for (const ir of this.impactRings) {
+      this.scene.remove(ir.mesh);
+      ir.mat.dispose();
+    }
+    this.impactRings = [];
+
     this._cashBillGeo.dispose();
     this._cashBandGeo.dispose();
     this._cashGlowGeo.dispose();
+    this._impactRingGeo.dispose();
     this._cashBillMat.dispose();
     this._cashBandMat.dispose();
     this._cashGlowMat.dispose();

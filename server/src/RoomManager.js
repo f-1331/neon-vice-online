@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import * as worldDataModule from './worldData.js';
 import {
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   OCEAN_BOUNDS,
@@ -60,6 +62,7 @@ const TACTICAL_SHOP_ITEMS = {
   armor: { id: 'armor', cost: 220, name: 'Body Armor Vest' },
   heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor' },
   ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack' },
+  jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star' },
   energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', durationSec: 45 },
@@ -157,9 +160,52 @@ const VEHICLE_CUSTOMS_COSTS = {
 
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
-  if (model === 'skimmer') return 75;
+  if (model === 'hunter') return 140;
+  if (model === 'skimmer' || model === 'dodo') return 75;
   return fallback;
 }
+
+const VEHICLE_FUEL_TYPE_MAP = {
+  taxi: 'gas',
+  oceanic: 'gas',
+  admiral: 'gas',
+  rancher: 'diesel',
+  rhino: 'diesel',
+  squalo: 'diesel',
+  maverick: 'avfuel',
+  hunter: 'avfuel',
+  skimmer: 'avfuel',
+  dodo: 'avfuel',
+};
+
+function getVehicleFuelType(model) {
+  return VEHICLE_FUEL_TYPE_MAP[String(model || '').toLowerCase()] || 'petrol';
+}
+
+function computeRefuelCost(fuelType, missing) {
+  if (fuelType === 'gas') return Math.max(12, Math.round(missing * 0.28));
+  if (fuelType === 'diesel') return Math.max(20, Math.round(missing * 0.52));
+  if (fuelType === 'avfuel') return Math.max(30, Math.round(missing * 0.85));
+  return Math.max(18, Math.round(missing * 0.45));
+}
+
+const DEALERSHIP_BY_MODEL = new Map([
+  ['taxi', { model: 'taxi', name: 'Kaufman Cab', price: 550, color: '#facc15', neon: '#ffb347', fuelType: 'gas' }],
+  ['oceanic', { model: 'oceanic', name: 'Oceanic Classic', price: 620, color: '#22c1c3', neon: '#ff2a85', fuelType: 'gas' }],
+  ['admiral', { model: 'admiral', name: 'Admiral Executive', price: 680, color: '#f8fafc', neon: '#00f0ff', fuelType: 'gas' }],
+  ['pcj600', { model: 'pcj600', name: 'PCJ-600 Sportbike', price: 890, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['rancher', { model: 'rancher', name: 'Vice Rancher 4x4', price: 980, color: '#2d6a4f', neon: '#ffd84d', fuelType: 'diesel' }],
+  ['sabre', { model: 'sabre', name: 'Sabre Turbo V8', price: 1050, color: '#dc2626', neon: '#ffd84d', fuelType: 'petrol' }],
+  ['stinger', { model: 'stinger', name: 'Stinger Roadster', price: 1200, color: '#ff3b7f', neon: '#ffb347', fuelType: 'petrol' }],
+  ['comet', { model: 'comet', name: 'Comet Targa 86', price: 1350, color: '#facc15', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['deluxo', { model: 'deluxo', name: 'Deluxo GT', price: 1450, color: '#cbd5e1', neon: '#ff2a85', fuelType: 'petrol' }],
+  ['banshee', { model: 'banshee', name: 'Banshee Twin-Turbo', price: 1500, color: '#00d9ff', neon: '#ff2a85', fuelType: 'petrol' }],
+  ['cheetah', { model: 'cheetah', name: 'Cheetah Coupe', price: 1850, color: '#ef4444', neon: '#ffd84d', fuelType: 'petrol' }],
+  ['infernus', { model: 'infernus', name: 'Infernus V12', price: 2200, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['dodo', { model: 'dodo', name: 'Vice Dodo Prop Plane', price: 3100, color: '#f8fafc', neon: '#ff2a85', fuelType: 'avfuel' }],
+  ['maverick', { model: 'maverick', name: 'Maverick Helicopter', price: 3800, color: '#00f0ff', neon: '#ff2a85', fuelType: 'avfuel' }],
+  ['hunter', { model: 'hunter', name: 'Hunter Attack Chopper', price: 5400, color: '#3f4f36', neon: '#ef4444', fuelType: 'avfuel' }],
+]);
 
 function resolveCasinoBet(player, payload = {}) {
   const game = payload?.game;
@@ -634,9 +680,9 @@ function computeHeatStars(crimeHeat) {
 }
 
 function computeCopHitChance(cop, target) {
-  const baseHit = cop.kind === 'swat' ? 0.48 : 0.34;
-  const penalty = target.vehicleId ? 0.14 : 0;
-  return Math.max(0.18, Math.min(0.55, baseHit - penalty));
+  const baseHit = cop.kind === 'swat' ? 0.27 : 0.19;
+  const penalty = target.vehicleId ? 0.10 : 0;
+  return Math.max(0.06, Math.min(0.34, baseHit - penalty));
 }
 
 function computeMissHitPoint(target) {
@@ -652,7 +698,7 @@ function computeMissHitPoint(target) {
 }
 
 function getMaxPassengers(model) {
-  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' ? 1 : 3;
+  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' || model === 'dodo' || model === 'hunter' ? 1 : 3;
 }
 
 export class RoomManager {
@@ -696,6 +742,8 @@ export class RoomManager {
         homeYaw: v.yaw,
         hp: maxHp,
         maxHp,
+        fuel: 100,
+        fuelType: getVehicleFuelType(v.model),
         submerged: false,
         respawnAt: 0,
         speed: 0,
@@ -1047,10 +1095,12 @@ export class RoomManager {
 
   // === VEHICLES ===
   _placeOccupantAtExit(occupant, vehicle, adjustVehicle = false) {
-    const isHeli = vehicle.model === 'maverick';
-    const sideX = vehicle.x - Math.cos(vehicle.yaw) * (isHeli ? 2.8 : 2.45);
-    const sideZ = vehicle.z + Math.sin(vehicle.yaw) * (isHeli ? 2.8 : 2.45);
-    if (isHeli && (vehicle.y || 0) > 0.6) {
+    const isHeli = vehicle.model === 'maverick' || vehicle.model === 'hunter';
+    const isPlane = vehicle.model === 'skimmer' || vehicle.model === 'dodo';
+    const isAir = isHeli || isPlane;
+    const sideX = vehicle.x - Math.cos(vehicle.yaw) * (isAir ? 2.8 : 2.45);
+    const sideZ = vehicle.z + Math.sin(vehicle.yaw) * (isAir ? 2.8 : 2.45);
+    if (isAir && (vehicle.y || 0) > 0.6) {
       let rooftopY = 0;
       for (let i = 0; i < BUILDING_AABBS.length; i++) {
         const b = BUILDING_AABBS[i];
@@ -1115,9 +1165,10 @@ export class RoomManager {
 
       const modelLower = String(vehicle.model || '').toLowerCase();
       const isRhino = modelLower === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
+      const isHunter = modelLower === 'hunter';
       const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
       let stolenHeat = 0;
-      if (isRhino) {
+      if (isRhino || isHunter) {
         player.wantedStars = Math.max(player.wantedStars, 2);
         player.crimeHeat = Math.max(player.crimeHeat || 0, 4);
         player.lastCrimeAt = now;
@@ -1348,13 +1399,25 @@ export class RoomManager {
       nextZ = prevZ + dz * ratio;
     }
 
-    const isHeli = vehicle.model === 'maverick';
-    const isPlane = vehicle.model === 'skimmer';
+    const isHeli = vehicle.model === 'maverick' || vehicle.model === 'hunter';
+    const isPlane = vehicle.model === 'skimmer' || vehicle.model === 'dodo';
     const isBoat = vehicle.model === 'squalo';
     const isAir = isHeli || isPlane;
     const isRhino = vehicle.model === 'rhino' || String(vehicle.id || '').startsWith('panzer-');
     const rawY = Number(payload.y);
-    const radius = vehicle.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+    const radius = vehicle.model === 'pcj600'
+      ? 1.15
+      : isRhino
+        ? 2.5
+        : vehicle.model === 'hunter'
+          ? 2.75
+          : isHeli
+            ? 2.4
+            : isPlane
+              ? 2.7
+              : vehicle.model === 'rancher'
+                ? 2.18
+                : 1.85;
     let resolved;
     let nextY;
     if (isBoat) {
@@ -1362,9 +1425,15 @@ export class RoomManager {
       nextY = 0;
       vehicle.submerged = false;
     } else if (isAir) {
-      nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
-      resolved = resolveOpenWorldCollision(nextX, nextZ, radius, nextY);
-      vehicle.submerged = false;
+      resolved = resolveOpenWorldCollision(nextX, nextZ, radius, Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0);
+      const inWater = isPointInWater(resolved.x, resolved.z);
+      if (vehicle.model === 'dodo' && inWater && (!Number.isFinite(rawY) || rawY < 0.35)) {
+        nextY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0;
+        vehicle.submerged = Boolean(payload.submerged || nextY < -0.55);
+      } else {
+        nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+        vehicle.submerged = false;
+      }
     } else {
       const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
       resolved = payload.seaways
@@ -1375,6 +1444,16 @@ export class RoomManager {
         ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
         : 0;
       vehicle.submerged = Boolean(payload.submerged || (inWater && nextY < -0.55));
+    }
+    if (payload.fuel !== undefined) {
+      const rawFuel = Number(payload.fuel);
+      if (Number.isFinite(rawFuel)) {
+        const clampedFuel = Math.max(0, Math.min(100, rawFuel));
+        const curFuel = Number.isFinite(vehicle.fuel) ? vehicle.fuel : 100;
+        if (clampedFuel <= curFuel + 0.5) {
+          vehicle.fuel = Math.min(curFuel, clampedFuel);
+        }
+      }
     }
     const rawVx = Number(payload.vx);
     const rawVz = Number(payload.vz);
@@ -1459,8 +1538,8 @@ export class RoomManager {
     const vehicle = room.vehicles.get(payload?.vehicleId);
     if (!vehicle || vehicle.hp <= 0 || (vehicle.driverId && vehicle.driverId !== socketId)) return null;
     const isBoat = vehicle.model === 'squalo';
-    const isHeli = vehicle.model === 'maverick';
-    const isPlane = vehicle.model === 'skimmer';
+    const isHeli = vehicle.model === 'maverick' || vehicle.model === 'hunter';
+    const isPlane = vehicle.model === 'skimmer' || vehicle.model === 'dodo';
     if (isBoat || isHeli || isPlane) return null;
     const nx = Number(payload?.x);
     const ny = Number(payload?.y);
@@ -1490,8 +1569,8 @@ export class RoomManager {
     if (vehicle.hp <= 0) return { error: 'Vehicle is wrecked and respawning.' };
 
     const isBoat = vehicle.model === 'squalo';
-    const isHeli = vehicle.model === 'maverick';
-    const isPlane = vehicle.model === 'skimmer';
+    const isHeli = vehicle.model === 'maverick' || vehicle.model === 'hunter';
+    const isPlane = vehicle.model === 'skimmer' || vehicle.model === 'dodo';
     if (isBoat || isHeli || isPlane) {
       return { error: 'Only land cars and motorcycles can be salvaged.' };
     }
@@ -1618,6 +1697,190 @@ export class RoomManager {
     return { room, player, vehicle, upgradeId, cost };
   }
 
+  refuelVehicle(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot refuel while downed.' };
+
+    const targetVehId =
+      typeof payload?.vehicleId === 'string' && payload.vehicleId
+        ? payload.vehicleId
+        : player.vehicleId;
+    const vehicle = targetVehId ? room.vehicles.get(targetVehId) : null;
+    if (!vehicle || vehicle.hp <= 0) {
+      return { error: 'No vehicle found to refuel.' };
+    }
+    if (player.vehicleId !== vehicle.id && Math.hypot((player.x || 0) - vehicle.x, (player.z || 0) - vehicle.z) > 18) {
+      return { error: 'Move closer to the vehicle to refuel it.' };
+    }
+
+    let station = null;
+    if (typeof payload?.stationId === 'string' && payload.stationId) {
+      station = GAS_STATIONS.find((s) => s.id === payload.stationId) || null;
+      if (!station) return { error: 'Unknown gas station.' };
+    } else {
+      let bestDist = Infinity;
+      for (const s of GAS_STATIONS) {
+        const d = Math.min(
+          Math.hypot(vehicle.x - s.x, vehicle.z - s.z),
+          Math.hypot((player.x || 0) - s.x, (player.z || 0) - s.z)
+        );
+        if (d < bestDist) {
+          bestDist = d;
+          station = s;
+        }
+      }
+    }
+
+    const distToStation = station
+      ? Math.min(
+          Math.hypot(vehicle.x - station.x, vehicle.z - station.z),
+          Math.hypot((player.x || 0) - station.x, (player.z || 0) - station.z)
+        )
+      : Infinity;
+    if (!station || distToStation > 16) {
+      return { error: 'Drive or stand within 16m of a gas station to refuel!' };
+    }
+
+    const currentFuel = Number.isFinite(vehicle.fuel) ? vehicle.fuel : 100;
+    const missing = Math.max(0, 100 - currentFuel);
+    if (missing < 2) {
+      const msg = '⛽ Tank is already full!';
+      return { error: msg, toast: msg };
+    }
+
+    const fuelType = vehicle.fuelType || getVehicleFuelType(vehicle.model);
+    const cost = computeRefuelCost(fuelType, missing);
+    if (player.cash < cost) {
+      const msg = `Not enough cash! Need $${cost}.`;
+      return {
+        error: msg,
+        toast: msg,
+        shopResult: { ok: false, error: msg, message: msg },
+      };
+    }
+
+    const now = Date.now();
+    player.cash -= cost;
+    player.lastActivityAt = now;
+    vehicle.fuel = 100;
+    vehicle.fuelType = fuelType;
+    vehicle.lastUpdate = now;
+
+    const refuelEvent = {
+      vehicleId: vehicle.id,
+      fuel: 100,
+      cost,
+      fuelType,
+      stationName: station.name,
+      playerCash: player.cash,
+    };
+    return {
+      room,
+      player,
+      vehicle,
+      refuelEvent,
+      toast: `⛽ Tank filled to 100% (-$${cost})`,
+    };
+  }
+
+  buyDealershipVehicle(socketId, payload = {}) {
+    const room = this.getRoomForSocket(socketId);
+    if (!room) return { error: 'Not in a room.' };
+    const player = room.players.get(socketId);
+    if (!player || !player.alive) return { error: 'Cannot buy vehicles while downed.' };
+
+    const now = Date.now();
+    player.lastActivityAt = now;
+    const model = String(payload?.model || '').toLowerCase();
+    const spec = DEALERSHIP_BY_MODEL.get(model);
+    if (!spec) {
+      return { error: 'Vehicle model is not available at the dealership.' };
+    }
+
+    const dealership =
+      CAR_DEALERSHIPS.find((d) => d.id === payload?.dealershipId) || CAR_DEALERSHIPS[0];
+    if (!dealership) {
+      return { error: 'Dealership unavailable.' };
+    }
+
+    if (player.cash < spec.price) {
+      return { error: `Need $${spec.price} to buy ${spec.name}.` };
+    }
+
+    player.cash -= spec.price;
+    const chosenColor =
+      typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+        ? payload.color.trim()
+        : spec.defaultColor || spec.color || '#ff2a85';
+    let vehId = `bought-${model}-${now.toString(36)}`;
+    if (room.vehicles.has(vehId)) {
+      vehId = `${vehId}-${Math.random().toString(36).slice(2, 5)}`;
+    }
+    const maxHp = getVehicleMaxHp(model, 100);
+    const vehicle = {
+      id: vehId,
+      model,
+      name: spec.name,
+      color: chosenColor,
+      neon: spec.neon || '#00f0ff',
+      x: dealership.deliveryX,
+      y: 0,
+      z: dealership.deliveryZ,
+      yaw: dealership.deliveryYaw ?? 0,
+      homeX: dealership.deliveryX,
+      homeZ: dealership.deliveryZ,
+      homeYaw: dealership.deliveryYaw ?? 0,
+      hp: maxHp,
+      maxHp,
+      fuel: 100,
+      fuelType: spec.fuelType,
+      submerged: false,
+      respawnAt: 0,
+      speed: 0,
+      steer: 0,
+      vx: 0,
+      vz: 0,
+      drifting: false,
+      nitro: false,
+      driverId: null,
+      passengerIds: [],
+      hijackProgress: 0,
+      lastHijackAttemptAt: 0,
+      ownedBy: player.id,
+      boughtAt: now,
+      lastUpdate: now,
+    };
+    room.vehicles.set(vehicle.id, vehicle);
+
+    const boughtList = [];
+    for (const bv of room.vehicles.values()) {
+      if (String(bv.id).startsWith('bought-') && bv.id !== vehicle.id) boughtList.push(bv);
+    }
+    let totalBought = boughtList.length + 1;
+    if (totalBought > 16) {
+      boughtList.sort((a, b) => (a.boughtAt || 0) - (b.boughtAt || 0));
+      for (const oldVeh of boughtList) {
+        if (totalBought <= 16) break;
+        const occupied =
+          Boolean(oldVeh.driverId) ||
+          (Array.isArray(oldVeh.passengerIds) && oldVeh.passengerIds.length > 0);
+        if (!occupied) {
+          room.vehicles.delete(oldVeh.id);
+          totalBought -= 1;
+        }
+      }
+    }
+
+    return {
+      room,
+      player,
+      vehicle,
+      dealershipName: dealership.name,
+    };
+  }
+
   usePayNSpray(socketId) {
     const room = this.getRoomForSocket(socketId);
     if (!room) return { error: 'Not in a room.' };
@@ -1653,6 +1916,7 @@ export class RoomManager {
         vehicle.color = nextStyle.color;
         vehicle.neon = nextStyle.neon;
         vehicle.hp = vehicle.maxHp;
+        vehicle.fuel = 100;
       }
     }
 
@@ -1744,6 +2008,7 @@ export class RoomManager {
     vehicle.yaw = vehicle.homeYaw;
     vehicle.maxHp = getVehicleMaxHp(vehicle.model, vehicle.maxHp);
     vehicle.hp = vehicle.maxHp;
+    vehicle.fuel = 100;
     vehicle.submerged = false;
     vehicle.speed = 0;
     vehicle.steer = 0;
@@ -2091,6 +2356,44 @@ export class RoomManager {
 
     const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS[itemId];
     if (!item) return { error: 'Unknown item.' };
+    if (itemId === 'jerrycan') {
+      if (player.cash < 60) return { error: 'Need $60.' };
+      let targetVeh = player.vehicleId ? room.vehicles.get(player.vehicleId) : null;
+      if (!targetVeh || targetVeh.hp <= 0) {
+        targetVeh = null;
+        let bestDist = 14;
+        for (const cand of room.vehicles.values()) {
+          if (cand.hp <= 0) continue;
+          const d = Math.hypot((cand.x || 0) - (player.x || 0), (cand.z || 0) - (player.z || 0));
+          if (d <= bestDist) {
+            bestDist = d;
+            targetVeh = cand;
+          }
+        }
+      }
+      if (!targetVeh) {
+        return { error: 'Stand near or sit in a vehicle to pour Jerrycan!' };
+      }
+      const now = Date.now();
+      player.cash -= 60;
+      player.lastActivityAt = now;
+      targetVeh.fuel = Math.min(100, Math.round(((targetVeh.fuel ?? 100) + 45) * 10) / 10);
+      targetVeh.lastUpdate = now;
+      const refuelEvent = {
+        vehicleId: targetVeh.id,
+        fuel: targetVeh.fuel,
+        cost: 60,
+        jerrycan: true,
+        playerCash: player.cash,
+      };
+      const shopResult = {
+        ok: true,
+        itemId: 'jerrycan',
+        cash: player.cash,
+        message: '⛽ Poured 20L Jerrycan (+45% Fuel)!',
+      };
+      return { room, player, item, vehicle: targetVeh, refuelEvent, shopResult };
+    }
     if (player.cash < item.cost) return { error: `Need $${item.cost} (you have $${player.cash}).` };
 
     if (itemId === 'armor' && player.armor >= 100) return { error: 'Armor is already full.' };
@@ -2154,7 +2457,9 @@ export class RoomManager {
     const rawZ = player.z + Math.cos(yaw) * 6.0;
     const isBoat = vip.model === 'squalo';
     const isRhino = vip.model === 'rhino';
-    const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : vip.model === 'skimmer' ? 2.6 : 1.9;
+    const isHeli = vip.model === 'maverick' || vip.model === 'hunter';
+    const isPlane = vip.model === 'skimmer' || vip.model === 'dodo';
+    const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
     const pos = isBoat
       ? clampToNearestWater(rawX, rawZ, 2.6)
       : resolveCircleWithFences(rawX, rawZ, radius);
@@ -2174,6 +2479,8 @@ export class RoomManager {
       homeYaw: yaw,
       hp: maxHp,
       maxHp,
+      fuel: 100,
+      fuelType: getVehicleFuelType(vip.model),
       submerged: false,
       respawnAt: 0,
       speed: 0,
@@ -2243,7 +2550,8 @@ export class RoomManager {
       activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-')
     );
     if (isRhino && weaponId === 'rpg') return true;
-    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    const isHeli = activeVeh?.model === 'maverick' || activeVeh?.model === 'hunter';
+    if (isHeli && (weaponId === 'smg' || weaponId === 'rpg')) return true;
     return false;
   }
 
@@ -2281,7 +2589,7 @@ export class RoomManager {
       const isRhino = Boolean(
         activeVeh?.model === 'rhino' || String(shooter.vehicleId || '').startsWith('panzer-')
       );
-      const isHeli = activeVeh?.model === 'maverick';
+      const isHeli = activeVeh?.model === 'maverick' || activeVeh?.model === 'hunter';
       const allowVehicleFire =
         (isRhino && weaponId === 'rpg') ||
         (isHeli && (weaponId === 'smg' || weaponId === 'rpg')) ||
@@ -2576,7 +2884,7 @@ export class RoomManager {
               boatTarget.lastCrimeAt = Math.max(boatTarget.lastCrimeAt, now - WANTED_DECAY_MS + 12000);
             }
 
-            if (dist <= 44 && (boatTarget.wantedStars >= 2 || dist <= 22) && now - cop.lastAttackAt >= 1100) {
+            if (dist <= 44 && (boatTarget.wantedStars >= 2 || dist <= 22) && now - cop.lastAttackAt >= 2200) {
               cop.lastAttackAt = now;
               const targetVeh = boatTarget.vehicleId ? room.vehicles.get(boatTarget.vehicleId) : null;
               const targetInRhino = Boolean(
@@ -2593,7 +2901,7 @@ export class RoomManager {
               } else if (now >= (boatTarget.spawnShieldUntil || 0)) {
                 const hitChance = computeCopHitChance(cop, boatTarget);
                 if (Math.random() <= hitChance) {
-                  const dmg = 8;
+                  const dmg = 6;
                   this._applyDamageToPlayer(boatTarget, dmg);
 
                   onPoliceShot?.(room, {
@@ -2687,7 +2995,7 @@ export class RoomManager {
 
           // Police shoot at suspects (2★+ or very close at 1★)
           const fireRange = cop.kind === 'swat' ? 38 : 30;
-          const fireCooldown = cop.kind === 'swat' ? 900 : 1400;
+          const fireCooldown = cop.kind === 'swat' ? 1550 : 2100;
           if (dist <= fireRange && (target.wantedStars >= 2 || dist < 13) && now - cop.lastAttackAt >= fireCooldown) {
             cop.lastAttackAt = now;
             const targetVeh = target.vehicleId ? room.vehicles.get(target.vehicleId) : null;
@@ -2705,7 +3013,7 @@ export class RoomManager {
             } else if (now >= (target.spawnShieldUntil || 0)) {
               const hitChance = computeCopHitChance(cop, target);
               if (Math.random() <= hitChance) {
-                const dmg = cop.kind === 'swat' ? 12 : 8;
+                const dmg = cop.kind === 'swat' ? 7 : 5;
                 this._applyDamageToPlayer(target, dmg);
 
                 onPoliceShot?.(room, {
@@ -3041,6 +3349,8 @@ export class RoomManager {
       neon: v.neon,
       hp: v.hp,
       maxHp: v.maxHp,
+      fuel: Number((v.fuel ?? 100).toFixed(1)),
+      fuelType: v.fuelType || getVehicleFuelType(v.model),
       x: Number(v.x.toFixed(3)),
       y: Number((v.y || 0).toFixed(3)),
       z: Number(v.z.toFixed(3)),
@@ -3055,6 +3365,7 @@ export class RoomManager {
       turbo: Boolean(v.turbo),
       bulletproofTires: Boolean(v.bulletproofTires),
       customUnderglow: Boolean(v.customUnderglow),
+      ...(v.ownedBy ? { ownedBy: v.ownedBy } : {}),
       driverId: v.driverId,
       passengerIds: [...(v.passengerIds || [])],
     };

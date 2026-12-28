@@ -8,6 +8,8 @@ import Peer from 'peerjs';
 import * as worldDataModule from '../config/worldData.js';
 import {
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   OCEAN_BOUNDS,
@@ -26,6 +28,12 @@ import {
   isPointOnLand,
 } from '../config/worldData.js';
 import {
+  DEALERSHIP_CATALOG,
+  VEHICLE_SPECS,
+  getFuelTypeInfo,
+  getVehicleSpec,
+} from '../config/vehicleSpecs.js';
+import {
   ACCESSORIES_SHOP,
   DESIGNER_OUTFITS_SHOP,
   HAIR_COLORS_SHOP,
@@ -41,6 +49,7 @@ const TACTICAL_SHOP_ITEMS = {
   armor: { id: 'armor', cost: 220, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
   heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
   ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
+  jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
   energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint Speed for 45s', durationSec: 45 },
@@ -98,8 +107,18 @@ const VEHICLE_CUSTOMS_COSTS = {
 
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
-  if (model === 'skimmer') return 75;
+  if (model === 'hunter') return 140;
+  if (model === 'skimmer' || model === 'dodo') return 75;
   return fallback;
+}
+
+const DEALERSHIP_BY_MODEL = new Map(DEALERSHIP_CATALOG.map((spec) => [spec.model, spec]));
+
+function computeRefuelCost(fuelType, missing) {
+  if (fuelType === 'gas') return Math.max(12, Math.round(missing * 0.28));
+  if (fuelType === 'diesel') return Math.max(20, Math.round(missing * 0.52));
+  if (fuelType === 'avfuel') return Math.max(30, Math.round(missing * 0.85));
+  return Math.max(18, Math.round(missing * 0.45));
 }
 
 function resolveCasinoBet(player, payload = {}) {
@@ -613,9 +632,9 @@ function computeHeatStars(crimeHeat) {
 }
 
 function computeCopHitChance(cop, target) {
-  const baseHit = cop.kind === 'swat' ? 0.48 : 0.34;
-  const penalty = target.vehicleId ? 0.14 : 0;
-  return Math.max(0.18, Math.min(0.55, baseHit - penalty));
+  const baseHit = cop.kind === 'swat' ? 0.27 : 0.19;
+  const penalty = target.vehicleId ? 0.10 : 0;
+  return Math.max(0.06, Math.min(0.34, baseHit - penalty));
 }
 
 function computeMissHitPoint(target) {
@@ -631,7 +650,7 @@ function computeMissHitPoint(target) {
 }
 
 function getMaxPassengers(model) {
-  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' ? 1 : 3;
+  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' || model === 'dodo' || model === 'hunter' ? 1 : 3;
 }
 
 // === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 30Hz) ===
@@ -677,6 +696,7 @@ export class P2PHostSocket {
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
       const maxHp = getVehicleMaxHp(v.model, 100);
+      const spec = getVehicleSpec(v.model);
       this.vehicles.set(v.id, {
         ...v,
         y: v.y || 0,
@@ -685,6 +705,8 @@ export class P2PHostSocket {
         homeYaw: v.yaw,
         hp: maxHp,
         maxHp,
+        fuel: 100,
+        fuelType: spec.fuelType,
         submerged: false,
         respawnAt: 0,
         speed: 0,
@@ -977,6 +999,11 @@ export class P2PHostSocket {
     };
   }
 
+  _sendToPlayer(playerId, event, payload) {
+    if (playerId === this.id) this._dispatchLocal(event, payload);
+    else this.connections.get(playerId)?.send({ type: 'p2p:push', event, payload });
+  }
+
   _sendSystemToPlayer(playerId, text) {
     const ev = { id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, text, ts: Date.now() };
     if (playerId === this.id) this._dispatchLocal('chat:system', ev);
@@ -1011,10 +1038,12 @@ export class P2PHostSocket {
   }
 
   _placePlayerAtVehicleExit(player, v, adjustVehicle = false) {
-    const isHeli = v.model === 'maverick';
-    const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
-    const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
-    if (isHeli && (v.y || 0) > 0.6) {
+    const isHeli = v.model === 'maverick' || v.model === 'hunter';
+    const isPlane = v.model === 'skimmer' || v.model === 'dodo';
+    const isAir = isHeli || isPlane;
+    const exitX = v.x - Math.cos(v.yaw) * (isAir ? 2.8 : 2.45);
+    const exitZ = v.z + Math.sin(v.yaw) * (isAir ? 2.8 : 2.45);
+    if (isAir && (v.y || 0) > 0.6) {
       let rooftopY = 0;
       for (let i = 0; i < BUILDING_AABBS.length; i++) {
         const b = BUILDING_AABBS[i];
@@ -1029,7 +1058,7 @@ export class P2PHostSocket {
       player.z = safeAir.z;
       if (adjustVehicle) {
         v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
-        if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
+        if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5) && v.model !== 'skimmer') {
           const landSpot = clampToNearestLand(v.x, v.z, 2.4);
           v.x = landSpot.x;
           v.z = landSpot.z;
@@ -1072,8 +1101,11 @@ export class P2PHostSocket {
   }
 
   _serializeVehicle(v) {
+    const spec = getVehicleSpec(v.model);
     return {
       ...v,
+      fuel: Number((v.fuel ?? 100).toFixed(1)),
+      fuelType: v.fuelType || spec.fuelType,
       x: Number((v.x || 0).toFixed(3)),
       y: Number((v.y || 0).toFixed(3)),
       z: Number((v.z || 0).toFixed(3)),
@@ -1101,7 +1133,8 @@ export class P2PHostSocket {
       String(player.vehicleId || '').startsWith('panzer-')
     );
     if (isRhino && weaponId === 'rpg') return true;
-    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    const isHeli = activeVeh?.model === 'maverick' || activeVeh?.model === 'hunter';
+    if (isHeli && (weaponId === 'smg' || weaponId === 'rpg')) return true;
     return false;
   }
 
@@ -1350,9 +1383,10 @@ export class P2PHostSocket {
         player.inRhino = isRhino;
         player.lastUpdate = now;
         player.lastActivityAt = now;
+        const isHunter = modelLower === 'hunter';
         const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
         let stolenHeat = 0;
-        if (isRhino) {
+        if (isRhino || isHunter) {
           player.wantedStars = Math.max(player.wantedStars, 2);
           player.crimeHeat = Math.max(player.crimeHeat || 0, 4);
           player.lastCrimeAt = now;
@@ -1609,13 +1643,25 @@ export class P2PHostSocket {
       const prevZ = v.z;
       const prevYaw = v.yaw;
       const dt = Math.max(0.016, Math.min(0.5, (now - (v.lastUpdate || now)) / 1000));
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       const isBoat = v.model === 'squalo';
       const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload?.y);
-      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+      const radius = v.model === 'pcj600'
+        ? 1.15
+        : isRhino
+          ? 2.5
+          : v.model === 'hunter'
+            ? 2.75
+            : isHeli
+              ? 2.4
+              : isPlane
+                ? 2.7
+                : v.model === 'rancher'
+                  ? 2.18
+                  : 1.85;
       let resolved;
       let nextY;
       if (isBoat) {
@@ -1623,9 +1669,15 @@ export class P2PHostSocket {
         nextY = 0;
         v.submerged = false;
       } else if (isAir) {
-        nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
-        resolved = resolveOpenWorldCollision(rawX, rawZ, radius, nextY);
-        v.submerged = false;
+        resolved = resolveOpenWorldCollision(rawX, rawZ, radius, Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0);
+        const inWater = isPointInWater(resolved.x, resolved.z);
+        if (v.model === 'dodo' && inWater && (!Number.isFinite(rawY) || rawY < 0.35)) {
+          nextY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0;
+          v.submerged = Boolean(payload?.submerged || nextY < -0.55);
+        } else {
+          nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+          v.submerged = false;
+        }
       } else {
         const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
         resolved = payload?.seaways
@@ -1636,6 +1688,16 @@ export class P2PHostSocket {
           ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
           : 0;
         v.submerged = Boolean(payload?.submerged || (inWater && nextY < -0.55));
+      }
+      if (payload?.fuel !== undefined) {
+        const rawFuel = Number(payload.fuel);
+        if (Number.isFinite(rawFuel)) {
+          const clampedFuel = Math.max(0, Math.min(100, rawFuel));
+          const curFuel = Number.isFinite(v.fuel) ? v.fuel : 100;
+          if (clampedFuel <= curFuel + 0.5) {
+            v.fuel = Math.min(curFuel, clampedFuel);
+          }
+        }
       }
       const rawVx = Number(payload?.vx);
       const rawVz = Number(payload?.vz);
@@ -1711,8 +1773,8 @@ export class P2PHostSocket {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.hp <= 0 || (v.driverId && v.driverId !== actorId)) return;
       const isBoat = v.model === 'squalo';
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) return;
       const nx = Number(payload?.x);
       const ny = Number(payload?.y);
@@ -1738,8 +1800,8 @@ export class P2PHostSocket {
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
       if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
       const isBoat = v.model === 'squalo';
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) {
         return ack?.({ ok: false, error: 'Only land cars and motorcycles can be salvaged.' });
       }
@@ -1861,6 +1923,188 @@ export class P2PHostSocket {
         cost,
         vehicle: this._serializeVehicle(v),
         cash: player.cash,
+      });
+    }
+
+    if (event === 'vehicle:refuel') {
+      if (!player.alive) {
+        return ack?.({ ok: false, error: 'Cannot refuel while downed.' });
+      }
+      const targetVehId =
+        typeof payload?.vehicleId === 'string' && payload.vehicleId
+          ? payload.vehicleId
+          : player.vehicleId;
+      const v = targetVehId ? this.vehicles.get(targetVehId) : null;
+      if (!v || v.hp <= 0) {
+        return ack?.({ ok: false, error: 'No vehicle found to refuel.' });
+      }
+      if (player.vehicleId !== v.id && Math.hypot((player.x || 0) - v.x, (player.z || 0) - v.z) > 18) {
+        return ack?.({ ok: false, error: 'Move closer to the vehicle to refuel it.' });
+      }
+      let station = null;
+      if (typeof payload?.stationId === 'string' && payload.stationId) {
+        station = GAS_STATIONS.find((s) => s.id === payload.stationId) || null;
+        if (!station) return ack?.({ ok: false, error: 'Unknown gas station.' });
+      } else {
+        let bestDist = Infinity;
+        for (const s of GAS_STATIONS) {
+          const d = Math.min(
+            Math.hypot(v.x - s.x, v.z - s.z),
+            Math.hypot((player.x || 0) - s.x, (player.z || 0) - s.z)
+          );
+          if (d < bestDist) {
+            bestDist = d;
+            station = s;
+          }
+        }
+      }
+      const distToStation = station
+        ? Math.min(
+            Math.hypot(v.x - station.x, v.z - station.z),
+            Math.hypot((player.x || 0) - station.x, (player.z || 0) - station.z)
+          )
+        : Infinity;
+      if (!station || distToStation > 16) {
+        return ack?.({ ok: false, error: 'Drive or stand within 16m of a gas station to refuel!' });
+      }
+      const currentFuel = Number.isFinite(v.fuel) ? v.fuel : 100;
+      const missing = Math.max(0, 100 - currentFuel);
+      if (missing < 2) {
+        const msg = '⛽ Tank is already full!';
+        this._sendToPlayer(actorId, 'toast', msg);
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      const fuelType = v.fuelType || getVehicleSpec(v.model).fuelType || 'petrol';
+      const cost = computeRefuelCost(fuelType, missing);
+      if (player.cash < cost) {
+        const msg = `Not enough cash! Need $${cost}.`;
+        this._sendToPlayer(actorId, 'shop:result', { ok: false, error: msg, message: msg });
+        this._sendToPlayer(actorId, 'toast', msg);
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      player.cash -= cost;
+      player.lastActivityAt = now;
+      v.fuel = 100;
+      v.fuelType = fuelType;
+      v.lastUpdate = now;
+      const refuelEvent = {
+        vehicleId: v.id,
+        fuel: 100,
+        cost,
+        fuelType,
+        stationName: station.name,
+        playerCash: player.cash,
+      };
+      this._broadcastAll('vehicle:refueled', refuelEvent);
+      this._sendToPlayer(actorId, 'toast', `⛽ Tank filled to 100% (-$${cost})`);
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        ...refuelEvent,
+        vehicle: this._serializeVehicle(v),
+        player: this._serializePlayer(player),
+      });
+    }
+
+    if (event === 'dealership:buy') {
+      if (!player.alive) {
+        return ack?.({ ok: false, error: 'Cannot buy vehicles while downed.' });
+      }
+      player.lastActivityAt = now;
+      const model = String(payload?.model || '').toLowerCase();
+      const spec = DEALERSHIP_BY_MODEL.get(model);
+      if (!spec) {
+        const msg = 'Vehicle model is not available at the dealership.';
+        this._sendToPlayer(actorId, 'dealership:result', { ok: false, error: msg, message: msg });
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      const dealership =
+        CAR_DEALERSHIPS.find((d) => d.id === payload?.dealershipId) || CAR_DEALERSHIPS[0];
+      if (!dealership) {
+        return ack?.({ ok: false, error: 'Dealership unavailable.' });
+      }
+      if (player.cash < spec.price) {
+        const msg = `Need $${spec.price} to buy ${spec.name}.`;
+        this._sendToPlayer(actorId, 'dealership:result', { ok: false, error: msg, message: msg });
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      player.cash -= spec.price;
+      const chosenColor =
+        typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+          ? payload.color.trim()
+          : spec.defaultColor || spec.color || '#ff2a85';
+      let vehId = `bought-${model}-${now.toString(36)}`;
+      if (this.vehicles.has(vehId)) {
+        vehId = `${vehId}-${Math.random().toString(36).slice(2, 5)}`;
+      }
+      const maxHp = getVehicleMaxHp(model, 100);
+      const veh = {
+        id: vehId,
+        model,
+        name: spec.name,
+        color: chosenColor,
+        neon: spec.neon || '#00f0ff',
+        x: dealership.deliveryX,
+        y: 0,
+        z: dealership.deliveryZ,
+        yaw: dealership.deliveryYaw ?? 0,
+        homeX: dealership.deliveryX,
+        homeZ: dealership.deliveryZ,
+        homeYaw: dealership.deliveryYaw ?? 0,
+        hp: maxHp,
+        maxHp,
+        fuel: 100,
+        fuelType: spec.fuelType,
+        submerged: false,
+        respawnAt: 0,
+        speed: 0,
+        steer: 0,
+        vx: 0,
+        vz: 0,
+        drifting: false,
+        nitro: false,
+        driverId: null,
+        passengerIds: [],
+        hijackProgress: 0,
+        lastHijackAttemptAt: 0,
+        ownedBy: player.id,
+        boughtAt: now,
+        lastUpdate: now,
+      };
+      this.vehicles.set(veh.id, veh);
+      const boughtList = [];
+      for (const bv of this.vehicles.values()) {
+        if (String(bv.id).startsWith('bought-') && bv.id !== veh.id) boughtList.push(bv);
+      }
+      let totalBought = boughtList.length + 1;
+      if (totalBought > 16) {
+        boughtList.sort((a, b) => (a.boughtAt || 0) - (b.boughtAt || 0));
+        for (const oldVeh of boughtList) {
+          if (totalBought <= 16) break;
+          const occupied =
+            Boolean(oldVeh.driverId) ||
+            (Array.isArray(oldVeh.passengerIds) && oldVeh.passengerIds.length > 0);
+          if (!occupied) {
+            this.vehicles.delete(oldVeh.id);
+            totalBought -= 1;
+          }
+        }
+      }
+      const serialized = this._serializeVehicle(veh);
+      this._broadcastAll('vehicle:spawned', { vehicle: serialized });
+      this._sendToPlayer(actorId, 'dealership:result', {
+        ok: true,
+        vehicle: serialized,
+        cash: player.cash,
+        dealershipName: dealership.name,
+      });
+      this._broadcastAll('room:state', this.getSnapshot());
+      return ack?.({
+        ok: true,
+        vehicle: serialized,
+        cash: player.cash,
+        dealershipName: dealership.name,
+        player: this._serializePlayer(player),
       });
     }
 
@@ -2023,6 +2267,7 @@ export class P2PHostSocket {
           v.color = st.color;
           v.neon = st.neon;
           v.hp = v.maxHp;
+          v.fuel = 100;
         }
       }
       this._broadcastAll('room:state', this.getSnapshot());
@@ -2329,6 +2574,56 @@ export class P2PHostSocket {
 
       const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
+      if (item.id === 'jerrycan') {
+        if (player.cash < 60) {
+          const msg = 'Need $60.';
+          this._sendToPlayer(actorId, 'shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
+          return ack?.({ ok: false, error: msg, message: msg });
+        }
+        let targetVeh = player.vehicleId ? this.vehicles.get(player.vehicleId) : null;
+        if (!targetVeh || targetVeh.hp <= 0) {
+          targetVeh = null;
+          let bestDist = 14;
+          for (const cand of this.vehicles.values()) {
+            if (cand.hp <= 0) continue;
+            const d = Math.hypot((cand.x || 0) - (player.x || 0), (cand.z || 0) - (player.z || 0));
+            if (d <= bestDist) {
+              bestDist = d;
+              targetVeh = cand;
+            }
+          }
+        }
+        if (!targetVeh) {
+          const msg = 'Stand near or sit in a vehicle to pour Jerrycan!';
+          this._sendToPlayer(actorId, 'shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
+          return ack?.({ ok: false, error: msg, message: msg });
+        }
+        player.cash -= 60;
+        targetVeh.fuel = Math.min(100, Math.round(((targetVeh.fuel ?? 100) + 45) * 10) / 10);
+        targetVeh.lastUpdate = now;
+        const refuelEvent = {
+          vehicleId: targetVeh.id,
+          fuel: targetVeh.fuel,
+          cost: 60,
+          jerrycan: true,
+          playerCash: player.cash,
+        };
+        const shopResult = {
+          ok: true,
+          itemId: 'jerrycan',
+          cash: player.cash,
+          message: '⛽ Poured 20L Jerrycan (+45% Fuel)!',
+        };
+        this._broadcastAll('vehicle:refueled', refuelEvent);
+        this._sendToPlayer(actorId, 'shop:result', shopResult);
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({
+          ...shopResult,
+          item,
+          vehicle: this._serializeVehicle(targetVeh),
+          player: this._serializePlayer(player),
+        });
+      }
       if (player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
       if (item.id === 'armor' && player.armor >= 100) return ack?.({ ok: false, error: 'Armor already full.' });
       if (item.id === 'heavy_armor' && player.armor >= 150) return ack?.({ ok: false, error: 'Heavy armor already full.' });
@@ -2380,7 +2675,9 @@ export class P2PHostSocket {
       const rawZ = player.z + Math.cos(yaw) * 6.0;
       const isBoat = vip.model === 'squalo';
       const isRhino = vip.model === 'rhino';
-      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+      const isHeli = vip.model === 'maverick' || vip.model === 'hunter';
+      const isPlane = vip.model === 'skimmer' || vip.model === 'dodo';
+      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);
@@ -2400,6 +2697,8 @@ export class P2PHostSocket {
         homeYaw: yaw,
         hp: maxHp,
         maxHp,
+        fuel: 100,
+        fuelType: getVehicleSpec(vip.model).fuelType,
         submerged: false,
         respawnAt: 0,
         speed: 0,
@@ -2691,6 +2990,7 @@ export class P2PHostSocket {
         v.yaw = v.homeYaw;
         v.maxHp = getVehicleMaxHp(v.model, v.maxHp);
         v.hp = v.maxHp;
+        v.fuel = 100;
         v.submerged = false;
         v.speed = 0;
         v.steer = 0;
@@ -2756,7 +3056,7 @@ export class P2PHostSocket {
           if (d < 48) {
             target.lastCrimeAt = Math.max(target.lastCrimeAt, now - 16000);
           }
-          if (d <= 44 && (target.wantedStars >= 2 || d <= 22) && now - cop.lastAttackAt >= 1100) {
+          if (d <= 44 && (target.wantedStars >= 2 || d <= 22) && now - cop.lastAttackAt >= 2200) {
             cop.lastAttackAt = now;
             const targetVeh = target.vehicleId ? this.vehicles.get(target.vehicleId) : null;
             const inBulletproofRhino = Boolean(
@@ -2774,7 +3074,7 @@ export class P2PHostSocket {
             } else if (now >= target.spawnShieldUntil) {
               const hitChance = computeCopHitChance(cop, target);
               if (Math.random() <= hitChance) {
-                let rem = 8;
+                let rem = 6;
                 if (target.armor > 0) {
                   const abs = Math.min(target.armor, rem);
                   target.armor -= abs;
@@ -2845,7 +3145,7 @@ export class P2PHostSocket {
           target.lastCrimeAt = Math.max(target.lastCrimeAt, now - 16000);
         }
         const fireRange = cop.kind === 'swat' ? 38 : 30;
-        const fireCooldown = cop.kind === 'swat' ? 950 : 1400;
+        const fireCooldown = cop.kind === 'swat' ? 1550 : 2100;
         if (d <= fireRange && (target.wantedStars >= 2 || d < 13) && now - cop.lastAttackAt >= fireCooldown) {
           cop.lastAttackAt = now;
           const targetVeh = target.vehicleId ? this.vehicles.get(target.vehicleId) : null;
@@ -2864,7 +3164,7 @@ export class P2PHostSocket {
           } else if (now >= target.spawnShieldUntil) {
             const hitChance = computeCopHitChance(cop, target);
             if (Math.random() <= hitChance) {
-              let rem = cop.kind === 'swat' ? 11 : 7;
+              let rem = cop.kind === 'swat' ? 7 : 5;
               if (target.armor > 0) {
                 const abs = Math.min(target.armor, rem);
                 target.armor -= abs;

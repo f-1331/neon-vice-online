@@ -466,6 +466,65 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       });
     });
 
+    socket.on('vehicle:refuel', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'vehicle:refuel', 10, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many refuel requests.' });
+      }
+      const safePayload = payload && typeof payload === 'object' ? payload : {};
+      const result = roomManager.refuelVehicle(socket.id, {
+        vehicleId: typeof safePayload.vehicleId === 'string' ? safePayload.vehicleId.slice(0, 64) : undefined,
+        stationId: typeof safePayload.stationId === 'string' ? safePayload.stationId.slice(0, 64) : undefined,
+      });
+      if (result.error) {
+        if (result.shopResult) socket.emit('shop:result', result.shopResult);
+        if (result.toast) socket.emit('toast', result.toast);
+        return ack?.({ ok: false, error: result.error, message: result.error });
+      }
+      const roomChannel = `room:${result.room.id}`;
+      io.to(roomChannel).emit('vehicle:refueled', result.refuelEvent);
+      socket.emit('toast', result.toast);
+      io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        ...result.refuelEvent,
+        vehicle: roomManager.serializeVehicle(result.vehicle),
+        player: roomManager.serializePlayer(result.player),
+      });
+    });
+
+    socket.on('dealership:buy', (payload, ack) => {
+      if (!rateLimiter.allow(socket.id, 'dealership:buy', 6, 10_000)) {
+        return ack?.({ ok: false, error: 'Too many dealership purchases.' });
+      }
+      const safePayload = payload && typeof payload === 'object' ? payload : {};
+      const result = roomManager.buyDealershipVehicle(socket.id, {
+        model: typeof safePayload.model === 'string' ? safePayload.model.slice(0, 32) : '',
+        dealershipId: typeof safePayload.dealershipId === 'string' ? safePayload.dealershipId.slice(0, 64) : undefined,
+        color: typeof safePayload.color === 'string' ? safePayload.color.slice(0, 16) : undefined,
+      });
+      if (result.error) {
+        socket.emit('dealership:result', { ok: false, error: result.error, message: result.error });
+        return ack?.({ ok: false, error: result.error, message: result.error });
+      }
+      const roomChannel = `room:${result.room.id}`;
+      const serializedVehicle = roomManager.serializeVehicle(result.vehicle);
+      io.to(roomChannel).emit('vehicle:spawned', { vehicle: serializedVehicle });
+      socket.emit('dealership:result', {
+        ok: true,
+        vehicle: serializedVehicle,
+        cash: result.player.cash,
+        dealershipName: result.dealershipName,
+      });
+      io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      ack?.({
+        ok: true,
+        vehicle: serializedVehicle,
+        cash: result.player.cash,
+        dealershipName: result.dealershipName,
+        player: roomManager.serializePlayer(result.player),
+      });
+    });
+
     // === COMBAT & WEAPONS ===
     socket.on('player:weapon', (payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'player:weapon', 20, 5_000)) {
@@ -593,9 +652,25 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       if (!rateLimiter.allow(socket.id, 'shop:buy', 10, 10_000)) {
         return ack?.({ ok: false, error: 'Too many purchases.' });
       }
-      const result = roomManager.buyShopItem(socket.id, payload?.itemId);
-      if (result.error) return ack?.({ ok: false, error: result.error });
-      io.to(`room:${result.room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
+      const itemId = typeof payload?.itemId === 'string' ? payload.itemId.slice(0, 64) : '';
+      const result = roomManager.buyShopItem(socket.id, itemId);
+      if (result.error) {
+        socket.emit('shop:result', {
+          ok: false,
+          itemId,
+          error: result.error,
+          message: result.error,
+        });
+        return ack?.({ ok: false, error: result.error, message: result.error });
+      }
+      const roomChannel = `room:${result.room.id}`;
+      if (result.refuelEvent) {
+        io.to(roomChannel).emit('vehicle:refueled', result.refuelEvent);
+      }
+      if (result.shopResult) {
+        socket.emit('shop:result', result.shopResult);
+      }
+      io.to(roomChannel).emit('room:state', roomManager.serializeRoomSnapshot(result.room));
       ack?.({
         ok: true,
         ...(result.weaponUnlocked ? { weaponUnlocked: result.weaponUnlocked } : {}),
@@ -607,6 +682,14 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
         ...(result.buff ? { buff: result.buff } : {}),
         ...(result.summonBodyguard ? { summonBodyguard: result.summonBodyguard } : {}),
         ...(result.durationSec ? { durationSec: result.durationSec } : {}),
+        ...(result.shopResult
+          ? {
+              itemId: result.shopResult.itemId,
+              cash: result.shopResult.cash,
+              message: result.shopResult.message,
+            }
+          : {}),
+        ...(result.vehicle ? { vehicle: roomManager.serializeVehicle(result.vehicle) } : {}),
         item: result.item,
         player: roomManager.serializePlayer(result.player),
       });

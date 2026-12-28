@@ -807,6 +807,46 @@ export const PAY_N_SPRAY = {
   cost: 150,
 };
 
+// 10 Vice City Petrol, Metan-Gaz, Diesel & Avia-Kerosen Refueling Stations across ALL 10 Islands!
+export const GAS_STATIONS = [
+  { id: 'gas-ocean-beach', name: 'Ocean Beach Vice Petrol & Gaz', x: 172, z: 120, radius: 11.5, yaw: Math.PI / 2, district: 'Ocean Beach' },
+  { id: 'gas-vice-point', name: 'Vice Point Neon Fuel & Gaz', x: 169, z: -182, radius: 11.5, yaw: Math.PI / 2, district: 'Vice Point' },
+  { id: 'gas-north-point', name: 'North Point Expressway Petrol', x: 350, z: -517, radius: 11.5, yaw: 0, district: 'North Vice Point' },
+  { id: 'gas-downtown', name: 'Downtown VCN Petrol & Metan', x: -172, z: -345, radius: 11.5, yaw: -Math.PI / 2, district: 'Downtown' },
+  { id: 'gas-havana', name: 'Little Havana Sunshine Fuel', x: -348, z: 48, radius: 11.5, yaw: Math.PI / 2, district: 'Little Havana' },
+  { id: 'gas-airport', name: "Escobar Int'l Avia & Petrol Hub", x: -324, z: 274, radius: 13.0, yaw: 0, district: "Escobar Int'l Airport" },
+  { id: 'gas-paradise', name: 'Paradise Island Exotic Petrol', x: 752, z: 120, radius: 11.5, yaw: Math.PI / 2, district: 'Paradise Island' },
+  { id: 'gas-industrial', name: 'Westside Refinery Diesel & Gaz', x: -948, z: -120, radius: 11.5, yaw: Math.PI / 2, district: 'West Industrial Peninsula' },
+  { id: 'gas-north-keys', name: 'North Bay Skyway Fuel Plaza', x: 240, z: -975, radius: 11.5, yaw: 0, district: 'North Bay Resort Keys' },
+  { id: 'gas-south-keys', name: 'South Keys Overseas Fuel', x: 240, z: 1068, radius: 11.5, yaw: 0, district: 'South Vice Keys' },
+];
+
+// 2 Dedicated 3D Walk-Up / Drive-Up Car Dealership Showrooms!
+export const CAR_DEALERSHIPS = [
+  {
+    id: 'dealer-sunshine',
+    name: 'Sunshine Autos Car Dealership',
+    x: -322,
+    z: 148,
+    deliveryX: -311,
+    deliveryZ: 162,
+    deliveryYaw: 0,
+    radius: 8.5,
+    district: 'Little Havana',
+  },
+  {
+    id: 'dealer-ocean-exotics',
+    name: 'Ocean Drive Exotic Motors',
+    x: 284,
+    z: -230,
+    deliveryX: 298.5,
+    deliveryZ: -215,
+    deliveryYaw: 0,
+    radius: 8.5,
+    district: 'Vice Point',
+  },
+];
+
 // Expansive Multi-Avenue 3.2km Vice City Road Network across ALL 10 Islands & 14 Bridges!
 export const ROADS = {
   vertical: [
@@ -1005,6 +1045,12 @@ export const INITIAL_VEHICLES = [
   { id: 'car-paradise-infernus', model: 'infernus', name: 'Paradise Strip Infernus', color: '#fde047', neon: '#ff2a85', x: 944, z: -195, yaw: 0 },
   { id: 'car-stunt-pcj', model: 'pcj600', name: 'Stunt Park PCJ-600', color: '#ff2a85', neon: '#ffd84d', x: 30, z: -1060, yaw: Math.PI / 2 },
   { id: 'car-northkeys-deluxo', model: 'deluxo', name: 'North Bay Deluxo', color: '#e2e8f0', neon: '#00f0ff', x: -18, z: -1024, yaw: Math.PI / 2 },
+  // 5 Brand-New Distinct 1986 Vehicle Models (Sabre Turbo V8, Comet Targa, Rancher 4x4, Hunter Attack Chopper & Dodo Prop Plane!)
+  { id: 'car-sabre-1', model: 'sabre', name: 'Sabre Turbo V8', color: '#dc2626', neon: '#ffd84d', x: 298.5, z: 36, yaw: 0 },
+  { id: 'car-comet-1', model: 'comet', name: 'Comet Targa 86', color: '#facc15', neon: '#00f0ff', x: 298.5, z: -206, yaw: 0 },
+  { id: 'car-rancher-1', model: 'rancher', name: 'Vice Rancher 4x4', color: '#2d6a4f', neon: '#ffd84d', x: -468, z: -760, yaw: Math.PI },
+  { id: 'heli-hunter-1', model: 'hunter', name: 'Fort Baxter Hunter', color: '#3f4f36', neon: '#ef4444', x: -524, z: 531, yaw: 0 },
+  { id: 'plane-dodo-1', model: 'dodo', name: 'Escobar Vice Dodo', color: '#f8fafc', neon: '#ff2a85', x: -395, z: 365, yaw: Math.PI / 2 },
 ];
 
 export const INITIAL_PICKUPS = [
@@ -1131,8 +1177,10 @@ function generateCityFillerBuildings() {
 
   // Stunt ramps, hidden packages, rampages, races, story markers & easter eggs kept 100% clear
   const protectedPoints = [
-    // Pay 'n' Spray
+    // Pay 'n' Spray + 10 Gas/Metan Stations + 2 Car Dealerships (ZERO building overlap!)
     { x: PAY_N_SPRAY.x, z: PAY_N_SPRAY.z, r: 14 },
+    ...GAS_STATIONS.map((g) => ({ x: g.x, z: g.z, r: 19 })),
+    ...CAR_DEALERSHIPS.map((d) => ({ x: d.x, z: d.z, r: 16 })),
     // Safe spawns
     ...SAFE_SPAWNS.map((p) => ({ x: p.x, z: p.z, r: 12 })),
     // Initial vehicles

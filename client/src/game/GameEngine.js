@@ -22,6 +22,8 @@ import { loadSaveData, writeSaveData } from '../net/SaveManager';
 import * as WorldData from '../config/worldData';
 import {
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
+  GAS_STATIONS,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
   SAFE_SPAWNS,
@@ -32,6 +34,11 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../config/worldData';
+import { getFuelTypeInfo, getVehicleSpec } from '../config/vehicleSpecs';
+
+const isHeliModel = (m) => m === 'maverick' || m === 'hunter';
+const isPlaneModel = (m) => m === 'skimmer' || m === 'dodo';
+const isAircraftModel = (m) => isHeliModel(m) || isPlaneModel(m);
 import { STORY_CHAPTERS } from '../config/storyMissions';
 import * as SideActivities from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
@@ -244,10 +251,17 @@ export class GameEngine {
     this.nearHealKiosk = null;
     this.nearAmmuNation = null;
     this.nearCasino = null;
+    this.nearGasStation = null;
+    this.nearDealership = null;
     this.inMalibuVip = false;
     this.nearVipAction = null;
     this.nearStreetRace = null;
     this._lastAirborneMissionHintAt = 0;
+    this._lastFootMissionHintAt = 0;
+    this._lastDriveByNoGunAt = 0;
+    this._lastEmptyFuelToastAt = 0;
+    this._lastPoleSnapAt = 0;
+    this._driveByReloadWeapon = null;
     this.nearSubmergedVehicle = null;
     this.towingVehicleId = null;
     this._towCableMesh = null;
@@ -580,7 +594,9 @@ export class GameEngine {
         this.socket.emit('player:outfit', { outfit: nextOutfit });
       }
       else if (e.code === 'KeyR') {
-        if (!this.localState.vehicleId && this.towingVehicleId) {
+        if (this.nearGasStation && (this.localState.vehicleId || this._findNearestEnterableVehicle())) {
+          this.refuelAtGasStation();
+        } else if (!this.localState.vehicleId && this.towingVehicleId) {
           this._releaseTowRope(true);
         } else if (!this.localState.vehicleId && this.nearSubmergedVehicle) {
           this._attachTowRope(this.nearSubmergedVehicle);
@@ -588,7 +604,26 @@ export class GameEngine {
           this._startReload();
         }
       }
-      else if (e.code === 'KeyF' || e.code === 'KeyE') this._toggleVehicle();
+      else if (e.code === 'KeyE') {
+        if (this.nearGasStation && this.localState.vehicleId) {
+          this.refuelAtGasStation();
+        } else if (this.nearDealership && (!this.localState.vehicleId || Math.abs(this.carState.speed) < 3.0)) {
+          this.exitPointerLock();
+          this.onOpenShop?.('dealership', this.nearDealership);
+          this.onToast?.(`🚗 Welcome to ${this.nearDealership.name}!`);
+        } else {
+          this._toggleVehicle();
+        }
+      }
+      else if (e.code === 'KeyF') {
+        if (!this.localState.vehicleId && this.nearDealership) {
+          this.exitPointerLock();
+          this.onOpenShop?.('dealership', this.nearDealership);
+          this.onToast?.(`🚗 Welcome to ${this.nearDealership.name}!`);
+        } else {
+          this._toggleVehicle();
+        }
+      }
       else if (e.code === 'KeyU') this._attemptHijackVehicle();
       else if (e.code === 'KeyG') this._toggleSideJob();
       else if (e.code === 'KeyH' && this.localState.vehicleId) {
@@ -1096,7 +1131,7 @@ export class GameEngine {
     const vModel = activeVeh?.meta?.model || '';
     const floorY = this._getTerrainY(x, z);
     const agl = (this.localState.y || 0) - floorY;
-    if (vModel === 'maverick' || vModel === 'skimmer') {
+    if (isAircraftModel(vModel)) {
       return agl <= 2.0 && Math.abs(this.carState?.vy || 0) < 1.5;
     }
     return agl <= maxAgl;
@@ -1687,7 +1722,7 @@ export class GameEngine {
 
     const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const model = activeVeh?.meta?.model || '';
-    const isBoatOrAir = model === 'squalo' || model === 'maverick' || model === 'skimmer';
+    const isBoatOrAir = model === 'squalo' || isAircraftModel(model);
     const speedMps = activeVeh
       ? Math.max(18, Math.abs(this.vehicleSpeed || 0) || 26)
       : 7.5;
@@ -2180,6 +2215,71 @@ export class GameEngine {
   }
 
   _updatePayphoneProximity(now) {
+    // Always detect Gas Stations (driving or on foot!) & Car Dealership Showrooms!
+    if (this.localState.alive) {
+      const px = this.localState.vehicleId ? this.carState.x : this.localState.x;
+      const pz = this.localState.vehicleId ? this.carState.z : this.localState.z;
+      let closestGas = null;
+      let bestGD = Infinity;
+      for (let i = 0; i < GAS_STATIONS.length; i++) {
+        const gs = GAS_STATIONS[i];
+        const d = Math.hypot(gs.x - px, gs.z - pz);
+        if (d <= (gs.radius || 11.5) + 1.5 && d < bestGD) {
+          bestGD = d;
+          closestGas = gs;
+        }
+      }
+      if (closestGas) {
+        const activeVeh = this.localState.vehicleId
+          ? this.vehicles.get(this.localState.vehicleId)
+          : this._findNearestEnterableVehicle?.();
+        const spec = activeVeh ? getVehicleSpec(activeVeh.meta.model) : null;
+        const fuelVal = activeVeh ? (activeVeh.meta.fuel ?? 100) : 100;
+        const missing = Math.max(0, 100 - fuelVal);
+        const fuelType = spec?.fuelType || 'petrol';
+        const fuelInfo = getFuelTypeInfo(fuelType);
+        const estCost =
+          missing < 2
+            ? 0
+            : fuelType === 'gas'
+              ? Math.max(12, Math.round(missing * 0.28))
+              : fuelType === 'diesel'
+                ? Math.max(20, Math.round(missing * 0.52))
+                : fuelType === 'avfuel'
+                  ? Math.max(30, Math.round(missing * 0.85))
+                  : Math.max(18, Math.round(missing * 0.45));
+        this.nearGasStation = {
+          id: closestGas.id,
+          name: closestGas.name,
+          fuelType,
+          fuelLabel: fuelInfo.shortLabel || fuelInfo.label,
+          fuelPct: Math.round(fuelVal),
+          estCost,
+          hasVehicle: Boolean(activeVeh),
+          vehicleId: activeVeh?.meta?.id || null,
+        };
+      } else {
+        this.nearGasStation = null;
+      }
+
+      let closestDealer = null;
+      let bestDD = Infinity;
+      for (let i = 0; i < CAR_DEALERSHIPS.length; i++) {
+        const dl = CAR_DEALERSHIPS[i];
+        const d = Math.hypot(dl.x - px, dl.z - pz);
+        if (d <= (dl.radius || 8.5) + 1.5 && d < bestDD) {
+          bestDD = d;
+          closestDealer = dl;
+        }
+      }
+      this.nearDealership = closestDealer
+        ? { id: closestDealer.id, name: closestDealer.name, district: closestDealer.district }
+        : null;
+    } else {
+      this.nearGasStation = null;
+      this.nearDealership = null;
+    }
+
     if (!this.world?.getPayphoneBooths || !this.localState.alive || this.localState.vehicleId) {
       this.nearPayphone = null;
       this.nearHealKiosk = null;
@@ -2285,7 +2385,7 @@ export class GameEngine {
     let bestSD = Infinity;
     for (const entry of this.vehicles.values()) {
       const m = entry.meta.model;
-      if (m === 'squalo' || m === 'maverick' || m === 'skimmer') continue;
+      if (m === 'squalo' || isAircraftModel(m)) continue;
       if ((entry.meta.hp ?? 100) <= 0) continue;
       const inWater = Boolean(entry.meta.submerged) || (isPointInWater(entry.current.x, entry.current.z, 0.2) && (entry.current.y || 0) < -0.15);
       if (!inWater) continue;
@@ -2299,6 +2399,108 @@ export class GameEngine {
       closestSub && bestSD <= 13.5
         ? { id: closestSub.meta.id, name: closestSub.meta.name, deep: (closestSub.current.y || 0) < -0.55 }
         : null;
+  }
+
+  refuelAtGasStation() {
+    if (!this.localState.alive || !this.nearGasStation) return;
+    const gs = this.nearGasStation;
+    const targetEntry = this.localState.vehicleId
+      ? this.vehicles.get(this.localState.vehicleId)
+      : gs.vehicleId
+        ? this.vehicles.get(gs.vehicleId)
+        : this._findNearestEnterableVehicle?.();
+    if (!targetEntry) {
+      this.onToast?.('⛽ Drive or bring a vehicle under the Vice Petrol canopy to refuel!');
+      return;
+    }
+    const curFuel = Number.isFinite(targetEntry.meta.fuel) ? targetEntry.meta.fuel : 100;
+    if (curFuel >= 98) {
+      this.sfx.playSwitchClick?.();
+      this.onToast?.('⛽ Tank is already full!');
+      return;
+    }
+    if (this._isLocalOnlyVehicle(targetEntry.meta.id)) {
+      const cost = gs.estCost || 25;
+      targetEntry.meta.fuel = 100;
+      this.sfx.playFuelPump?.();
+      this.effects?.spawnFloatingText?.(targetEntry.current.x, (targetEntry.current.y || 0) + 2.3, targetEntry.current.z, '⛽ 100% FULL!', '#4ade80');
+      this.onToast?.(`⛽ ${gs.name}: Filled ${gs.fuelLabel} to 100%!`);
+      this.lastHudEmit = 0;
+      return;
+    }
+    this.socket.emit(
+      'vehicle:refuel',
+      { vehicleId: targetEntry.meta.id, stationId: gs.id },
+      (res) => {
+        if (res?.ok) {
+          targetEntry.meta.fuel = 100;
+          this.sfx.playFuelPump?.();
+          this.effects?.spawnFloatingText?.(
+            targetEntry.current.x,
+            (targetEntry.current.y || 0) + 2.3,
+            targetEntry.current.z,
+            `⛽ FULL (-$${res.cost})`,
+            '#4ade80'
+          );
+          this.lastHudEmit = 0;
+        } else if (res?.error) {
+          this.sfx.playSwitchClick?.();
+          this.onToast?.(res.error);
+        }
+      }
+    );
+  }
+
+  buyDealershipVehicle(model, color = null, dealershipId = null) {
+    const dlId = dealershipId || this.nearDealership?.id || CAR_DEALERSHIPS[0]?.id || 'dealer-sunshine';
+    return new Promise((resolve) => {
+      this.socket.emit('dealership:buy', { model, dealershipId: dlId, color }, (res) => {
+        if (res?.ok && res.vehicle) {
+          const v = res.vehicle;
+          if (!this.vehicles.has(v.id)) {
+            const rig = new VehicleRig(v);
+            rig.group.position.set(v.x, v.y || 0, v.z);
+            rig.group.rotation.y = v.yaw || 0;
+            this.scene.add(rig.group);
+            this.vehicles.set(v.id, {
+              rig,
+              current: { x: v.x, y: v.y || 0, z: v.z, yaw: v.yaw || 0, speed: 0, steer: 0 },
+              target: { x: v.x, y: v.y || 0, z: v.z, vx: 0, vz: 0, yaw: v.yaw || 0, speed: 0, steer: 0, drifting: false, nitro: false, receivedAt: performance.now() },
+              meta: { ...v, fuel: 100 },
+            });
+          }
+          this.sfx.playMissionChime?.();
+          this.effects?.spawnDriftPuff?.(v.x, v.z, '#00f0ff');
+          this.onToast?.(`🚗 Bought ${v.name}! Delivered right outside ${res.dealershipName || 'the Showroom'}!`);
+          this.lastHudEmit = 0;
+        }
+        resolve(res || { ok: false, error: 'Dealership unavailable.' });
+      });
+    });
+  }
+
+  _updateVehicleFuel(dt, entry, throttleAbs = 0, wantNitro = false, isAir = false) {
+    if (!entry?.meta) return false;
+    if (!Number.isFinite(entry.meta.fuel)) entry.meta.fuel = 100;
+    const spec = getVehicleSpec(entry.meta.model);
+    const burnBase = spec.fuelBurnPerSec ?? 0.55;
+    const activeFactor = isAir
+      ? 0.45 + 0.75 * Math.min(1, throttleAbs)
+      : throttleAbs > 0.05
+        ? 0.35 + 0.65 * Math.min(1, throttleAbs)
+        : 0.06;
+    const nitroMult = wantNitro ? 2.2 : 1.0;
+    entry.meta.fuel = Math.max(0, entry.meta.fuel - burnBase * activeFactor * nitroMult * dt);
+    const isEmpty = entry.meta.fuel <= 0.05;
+    if (isEmpty && throttleAbs > 0.1) {
+      const now = performance.now();
+      if (now - this._lastEmptyFuelToastAt > 4200) {
+        this._lastEmptyFuelToastAt = now;
+        const fi = getFuelTypeInfo(spec.fuelType);
+        this.onToast?.(`⛽ OUT OF ${fi.shortLabel}! Refuel at any ⛽ Gas Station or buy a $60 Jerrycan in Shop [B]!`);
+      }
+    }
+    return isEmpty;
   }
 
   _getTerrainY(x, z) {
@@ -3690,7 +3892,9 @@ export class GameEngine {
 
     if (killed) {
       g.alive = false;
-      g.rig.group.visible = false;
+      g.deadTimer = 5.5;
+      if (g.bossMarker?.group) g.bossMarker.group.visible = false;
+      this.sfx.playBodyThud?.();
       // Drop glowing cash bundle on street when neutralizing guards/boss!
       if (typeof this.traffic?._spawnCashDrop === 'function') {
         this.traffic._spawnCashDrop(pos.x, pos.z);
@@ -3767,7 +3971,19 @@ export class GameEngine {
           : 0;
 
     for (const g of this.missionGuards.values()) {
-      if (!g.alive) continue;
+      if (!g.alive) {
+        if ((g.deadTimer || 0) > 0) {
+          g.deadTimer = Math.max(0, g.deadTimer - dt);
+          g.rig.updateAnimation('dead', dt);
+          if (g.deadTimer < 0.7) {
+            g.rig.group.position.y = -(0.7 - g.deadTimer) * 0.45;
+          }
+          if (g.deadTimer <= 0) {
+            g.rig.group.visible = false;
+          }
+        }
+        continue;
+      }
 
       const pos = g.rig.group.position;
       const dx = px - pos.x;
@@ -4234,7 +4450,7 @@ export class GameEngine {
     // Teleport player (+ their land car, or provide a Race Cheetah if on foot!) cleanly onto the separate Starting Grid!
     const curVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const curModel = curVeh?.meta?.model || '';
-    const isLandCar = Boolean(curVeh && curModel !== 'squalo' && curModel !== 'maverick' && curModel !== 'skimmer');
+    const isLandCar = Boolean(curVeh && curModel !== 'squalo' && !isAircraftModel(curModel));
 
     if (isLandCar) {
       this.carState.x = gx;
@@ -4430,14 +4646,13 @@ export class GameEngine {
     const px = this.localState.x;
     const pz = this.localState.z;
 
-    // 1. Active Rampage countdown & ground-only trigger check (never replays completed rampages or triggers from sky!)
+    // 1. Active Rampage countdown & on-foot ground-only trigger check (never inside vehicles or from sky!)
     if (this.activeRampage) {
       this.activeRampage.timeLeft = Math.max(0, this.activeRampage.timeLeft - dt);
       if (this.activeRampage.timeLeft === 0) {
         this._cancelRampage(true);
       }
     } else if (
-      !this.localState.vehicleId &&
       !this.activeStreetRace &&
       now >= this._rampageCooldownUntil &&
       this._isGroundedForTrigger(px, pz, 2.5)
@@ -4446,7 +4661,14 @@ export class GameEngine {
         const rm = RAMPAGE_MISSIONS[i];
         if (this.completedRampages?.has(rm.id)) continue;
         if (Math.hypot(px - rm.x, pz - rm.z) <= 3.2) {
-          this._startRampage(rm);
+          if (this.localState.vehicleId) {
+            if (now - this._lastFootMissionHintAt > 3500) {
+              this._lastFootMissionHintAt = now;
+              this.onToast?.('🚪 Exit your vehicle [F] on foot to start this Rampage!');
+            }
+          } else {
+            this._startRampage(rm);
+          }
           break;
         }
       }
@@ -4488,7 +4710,7 @@ export class GameEngine {
     } else if (!this.activeRampage && now >= this._streetRaceCooldownUntil) {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       const vModel = activeVeh?.meta?.model || '';
-      const isAircraftOrBoat = vModel === 'squalo' || vModel === 'maverick' || vModel === 'skimmer';
+      const isAircraftOrBoat = vModel === 'squalo' || isAircraftModel(vModel);
       const curCh = !this.storyCompletedAll ? STORY_CHAPTERS[this.storyIndex] : null;
       const curStage = this._getCurrentStoryStage(curCh);
       const inStoryRace = (curStage?.kind || curCh?.type) === 'race';
@@ -4576,6 +4798,14 @@ export class GameEngine {
       const radius = wp.radius || 9.5;
       const grounded = this._isGroundedForTrigger(wp.x, wp.z, 3.0);
       if (dist <= radius && grounded) {
+        if (this.localState.vehicleId) {
+          const now = performance.now();
+          if (now - this._lastFootMissionHintAt > 3500) {
+            this._lastFootMissionHintAt = now;
+            this.onToast?.('🚪 Exit your vehicle [F] on foot to hold this mission zone!');
+          }
+          return;
+        }
         this.storyHoldSec = Math.min(holdReq, this.storyHoldSec + dt);
         if (this.storyHoldSec >= holdReq) {
           this.sfx.playMissionChime();
@@ -4628,6 +4858,14 @@ export class GameEngine {
         if (now - this.lastVehicleHintAt > 3500) {
           this.lastVehicleHintAt = now;
           this.onToast?.('Grab a nearby vehicle (press F) to hit this race checkpoint!');
+        }
+        return;
+      }
+      if (!stage.requireVehicle && kind !== 'race' && this.localState.vehicleId) {
+        const now = performance.now();
+        if (now - this._lastFootMissionHintAt > 3500) {
+          this._lastFootMissionHintAt = now;
+          this.onToast?.('🚪 Exit your vehicle [F] on foot to enter this mission!');
         }
         return;
       }
@@ -4737,9 +4975,9 @@ export class GameEngine {
       const isOccupied = Boolean(entry.meta.driverId && entry.meta.driverId !== this.selfId);
       const passengers = Array.isArray(entry.meta.passengerIds) ? entry.meta.passengerIds : [];
       const maxPass =
-        entry.meta.model === 'pcj600' || entry.meta.model === 'squalo' || entry.meta.model === 'skimmer' ? 1 : 3;
+        entry.meta.model === 'pcj600' || entry.meta.model === 'squalo' || isAircraftModel(entry.meta.model) ? 1 : 3;
       if (isOccupied && (passengers.length >= maxPass || passengers.includes(this.selfId))) continue;
-      const maxReach = entry.meta.model === 'squalo' ? 10.5 : entry.meta.model === 'skimmer' ? 7.2 : 5.4;
+      const maxReach = entry.meta.model === 'squalo' ? 10.5 : isAircraftModel(entry.meta.model) ? 7.2 : 5.4;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
       if (d <= maxReach && d < bestDist) {
         bestDist = d;
@@ -4972,13 +5210,13 @@ export class GameEngine {
       const exitSpeed = this.carState.speed;
       const isBailout =
         !isBoatExit &&
-        prevVehicle?.meta?.model !== 'maverick' &&
+        !isAircraftModel(prevVehicle?.meta?.model) &&
         Math.abs(exitSpeed) > 16;
       const bailYaw = this.carState.yaw;
       const savedBoatX = this.carState.x;
       const savedBoatZ = this.carState.z;
       const savedBoatYaw = this.carState.yaw;
-      const isHeliExit = prevVehicle?.meta?.model === 'maverick';
+      const isHeliExit = isAircraftModel(prevVehicle?.meta?.model);
       let heliLandY = 0;
       let heliParachuteBail = false;
       if (isHeliExit) {
@@ -5162,7 +5400,8 @@ export class GameEngine {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.vehicle) {
           const isBoatEnter = res.vehicle.model === 'squalo';
-          const isPlaneEnter = res.vehicle.model === 'skimmer';
+          const isPlaneEnter = isPlaneModel(res.vehicle.model);
+          const isHeliEnter = isHeliModel(res.vehicle.model);
           const startPos = isBoatEnter
             ? this.collision.resolveBoatCircle(res.vehicle.x, res.vehicle.z, 2.6)
             : { x: res.vehicle.x, z: res.vehicle.z };
@@ -5206,11 +5445,19 @@ export class GameEngine {
                 : `🚨 VCPD VEHICLE STOLEN (${res.vehicle.name})! +1 Wanted Star!`
             );
           } else if (isPlaneEnter) {
-            this.onToast?.('✈️ SKIMMER SEAPLANE: Build 80+ KM/H on runway [W], then [Space] Pitch Up! Watch for STALL!');
-          } else if (res.vehicle.model === 'maverick') {
+            this.onToast?.(
+              res.vehicle.model === 'dodo'
+                ? '✈️ VICE DODO PROP PLANE: Build 94+ KM/H on runway [W], then [Space] Pitch Up! Land runway only!'
+                : '✈️ SKIMMER SEAPLANE: Build 80+ KM/H on runway [W], then [Space] Pitch Up! Watch for STALL!'
+            );
+          } else if (isHeliEnter) {
             this.heliRotorSpin = 0.25;
             this._setParachuteActive(false);
-            this.onToast?.('🚁 Maverick (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute');
+            this.onToast?.(
+              res.vehicle.model === 'hunter'
+                ? '🚁 HUNTER GUNSHIP: Rockets & 30mm cannon [Click]! [Space] Climb · [Shift] Land · [F] Parachute'
+                : '🚁 Maverick (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute'
+            );
           } else if (isBoatEnter) {
             this.onToast?.('🚤 Squalo Speedboat: Cruise freely across Vice Bay & Atlantic Ocean!');
           } else if (res.vehicle.model === 'taxi') {
@@ -5270,7 +5517,7 @@ export class GameEngine {
 
     const now = performance.now();
     const isTank = entry.meta.model === 'rhino';
-    const isHeli = entry.meta.model === 'maverick';
+    const isHeli = isHeliModel(entry.meta.model);
     const aimDir = new THREE.Vector3();
     this.camera.getWorldDirection(aimDir).normalize();
     const camPos = this.camera.position.clone();
@@ -5279,12 +5526,14 @@ export class GameEngine {
       if (now - this.lastShotTime < 130) return;
       this.lastShotTime = now;
       this._heliShotCount += 1;
+      const isHunter = entry.meta.model === 'hunter';
       const isMilitaryChopper =
+        isHunter ||
         entry.meta.id === 'heli-4' ||
         entry.meta.id === 'heli-6' ||
         String(entry.meta.name || '').toLowerCase().includes('military') ||
         String(entry.meta.name || '').toLowerCase().includes('naval');
-      const fireRocket = isMilitaryChopper && this._heliShotCount % 5 === 0;
+      const fireRocket = isMilitaryChopper && this._heliShotCount % (isHunter ? 3 : 5) === 0;
       const sideSign = this._heliShotCount % 2 === 0 ? 1 : -1;
       const fwdX = Math.sin(this.carState.yaw);
       const fwdZ = Math.cos(this.carState.yaw);
@@ -5460,12 +5709,73 @@ export class GameEngine {
       return;
     }
 
-    // Drive-By Shooting from Car or PCJ-600 (auto-uses MAC-10 SMG if holding Fists)
-    const driveWeapon = this.localState.weapon === 'pistol' ? 'pistol' : 'smg';
+    // Drive-By Shooting from Car / Bike / Boat: STRICTLY requires owning Colt .45 or MAC-10 SMG & consumes REAL ammo!
+    const hasInfinite = Boolean(this.cheats.nutterTools);
+    const ownsSmg = hasInfinite || this.ownedWeapons?.has('smg');
+    const ownsPistol = hasInfinite || this.ownedWeapons?.has('pistol');
+    let driveWeapon = null;
+    if (this.localState.weapon === 'pistol' && ownsPistol) driveWeapon = 'pistol';
+    else if (this.localState.weapon === 'smg' && ownsSmg) driveWeapon = 'smg';
+    else if (ownsSmg) driveWeapon = 'smg';
+    else if (ownsPistol) driveWeapon = 'pistol';
+
+    if (!driveWeapon) {
+      if (now - this._lastDriveByNoGunAt > 2600) {
+        this._lastDriveByNoGunAt = now;
+        this.sfx.playSwitchClick?.();
+        this.onToast?.('🔒 Buy Colt .45 or MAC-10 SMG at AMMU-NATION [B] to shoot from vehicles!');
+      }
+      return;
+    }
+
     const stats = WEAPON_STATS[driveWeapon];
     if (!stats) return;
-    const cooldown = this.cheats.nutterTools ? stats.cooldownMs / 1.6 : stats.cooldownMs;
+
+    // Wait for ongoing reload to finish
+    if (this.reloadingUntil > 0) {
+      if (now < this.reloadingUntil) return;
+      const rw = this._driveByReloadWeapon || driveWeapon;
+      const rStats = WEAPON_STATS[rw];
+      if (rStats && rStats.magSize > 0) {
+        const curMag = this.ammo[rw] ?? 0;
+        const need = Math.max(0, rStats.magSize - curMag);
+        const take = Math.min(need, this.reserveAmmo[rw] ?? 0);
+        this.ammo[rw] = curMag + take;
+        this.reserveAmmo[rw] = Math.max(0, (this.reserveAmmo[rw] ?? 0) - take);
+      }
+      this.reloadingUntil = 0;
+      this._driveByReloadWeapon = null;
+    }
+
+    const cooldown = hasInfinite ? stats.cooldownMs / 1.6 : stats.cooldownMs;
     if (now - this.lastDriveByShotTime < cooldown) return;
+
+    // Real magazine + reserve ammo enforcement for drive-by shooting!
+    if (!hasInfinite && stats.magSize > 0) {
+      const curMag = this.ammo[driveWeapon] ?? 0;
+      if (curMag <= 0) {
+        const resAmmo = this.reserveAmmo[driveWeapon] ?? 0;
+        if (resAmmo > 0) {
+          this.reloadingUntil = now + stats.reloadMs;
+          this._driveByReloadWeapon = driveWeapon;
+          this.sfx.playReload?.();
+          this.onToast?.(`🔄 Reloading ${stats.name}...`);
+          this.lastHudEmit = 0;
+        } else if (now - this._lastDriveByNoGunAt > 2600) {
+          this._lastDriveByNoGunAt = now;
+          this.sfx.playSwitchClick?.();
+          this.onToast?.(`🔫 Out of ${stats.name} ammo! Buy ammo at AMMU-NATION [B].`);
+        }
+        return;
+      }
+      this.ammo[driveWeapon] = Math.max(0, curMag - 1);
+      if (this.ammo[driveWeapon] === 0 && (this.reserveAmmo[driveWeapon] ?? 0) > 0) {
+        this.reloadingUntil = now + stats.reloadMs;
+        this._driveByReloadWeapon = driveWeapon;
+        this.sfx.playReload?.();
+      }
+      this.lastHudEmit = 0;
+    }
     this.lastDriveByShotTime = now;
 
     const muzzleOrigin = new THREE.Vector3(
@@ -6723,7 +7033,14 @@ export class GameEngine {
         };
         this.vehicles.set(v.id, entry);
       } else {
-        entry.meta = { ...v, x: vx, z: vz };
+        const isLocalDriven = v.id === this.localState.vehicleId && this.localSeatRole === 'driver';
+        const prevFuel = entry.meta?.fuel;
+        const incomingFuel = Number.isFinite(Number(v.fuel)) ? Number(v.fuel) : 100;
+        const nextFuel =
+          isLocalDriven && Number.isFinite(prevFuel) && incomingFuel <= prevFuel + 1.5
+            ? Math.min(prevFuel, incomingFuel)
+            : incomingFuel;
+        entry.meta = { ...v, x: vx, z: vz, fuel: nextFuel };
         entry.rig.setColors(v.color, v.neon);
         if (v.id !== this.localState.vehicleId && v.id !== this.towingVehicleId) {
           const nowMs = performance.now();
@@ -6847,6 +7164,7 @@ export class GameEngine {
       } else {
         this.localState.x = resolved.x;
         this.localState.z = resolved.z;
+        this.world?.resolveFootPoleCollision?.(this.localState, 0.55);
       }
 
       const targetYaw = Math.atan2(moveX, moveZ);
@@ -7047,6 +7365,19 @@ export class GameEngine {
       this._tryDriveByOrTankFire();
     }
 
+    const heliSpec = getVehicleSpec(entry.meta.model);
+    const heliOutOfFuel = this._updateVehicleFuel(
+      dt,
+      entry,
+      ascend ? 1.0 : Math.abs(throttle) > 0 ? 0.8 : 0.25,
+      false,
+      true
+    );
+    if (heliOutOfFuel) {
+      ascend = false;
+      throttle *= 0.25;
+    }
+
     // Smooth turbine + main rotor spool-up (0 -> 1 in ~0.9s)
     const wantPower = ascend || Math.abs(throttle) > 0 || this.carState.y > 0.35;
     this.heliRotorSpin = THREE.MathUtils.clamp(
@@ -7092,9 +7423,9 @@ export class GameEngine {
       this.carState.speed = THREE.MathUtils.lerp(this.carState.speed, 0, Math.min(1, dt * 8));
       if (Math.abs(this.carState.speed) < 0.1) this.carState.speed = 0;
     } else if (throttle > 0) {
-      this.carState.speed = Math.min(42.0, this.carState.speed + 19.5 * dt);
+      this.carState.speed = Math.min(heliSpec.maxSpeed || 38.0, this.carState.speed + (heliSpec.accel || 18.5) * dt);
     } else if (throttle < 0) {
-      this.carState.speed = Math.max(-15.0, this.carState.speed - 17.0 * dt);
+      this.carState.speed = Math.max(-14.0, this.carState.speed - 16.0 * dt);
     } else {
       const airDrag = 4.2 * dt;
       if (Math.abs(this.carState.speed) <= airDrag) this.carState.speed = 0;
@@ -7255,15 +7586,31 @@ export class GameEngine {
       this.effects.spawnDriftPuff(nextX + Math.cos(ang) * 2.1, nextZ + Math.sin(ang) * 2.1, washColor);
     }
 
-    // Authentic rhythmic Maverick helicopter rotor chop sound (replaces car engine buzz!)
-    this.sfx.stopEngine();
+    // Authentic rhythmic helicopter turbine + rotor chop sound!
     const liftLoad = ascend ? 1.0 : Math.abs(throttle) > 0 ? 0.65 : agl > 0.35 ? 0.4 : 0.15;
+    this.sfx.updateEngine(true, Math.min(1, this.heliRotorSpin * (0.4 + liftLoad * 0.6)), false, 'heli');
     this.sfx.updateHelicopterAudio?.(true, this.heliRotorSpin, liftLoad, this.carState.speed);
   }
 
   _updateLocalDriving(dt) {
     const entry = this.vehicles.get(this.localState.vehicleId);
     if (!entry) return;
+
+    // Complete pending drive-by reload seamlessly while driving/riding
+    if (this.reloadingUntil > 0 && performance.now() >= this.reloadingUntil) {
+      const rw = this._driveByReloadWeapon || (this.localState.weapon === 'pistol' ? 'pistol' : 'smg');
+      const rStats = WEAPON_STATS[rw];
+      if (rStats && rStats.magSize > 0) {
+        const curMag = this.ammo[rw] ?? 0;
+        const need = Math.max(0, rStats.magSize - curMag);
+        const take = Math.min(need, this.reserveAmmo[rw] ?? 0);
+        this.ammo[rw] = curMag + take;
+        this.reserveAmmo[rw] = Math.max(0, (this.reserveAmmo[rw] ?? 0) - take);
+      }
+      this.reloadingUntil = 0;
+      this._driveByReloadWeapon = null;
+      this.lastHudEmit = 0;
+    }
 
     // Co-Op Passenger mode: follow vehicle position smoothly & allow Drive-By shooting!
     if (this.localSeatRole === 'passenger') {
@@ -7282,11 +7629,11 @@ export class GameEngine {
       return;
     }
 
-    if (entry.meta.model === 'maverick') {
+    if (isHeliModel(entry.meta.model)) {
       this._updateHelicopterFlight(dt, entry);
       return;
     }
-    if (entry.meta.model === 'skimmer') {
+    if (isPlaneModel(entry.meta.model)) {
       this._updateAirplaneFlight(dt, entry);
       return;
     }
@@ -7309,17 +7656,22 @@ export class GameEngine {
       this._tryDriveByOrTankFire();
     }
 
+    const spec = getVehicleSpec(entry.meta.model);
+    const outOfFuel = this._updateVehicleFuel(dt, entry, Math.abs(throttle), wantNitro, false);
+    if (outOfFuel) wantNitro = false;
+
     const isBike = entry.meta.model === 'pcj600';
     const isTank = entry.meta.model === 'rhino';
     const isBoat = entry.meta.model === 'squalo';
-    const turboMult = entry.meta.turbo ? 1.18 : 1.0;
-    const accel = (isTank ? CAR_ACCEL * 0.72 : isBoat ? CAR_ACCEL * 1.15 : isBike ? CAR_ACCEL * 1.32 : CAR_ACCEL) * turboMult;
-    const brakeRate = isTank ? CAR_BRAKE * 0.9 : isBoat ? CAR_BRAKE * 0.78 : isBike ? CAR_BRAKE * 1.15 : CAR_BRAKE;
-    const baseMaxSpd = (isTank ? CAR_MAX_SPEED * 0.72 : isBoat ? 42.0 : isBike ? CAR_MAX_SPEED * 1.12 : CAR_MAX_SPEED) * turboMult;
-    const nitroMaxSpd = (isTank ? CAR_NITRO_SPEED * 0.7 : isBoat ? 54.0 : isBike ? CAR_NITRO_SPEED * 1.06 : CAR_NITRO_SPEED) * turboMult;
-    const steerRate = isTank ? CAR_STEER_RATE * 0.72 : isBoat ? 2.35 : isBike ? CAR_STEER_RATE * 1.38 : CAR_STEER_RATE;
-    const vehicleRadius = isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85;
-    const minSepCar = isTank ? 3.8 : isBoat ? 3.8 : isBike ? 2.45 : 3.2;
+    const playerMass = spec.mass || (isTank ? 18000 : isBike ? 220 : 1450);
+    const turboMult = entry.meta.turbo ? 1.14 : 1.0;
+    const accel = (spec.accel || CAR_ACCEL) * turboMult * (outOfFuel ? 0.25 : 1.0);
+    const brakeRate = spec.brake || CAR_BRAKE;
+    const baseMaxSpd = outOfFuel ? 3.5 : (spec.maxSpeed || CAR_MAX_SPEED) * turboMult;
+    const nitroMaxSpd = outOfFuel ? 3.5 : (spec.nitroSpeed || CAR_NITRO_SPEED) * turboMult;
+    const steerRate = spec.turnRate || CAR_STEER_RATE;
+    const vehicleRadius = spec.radius || (isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85);
+    const minSepCar = vehicleRadius + 1.55;
 
     if (wantNitro) {
       this.nitroCharge = Math.max(0, this.nitroCharge - dt * 28);
@@ -7370,7 +7722,7 @@ export class GameEngine {
     const fwdZ = Math.cos(this.carState.yaw);
     const desiredVx = fwdX * this.carState.speed;
     const desiredVz = fwdZ * this.carState.speed;
-    const grip = drifting ? 2.4 : isBike ? 12.0 : 9.5;
+    const grip = drifting ? Math.max(2.1, (spec.grip || 9.0) * 0.28) : (spec.grip || (isBike ? 11.5 : 9.0));
     const blend = 1 - Math.exp(-grip * dt);
 
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
@@ -7450,26 +7802,42 @@ export class GameEngine {
 
     for (const [otherId, other] of this.vehicles.entries()) {
       if (otherId === this.localState.vehicleId) continue;
+      const otherSpec = getVehicleSpec(other.meta.model);
       const dx = nextX - other.current.x;
       const dz = nextZ - other.current.z;
       const d = Math.hypot(dx, dz);
-      const minSep = minSepCar;
+      const minSep = vehicleRadius + (otherSpec.radius || 1.75) * 0.92;
       if (d > 0.001 && d < minSep) {
+        const nx = dx / d;
+        const nz = dz / d;
+        const otherMass = otherSpec.mass || 1450;
+        const massRatio = otherMass / (playerMass + otherMass);
         const push = minSep - d;
-        nextX += (dx / d) * push;
-        nextZ += (dz / d) * push;
-        if (prevSpeed > 11 || Math.abs(this.carState.speed) > 9) {
-          const hitX = nextX - (dx / d) * (vehicleRadius * 0.85);
-          const hitZ = nextZ - (dz / d) * (vehicleRadius * 0.85);
-          this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, 9);
-          this.sfx.playCrash(Math.min(1.1, Math.abs(this.carState.speed) / 26));
+        nextX += nx * push * Math.max(0.35, massRatio + 0.35);
+        nextZ += nz * push * Math.max(0.35, massRatio + 0.35);
+        const impactSpd = Math.max(prevSpeed, Math.abs(this.carState.speed));
+        if (impactSpd > 7.5) {
+          const hitX = nextX - nx * (vehicleRadius * 0.85);
+          const hitZ = nextZ - nz * (vehicleRadius * 0.85);
+          const intensity = Math.min(1.0, (impactSpd / 24) * (0.55 + massRatio));
+          this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, impactSpd > 11 ? 10 : 6);
+          if (typeof this.sfx.playHeavyCrash === 'function') this.sfx.playHeavyCrash(intensity);
+          else this.sfx.playCrash(intensity);
+          if (!isTank && impactSpd > 11.5) {
+            this._applyVehicleSelfDamage(entry, Math.max(3, Math.round((impactSpd - 9) * massRatio * 1.45)), 'hood');
+          }
           if (typeof this.cameraDirector?.addTrauma === 'function') {
-            this.cameraDirector.addTrauma(0.28);
+            this.cameraDirector.addTrauma(Math.min(0.45, 0.18 + intensity * 0.28));
           } else {
             this.cameraDirector?.addShake?.(0.28);
           }
         }
-        if (!isTank) this.carState.speed *= 0.72;
+        if (!isTank) {
+          const keepSpd = Math.max(0.28, 1 - massRatio * 0.72);
+          this.carState.speed *= keepSpd;
+          this.carState.vx = this.carState.vx * keepSpd + nx * impactSpd * massRatio * 0.38;
+          this.carState.vz = this.carState.vz * keepSpd + nz * impactSpd * massRatio * 0.38;
+        }
       }
     }
 
@@ -7502,31 +7870,51 @@ export class GameEngine {
         }
       }
 
-      // 2. Traffic car collisions, sparks & chain-reaction explosions (Rhino Tank crushes cars!)
+      // 2. Real Mass-Based Newton's 3rd Law Traffic Car Collisions (no paper-light flying cars!)
       if (typeof this.traffic?.collidePlayerVehicleWithTraffic === 'function') {
         const carRes = this.traffic.collidePlayerVehicleWithTraffic(
           nextX,
           nextZ,
           this.carState.vx,
           this.carState.vz,
-          isTank ? 2.8 : 2.0,
-          isTank
+          vehicleRadius,
+          isTank,
+          playerMass
         );
         if (carRes?.hit) {
           if (!isTank) {
             nextX += carRes.pushX || 0;
             nextZ += carRes.pushZ || 0;
-            this.carState.speed *= 0.68;
-            this.carState.vx *= 0.62;
-            this.carState.vz *= 0.62;
+            const otherMass = carRes.otherMass || 1450;
+            const massRatio = otherMass / (playerMass + otherMass);
+            const keepFactor = Math.max(0.25, 1 - massRatio * 0.72);
+            this.carState.speed *= keepFactor;
+            if (Number.isFinite(carRes.recoilVx) && Number.isFinite(carRes.recoilVz)) {
+              this.carState.vx = this.carState.vx * keepFactor + carRes.recoilVx * 0.65;
+              this.carState.vz = this.carState.vz * keepFactor + carRes.recoilVz * 0.65;
+            } else {
+              this.carState.vx *= keepFactor;
+              this.carState.vz *= keepFactor;
+            }
           }
           const sp = carRes.sparkPos || { x: nextX + fwdX * 1.5, z: nextZ + fwdZ * 1.5 };
+          const relSpd = carRes.relSpeed ?? prevSpeed;
+          const intensity = carRes.crashIntensity ?? Math.min(1.0, Math.max(0.35, relSpd / 22));
           if (nowBump - this.lastTrafficBumpAt > 240) {
             this.lastTrafficBumpAt = nowBump;
-            this.effects?.spawnSparks?.(sp.x, this.carState.y + 0.72, sp.z, prevSpeed > 11 ? 9 : 6);
-            this.sfx.playCrash(Math.min(1.2, Math.max(0.45, prevSpeed / 22)));
-            if (prevSpeed > 11 && typeof this.cameraDirector?.addTrauma === 'function') {
-              this.cameraDirector.addTrauma(0.28);
+            this.effects?.spawnSparks?.(sp.x, this.carState.y + 0.72, sp.z, relSpd > 11 ? 10 : 6);
+            if (typeof this.sfx.playHeavyCrash === 'function') {
+              this.sfx.playHeavyCrash(intensity);
+            } else {
+              this.sfx.playCrash(Math.min(1.2, intensity));
+            }
+            if (!isTank && relSpd > 10.5) {
+              const otherMass = carRes.otherMass || 1450;
+              const massRatio = otherMass / (playerMass + otherMass);
+              this._applyVehicleSelfDamage(entry, Math.max(3, Math.round((relSpd - 8.5) * massRatio * 1.55)), 'hood');
+            }
+            if (relSpd > 10 && typeof this.cameraDirector?.addTrauma === 'function') {
+              this.cameraDirector.addTrauma(Math.min(0.48, 0.22 + intensity * 0.26));
             } else {
               this.cameraDirector?.addShake?.(isTank ? 0.36 : 0.28);
             }
@@ -7577,6 +7965,36 @@ export class GameEngine {
             if (!isTank) this.carState.speed *= 0.68;
           }
         }
+      }
+
+      // 2b. Breakable Street Lamp Poles (stalbalar!) — snap & tumble on speed impact, solid when creeping!
+      const poleHit = this.world?.hitBreakablePoles?.(
+        nextX,
+        nextZ,
+        this.carState.vx,
+        this.carState.vz,
+        vehicleRadius,
+        playerMass
+      );
+      if (poleHit?.hitCount > 0) {
+        const loss = THREE.MathUtils.clamp(poleHit.speedLossFactor ?? 0.18, 0.04, 0.42);
+        const keep = 1 - loss;
+        this.carState.speed *= keep;
+        this.carState.vx *= keep;
+        this.carState.vz *= keep;
+        if (nowBump - this._lastPoleSnapAt > 120) {
+          this._lastPoleSnapAt = nowBump;
+          this.sfx.playPoleSnap?.();
+          this.effects?.spawnSparks?.(poleHit.hitX ?? nextX, this.carState.y + 0.9, poleHit.hitZ ?? nextZ, 8);
+          this.cameraDirector?.addShake?.(Math.min(0.32, 0.14 + loss * 0.6));
+          if (!isTank) {
+            this._applyVehicleSelfDamage(entry, Math.max(2, Math.round(loss * 26)), 'hood');
+          }
+        }
+      } else if (poleHit && (poleHit.pushX || poleHit.pushZ)) {
+        nextX += poleHit.pushX;
+        nextZ += poleHit.pushZ;
+        this.carState.speed *= 0.6;
       }
 
       // 3. Smashable Fire Hydrants (water geysers!) & street props
@@ -7935,7 +8353,7 @@ export class GameEngine {
     }
 
     const hardBraking = throttle < 0 && this.carState.speed > 10;
-    const isLandVehicle = !isBoat && entry.meta.model !== 'maverick';
+    const isLandVehicle = !isBoat && !isAircraftModel(entry.meta.model);
     const onAsphalt = this.carState.y < 0.12 && (!this.cheats.seaways || isPointOnLand(nextX, nextZ, 0));
 
     // Dual rear-tire rubber drift & high-speed cornering skidmarks (every 0.045s)
@@ -7981,7 +8399,12 @@ export class GameEngine {
       }
     }
 
-    this.sfx.updateEngine(true, Math.abs(this.carState.speed), drifting || wantNitro);
+    this.sfx.updateEngine(
+      !outOfFuel,
+      Math.min(1, Math.abs(this.carState.speed) / Math.max(12, spec.maxSpeed || 32)),
+      drifting || wantNitro,
+      spec.soundProfile || 'sedan'
+    );
   }
 
   _updateRemoteEntities(dt, now) {
@@ -8248,13 +8671,20 @@ export class GameEngine {
       }
     }
 
-    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (ground-only, skips already-completed chapters!)
+    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (ON FOOT ONLY, ground-only, skips completed!)
     if (!this.introActive && now - this.lastMissionMarkerAt > 8000 && this._isGroundedForTrigger(px, pz, 2.8)) {
       for (let i = 0; i < MISSION_START_MARKERS.length; i++) {
         const mk = MISSION_START_MARKERS[i];
         const targetCh = STORY_CHAPTERS[mk.chapterIndex];
         if (targetCh && this.completedChapters?.has(targetCh.id)) continue;
         if (Math.hypot(px - mk.x, pz - mk.z) < 3.2) {
+          if (this.localState.vehicleId) {
+            if (now - this._lastFootMissionHintAt > 3500) {
+              this._lastFootMissionHintAt = now;
+              this.onToast?.('🚪 Exit your vehicle [F] on foot to enter this mission!');
+            }
+            break;
+          }
           this.lastMissionMarkerAt = now;
           this.sfx.playMissionChime();
           this.effects?.spawnFloatingText?.(
@@ -8330,7 +8760,7 @@ export class GameEngine {
 
     const isDriving = Boolean(this.localState.vehicleId);
     const activeVeh = isDriving ? this.vehicles.get(this.localState.vehicleId) : null;
-    const isHelicopter = activeVeh?.meta?.model === 'maverick';
+    const isHelicopter = isHeliModel(activeVeh?.meta?.model);
     const sniperZoom =
       !isDriving &&
       this.localState.alive &&
@@ -8486,6 +8916,7 @@ export class GameEngine {
       this.localSeatRole === 'driver' &&
       !this._isLocalOnlyVehicle(this.localState.vehicleId)
     ) {
+      const drivenEntry = this.vehicles.get(this.localState.vehicleId);
       this.socket.emit('vehicle:update', {
         x: Number(this.carState.x.toFixed(3)),
         y: Number(this.carState.y.toFixed(3)),
@@ -8498,6 +8929,7 @@ export class GameEngine {
         drifting: this.carState.drifting,
         nitro: this.carState.nitroActive,
         seaways: this.cheats.seaways,
+        fuel: Number((drivenEntry?.meta?.fuel ?? 100).toFixed(1)),
       });
     } else if (!this.localState.vehicleId) {
       const vx = (this.localState.x - this._lastLocalX) / stepSec;
@@ -8775,6 +9207,8 @@ export class GameEngine {
       nearHealKiosk: this.nearHealKiosk,
       nearAmmuNation: this.nearAmmuNation,
       nearCasino: this.nearCasino,
+      nearGasStation: this.nearGasStation,
+      nearDealership: this.nearDealership,
       inMalibuVip: Boolean(this.inMalibuVip),
       nearVipAction: this.nearVipAction,
       nearStreetRace: this.nearStreetRace
@@ -8909,37 +9343,46 @@ export class GameEngine {
           ? { id: nearTraffic.id, name: nearTraffic.name || 'Traffic Car', isTraffic: true }
           : null,
       driving: activeVehicle
-        ? {
-            id: activeVehicle.meta.id,
-            name: activeVehicle.meta.name,
-            model: activeVehicle.meta.model,
-            hp: activeVehicle.meta.hp ?? 100,
-            maxHp: activeVehicle.meta.maxHp ?? 100,
-            turbo: Boolean(activeVehicle.meta.turbo),
-            bulletproofTires: Boolean(activeVehicle.meta.bulletproofTires),
-            customUnderglow: Boolean(activeVehicle.meta.customUnderglow),
-            kmh: Math.round(Math.abs(this.carState.speed) * 3.6),
-            altitude: Math.round(this.carState.y),
-            agl: this.heliAgl,
-            rotorPct: Math.round(this.heliRotorSpin * 100),
-            heliHeat: Math.round(this.heliHeat || 0),
-            heliOverheated: Boolean(this._heliOverheated),
-            submerged: Boolean(activeVehicle.meta.submerged),
-            heliMode: this.heliMode,
-            canLand: this.heliCanLand,
-            reverse: this.carState.speed < -0.5,
-            drifting: this.carState.drifting,
-            nitroActive: this.carState.nitroActive,
-            nitroPct: Math.round(this.nitroCharge),
-            headlightsOn: this.headlightsOn,
-            sirenOn: Boolean(this.playerSirenOn),
-            flatTires: this.flatTireTimer > 0,
-            seatRole: this.localSeatRole || 'driver',
-            planeStall: Boolean(this._planeStall && activeVehicle.meta.model === 'skimmer'),
-            radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
-            radioTrack: this.sfx.getCurrentStation?.()?.trackTitle || '',
-            radioColor: this.sfx.getCurrentStation?.()?.color || '#ff5fa2',
-          }
+        ? (() => {
+            const dSpec = getVehicleSpec(activeVehicle.meta.model);
+            const dFuelInfo = getFuelTypeInfo(dSpec.fuelType);
+            return {
+              id: activeVehicle.meta.id,
+              name: activeVehicle.meta.name,
+              model: activeVehicle.meta.model,
+              hp: activeVehicle.meta.hp ?? 100,
+              maxHp: activeVehicle.meta.maxHp ?? 100,
+              fuel: Math.round(Number.isFinite(activeVehicle.meta.fuel) ? activeVehicle.meta.fuel : 100),
+              fuelType: dSpec.fuelType,
+              fuelLabel: dFuelInfo.shortLabel || dFuelInfo.label,
+              mass: dSpec.mass,
+              soundProfile: dSpec.soundProfile,
+              turbo: Boolean(activeVehicle.meta.turbo),
+              bulletproofTires: Boolean(activeVehicle.meta.bulletproofTires),
+              customUnderglow: Boolean(activeVehicle.meta.customUnderglow),
+              kmh: Math.round(Math.abs(this.carState.speed) * 3.6),
+              altitude: Math.round(this.carState.y),
+              agl: this.heliAgl,
+              rotorPct: Math.round(this.heliRotorSpin * 100),
+              heliHeat: Math.round(this.heliHeat || 0),
+              heliOverheated: Boolean(this._heliOverheated),
+              submerged: Boolean(activeVehicle.meta.submerged),
+              heliMode: this.heliMode,
+              canLand: this.heliCanLand,
+              reverse: this.carState.speed < -0.5,
+              drifting: this.carState.drifting,
+              nitroActive: this.carState.nitroActive,
+              nitroPct: Math.round(this.nitroCharge),
+              headlightsOn: this.headlightsOn,
+              sirenOn: Boolean(this.playerSirenOn),
+              flatTires: this.flatTireTimer > 0,
+              seatRole: this.localSeatRole || 'driver',
+              planeStall: Boolean(this._planeStall && isPlaneModel(activeVehicle.meta.model)),
+              radioName: this.sfx.getCurrentStation?.()?.name || 'Radio Off',
+              radioTrack: this.sfx.getCurrentStation?.()?.trackTitle || '',
+              radioColor: this.sfx.getCurrentStation?.()?.color || '#ff5fa2',
+            };
+          })()
         : null,
     });
   }
@@ -9322,7 +9765,7 @@ export class GameEngine {
     ) {
       const activeVeh = this.vehicles.get(this.localState.vehicleId);
       const model = activeVeh?.meta?.model || '';
-      const isGroundCar = model !== 'maverick' && model !== 'squalo' && model !== 'rhino';
+      const isGroundCar = !isAircraftModel(model) && model !== 'squalo' && model !== 'rhino';
       if (isGroundCar && this.carState.speed >= 11) {
         const aheadX = this.carState.x + Math.sin(this.carState.yaw) * 72;
         const aheadZ = this.carState.z + Math.cos(this.carState.yaw) * 72;
@@ -9349,7 +9792,7 @@ export class GameEngine {
       if (!st.triggered && this.localState.vehicleId && dist < 7.2 && (this.carState.y || 0) < 1.2) {
         const activeVeh = this.vehicles.get(this.localState.vehicleId);
         const model = activeVeh?.meta?.model || '';
-        if (model === 'maverick' || model === 'squalo') continue;
+        if (isAircraftModel(model) || model === 'squalo') continue;
         // Project car position into roadblock local frame (fwd vs lateral)
         const dx = this.carState.x - st.x;
         const dz = this.carState.z - st.z;
@@ -9472,9 +9915,13 @@ export class GameEngine {
       pitchDown = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     }
 
+    const planeSpec = getVehicleSpec(entry.meta.model);
+    const planeOutOfFuel = this._updateVehicleFuel(dt, entry, throttle > 0 ? 1.0 : 0.35, false, true);
+    if (planeOutOfFuel) throttle = Math.min(0, throttle);
+
     // Hardcore propeller thrust + air drag + steep climb energy bleed!
     if (throttle > 0) {
-      this.carState.speed = Math.min(64.0, this.carState.speed + 14.5 * dt);
+      this.carState.speed = Math.min(planeSpec.maxSpeed || 52.0, this.carState.speed + (planeSpec.accel || 14.5) * dt);
     } else if (throttle < 0) {
       this.carState.speed = Math.max(-3.0, this.carState.speed - 14.5 * dt);
     } else {
@@ -9537,7 +9984,16 @@ export class GameEngine {
     }
 
     const nextGroundY = this._getTerrainY(curX, curZ);
-    if (nextY <= nextGroundY) {
+    const isDodoInWater = entry.meta.model === 'dodo' && nextGroundY <= 0.05 && !isPointOnLand(curX, curZ, 0.4) && nextY <= 0.45;
+    if (isDodoInWater) {
+      this.carState.speed *= Math.max(0, 1 - 2.8 * dt);
+      nextY = THREE.MathUtils.lerp(nextY, -1.8, Math.min(1, dt * 1.4));
+      if (nextY < -0.65) {
+        this.onToast?.('🌊 Vice Dodo is a runway plane — it flooded in Vice Bay!');
+        this._toggleVehicle();
+        return;
+      }
+    } else if (nextY <= nextGroundY) {
       if (prevVy < -5.8) {
         this.sfx.playCrash?.(1.1);
         this.cameraDirector.addShake(0.55);
@@ -9588,7 +10044,12 @@ export class GameEngine {
     if (this.carState.speed > 4) {
       this.camYaw = lerpAngle(this.camYaw, this.carState.yaw + Math.PI, Math.min(1, dt * 2.5));
     }
-    this.sfx.updateEngine(Math.abs(this.carState.speed), 62, false);
+    this.sfx.updateEngine(
+      !planeOutOfFuel,
+      Math.min(1, Math.abs(this.carState.speed) / Math.max(20, planeSpec.maxSpeed || 52)),
+      false,
+      'prop'
+    );
   }
 
   _tryHitVcpdHelicopter(origin, dir, range, damage) {
@@ -9854,10 +10315,10 @@ export class GameEngine {
   }
 
   _updateHostileHelicopterFire(dt) {
-    // Balance nerf for flying Maverick/Skimmer: 2+ Star VCPD Anti-Air flak & lock-on tracers hammer sky-campers!
+    // Balance nerf for flying helicopters/planes: 2+ Star VCPD Anti-Air flak & lock-on tracers hammer sky-campers!
     const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const flyingAircraft =
-      activeVeh && (activeVeh.meta.model === 'maverick' || activeVeh.meta.model === 'skimmer') && this.carState.y > 4.5;
+      activeVeh && isAircraftModel(activeVeh.meta.model) && this.carState.y > 4.5;
     if (flyingAircraft && this.localWantedStars >= 2 && this.localState.alive) {
       this._aaMissileTimer = (this._aaMissileTimer ?? 2.8) - dt;
       if (this._aaMissileTimer <= 0) {
@@ -9886,10 +10347,10 @@ export class GameEngine {
     if (dist > 68) return;
     this._heliFireCooldown -= dt;
     if (this._heliFireCooldown > 0) return;
-    this._heliFireCooldown = 2.6;
-    const heliHitChance = this.localState.vehicleId ? 0.30 : 0.42;
+    this._heliFireCooldown = 3.4;
+    const heliHitChance = this.localState.vehicleId ? 0.18 : 0.25;
     const landedHit = Math.random() <= heliHitChance;
-    const spread = landedHit ? 0.8 : 4.2;
+    const spread = landedHit ? 0.9 : 4.8;
     this.effects?.spawnShot?.(
       { x: h.x, y: (h.y || 30) - 1.4, z: h.z },
       { x: tx + (Math.random() - 0.5) * spread, y: ty + 0.9, z: tz + (Math.random() - 0.5) * spread },
@@ -9903,8 +10364,8 @@ export class GameEngine {
     );
     if (landedHit && !inRhino && this.localState.alive) {
       this.handleLocalHurt();
-      this.effects?.spawnFloatingText?.(tx, ty + 2.25, tz, '-6 HP', '#ff2a4d');
-      this.socket.emit('combat:selfDamage', { damage: 6, source: 'VCPD Air 1' });
+      this.effects?.spawnFloatingText?.(tx, ty + 2.25, tz, '-5 HP', '#ff2a4d');
+      this.socket.emit('combat:selfDamage', { damage: 5, source: 'VCPD Air 1' });
     }
   }
 

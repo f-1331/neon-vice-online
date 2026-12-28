@@ -107,6 +107,7 @@ export const TACTICAL_GEAR_ITEMS = [
   { id: 'armor', name: 'Street Kevlar Vest', cost: 220, desc: 'Refills 100 Body Armor against gunfire.' },
   { id: 'heavy_armor', name: 'SWAT Titanium Plate', cost: 480, desc: 'Overcharges Body Armor to 150 HP for heavy raids!' },
   { id: 'ammo', name: 'Full 6-Weapon Ammo Crate', cost: 140, desc: 'Refills full mag + reserve ammo for all owned guns.' },
+  { id: 'jerrycan', name: '20L Emergency Fuel Jerrycan', cost: 60, desc: 'Instantly refills your active or nearest vehicle to 100% fuel!' },
   { id: 'nitro', name: 'Twin-Bottle Nitrous Refill', cost: 110, desc: 'Instant 100% Turbo Nitro boost refill.' },
   { id: 'energy_drink', name: '1986 Vice Cola Turbo', cost: 95, desc: '45-second adrenaline rush: +25% on-foot sprint speed!' },
   { id: 'bribe', name: 'VCPD Precinct Bribe Call', cost: 350, desc: 'Clears all active Wanted Stars immediately.' },

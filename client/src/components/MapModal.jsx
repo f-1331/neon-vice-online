@@ -3,7 +3,9 @@ import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react'
 import {
   BRIDGES,
   BUILDINGS,
+  CAR_DEALERSHIPS,
   CITY_FILLER_BUILDINGS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   ISLAND_POLYGONS,
   OCEAN_BOUNDS,
@@ -57,7 +59,9 @@ const QUICK_LANDMARKS = [
   { id: 'key-vice', label: 'Key Vice Island', x: 0, z: 548, color: '#22d3ee' },
   { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 170, z: 185, color: '#f59e0b' },
   { id: 'hyman-stadium', label: 'Hyman Stadium', x: -322, z: -355, color: '#38bdf8' },
-  { id: 'sunshine-autos', label: 'Sunshine Autos', x: -322, z: 148, color: '#52e685' },
+  { id: 'sunshine-autos', label: '🚗 Sunshine Autos Dealership', x: -322, z: 148, color: '#00f0ff' },
+  { id: 'ocean-exotics', label: '🚗 Ocean Drive Exotic Motors', x: 284, z: -230, color: '#00f0ff' },
+  { id: 'gas-ocean-beach', label: '⛽ Ocean Beach Petrol & Gaz', x: 172, z: 120, color: '#10b981' },
   { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
   { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 324, color: '#a3e635' },
   { id: 'cape-lighthouse', label: 'Cape Vice Lighthouse', x: 404, z: 642, color: '#fb7185' },
@@ -1239,11 +1243,47 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 10. All 20 Vehicles: Cars/Bikes, 3 Cyan Maverick Diamonds, 3 Hot-Pink Squalo Boat Triangles in Vice Bay!
+      // 9e. All 10 Vice Petrol & Metan-Gaz Stations (⛽ Emerald Badges) & 2 Car Dealerships (🚗 Cyan Badges)
+      for (const gs of GAS_STATIONS) {
+        const gp = worldToCanvas(gs.x, gs.z);
+        ctx.save();
+        ctx.translate(gp.x, gp.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(6, 36, 26, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#34d399';
+        ctx.stroke();
+        ctx.font = '8.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⛽', 0, 0.6);
+        ctx.restore();
+      }
+      for (const dl of CAR_DEALERSHIPS) {
+        const dp = worldToCanvas(dl.x, dl.z);
+        ctx.save();
+        ctx.translate(dp.x, dp.y);
+        ctx.beginPath();
+        ctx.roundRect(-8.5, -8.5, 17, 17, 4);
+        ctx.fillStyle = 'rgba(8, 28, 46, 0.94)';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#00f0ff';
+        ctx.stroke();
+        ctx.font = '9.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🚗', 0, 0.6);
+        ctx.restore();
+      }
+
+      // 10. All Vehicles: Cars/Bikes, Helicopters (Maverick & Hunter), Airplanes & Squalo Boats!
       for (const v of radarData?.vehicles || []) {
         const pt = worldToCanvas(v.x, v.z);
         const isMaverick =
-          v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
+          v.model === 'maverick' || v.model === 'hunter' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
         const isSqualo =
           v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
 

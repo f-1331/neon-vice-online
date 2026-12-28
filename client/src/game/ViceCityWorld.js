@@ -3,7 +3,10 @@ import {
   BRIDGES,
   BUILDINGS,
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
   CITY_FILLER_BUILDINGS,
+  FENCE_AABBS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
@@ -2233,6 +2236,16 @@ export class ViceCityWorld {
     this._sunPopTimer = 0;
 
     this.hydrants = [];
+    this.gasStationRings = [];
+    this.dealershipShowrooms = [];
+    this.streetPoles = [];
+    this.poleInstanced = null;
+    this._polesDirty = false;
+    this._poleTmpObj = new THREE.Object3D();
+    this._poleTmpQuatBase = new THREE.Quaternion();
+    this._poleTmpQuatTilt = new THREE.Quaternion();
+    this._poleTmpAxis = new THREE.Vector3();
+    this._poleTmpEuler = new THREE.Euler();
     this.saveCassette = null;
     this.chocolateEgg = null;
     this.sharkRig = null;
@@ -2267,6 +2280,8 @@ export class ViceCityWorld {
     this._buildStreetLifeAndAirliner();
     this._buildAmmuNationStores();
     this._buildPayNSprayGarage();
+    this._buildGasStations();
+    this._buildCarDealerships();
     this._buildOceanBeachLighthouse();
     this._buildCortezYachtAndBayBoats();
     this._buildTrafficLightsAndStreetFurniture();
@@ -2295,6 +2310,36 @@ export class ViceCityWorld {
 
   isOnAnyRoad(x, z, pad = 2.5) {
     return isOnAnyRoad(x, z, pad);
+  }
+
+  _isClearOfStructures(x, z, pad = 1.6, { checkRoads = true } = {}) {
+    for (let i = 0; i < BUILDING_AABBS.length; i++) {
+      const b = BUILDING_AABBS[i];
+      if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) {
+        return false;
+      }
+    }
+    for (let i = 0; i < FENCE_AABBS.length; i++) {
+      const f = FENCE_AABBS[i];
+      if (x >= f.minX - pad && x <= f.maxX + pad && z >= f.minZ - pad && z <= f.maxZ + pad) {
+        return false;
+      }
+    }
+    for (let i = 0; i < GAS_STATIONS.length; i++) {
+      const gs = GAS_STATIONS[i];
+      if (Math.hypot(x - gs.x, z - gs.z) < 10 + pad) return false;
+    }
+    for (let i = 0; i < CAR_DEALERSHIPS.length; i++) {
+      const cd = CAR_DEALERSHIPS[i];
+      if (Math.hypot(x - cd.x, z - cd.z) < 11 + pad) return false;
+    }
+    if (Math.hypot(x - PAY_N_SPRAY.x, z - PAY_N_SPRAY.z) < 8 + pad) {
+      return false;
+    }
+    if (checkRoads && isOnAnyRoad(x, z, pad)) {
+      return false;
+    }
+    return true;
   }
 
   _getFacadeTexture(b, style) {
@@ -4229,10 +4274,9 @@ export class ViceCityWorld {
       if (ux < 336 || ux > 396) continue;
       if (!isPointOnLand(ux + 4, uz, 4)) continue;
       if (
-        isOnAnyRoad(ux, uz, 3.2) ||
+        !this._isClearOfStructures(ux, uz, 2.2) ||
         isOnAnyRoad(ux + 1.0, uz - 1.15, 3.2) ||
-        isOnAnyRoad(ux + 1.0, uz + 1.15, 3.2) ||
-        overlapsAnyBuilding(ux, uz, 2.5)
+        isOnAnyRoad(ux + 1.0, uz + 1.15, 3.2)
       ) {
         continue;
       }
@@ -4315,8 +4359,7 @@ export class ViceCityWorld {
         sc.x >= 336 &&
         sc.x <= 396 &&
         isPointOnLand(sc.x, sc.z, 3) &&
-        !isOnAnyRoad(sc.x, sc.z, 3.2) &&
-        !overlapsAnyBuilding(sc.x, sc.z, 2.0)
+        this._isClearOfStructures(sc.x, sc.z, 2.0)
     );
 
     if (surfSpots.length > 0) {
@@ -5608,6 +5651,118 @@ export class ViceCityWorld {
 
       this.group.add(bodyInst, crownInst);
     }
+
+    // --- Architectural Filler Detail Pass (ZERO PointLights, only 4 InstancedMeshes total!) ---
+    // 1. Dark granite sidewalk plinth + 2. Cantilevered 1986 storefront awning band on commercial/hotel/condo fillers
+    const plinthBuildings = CITY_FILLER_BUILDINGS.filter((b) => b.w >= 10 && b.d >= 10);
+    if (plinthBuildings.length > 0) {
+      const plinthMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#1e2436', roughness: 0.72, metalness: 0.18 })
+      );
+      const plinthInst = this._track(new THREE.InstancedMesh(bodyGeo, plinthMat, plinthBuildings.length));
+      plinthInst.castShadow = false;
+      plinthInst.receiveShadow = true;
+      for (let i = 0; i < plinthBuildings.length; i++) {
+        const b = plinthBuildings[i];
+        dummy.position.set(b.x, 0.22, b.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(b.w + 0.38, 0.44, b.d + 0.38);
+        dummy.updateMatrix();
+        plinthInst.setMatrixAt(i, dummy.matrix);
+      }
+      plinthInst.instanceMatrix.needsUpdate = true;
+      plinthInst.computeBoundingSphere();
+      this.group.add(plinthInst);
+    }
+
+    const awningBuildings = [
+      ...groups.artDecoHotel,
+      ...groups.neonStripMall,
+      ...groups.tropicalResortCondo,
+      ...groups.decoCinemaTower,
+      ...groups.spanishVilla,
+    ].filter((b) => b.w >= 10 && b.d >= 10 && b.h >= 8);
+    if (awningBuildings.length > 0) {
+      const awningMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.48, metalness: 0.12 })
+      );
+      const awningInst = this._track(new THREE.InstancedMesh(bodyGeo, awningMat, awningBuildings.length));
+      awningInst.castShadow = false;
+      awningInst.receiveShadow = true;
+      const awningTints = ['#ff6b9e', '#22d3ee', '#fbbf24', '#fb7185', '#34d399', '#f472b6'];
+      for (let i = 0; i < awningBuildings.length; i++) {
+        const b = awningBuildings[i];
+        dummy.position.set(b.x, 3.65, b.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(b.w + 0.96, 0.34, b.d + 0.96);
+        dummy.updateMatrix();
+        awningInst.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(awningTints[i % awningTints.length]);
+        awningInst.setColorAt(i, tmpColor);
+      }
+      awningInst.instanceMatrix.needsUpdate = true;
+      if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
+      awningInst.computeBoundingSphere();
+      this.group.add(awningInst);
+    }
+
+    // 3. Rooftop Elevator Mechanical Penthouses & 4. Metallic HVAC AC Chiller Units on taller fillers
+    const tallRoofBuildings = [
+      ...groups.artDecoHotel,
+      ...groups.neonStripMall,
+      ...groups.tropicalResortCondo,
+      ...groups.brutalistOffice,
+      ...groups.harborWarehouse,
+    ].filter((b) => b.h >= 14 && b.w >= 12 && b.d >= 12);
+    if (tallRoofBuildings.length > 0) {
+      const elevMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#e2dcd3', roughness: 0.78, metalness: 0.1 })
+      );
+      const elevInst = this._track(new THREE.InstancedMesh(bodyGeo, elevMat, tallRoofBuildings.length));
+      elevInst.castShadow = false;
+      elevInst.receiveShadow = true;
+
+      const acMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.52, metalness: 0.48 })
+      );
+      const acInst = this._track(new THREE.InstancedMesh(bodyGeo, acMat, tallRoofBuildings.length * 2));
+      acInst.castShadow = false;
+      acInst.receiveShadow = true;
+
+      for (let i = 0; i < tallRoofBuildings.length; i++) {
+        const b = tallRoofBuildings[i];
+        const roofBaseY = b.h + 0.52;
+        const ew = Math.min(4.2, b.w * 0.24);
+        const ed = Math.min(4.2, b.d * 0.24);
+        const eh = 2.0 + (i % 3) * 0.55;
+        const signX = i % 2 === 0 ? 1 : -1;
+        const signZ = (i >> 1) % 2 === 0 ? 1 : -1;
+
+        dummy.position.set(b.x + signX * b.w * 0.24, roofBaseY + eh * 0.5, b.z + signZ * b.d * 0.24);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(ew, eh, ed);
+        dummy.updateMatrix();
+        elevInst.setMatrixAt(i, dummy.matrix);
+
+        // Twin HVAC rooftop chiller units on opposite corner
+        for (let u = 0; u < 2; u++) {
+          const idx = i * 2 + u;
+          dummy.position.set(
+            b.x - signX * b.w * 0.24 + (u === 0 ? -0.95 : 0.95),
+            roofBaseY + 0.55,
+            b.z - signZ * b.d * 0.24
+          );
+          dummy.scale.set(1.45, 1.05, 1.15);
+          dummy.updateMatrix();
+          acInst.setMatrixAt(idx, dummy.matrix);
+        }
+      }
+      elevInst.instanceMatrix.needsUpdate = true;
+      elevInst.computeBoundingSphere();
+      acInst.instanceMatrix.needsUpdate = true;
+      acInst.computeBoundingSphere();
+      this.group.add(elevInst, acInst);
+    }
   }
 
   // =========================================================================
@@ -6509,8 +6664,7 @@ export class ViceCityWorld {
       [279.5, 118], [279.5, 128], [279.5, 178], [279.5, 192],
     ].filter(([cx, cz]) => {
       if (!isPointOnLand(cx, cz, 1.5)) return false;
-      if (isOnAnyRoad(cx, cz, 3.0)) return false;
-      if (overlapsAnyBuilding(cx, cz, 2.0)) return false;
+      if (!this._isClearOfStructures(cx, cz, 2.0)) return false;
       if (Math.hypot(cx - 288, cz - 148) < 8.0) return false;
       if (Math.hypot(cx - 278, cz - 128) < 4.5) return false;
       if (Math.hypot(cx - 278, cz - 186) < 4.5) return false;
@@ -7110,6 +7264,395 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
+  // 7B. 10 DETAILED 1986 VICE PETROL & METAN-GAZ STATIONS (ZERO PointLights!)
+  // =========================================================================
+  _buildGasStations() {
+    if (!Array.isArray(GAS_STATIONS) || GAS_STATIONS.length === 0) return;
+
+    const concreteMat = this._track(new THREE.MeshStandardMaterial({ color: '#bfc7d1', roughness: 0.85 }));
+    const curbMat = this._track(new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.78 }));
+    const canopyMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 }));
+    const steelMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.35, metalness: 0.72 })
+    );
+    const tealNeonMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#14b8a6', emissive: '#14b8a6', emissiveIntensity: 1.5 })
+    );
+    const pinkNeonMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ff2a85', emissive: '#ff2a85', emissiveIntensity: 1.55 })
+    );
+    const amberNeonMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 1.5 })
+    );
+    const kioskWallMat = this._track(new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.6 }));
+    const kioskGlassMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#fef08a',
+        emissive: '#fbbf24',
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+      })
+    );
+    const hoseMat = this._track(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.75 }));
+    const screenMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#bbf7d0',
+        emissive: '#22c55e',
+        emissiveIntensity: 1.35,
+        roughness: 0.2,
+      })
+    );
+    const pumpBodyMats = [
+      this._track(new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 })), // 95 BENZIN
+      this._track(new THREE.MeshStandardMaterial({ color: '#06b6d4', roughness: 0.4 })), // METAN GAZ
+      this._track(new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.4 })), // DIZEL
+    ];
+    const pumpCapMats = [
+      this._track(new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 1.2 })),
+      this._track(new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.2 })),
+      this._track(new THREE.MeshStandardMaterial({ color: '#86efac', emissive: '#22c55e', emissiveIntensity: 1.2 })),
+    ];
+
+    const signTex = this._track(createNeonSignTexture('VICE PETROL & GAZ', '#00f0ff', '#110a24'));
+    const signMat = this._track(
+      new THREE.MeshStandardMaterial({
+        map: signTex,
+        emissiveMap: signTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveIntensity: 1.45,
+        side: THREE.DoubleSide,
+      })
+    );
+
+    const slabGeo = this._track(new THREE.BoxGeometry(12.8, 0.06, 9.2));
+    const canopyGeo = this._track(new THREE.BoxGeometry(11.0, 0.48, 7.0));
+    const tealTrimGeo = this._track(new THREE.BoxGeometry(11.16, 0.16, 7.16));
+    const pinkTrimGeo = this._track(new THREE.BoxGeometry(11.2, 0.1, 7.2));
+    const amberTrimGeo = this._track(new THREE.BoxGeometry(11.22, 0.08, 7.22));
+    const pillarGeo = this._track(new THREE.BoxGeometry(0.32, 4.45, 0.32));
+    const signGeo = this._track(new THREE.PlaneGeometry(7.2, 0.85));
+    const islandGeo = this._track(new THREE.BoxGeometry(1.35, 0.22, 4.8));
+    const pumpGeo = this._track(new THREE.BoxGeometry(0.68, 1.55, 0.56));
+    const pumpTopGeo = this._track(new THREE.BoxGeometry(0.74, 0.24, 0.62));
+    const screenGeo = this._track(new THREE.BoxGeometry(0.46, 0.32, 0.6));
+    const hoseGeo = this._track(new THREE.TorusGeometry(0.24, 0.035, 6, 12, Math.PI * 1.15));
+    const bollardGeo = this._track(new THREE.CylinderGeometry(0.11, 0.12, 0.85, 8));
+    const kioskGeo = this._track(new THREE.BoxGeometry(3.2, 2.55, 2.0));
+    const kioskRoofGeo = this._track(new THREE.BoxGeometry(3.6, 0.24, 2.4));
+    const kioskWinGeo = this._track(new THREE.BoxGeometry(2.4, 1.1, 0.1));
+    const ringGeo = this._track(new THREE.RingGeometry(2.35, 2.95, 28));
+    ringGeo.rotateX(-Math.PI / 2);
+
+    this.gasStationRings = [];
+
+    GAS_STATIONS.forEach((gs, idx) => {
+      const g = new THREE.Group();
+      g.position.set(gs.x, 0, gs.z);
+      g.rotation.y = gs.yaw || 0;
+
+      // Concrete forecourt slab (y = 0.03 -> top at 0.06)
+      const slab = new THREE.Mesh(slabGeo, concreteMat);
+      slab.position.y = 0.03;
+      slab.receiveShadow = true;
+      g.add(slab);
+
+      // 4 steel pillars supporting 11m x 7m retro illuminated canopy
+      for (const [px, pz] of [[-4.5, -2.6], [4.5, -2.6], [-4.5, 2.6], [4.5, 2.6]]) {
+        const pillar = new THREE.Mesh(pillarGeo, steelMat);
+        pillar.position.set(px, 2.24, pz);
+        pillar.castShadow = true;
+        g.add(pillar);
+      }
+
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.y = 4.65;
+      canopy.castShadow = true;
+      const tealTrim = new THREE.Mesh(tealTrimGeo, tealNeonMat);
+      tealTrim.position.y = 4.48;
+      const pinkTrim = new THREE.Mesh(pinkTrimGeo, pinkNeonMat);
+      pinkTrim.position.y = 4.86;
+      const amberTrim = new THREE.Mesh(amberTrimGeo, amberNeonMat);
+      amberTrim.position.y = 4.96;
+      g.add(canopy, tealTrim, pinkTrim, amberTrim);
+
+      // Glowing "VICE PETROL & GAZ" sign strip on front & back fascia
+      const signFront = new THREE.Mesh(signGeo, signMat);
+      signFront.position.set(0, 4.68, 3.64);
+      const signBack = new THREE.Mesh(signGeo, signMat);
+      signBack.rotation.y = Math.PI;
+      signBack.position.set(0, 4.68, -3.64);
+      g.add(signFront, signBack);
+
+      // 2 fuel pump islands with retro 95 BENZIN, METAN GAZ & DIZEL dispensers + digital price faces
+      const islandXs = [-2.35, 2.35];
+      islandXs.forEach((ix, islandIdx) => {
+        const island = new THREE.Mesh(islandGeo, curbMat);
+        island.position.set(ix, 0.14, 0);
+        island.receiveShadow = true;
+        g.add(island);
+
+        for (const bz of [-2.15, 2.15]) {
+          const bollard = new THREE.Mesh(bollardGeo, amberNeonMat);
+          bollard.position.set(ix, 0.48, bz);
+          g.add(bollard);
+        }
+
+        const dispenserZs = [-1.25, 0, 1.25];
+        dispenserZs.forEach((dz, dIdx) => {
+          const typeIdx = (islandIdx + dIdx) % 3;
+          const pump = new THREE.Mesh(pumpGeo, pumpBodyMats[typeIdx]);
+          pump.position.set(ix, 1.02, dz);
+          const cap = new THREE.Mesh(pumpTopGeo, pumpCapMats[typeIdx]);
+          cap.position.set(ix, 1.88, dz);
+          const screen = new THREE.Mesh(screenGeo, screenMat);
+          screen.position.set(ix, 1.38, dz);
+          const hose = new THREE.Mesh(hoseGeo, hoseMat);
+          hose.position.set(ix + 0.36, 1.05, dz);
+          hose.rotation.z = -Math.PI * 0.5;
+          g.add(pump, cap, screen, hose);
+        });
+      });
+
+      // Small attendant kiosk booth at rear edge
+      const kiosk = new THREE.Mesh(kioskGeo, kioskWallMat);
+      kiosk.position.set(0, 1.32, -3.55);
+      const kioskRoof = new THREE.Mesh(kioskRoofGeo, tealNeonMat);
+      kioskRoof.position.set(0, 2.7, -3.55);
+      const kioskWin = new THREE.Mesh(kioskWinGeo, kioskGlassMat);
+      kioskWin.position.set(0, 1.6, -2.52);
+      g.add(kiosk, kioskRoof, kioskWin);
+
+      // Ground animated pulsing emerald/amber refueling ring (y = 0.08)
+      const ringMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: idx % 2 === 0 ? '#22c55e' : '#f59e0b',
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = 0.08;
+      g.add(ring);
+
+      this.group.add(g);
+      this.gasStationRings.push({ x: gs.x, z: gs.z, ring, ringMat, phase: idx * 0.9 });
+    });
+  }
+
+  // =========================================================================
+  // 7C. 2 DEDICATED 1986 CAR DEALERSHIP SHOWROOMS (ZERO PointLights!)
+  // =========================================================================
+  _buildCarDealerships() {
+    if (!Array.isArray(CAR_DEALERSHIPS) || CAR_DEALERSHIPS.length === 0) return;
+
+    const concreteMat = this._track(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.72 }));
+    const frameMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#1e1b2e', roughness: 0.35, metalness: 0.68 })
+    );
+    const roofMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 }));
+    const glassMat = this._track(
+      new THREE.MeshStandardMaterial({
+        color: '#a5f3fc',
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.12,
+        metalness: 0.55,
+      })
+    );
+    const cyanMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#00f0ff', emissive: '#00f0ff', emissiveIntensity: 1.75 })
+    );
+    const goldMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ffd84d', emissive: '#f59e0b', emissiveIntensity: 1.6 })
+    );
+    const pinkMat = this._track(
+      new THREE.MeshStandardMaterial({ color: '#ff2a85', emissive: '#ff2a85', emissiveIntensity: 1.7 })
+    );
+
+    const forecourtGeo = this._track(new THREE.BoxGeometry(16.5, 0.06, 14.0));
+    const pavilionBaseGeo = this._track(new THREE.BoxGeometry(7.8, 0.18, 11.4));
+    const glassWallFrontGeo = this._track(new THREE.BoxGeometry(0.12, 4.1, 10.6));
+    const glassWallSideGeo = this._track(new THREE.BoxGeometry(7.2, 4.1, 0.12));
+    const colGeo = this._track(new THREE.BoxGeometry(0.32, 4.35, 0.32));
+    const roofGeo = this._track(new THREE.BoxGeometry(8.4, 0.42, 12.0));
+    const awningGeo = this._track(new THREE.BoxGeometry(4.4, 0.22, 11.6));
+    const pedestalGeo = this._track(new THREE.CylinderGeometry(2.35, 2.65, 0.42, 24));
+    const pedestalRimGeo = this._track(new THREE.TorusGeometry(2.45, 0.08, 8, 28));
+    pedestalRimGeo.rotateX(Math.PI / 2);
+
+    // Stylized sleek 1986 wedge showroom car silhouette (wheels + wedge body + glass canopy + neon strip)
+    const carBodyGeo = this._track(new THREE.BoxGeometry(1.85, 0.56, 4.2));
+    const carCabinGeo = this._track(new THREE.BoxGeometry(1.52, 0.44, 1.95));
+    const carWheelGeo = this._track(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12));
+    carWheelGeo.rotateZ(Math.PI / 2);
+    const carUnderglowGeo = this._track(new THREE.BoxGeometry(1.9, 0.06, 4.1));
+
+    const outerRingGeo = this._track(new THREE.RingGeometry(2.05, 2.65, 32));
+    outerRingGeo.rotateX(-Math.PI / 2);
+    const innerRingGeo = this._track(new THREE.RingGeometry(1.15, 1.55, 28));
+    innerRingGeo.rotateX(-Math.PI / 2);
+
+    this.dealershipShowrooms = [];
+
+    CAR_DEALERSHIPS.forEach((cd, idx) => {
+      const isSunshine = cd.id === 'dealer-sunshine';
+      const label = isSunshine ? 'SUNSHINE AUTOS' : 'OCEAN EXOTICS';
+      const accentColor = isSunshine ? '#ffd84d' : '#00f0ff';
+      const accentMat = isSunshine ? goldMat : cyanMat;
+      const trimMat = isSunshine ? cyanMat : pinkMat;
+
+      const root = new THREE.Group();
+      root.position.set(cd.x, 0, cd.z);
+
+      // Forecourt slab spanning pavilion (-10.5..-2.5) and entrance apron (-2.5..+6.0)
+      const forecourt = new THREE.Mesh(forecourtGeo, concreteMat);
+      forecourt.position.set(-2.25, 0.03, 0);
+      forecourt.receiveShadow = true;
+      root.add(forecourt);
+
+      // Glass-walled Art Deco showroom pavilion centered at x_local = -6.5 (clear of buildings & roads!)
+      const pavX = -6.5;
+      const pavBase = new THREE.Mesh(pavilionBaseGeo, frameMat);
+      pavBase.position.set(pavX, 0.09, 0);
+      const pavRoof = new THREE.Mesh(roofGeo, roofMat);
+      pavRoof.position.set(pavX, 4.48, 0);
+      const pavRoofTrim = new THREE.Mesh(this._track(new THREE.BoxGeometry(8.56, 0.16, 12.16)), accentMat);
+      pavRoofTrim.position.set(pavX, 4.74, 0);
+      root.add(pavBase, pavRoof, pavRoofTrim);
+
+      for (const [cx, cz] of [
+        [pavX - 3.65, -5.45],
+        [pavX + 3.65, -5.45],
+        [pavX - 3.65, 5.45],
+        [pavX + 3.65, 5.45],
+        [pavX + 3.65, -2.0],
+        [pavX + 3.65, 2.0],
+      ]) {
+        const col = new THREE.Mesh(colGeo, frameMat);
+        col.position.set(cx, 2.24, cz);
+        root.add(col);
+      }
+
+      const glassFront = new THREE.Mesh(glassWallFrontGeo, glassMat);
+      glassFront.position.set(pavX + 3.65, 2.22, 0);
+      const glassBack = new THREE.Mesh(glassWallFrontGeo, glassMat);
+      glassBack.position.set(pavX - 3.65, 2.22, 0);
+      const glassN = new THREE.Mesh(glassWallSideGeo, glassMat);
+      glassN.position.set(pavX, 2.22, -5.45);
+      const glassS = new THREE.Mesh(glassWallSideGeo, glassMat);
+      glassS.position.set(pavX, 2.22, 5.45);
+      root.add(glassFront, glassBack, glassN, glassS);
+
+      // Angled steel awning projecting east toward the avenue
+      const awning = new THREE.Mesh(awningGeo, frameMat);
+      awning.position.set(-1.1, 4.08, 0);
+      awning.rotation.z = -0.14;
+      const awningNeon = new THREE.Mesh(this._track(new THREE.BoxGeometry(4.48, 0.1, 11.72)), trimMat);
+      awningNeon.position.set(-1.1, 4.22, 0);
+      awningNeon.rotation.z = -0.14;
+      root.add(awning, awningNeon);
+
+      // Glowing Neon Dealership Marquee facing the street (+X)
+      const signTex = this._track(createNeonSignTexture(label, accentColor, '#16092b'));
+      const signMat = this._track(
+        new THREE.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: new THREE.Color('#ffffff'),
+          emissiveIntensity: 1.65,
+          side: THREE.DoubleSide,
+        })
+      );
+      const signBoard = new THREE.Mesh(this._track(new THREE.BoxGeometry(0.32, 1.55, 8.8)), frameMat);
+      signBoard.position.set(-2.5, 5.58, 0);
+      const signFaceE = new THREE.Mesh(this._track(new THREE.PlaneGeometry(8.5, 1.42)), signMat);
+      signFaceE.rotation.y = Math.PI / 2;
+      signFaceE.position.set(-2.32, 5.58, 0);
+      const signFaceW = new THREE.Mesh(this._track(new THREE.PlaneGeometry(8.5, 1.42)), signMat);
+      signFaceW.rotation.y = -Math.PI / 2;
+      signFaceW.position.set(-2.68, 5.58, 0);
+      root.add(signBoard, signFaceE, signFaceW);
+
+      // Rotating Display Pedestal + Stylized Neon Showroom Car Silhouette
+      const turntable = new THREE.Group();
+      turntable.position.set(pavX, 0.18, 0);
+
+      const pedestal = new THREE.Mesh(pedestalGeo, frameMat);
+      pedestal.position.y = 0.21;
+      const pedRim = new THREE.Mesh(pedestalRimGeo, accentMat);
+      pedRim.position.y = 0.42;
+      turntable.add(pedestal, pedRim);
+
+      const carMat = this._track(
+        new THREE.MeshStandardMaterial({
+          color: isSunshine ? '#facc15' : '#ff2a85',
+          roughness: 0.2,
+          metalness: 0.72,
+        })
+      );
+      const carSilhouette = new THREE.Group();
+      carSilhouette.position.y = 0.44;
+      const cBody = new THREE.Mesh(carBodyGeo, carMat);
+      cBody.position.y = 0.56;
+      const cCabin = new THREE.Mesh(carCabinGeo, frameMat);
+      cCabin.position.set(0, 1.0, -0.2);
+      const cGlow = new THREE.Mesh(carUnderglowGeo, trimMat);
+      cGlow.position.y = 0.22;
+      carSilhouette.add(cBody, cCabin, cGlow);
+      for (const [wx, wz] of [[-0.92, 1.35], [0.92, 1.35], [-0.92, -1.35], [0.92, -1.35]]) {
+        const wheel = new THREE.Mesh(carWheelGeo, frameMat);
+        wheel.position.set(wx, 0.32, wz);
+        carSilhouette.add(wheel);
+      }
+      turntable.add(carSilhouette);
+      root.add(turntable);
+
+      // Glowing Cyan/Gold Walk-Up / Drive-Up Trigger Ring right at front entrance (cd.x, cd.z)
+      const cyanRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#00f0ff',
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      const goldRingMat = this._track(
+        new THREE.MeshBasicMaterial({
+          color: '#ffd84d',
+          transparent: true,
+          opacity: 0.75,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      const outerRing = new THREE.Mesh(outerRingGeo, cyanRingMat);
+      outerRing.position.y = 0.08;
+      const innerRing = new THREE.Mesh(innerRingGeo, goldRingMat);
+      innerRing.position.y = 0.09;
+      root.add(outerRing, innerRing);
+
+      this.group.add(root);
+      this.dealershipShowrooms.push({
+        id: cd.id,
+        x: cd.x,
+        z: cd.z,
+        turntable,
+        outerRing,
+        innerRing,
+        cyanRingMat,
+        goldRingMat,
+        phase: idx * 1.6,
+      });
+    });
+  }
+
+  // =========================================================================
   // 8. OCEAN BEACH LIGHTHOUSE (332, 405) — Rotating Golden Searchlight Cone!
   // =========================================================================
   _buildOceanBeachLighthouse() {
@@ -7475,6 +8018,7 @@ export class ViceCityWorld {
     const benchPositions = [];
     for (let z = -364; z <= 370; z += 28) {
       if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 14)) continue;
+      if (!this._isClearOfStructures(315.4, z, 1.2)) continue;
       benchPositions.push({ x: 315.4, z });
     }
     const benchGeo = this._track(new THREE.BoxGeometry(0.75, 0.55, 2.4));
@@ -8038,19 +8582,12 @@ export class ViceCityWorld {
         for (const side of [-1, 1]) {
           const px = ax + side * 11.4;
           if (!isPointOnLand(px, z, 2.0)) continue;
-          // Keep clear of cross-roads & buildings
+          if (!this._isClearOfStructures(px, z, 1.8)) continue;
+          // Keep extra margin at cross-road intersections
           let blocked = false;
           for (let i = 0; i < ROADS.horizontal.length; i++) {
             const hr = ROADS.horizontal[i];
             if (Math.abs(z - hr.z) < hr.width / 2 + 8 && px >= hr.minX - 6 && px <= hr.maxX + 6) {
-              blocked = true;
-              break;
-            }
-          }
-          if (blocked) continue;
-          for (let i = 0; i < BUILDING_AABBS.length; i++) {
-            const b = BUILDING_AABBS[i];
-            if (px >= b.minX - 2.2 && px <= b.maxX + 2.2 && z >= b.minZ - 2.2 && z <= b.maxZ + 2.2) {
               blocked = true;
               break;
             }
@@ -8529,22 +9066,15 @@ export class ViceCityWorld {
       positions.push({ x, z: 1244 });
     }
 
-    // Filter out any palm in water, Mt. Vice Highlands slopes, near Pay 'n' Spray, Malibu dancefloor patio, stunt ramps, or inside buildings!
+    // Filter out any palm in water, Mt. Vice Highlands slopes, near Pay 'n' Spray, gas stations, dealerships, roads, Malibu dancefloor patio, stunt ramps, or inside buildings!
     const filtered = positions.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 3.0)) return false;
       if (getTerrainHeight(p.x, p.z) > 0.5) return false;
-      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 12) return false;
+      if (!this._isClearOfStructures(p.x, p.z, 2.0, { checkRoads: false })) return false;
+      if (isOnAnyRoad(p.x, p.z, 1.0)) return false;
       if (Math.hypot(p.x - 276, p.z + 102) < 16) return false;
       if (Math.hypot(p.x - 322, p.z - 78) < 16) return false;
       if (Math.hypot(p.x - 332, p.z - 405) < 14) return false;
-      for (const b of BUILDINGS) {
-        if (
-          Math.abs(p.x - b.x) < b.w * 0.5 + 3.2 &&
-          Math.abs(p.z - b.z) < b.d * 0.5 + 3.2
-        ) {
-          return false;
-        }
-      }
       return true;
     });
 
@@ -8735,16 +9265,7 @@ export class ViceCityWorld {
 
     const hedges = candidates.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 1.4)) return false;
-      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 10) return false;
-      for (const r of ROADS.vertical) {
-        if (Math.abs(p.x - r.x) < r.width * 0.5 + 1.6 && p.z >= r.minZ - 2 && p.z <= r.maxZ + 2) return false;
-      }
-      for (const r of ROADS.horizontal) {
-        if (Math.abs(p.z - r.z) < r.width * 0.5 + 2.2 && p.x >= r.minX - 2 && p.x <= r.maxX + 2) return false;
-      }
-      for (const b of BUILDINGS) {
-        if (Math.abs(p.x - b.x) < b.w * 0.5 + 0.6 && Math.abs(p.z - b.z) < b.d * 0.5 + 0.6) return false;
-      }
+      if (!this._isClearOfStructures(p.x, p.z, 1.2)) return false;
       for (const v of INITIAL_VEHICLES) {
         if (Math.hypot(p.x - v.x, p.z - v.z) < 4.2) return false;
       }
@@ -8984,11 +9505,10 @@ export class ViceCityWorld {
       .map((z) => ({ x: 280.5, z }))
       .filter((p) => {
         if (!isPointOnLand(p.x, p.z, 1.5)) return false;
+        if (!this._isClearOfStructures(p.x, p.z, 2.0)) return false;
         if (Math.hypot(p.x - 288, p.z - 148) < 8.0) return false;
         if (Math.hypot(p.x - 278, p.z - 128) < 4.5) return false;
         if (Math.hypot(p.x - 278, p.z - 186) < 4.5) return false;
-        if (isOnAnyRoad(p.x, p.z, 3.0)) return false;
-        if (overlapsAnyBuilding(p.x, p.z, 2.0)) return false;
         return true;
       });
 
@@ -9131,8 +9651,7 @@ export class ViceCityWorld {
         p.x >= 336 &&
         p.x <= 396 &&
         isPointOnLand(p.x, p.z, 2.0) &&
-        !isOnAnyRoad(p.x, p.z, 3.2) &&
-        !overlapsAnyBuilding(p.x, p.z, 2.0)
+        this._isClearOfStructures(p.x, p.z, 2.0)
     );
 
     if (surfSpots.length > 0) {
@@ -9360,10 +9879,8 @@ export class ViceCityWorld {
 
     const planters = planterCandidates.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 2.0)) return false;
-      if (isOnAnyRoad(p.x, p.z, 3.0)) return false;
-      if (overlapsAnyBuilding(p.x, p.z, 2.0)) return false;
+      if (!this._isClearOfStructures(p.x, p.z, 1.8)) return false;
       if (Math.hypot(p.x - 288, p.z - 148) < 9.0) return false; // Tommy's Ocean View spawn
-      if (Math.hypot(p.x - PAY_N_SPRAY.x, p.z - PAY_N_SPRAY.z) < 12.0) return false;
       if (Math.hypot(p.x - 276, p.z + 102) < 15.0) return false; // Malibu patio
       if (Math.hypot(p.x - 322, p.z - 78) < 15.0) return false; // Ocean Drive ramp
       if (Math.abs(p.x - 280.5) < 4.5 && cafeAvoidZs.some((cz) => Math.abs(p.z - cz) < 3.6)) return false;
@@ -9451,19 +9968,29 @@ export class ViceCityWorld {
   }
 
   _buildInstancedStreetLamps() {
-    const lamps = [];
+    const rawLamps = [];
     for (let z = -364; z <= 364; z += 34) {
       if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < 14)) continue;
-      lamps.push({ x: 314.2, z, dir: -1 }); // Ocean Drive east side
-      lamps.push({ x: 295.8, z, dir: 1 });  // Ocean Drive west side
-      lamps.push({ x: 204.2, z, dir: -1 }); // Washington Ave east side
+      rawLamps.push({ x: 314.2, z, dir: -1 }); // Ocean Drive east side
+      rawLamps.push({ x: 295.8, z, dir: 1 });  // Ocean Drive west side
+      rawLamps.push({ x: 204.2, z, dir: -1 }); // Washington Ave east side
       if (z <= 338) {
-        lamps.push({ x: -185.8, z, dir: -1 }); // Bayshore Blvd east side
+        rawLamps.push({ x: -185.8, z, dir: -1 }); // Bayshore Blvd east side
       }
-      lamps.push({ x: -295.8, z, dir: -1 }); // Mainland Ave east side
+      rawLamps.push({ x: -295.8, z, dir: -1 }); // Mainland Ave east side
     }
 
+    const lamps = rawLamps.filter(
+      (p) =>
+        isPointOnLand(p.x, p.z, 1.0) &&
+        !isOnAnyRoad(p.x, p.z, 0.7) &&
+        this._isClearOfStructures(p.x, p.z, 1.0, { checkRoads: false })
+    );
+
     const count = lamps.length;
+    this.streetPoles = [];
+    if (count === 0) return;
+
     const lampCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 5.4, 0),
@@ -9490,20 +10017,183 @@ export class ViceCityWorld {
 
     const dummy = new THREE.Object3D();
     lamps.forEach((p, i) => {
+      const baseRotY = p.dir > 0 ? 0 : Math.PI;
       dummy.position.set(p.x, 0, p.z);
-      dummy.rotation.set(0, p.dir > 0 ? 0 : Math.PI, 0);
+      dummy.rotation.set(0, baseRotY, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       poles.setMatrixAt(i, dummy.matrix);
       bases.setMatrixAt(i, dummy.matrix);
       hoods.setMatrixAt(i, dummy.matrix);
       bulbs.setMatrixAt(i, dummy.matrix);
+
+      this.streetPoles.push({
+        idx: i,
+        x: p.x,
+        z: p.z,
+        dir: p.dir,
+        baseRotY,
+        radius: 0.42,
+        broken: false,
+        falling: false,
+        fallAngle: 0,
+        fallVel: 0,
+        fallDirX: 0,
+        fallDirZ: 0,
+        respawnTimer: 0,
+      });
     });
     poles.instanceMatrix.needsUpdate = true;
     bases.instanceMatrix.needsUpdate = true;
     hoods.instanceMatrix.needsUpdate = true;
     bulbs.instanceMatrix.needsUpdate = true;
+    this.poleInstanced = { poles, bases, hoods, bulbs };
+    this._polesDirty = false;
     this.group.add(poles, bases, hoods, bulbs);
+  }
+
+  _updateSinglePoleMatrix(pole) {
+    if (!this.poleInstanced) return;
+    const obj = this._poleTmpObj;
+    const yLift = pole.broken ? Math.sin(pole.fallAngle) * 0.22 : 0;
+    obj.position.set(pole.x, yLift, pole.z);
+    obj.scale.set(1, 1, 1);
+
+    this._poleTmpEuler.set(0, pole.baseRotY, 0);
+    this._poleTmpQuatBase.setFromEuler(this._poleTmpEuler);
+
+    if (pole.broken && pole.fallAngle > 0.001) {
+      this._poleTmpAxis.set(pole.fallDirZ, 0, -pole.fallDirX);
+      if (this._poleTmpAxis.lengthSq() < 1e-6) {
+        this._poleTmpAxis.set(1, 0, 0);
+      } else {
+        this._poleTmpAxis.normalize();
+      }
+      this._poleTmpQuatTilt.setFromAxisAngle(this._poleTmpAxis, pole.fallAngle);
+      obj.quaternion.multiplyQuaternions(this._poleTmpQuatTilt, this._poleTmpQuatBase);
+    } else {
+      obj.quaternion.copy(this._poleTmpQuatBase);
+    }
+
+    obj.updateMatrix();
+    this.poleInstanced.poles.setMatrixAt(pole.idx, obj.matrix);
+    this.poleInstanced.hoods.setMatrixAt(pole.idx, obj.matrix);
+    this.poleInstanced.bulbs.setMatrixAt(pole.idx, obj.matrix);
+    this._polesDirty = true;
+  }
+
+  hitBreakablePoles(x, z, vx = 0, vz = 0, vehRadius = 1.6, vehMass = 1400) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || this.streetPoles.length === 0) {
+      return { hitCount: 0, speedLossFactor: 0, hitX: 0, hitZ: 0, pushX: 0, pushZ: 0 };
+    }
+
+    const speed = Math.hypot(vx || 0, vz || 0);
+    const hitRange = Math.max(0.5, Number(vehRadius) || 1.6) + 0.45;
+    const hitRangeSq = hitRange * hitRange;
+
+    let hitCount = 0;
+    let totalLoss = 0;
+    let hitX = 0;
+    let hitZ = 0;
+    let pushX = 0;
+    let pushZ = 0;
+
+    const mass = Math.max(200, Number(vehMass) || 1400);
+    let perPoleLoss = 0.05;
+    if (mass < 8000) {
+      const t = THREE.MathUtils.clamp((mass - 240) / (2650 - 240), 0, 1);
+      perPoleLoss = 0.3 - t * 0.18; // 0.30 at 240kg bike, ~0.21 at 1350kg sports car, 0.12 at 2650kg SUV
+    }
+
+    for (let i = 0; i < this.streetPoles.length; i++) {
+      const p = this.streetPoles[i];
+      if (p.broken) continue;
+
+      const dx = p.x - x;
+      const dz = p.z - z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > hitRangeSq) continue;
+
+      const dist = Math.sqrt(dSq);
+      if (speed > 2.2) {
+        p.broken = true;
+        p.falling = true;
+        p.fallAngle = 0.04;
+        p.fallVel = Math.min(8.5, 2.8 + speed * 0.22);
+        p.respawnTimer = 45.0;
+
+        const dirRawX = (vx || 0) * 0.75 + dx * 2.5;
+        const dirRawZ = (vz || 0) * 0.75 + dz * 2.5;
+        const dirLen = Math.hypot(dirRawX, dirRawZ) || 1;
+        p.fallDirX = dirRawX / dirLen;
+        p.fallDirZ = dirRawZ / dirLen;
+        this._updateSinglePoleMatrix(p);
+
+        hitCount += 1;
+        totalLoss += perPoleLoss;
+        hitX = p.x;
+        hitZ = p.z;
+      } else {
+        // Low-speed nudge: gently push vehicle back without snapping pole
+        const minSep = Math.max(0.5, Number(vehRadius) || 1.6) + p.radius;
+        if (dist < minSep) {
+          const nx = dist > 0.001 ? -dx / dist : 1;
+          const nz = dist > 0.001 ? -dz / dist : 0;
+          const overlap = minSep - dist;
+          pushX += nx * overlap;
+          pushZ += nz * overlap;
+          hitX = p.x;
+          hitZ = p.z;
+        }
+      }
+    }
+
+    return {
+      hitCount,
+      speedLossFactor: Math.min(0.55, totalLoss),
+      hitX,
+      hitZ,
+      pushX,
+      pushZ,
+    };
+  }
+
+  resolveFootPoleCollision(pos, radius = 0.5) {
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) {
+      return { hit: false, x: pos?.x || 0, z: pos?.z || 0 };
+    }
+    let rx = pos.x;
+    let rz = pos.z;
+    let hit = false;
+    const pedRadius = Math.max(0.2, Number(radius) || 0.5);
+
+    for (let i = 0; i < this.streetPoles.length; i++) {
+      const p = this.streetPoles[i];
+      if (p.broken) continue;
+      const minSep = pedRadius + p.radius;
+      const dx = rx - p.x;
+      const dz = rz - p.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSep * minSep) {
+        const dist = Math.sqrt(dSq);
+        const nx = dist > 0.001 ? dx / dist : 1;
+        const nz = dist > 0.001 ? dz / dist : 0;
+        const overlap = minSep - dist;
+        rx += nx * overlap;
+        rz += nz * overlap;
+        hit = true;
+      }
+    }
+
+    if (hit) {
+      pos.x = rx;
+      pos.z = rz;
+    }
+    return { hit, x: rx, z: rz };
+  }
+
+  resolvePoleFootCollision(pos, radius = 0.5) {
+    return this.resolveFootPoleCollision(pos, radius);
   }
 
   // =========================================================================
@@ -10450,6 +11140,9 @@ export class ViceCityWorld {
     frontNozzleGeo.rotateX(Math.PI / 2);
 
     for (const s of spots) {
+      if (!this._isClearOfStructures(s.x, s.z, 0.8, { checkRoads: false }) || isOnAnyRoad(s.x, s.z, 0.5)) {
+        continue;
+      }
       const h = new THREE.Group();
       h.position.set(s.x, 0, s.z);
 
@@ -10939,6 +11632,74 @@ export class ViceCityWorld {
         h.respawnTimer = 0;
         h.mesh.rotation.set(0, 0, 0);
         h.mesh.position.set(h.x, 0, h.z);
+      }
+    }
+
+    // Breakable Street Lamp Poles: gravity tumble & 45s respawn (updates GPU matrices ONLY when dirty!)
+    if (this.streetPoles.length > 0 && this.poleInstanced) {
+      const maxFallAngle = Math.PI * 0.48;
+      for (let i = 0; i < this.streetPoles.length; i++) {
+        const p = this.streetPoles[i];
+        if (!p.broken) continue;
+
+        if (p.falling) {
+          p.fallVel = Math.min(14.0, p.fallVel + 16.5 * dt);
+          p.fallAngle += p.fallVel * dt;
+          if (p.fallAngle >= maxFallAngle) {
+            p.fallAngle = maxFallAngle;
+            p.falling = false;
+          }
+          this._updateSinglePoleMatrix(p);
+        }
+
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) {
+          p.broken = false;
+          p.falling = false;
+          p.fallAngle = 0;
+          p.fallVel = 0;
+          p.respawnTimer = 0;
+          this._updateSinglePoleMatrix(p);
+        }
+      }
+
+      if (this._polesDirty) {
+        this.poleInstanced.poles.instanceMatrix.needsUpdate = true;
+        this.poleInstanced.hoods.instanceMatrix.needsUpdate = true;
+        this.poleInstanced.bulbs.instanceMatrix.needsUpdate = true;
+        this._polesDirty = false;
+      }
+    }
+
+    // 10 Vice Petrol & Metan-Gaz Station Refueling Rings (distance-culled)
+    if (this.gasStationRings.length > 0) {
+      for (let i = 0; i < this.gasStationRings.length; i++) {
+        const gs = this.gasStationRings[i];
+        const dx = gs.x - playerX;
+        const dz = gs.z - playerZ;
+        if (dx * dx + dz * dz > 190 * 190) continue;
+        const wave = Math.sin(elapsedSec * 3.8 + gs.phase);
+        const s = 0.94 + wave * 0.08;
+        gs.ring.scale.set(s, s, 1);
+        gs.ringMat.opacity = 0.56 + wave * 0.22;
+      }
+    }
+
+    // 2 Car Dealership Showrooms: rotating display car pedestal & pulsing cyan/gold trigger ring
+    if (this.dealershipShowrooms.length > 0) {
+      for (let i = 0; i < this.dealershipShowrooms.length; i++) {
+        const ds = this.dealershipShowrooms[i];
+        const dx = ds.x - playerX;
+        const dz = ds.z - playerZ;
+        if (dx * dx + dz * dz > 220 * 220) continue;
+        ds.turntable.rotation.y = elapsedSec * 0.55 + ds.phase;
+        const wave = Math.sin(elapsedSec * 4.2 + ds.phase);
+        const outerS = 0.94 + wave * 0.09;
+        const innerS = 0.96 - wave * 0.07;
+        ds.outerRing.scale.set(outerS, outerS, 1);
+        ds.innerRing.scale.set(innerS, innerS, 1);
+        ds.cyanRingMat.opacity = 0.62 + wave * 0.22;
+        ds.goldRingMat.opacity = 0.58 - wave * 0.18;
       }
     }
 

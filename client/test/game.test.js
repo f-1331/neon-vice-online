@@ -15,8 +15,10 @@ import {
   BRIDGES,
   BUILDINGS,
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
   CITY_FILLER_BUILDINGS,
   FENCE_AABBS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
@@ -59,6 +61,12 @@ import {
   VIP_DELIVERIES,
   WEAPON_SHOP_ITEMS,
 } from '../src/config/economy.js';
+import {
+  DEALERSHIP_CATALOG,
+  FUEL_TYPES,
+  VEHICLE_SPECS,
+  getVehicleSpec,
+} from '../src/config/vehicleSpecs.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
@@ -114,7 +122,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
 
   assert.equal(STUNT_RAMPS.length, 12);
   assert.equal(HIDDEN_PACKAGES.length, 30);
-  assert.equal(INITIAL_VEHICLES.length, 54);
+  assert.equal(INITIAL_VEHICLES.length, 59);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -145,9 +153,11 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 48, 'Expected 48 land/heli/plane vehicles in INITIAL_VEHICLES');
-  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
-  assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 53, 'Expected 53 land/heli/plane vehicles in INITIAL_VEHICLES');
+  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer' || v.model === 'dodo');
+  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Skimmer + Dodo) in INITIAL_VEHICLES');
+  const hunters = INITIAL_VEHICLES.filter((v) => v.model === 'hunter');
+  assert.equal(hunters.length, 1, 'Expected 1 Fort Baxter Hunter Gunship in INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -1340,7 +1350,7 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
   assert.equal(baxterGateOpen.collided, false, 'Fort Baxter North Gate entrance must remain open');
 
   // 2. Mega-Shop catalogs populated
-  assert.equal(TACTICAL_GEAR_ITEMS.length, 8);
+  assert.equal(TACTICAL_GEAR_ITEMS.length, 9);
   assert.equal(DESIGNER_OUTFITS_SHOP.length, 10);
   assert.equal(HAIR_STYLES_SHOP.length, 7);
   assert.equal(HAIR_COLORS_SHOP.length, 6);
@@ -1610,6 +1620,74 @@ test('Dense City (350+ fillers), Bandit-Free SAFE_SPAWNS, Off-Road Race Kiosks w
     solo.emit('story:payEntry', { chapterId: 'ch-1-old-friend', entryCost: 40 }, (r) => { replayRes = r; });
     assert.equal(replayRes?.ok, false, 'Completed mission buy-in must be blocked');
     assert.equal(solo.player.cash, 500, 'Blocked replay must not deduct cash');
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan & Dealership buying work with zero overlaps', () => {
+  // 1. All 19 vehicle specs & 15 dealership models have grounded speeds, masses, fuel types & sound profiles
+  assert.equal(Object.keys(VEHICLE_SPECS).length, 19);
+  assert.equal(DEALERSHIP_CATALOG.length, 15);
+  for (const v of INITIAL_VEHICLES) {
+    const spec = getVehicleSpec(v.model);
+    assert.ok(spec && spec.mass >= 200, `Missing mass spec for ${v.model}`);
+    assert.ok(FUEL_TYPES[spec.fuelType], `Invalid fuelType for ${v.model}`);
+    assert.ok(spec.maxSpeed <= 55, `Vehicle ${v.model} top speed should stay grounded (${spec.maxSpeed})`);
+  }
+  assert.ok(VEHICLE_SPECS.rhino.mass > VEHICLE_SPECS.rancher.mass);
+  assert.ok(VEHICLE_SPECS.rancher.mass > VEHICLE_SPECS.pcj600.mass);
+
+  // 2. All 10 Gas Stations & 2 Car Dealerships sit on land with ZERO building/fence overlaps
+  assert.equal(GAS_STATIONS.length, 10);
+  assert.equal(CAR_DEALERSHIPS.length, 2);
+  for (const gs of GAS_STATIONS) {
+    assert.equal(isPointOnLand(gs.x, gs.z), true, `Gas station ${gs.id} must be on land`);
+    assert.equal(overlapsBuilding(gs.x, gs.z, 6.5), null, `Gas station ${gs.id} overlaps building`);
+  }
+  for (const dl of CAR_DEALERSHIPS) {
+    assert.equal(isPointOnLand(dl.x, dl.z), true, `Dealership ${dl.id} must be on land`);
+    assert.equal(overlapsBuilding(dl.x, dl.z, 7.0), null, `Dealership ${dl.id} overlaps building`);
+    assert.equal(isPointOnLand(dl.deliveryX, dl.deliveryZ), true, `Dealership delivery ${dl.id} must be on land`);
+  }
+
+  // 3. Solo Bridge: vehicle:refuel, jerrycan ($60), and dealership:buy end-to-end
+  const solo = new LocalSoloSocket({ nickname: 'FuelTester', outfit: 'tommy-hawaiian' });
+  try {
+    solo.player.cash = 10000;
+    const car = solo.vehicles.get('car-1');
+    assert.ok(car, 'car-1 must exist');
+    assert.equal(car.fuel, 100);
+    car.fuel = 20;
+    car.x = GAS_STATIONS[0].x;
+    car.z = GAS_STATIONS[0].z;
+    solo.player.x = GAS_STATIONS[0].x;
+    solo.player.z = GAS_STATIONS[0].z;
+    solo.player.vehicleId = car.id;
+    car.driverId = solo.player.id;
+
+    let refuelRes = null;
+    solo.emit('vehicle:refuel', { vehicleId: car.id, stationId: GAS_STATIONS[0].id }, (r) => { refuelRes = r; });
+    assert.equal(refuelRes?.ok, true, 'Refuel at gas station must succeed');
+    assert.equal(car.fuel, 100, 'Tank must refill to 100%');
+    assert.ok(refuelRes.cost > 0 && solo.player.cash < 10000, 'Refueling must charge cash');
+
+    // Jerrycan adds +45% fuel for $60
+    car.fuel = 30;
+    const cashBeforeJerry = solo.player.cash;
+    let jerryRes = null;
+    solo.emit('shop:buy', { itemId: 'jerrycan' }, (r) => { jerryRes = r; });
+    assert.equal(jerryRes?.ok, true, 'Jerrycan purchase must succeed');
+    assert.equal(car.fuel, 75, 'Jerrycan must add +45% fuel');
+    assert.equal(solo.player.cash, cashBeforeJerry - 60);
+
+    // Buy a Sabre Turbo V8 at Sunshine Autos Dealership
+    const beforeCount = solo.vehicles.size;
+    let buyCarRes = null;
+    solo.emit('dealership:buy', { model: 'sabre', dealershipId: 'dealer-sunshine' }, (r) => { buyCarRes = r; });
+    assert.equal(buyCarRes?.ok, true, 'Dealership purchase must succeed');
+    assert.equal(buyCarRes.vehicle.model, 'sabre');
+    assert.equal(solo.vehicles.size, beforeCount + 1, 'Bought car must spawn in world');
   } finally {
     solo.destroy();
   }

@@ -45,6 +45,8 @@ export default function GameView({ session, onExitToMenu }) {
   const [radioBanner, setRadioBanner] = useState(null);
   const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'balanced');
   const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
+  const [shopInitialTab, setShopInitialTab] = useState('ammu');
+  const [activeDealership, setActiveDealership] = useState(null);
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
   const chatOpenRef = useRef(false);
@@ -243,7 +245,7 @@ export default function GameView({ session, onExitToMenu }) {
       onToast: (text) => {
         showToast(text);
       },
-      onOpenShop: () => {
+      onOpenShop: (tab = 'ammu', dealership = null) => {
         mapOpenRef.current = false;
         storyOpenRef.current = false;
         casinoOpenRef.current = false;
@@ -251,6 +253,8 @@ export default function GameView({ session, onExitToMenu }) {
         setMapOpen(false);
         setStoryOpen(false);
         setCasinoOpen(false);
+        setShopInitialTab(typeof tab === 'string' ? tab : 'ammu');
+        setActiveDealership(dealership || null);
         setShopOpen(true);
         engineRef.current?.setPaused?.(true);
         engineRef.current?.exitPointerLock();
@@ -842,6 +846,8 @@ export default function GameView({ session, onExitToMenu }) {
           shopOpenRef.current = true;
           setMapOpen(false);
           setStoryOpen(false);
+          setShopInitialTab('ammu');
+          setActiveDealership(null);
           setShopOpen(true);
           engineRef.current?.setPaused?.(true);
           engineRef.current?.exitPointerLock();
@@ -911,9 +917,14 @@ export default function GameView({ session, onExitToMenu }) {
           ownedAccessories={selfPlayer?.ownedAccessories || radarData?.ownedAccessories || ['aviators', 'none']}
           ownedPerks={selfPlayer?.ownedPerks || radarData?.ownedPerks || []}
           activeVehicle={radarData?.driving || null}
+          initialTab={shopInitialTab}
+          dealershipName={activeDealership?.name || null}
           onBuy={handleBuyItem}
           onBuyProperty={handleBuyProperty}
           onBuyVipVehicle={handleBuyVipVehicle}
+          onBuyDealershipVehicle={(model, color) =>
+            engineRef.current?.buyDealershipVehicle?.(model, color, activeDealership?.id)
+          }
           onCustomizeVehicle={handleCustomizeVehicle}
           onEquipOutfit={handleEquipOutfit}
           onEquipAppearance={handleEquipAppearance}

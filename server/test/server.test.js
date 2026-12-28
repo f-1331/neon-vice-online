@@ -8,7 +8,9 @@ import {
   BRIDGES,
   BUILDINGS,
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
   CITY_FILLER_BUILDINGS,
+  GAS_STATIONS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
   LAND_ZONES,
@@ -89,7 +91,9 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(getLandZone(865, 20), 'paradise');
   assert.equal(getLandZone(-1095, 85), 'industrial');
 
-  assert.equal(INITIAL_VEHICLES.length, 54);
+  assert.equal(INITIAL_VEHICLES.length, 59);
+  assert.equal(GAS_STATIONS.length, 10);
+  assert.equal(CAR_DEALERSHIPS.length, 2);
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
   assert.equal(SAFE_SPAWNS[0].x, 288);
@@ -111,9 +115,9 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in server INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in server INITIAL_VEHICLES');
   assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in server INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 48, 'Expected 48 land/heli/plane vehicles in server INITIAL_VEHICLES');
-  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer');
-  assert.equal(planes.length, 1, 'Expected 1 Escobar Skimmer Seaplane in server INITIAL_VEHICLES');
+  assert.equal(landVehicles.length, 53, 'Expected 53 land/heli/plane vehicles in server INITIAL_VEHICLES');
+  const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer' || v.model === 'dodo');
+  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Skimmer + Dodo) in server INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -1394,6 +1398,31 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     const appRes = await emitAck(host, 'player:appearance', { hairStyle: 'pompadour', accessory: 'fedora' });
     assert.equal(appRes.ok, true);
     assert.equal(p.hairStyle, 'pompadour');
+
+    // Fuel refueling, Jerrycan ($60), and Car Dealership purchasing on Dedicated Server
+    p.cash = 12000;
+    const fuelCar = room.vehicles.get('car-1');
+    fuelCar.fuel = 25;
+    fuelCar.x = GAS_STATIONS[0].x;
+    fuelCar.z = GAS_STATIONS[0].z;
+    p.x = GAS_STATIONS[0].x;
+    p.z = GAS_STATIONS[0].z;
+    p.vehicleId = fuelCar.id;
+    fuelCar.driverId = p.id;
+
+    const refuelRes = await emitAck(host, 'vehicle:refuel', { vehicleId: fuelCar.id, stationId: GAS_STATIONS[0].id });
+    assert.equal(refuelRes.ok, true, 'Server vehicle:refuel must succeed');
+    assert.equal(fuelCar.fuel, 100);
+
+    fuelCar.fuel = 40;
+    const jerryRes = await emitAck(host, 'shop:buy', { itemId: 'jerrycan' });
+    assert.equal(jerryRes.ok, true, 'Server jerrycan purchase must succeed');
+    assert.equal(fuelCar.fuel, 85);
+
+    const dealRes = await emitAck(host, 'dealership:buy', { model: 'comet', dealershipId: 'dealer-ocean-exotics' });
+    assert.equal(dealRes.ok, true, 'Server dealership:buy must succeed');
+    assert.equal(dealRes.vehicle.model, 'comet');
+    assert.ok(room.vehicles.has(dealRes.vehicle.id));
   } finally {
     host.disconnect();
     await server.close();

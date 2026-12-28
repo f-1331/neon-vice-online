@@ -5,6 +5,8 @@
 import * as worldDataModule from '../config/worldData.js';
 import {
   BUILDING_AABBS,
+  CAR_DEALERSHIPS,
+  GAS_STATIONS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   OCEAN_BOUNDS,
@@ -23,6 +25,12 @@ import {
   isPointOnLand,
 } from '../config/worldData.js';
 import {
+  DEALERSHIP_CATALOG,
+  VEHICLE_SPECS,
+  getFuelTypeInfo,
+  getVehicleSpec,
+} from '../config/vehicleSpecs.js';
+import {
   ACCESSORIES_SHOP,
   DESIGNER_OUTFITS_SHOP,
   HAIR_COLORS_SHOP,
@@ -39,6 +47,7 @@ const TACTICAL_SHOP_ITEMS = {
   armor: { id: 'armor', cost: 220, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
   heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
   ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
+  jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
   energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint Speed for 45s', durationSec: 45 },
@@ -96,8 +105,18 @@ const VEHICLE_CUSTOMS_COSTS = {
 
 function getVehicleMaxHp(model, fallback = 100) {
   if (model === 'maverick') return 85;
-  if (model === 'skimmer') return 75;
+  if (model === 'hunter') return 140;
+  if (model === 'skimmer' || model === 'dodo') return 75;
   return fallback;
+}
+
+const DEALERSHIP_BY_MODEL = new Map(DEALERSHIP_CATALOG.map((spec) => [spec.model, spec]));
+
+function computeRefuelCost(fuelType, missing) {
+  if (fuelType === 'gas') return Math.max(12, Math.round(missing * 0.28));
+  if (fuelType === 'diesel') return Math.max(20, Math.round(missing * 0.52));
+  if (fuelType === 'avfuel') return Math.max(30, Math.round(missing * 0.85));
+  return Math.max(18, Math.round(missing * 0.45));
 }
 
 function resolveCasinoBet(player, payload = {}) {
@@ -724,9 +743,9 @@ function computeHeatStars(crimeHeat) {
 }
 
 function computeCopHitChance(cop, player) {
-  const baseHit = cop.kind === 'swat' ? 0.48 : 0.34;
-  const penalty = player.vehicleId ? 0.14 : 0;
-  return Math.max(0.18, Math.min(0.55, baseHit - penalty));
+  const baseHit = cop.kind === 'swat' ? 0.27 : 0.19;
+  const penalty = player.vehicleId ? 0.10 : 0;
+  return Math.max(0.06, Math.min(0.34, baseHit - penalty));
 }
 
 function computeMissHitPoint(player) {
@@ -819,6 +838,7 @@ export class LocalSoloSocket {
     this.vehicles = new Map();
     for (const v of INITIAL_VEHICLES) {
       const maxHp = getVehicleMaxHp(v.model, 100);
+      const spec = getVehicleSpec(v.model);
       this.vehicles.set(v.id, {
         ...v,
         y: v.y || 0,
@@ -827,6 +847,8 @@ export class LocalSoloSocket {
         homeYaw: v.yaw,
         hp: maxHp,
         maxHp,
+        fuel: 100,
+        fuelType: spec.fuelType,
         submerged: false,
         respawnAt: 0,
         speed: 0,
@@ -900,8 +922,11 @@ export class LocalSoloSocket {
   }
 
   _serializeVehicle(v) {
+    const spec = getVehicleSpec(v.model);
     return {
       ...v,
+      fuel: Number((v.fuel ?? 100).toFixed(1)),
+      fuelType: v.fuelType || spec.fuelType,
       submerged: Boolean(v.submerged),
       turbo: Boolean(v.turbo),
       bulletproofTires: Boolean(v.bulletproofTires),
@@ -921,7 +946,8 @@ export class LocalSoloSocket {
       String(this.player.vehicleId || '').startsWith('panzer-')
     );
     if (isRhino && weaponId === 'rpg') return true;
-    if (activeVeh?.model === 'maverick' && (weaponId === 'smg' || weaponId === 'rpg')) return true;
+    const isHeli = activeVeh?.model === 'maverick' || activeVeh?.model === 'hunter';
+    if (isHeli && (weaponId === 'smg' || weaponId === 'rpg')) return true;
     return false;
   }
 
@@ -1015,10 +1041,12 @@ export class LocalSoloSocket {
   }
 
   _placePlayerAtVehicleExit(v) {
-    const isHeli = v.model === 'maverick';
-    const exitX = v.x - Math.cos(v.yaw) * (isHeli ? 2.8 : 2.45);
-    const exitZ = v.z + Math.sin(v.yaw) * (isHeli ? 2.8 : 2.45);
-    if (isHeli && (v.y || 0) > 0.6) {
+    const isHeli = v.model === 'maverick' || v.model === 'hunter';
+    const isPlane = v.model === 'skimmer' || v.model === 'dodo';
+    const isAir = isHeli || isPlane;
+    const exitX = v.x - Math.cos(v.yaw) * (isAir ? 2.8 : 2.45);
+    const exitZ = v.z + Math.sin(v.yaw) * (isAir ? 2.8 : 2.45);
+    if (isAir && (v.y || 0) > 0.6) {
       let rooftopY = 0;
       for (let i = 0; i < BUILDING_AABBS.length; i++) {
         const b = BUILDING_AABBS[i];
@@ -1032,7 +1060,7 @@ export class LocalSoloSocket {
       this.player.y = agl <= 2.6 ? rooftopY : v.y;
       this.player.z = safeAir.z;
       v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
-      if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5)) {
+      if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5) && v.model !== 'skimmer') {
         const landSpot = clampToNearestLand(v.x, v.z, 2.4);
         v.x = landSpot.x;
         v.z = landSpot.z;
@@ -1213,10 +1241,11 @@ export class LocalSoloSocket {
       this.player.seatRole = 'driver';
       const modelLower = String(v.model || '').toLowerCase();
       const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
+      const isHunter = modelLower === 'hunter';
       const isPoliceVeh = modelLower === 'vcpd' || modelLower === 'police' || modelLower === 'cruiser';
       this.player.inRhino = isRhino;
       let stolenHeat = 0;
-      if (isRhino) {
+      if (isRhino || isHunter) {
         this.player.wantedStars = Math.max(this.player.wantedStars, 2);
         this.player.crimeHeat = Math.max(this.player.crimeHeat || 0, 4);
         this.player.lastCrimeAt = now;
@@ -1296,13 +1325,25 @@ export class LocalSoloSocket {
     if (event === 'vehicle:update') {
       const v = this.vehicles.get(this.player.vehicleId);
       if (!v) return;
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       const isBoat = v.model === 'squalo';
       const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload.y);
-      const radius = v.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.85;
+      const radius = v.model === 'pcj600'
+        ? 1.15
+        : isRhino
+          ? 2.5
+          : v.model === 'hunter'
+            ? 2.75
+            : isHeli
+              ? 2.4
+              : isPlane
+                ? 2.7
+                : v.model === 'rancher'
+                  ? 2.18
+                  : 1.85;
       let safe;
       let nextY;
       if (isBoat) {
@@ -1310,9 +1351,18 @@ export class LocalSoloSocket {
         nextY = 0;
         v.submerged = false;
       } else if (isAir) {
-        nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
-        safe = resolveOpenWorldCollision(payload.x, payload.z, radius, nextY);
-        v.submerged = false;
+        resolvedCheck: {
+          safe = resolveOpenWorldCollision(payload.x, payload.z, radius, Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0);
+          const inWater = isPointInWater(safe.x, safe.z);
+          if (v.model === 'dodo' && inWater && (!Number.isFinite(rawY) || rawY < 0.35)) {
+            nextY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(140, rawY)) : 0;
+            v.submerged = Boolean(payload.submerged || nextY < -0.55);
+          } else {
+            nextY = Number.isFinite(rawY) ? Math.max(0, Math.min(140, rawY)) : 0;
+            v.submerged = false;
+          }
+          break resolvedCheck;
+        }
       } else {
         const provisionalY = Number.isFinite(rawY) ? Math.max(-2.8, Math.min(90, rawY)) : 0;
         safe = payload?.seaways
@@ -1323,6 +1373,16 @@ export class LocalSoloSocket {
           ? Math.max(inWater ? -2.8 : 0, Math.min(90, rawY))
           : 0;
         v.submerged = Boolean(payload.submerged || (inWater && nextY < -0.55));
+      }
+      if (payload?.fuel !== undefined) {
+        const rawFuel = Number(payload.fuel);
+        if (Number.isFinite(rawFuel)) {
+          const clampedFuel = Math.max(0, Math.min(100, rawFuel));
+          const curFuel = Number.isFinite(v.fuel) ? v.fuel : 100;
+          if (clampedFuel <= curFuel + 0.5) {
+            v.fuel = Math.min(curFuel, clampedFuel);
+          }
+        }
       }
       v.x = safe.x;
       v.y = nextY;
@@ -1364,8 +1424,8 @@ export class LocalSoloSocket {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.hp <= 0 || v.driverId) return;
       const isBoat = v.model === 'squalo';
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) return;
       const nx = Number(payload?.x);
       const ny = Number(payload?.y);
@@ -1388,8 +1448,8 @@ export class LocalSoloSocket {
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
       if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
       const isBoat = v.model === 'squalo';
-      const isHeli = v.model === 'maverick';
-      const isPlane = v.model === 'skimmer';
+      const isHeli = v.model === 'maverick' || v.model === 'hunter';
+      const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) {
         return ack?.({ ok: false, error: 'Only land cars and motorcycles can be salvaged.' });
       }
@@ -1493,6 +1553,184 @@ export class LocalSoloSocket {
         cost,
         vehicle: this._serializeVehicle(v),
         cash: this.player.cash,
+      });
+      return;
+    }
+
+    if (event === 'vehicle:refuel') {
+      if (!this.player.alive) {
+        return ack?.({ ok: false, error: 'Cannot refuel while downed.' });
+      }
+      const targetVehId =
+        typeof payload?.vehicleId === 'string' && payload.vehicleId
+          ? payload.vehicleId
+          : this.player.vehicleId;
+      const v = targetVehId ? this.vehicles.get(targetVehId) : null;
+      if (!v || v.hp <= 0) {
+        return ack?.({ ok: false, error: 'No vehicle found to refuel.' });
+      }
+      if (this.player.vehicleId !== v.id && Math.hypot((this.player.x || 0) - v.x, (this.player.z || 0) - v.z) > 18) {
+        return ack?.({ ok: false, error: 'Move closer to the vehicle to refuel it.' });
+      }
+      let station = null;
+      if (typeof payload?.stationId === 'string' && payload.stationId) {
+        station = GAS_STATIONS.find((s) => s.id === payload.stationId) || null;
+        if (!station) return ack?.({ ok: false, error: 'Unknown gas station.' });
+      } else {
+        let bestDist = Infinity;
+        for (const s of GAS_STATIONS) {
+          const d = Math.min(
+            Math.hypot(v.x - s.x, v.z - s.z),
+            Math.hypot((this.player.x || 0) - s.x, (this.player.z || 0) - s.z)
+          );
+          if (d < bestDist) {
+            bestDist = d;
+            station = s;
+          }
+        }
+      }
+      const distToStation = station
+        ? Math.min(
+            Math.hypot(v.x - station.x, v.z - station.z),
+            Math.hypot((this.player.x || 0) - station.x, (this.player.z || 0) - station.z)
+          )
+        : Infinity;
+      if (!station || distToStation > 16) {
+        return ack?.({ ok: false, error: 'Drive or stand within 16m of a gas station to refuel!' });
+      }
+      const currentFuel = Number.isFinite(v.fuel) ? v.fuel : 100;
+      const missing = Math.max(0, 100 - currentFuel);
+      if (missing < 2) {
+        const msg = '⛽ Tank is already full!';
+        this._dispatch('toast', msg);
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      const fuelType = v.fuelType || getVehicleSpec(v.model).fuelType || 'petrol';
+      const cost = computeRefuelCost(fuelType, missing);
+      if (this.player.cash < cost) {
+        const msg = `Not enough cash! Need $${cost}.`;
+        this._dispatch('shop:result', { ok: false, error: msg, message: msg });
+        this._dispatch('toast', msg);
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      this.player.cash -= cost;
+      v.fuel = 100;
+      v.fuelType = fuelType;
+      writeSaveData({ cash: this.player.cash });
+      const refuelEvent = {
+        vehicleId: v.id,
+        fuel: 100,
+        cost,
+        fuelType,
+        stationName: station.name,
+        playerCash: this.player.cash,
+      };
+      this._dispatch('vehicle:refueled', refuelEvent);
+      this._dispatch('toast', `⛽ Tank filled to 100% (-$${cost})`);
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({
+        ok: true,
+        ...refuelEvent,
+        vehicle: this._serializeVehicle(v),
+        player: this._serializePlayer(),
+      });
+      return;
+    }
+
+    if (event === 'dealership:buy') {
+      if (!this.player.alive) {
+        return ack?.({ ok: false, error: 'Cannot buy vehicles while downed.' });
+      }
+      const model = String(payload?.model || '').toLowerCase();
+      const spec = DEALERSHIP_BY_MODEL.get(model);
+      if (!spec) {
+        const msg = 'Vehicle model is not available at the dealership.';
+        this._dispatch('dealership:result', { ok: false, error: msg, message: msg });
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      const dealership =
+        CAR_DEALERSHIPS.find((d) => d.id === payload?.dealershipId) || CAR_DEALERSHIPS[0];
+      if (!dealership) {
+        return ack?.({ ok: false, error: 'Dealership unavailable.' });
+      }
+      if (this.player.cash < spec.price) {
+        const msg = `Need $${spec.price} to buy ${spec.name}.`;
+        this._dispatch('dealership:result', { ok: false, error: msg, message: msg });
+        return ack?.({ ok: false, error: msg, message: msg });
+      }
+      this.player.cash -= spec.price;
+      const chosenColor =
+        typeof payload?.color === 'string' && HEX_COLOR_RE.test(payload.color.trim())
+          ? payload.color.trim()
+          : spec.defaultColor || spec.color || '#ff2a85';
+      let vehId = `bought-${model}-${now.toString(36)}`;
+      if (this.vehicles.has(vehId)) {
+        vehId = `${vehId}-${Math.random().toString(36).slice(2, 5)}`;
+      }
+      const maxHp = getVehicleMaxHp(model, 100);
+      const veh = {
+        id: vehId,
+        model,
+        name: spec.name,
+        color: chosenColor,
+        neon: spec.neon || '#00f0ff',
+        x: dealership.deliveryX,
+        y: 0,
+        z: dealership.deliveryZ,
+        yaw: dealership.deliveryYaw ?? 0,
+        homeX: dealership.deliveryX,
+        homeZ: dealership.deliveryZ,
+        homeYaw: dealership.deliveryYaw ?? 0,
+        hp: maxHp,
+        maxHp,
+        fuel: 100,
+        fuelType: spec.fuelType,
+        submerged: false,
+        respawnAt: 0,
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+        driverId: null,
+        passengerIds: [],
+        ownedBy: this.id,
+        boughtAt: now,
+      };
+      this.vehicles.set(veh.id, veh);
+      const boughtList = [];
+      for (const bv of this.vehicles.values()) {
+        if (String(bv.id).startsWith('bought-') && bv.id !== veh.id) boughtList.push(bv);
+      }
+      let totalBought = boughtList.length + 1;
+      if (totalBought > 16) {
+        boughtList.sort((a, b) => (a.boughtAt || 0) - (b.boughtAt || 0));
+        for (const oldVeh of boughtList) {
+          if (totalBought <= 16) break;
+          const occupied =
+            Boolean(oldVeh.driverId) ||
+            (Array.isArray(oldVeh.passengerIds) && oldVeh.passengerIds.length > 0);
+          if (!occupied) {
+            this.vehicles.delete(oldVeh.id);
+            totalBought -= 1;
+          }
+        }
+      }
+      writeSaveData({ cash: this.player.cash });
+      const serialized = this._serializeVehicle(veh);
+      this._dispatch('vehicle:spawned', { vehicle: serialized });
+      this._dispatch('dealership:result', {
+        ok: true,
+        vehicle: serialized,
+        cash: this.player.cash,
+        dealershipName: dealership.name,
+      });
+      this._dispatch('room:state', this.getSnapshot());
+      ack?.({
+        ok: true,
+        vehicle: serialized,
+        cash: this.player.cash,
+        dealershipName: dealership.name,
+        player: this._serializePlayer(),
       });
       return;
     }
@@ -1644,6 +1882,7 @@ export class LocalSoloSocket {
           v.color = style.color;
           v.neon = style.neon;
           v.hp = v.maxHp;
+          v.fuel = 100;
         }
       }
       this._dispatch('room:state', this.getSnapshot());
@@ -1915,6 +2154,57 @@ export class LocalSoloSocket {
 
       const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
+      if (item.id === 'jerrycan') {
+        if (this.player.cash < 60) {
+          const msg = 'Need $60.';
+          this._dispatch('shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
+          return ack?.({ ok: false, error: msg, message: msg });
+        }
+        let targetVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+        if (!targetVeh || targetVeh.hp <= 0) {
+          targetVeh = null;
+          let bestDist = 14;
+          for (const cand of this.vehicles.values()) {
+            if (cand.hp <= 0) continue;
+            const d = Math.hypot((cand.x || 0) - (this.player.x || 0), (cand.z || 0) - (this.player.z || 0));
+            if (d <= bestDist) {
+              bestDist = d;
+              targetVeh = cand;
+            }
+          }
+        }
+        if (!targetVeh) {
+          const msg = 'Stand near or sit in a vehicle to pour Jerrycan!';
+          this._dispatch('shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
+          return ack?.({ ok: false, error: msg, message: msg });
+        }
+        this.player.cash -= 60;
+        targetVeh.fuel = Math.min(100, Math.round(((targetVeh.fuel ?? 100) + 45) * 10) / 10);
+        writeSaveData({ cash: this.player.cash });
+        const refuelEvent = {
+          vehicleId: targetVeh.id,
+          fuel: targetVeh.fuel,
+          cost: 60,
+          jerrycan: true,
+          playerCash: this.player.cash,
+        };
+        const shopResult = {
+          ok: true,
+          itemId: 'jerrycan',
+          cash: this.player.cash,
+          message: '⛽ Poured 20L Jerrycan (+45% Fuel)!',
+        };
+        this._dispatch('vehicle:refueled', refuelEvent);
+        this._dispatch('shop:result', shopResult);
+        this._dispatch('room:state', this.getSnapshot());
+        ack?.({
+          ...shopResult,
+          item,
+          vehicle: this._serializeVehicle(targetVeh),
+          player: this._serializePlayer(),
+        });
+        return;
+      }
       if (this.player.cash < item.cost) return ack?.({ ok: false, error: `Need $${item.cost}.` });
       if (item.id === 'armor' && this.player.armor >= 100) return ack?.({ ok: false, error: 'Armor already full.' });
       if (item.id === 'heavy_armor' && this.player.armor >= 150) return ack?.({ ok: false, error: 'Heavy armor already full.' });
@@ -1977,7 +2267,9 @@ export class LocalSoloSocket {
       const rawZ = this.player.z + Math.cos(yaw) * 6.0;
       const isBoat = vip.model === 'squalo';
       const isRhino = vip.model === 'rhino';
-      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : vip.model === 'maverick' ? 2.4 : 1.9;
+      const isHeli = vip.model === 'maverick' || vip.model === 'hunter';
+      const isPlane = vip.model === 'skimmer' || vip.model === 'dodo';
+      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);
@@ -1997,6 +2289,8 @@ export class LocalSoloSocket {
         homeYaw: yaw,
         hp: maxHp,
         maxHp,
+        fuel: 100,
+        fuelType: getVehicleSpec(vip.model).fuelType,
         submerged: false,
         respawnAt: 0,
         speed: 0,
@@ -2142,6 +2436,7 @@ export class LocalSoloSocket {
         v.yaw = v.homeYaw;
         v.maxHp = getVehicleMaxHp(v.model, v.maxHp);
         v.hp = v.maxHp;
+        v.fuel = 100;
         v.submerged = false;
         v.speed = 0;
         v.driverId = null;
@@ -2192,7 +2487,7 @@ export class LocalSoloSocket {
             this.player.lastCrimeAt = Math.max(this.player.lastCrimeAt, now - 16000);
           }
 
-          if (dist <= 44 && (this.player.wantedStars >= 2 || dist <= 22) && now - cop.lastAttackAt >= 1100) {
+          if (dist <= 44 && (this.player.wantedStars >= 2 || dist <= 22) && now - cop.lastAttackAt >= 2200) {
             cop.lastAttackAt = now;
             const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
             const inBulletproofRhino = Boolean(
@@ -2210,7 +2505,7 @@ export class LocalSoloSocket {
             } else if (now >= this.player.spawnShieldUntil) {
               const hitChance = computeCopHitChance(cop, this.player);
               if (Math.random() <= hitChance) {
-                let rem = 8;
+                let rem = 6;
                 if (this.player.armor > 0) {
                   const abs = Math.min(this.player.armor, rem);
                   this.player.armor -= abs;
@@ -2282,7 +2577,7 @@ export class LocalSoloSocket {
           this.player.lastCrimeAt = Math.max(this.player.lastCrimeAt, now - 16000);
         }
 
-        const fireCooldown = cop.kind === 'swat' ? 950 : 1450;
+        const fireCooldown = cop.kind === 'swat' ? 1550 : 2100;
         if (dist <= 30 && (this.player.wantedStars >= 2 || dist < 13) && now - cop.lastAttackAt >= fireCooldown) {
           cop.lastAttackAt = now;
           const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
@@ -2301,7 +2596,7 @@ export class LocalSoloSocket {
           } else if (now >= this.player.spawnShieldUntil) {
             const hitChance = computeCopHitChance(cop, this.player);
             if (Math.random() <= hitChance) {
-              let rem = cop.kind === 'swat' ? 11 : 7;
+              let rem = cop.kind === 'swat' ? 7 : 5;
               if (this.player.armor > 0) {
                 const abs = Math.min(this.player.armor, rem);
                 this.player.armor -= abs;

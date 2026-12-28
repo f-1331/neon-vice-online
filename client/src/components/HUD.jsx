@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import Minimap from './Minimap';
 import { CharacterPortrait } from './StoryModal';
-import { getDistrictAt } from '../config/worldData';
+import { CAR_DEALERSHIPS, GAS_STATIONS, getDistrictAt } from '../config/worldData';
 import { CASINO_LOCATIONS } from '../config/economy';
 
 const RADAR_SIZE = 176;
@@ -159,6 +159,42 @@ function MinimapRadarOverlay({ radarData }) {
           ctx.arc(0, 0, 1.4, 0, Math.PI * 2);
           ctx.fillStyle = '#ffffff';
           ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 2b. 10 Vice Petrol & Metan-Gaz Stations (emerald dots) + 2 Car Dealerships (cyan diamonds)
+      for (let i = 0; i < GAS_STATIONS.length; i++) {
+        const gs = GAS_STATIONS[i];
+        const gp = project(gs.x, gs.z);
+        const dist = Math.hypot(gp.rx, gp.ry);
+        if (dist <= RADAR_RADIUS - 8 && dist > 6) {
+          ctx.save();
+          ctx.translate(gp.x, gp.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#10b981';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#fde047';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      for (let i = 0; i < CAR_DEALERSHIPS.length; i++) {
+        const dl = CAR_DEALERSHIPS[i];
+        const dp = project(dl.x, dl.z);
+        const dist = Math.hypot(dp.rx, dp.ry);
+        if (dist <= RADAR_RADIUS - 8 && dist > 6) {
+          ctx.save();
+          ctx.translate(dp.x, dp.y);
+          ctx.beginPath();
+          ctx.rect(-4.2, -4.2, 8.4, 8.4);
+          ctx.fillStyle = '#06b6d4';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
           ctx.restore();
         }
       }
@@ -1378,6 +1414,55 @@ export default function HUD({
         </div>
       )}
 
+      {/* BOTTOM-CENTER: 3D Vice Petrol & Metan-Gaz Refueling Station Prompt */}
+      {radarData?.nearGasStation && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-emerald-400/90 text-xs font-display font-bold tracking-wider text-emerald-100 backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(6, 28, 22, 0.94)',
+              boxShadow: '0 0 22px rgba(16, 185, 129, 0.5)',
+            }}
+          >
+            {radarData.nearGasStation.hasVehicle ? (
+              radarData.nearGasStation.estCost > 0 ? (
+                <>
+                  ⛽ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">R</span> &bull; Refuel {radarData.nearGasStation.fuelLabel} at {radarData.nearGasStation.name} (
+                  <span className="text-emerald-300">${radarData.nearGasStation.estCost}</span>)
+                </>
+              ) : (
+                <>⛽ {radarData.nearGasStation.name} &bull; Tank 100% Full!</>
+              )
+            ) : (
+              <>⛽ {radarData.nearGasStation.name} &bull; Drive a vehicle here to refuel Benzin / Gaz / Dizel</>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: 3D Car Dealership Showroom Prompt */}
+      {radarData?.nearDealership && !radarData?.nearGasStation && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-cyan-100 backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(8, 22, 38, 0.94)',
+              boxShadow: '0 0 22px rgba(0, 240, 255, 0.5)',
+            }}
+          >
+            🚗 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Enter {radarData.nearDealership.name} (Buy Cars, SUVs, Bikes &amp; Aircraft)
+          </div>
+        </div>
+      )}
+
       {/* BOTTOM-CENTER: 3D Walk-Up AMMU-NATION Weapon Storefront Prompt */}
       {radarData?.nearAmmuNation && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
@@ -2074,16 +2159,52 @@ export default function HUD({
               </div>
 
               {/* Nitro Fuel Bar */}
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-[9px] font-mono uppercase text-cyan-300">NOS</span>
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="text-[9px] font-mono uppercase text-cyan-300 w-7">NOS</span>
                 <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
                   <div
                     className="h-full bg-[#00f0ff] transition-all duration-75"
                     style={{ width: `${driving.nitroPct}%` }}
                   />
                 </div>
-                <span className="text-[9px] font-mono text-white/60">{driving.nitroPct}%</span>
+                <span className="text-[9px] font-mono text-white/60 w-8 text-right">{driving.nitroPct}%</span>
               </div>
+
+              {/* Real Fuel Gauge (Benzin 95 / Metan Gaz / Dizel / Avia-Kerosen) */}
+              {(() => {
+                const fuelVal = Number.isFinite(driving.fuel) ? driving.fuel : 100;
+                const lowFuel = fuelVal <= 15;
+                return (
+                  <div className="flex items-center gap-2 mb-2">
+                    <span
+                      className={`text-[9px] font-mono font-bold uppercase truncate max-w-[66px] ${
+                        lowFuel ? 'text-rose-400 animate-pulse' : 'text-emerald-300'
+                      }`}
+                    >
+                      ⛽ {driving.fuelLabel || 'FUEL'}
+                    </span>
+                    <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-150 ${
+                          lowFuel
+                            ? 'bg-rose-500 animate-pulse'
+                            : fuelVal <= 35
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-400'
+                        }`}
+                        style={{ width: `${Math.max(0, Math.min(100, fuelVal))}%` }}
+                      />
+                    </div>
+                    <span
+                      className={`text-[9px] font-mono w-9 text-right font-bold ${
+                        lowFuel ? 'text-rose-400 animate-pulse' : 'text-emerald-200'
+                      }`}
+                    >
+                      {fuelVal <= 0 ? 'EMPTY' : `${fuelVal}%`}
+                    </span>
+                  </div>
+                );
+              })()}
 
               {/* Headlights, Siren, Flat Tires & Radio Status Row */}
               <div className="flex items-center justify-between gap-1.5 mb-2">

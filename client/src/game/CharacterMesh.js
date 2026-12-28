@@ -3007,6 +3007,47 @@ export class CharacterRig {
     const aimLeftZ = isRpg ? 0.14 : 0.12;
     const aimLeftElbowX = isRpg ? -0.42 : -0.48;
 
+    if (animState === 'dead') {
+      // Natural ragdoll/collapsed pose resting cleanly on pavement without floating or sinking
+      const kDead = Math.min(1, safeDt * 10);
+
+      this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, -Math.PI / 2, kDead);
+      this.bodyPivot.rotation.y = THREE.MathUtils.lerp(this.bodyPivot.rotation.y, 0, kDead);
+      this.bodyPivot.rotation.z = THREE.MathUtils.lerp(this.bodyPivot.rotation.z, 0.08, kDead);
+      this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.16, kDead);
+
+      // Gentle sideways head tilt resting on the ground
+      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0.12, kDead);
+      this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, 0.34, kDead);
+      this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, 0.26, kDead);
+
+      // Naturally splayed arms resting onto pavement
+      this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, 0.25, kDead);
+      this.leftArm.rotation.y = THREE.MathUtils.lerp(this.leftArm.rotation.y, -0.14, kDead);
+      this.leftArm.rotation.z = THREE.MathUtils.lerp(this.leftArm.rotation.z, -0.65, kDead);
+      if (leftElbow) leftElbow.rotation.x = THREE.MathUtils.lerp(leftElbow.rotation.x, -0.25, kDead);
+
+      this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, 0.25, kDead);
+      this.rightArm.rotation.y = THREE.MathUtils.lerp(this.rightArm.rotation.y, 0.16, kDead);
+      this.rightArm.rotation.z = THREE.MathUtils.lerp(this.rightArm.rotation.z, 0.65, kDead);
+      if (rightElbow) rightElbow.rotation.x = THREE.MathUtils.lerp(rightElbow.rotation.x, -0.22, kDead);
+
+      // Relaxed, asymmetrically bent knees & splayed legs
+      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, -0.22, kDead);
+      this.leftLeg.rotation.z = THREE.MathUtils.lerp(this.leftLeg.rotation.z, -0.16, kDead);
+      if (leftKnee) leftKnee.rotation.x = THREE.MathUtils.lerp(leftKnee.rotation.x, 0.42, kDead);
+
+      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.06, kDead);
+      this.rightLeg.rotation.z = THREE.MathUtils.lerp(this.rightLeg.rotation.z, 0.18, kDead);
+      if (rightKnee) rightKnee.rotation.x = THREE.MathUtils.lerp(rightKnee.rotation.x, 0.14, kDead);
+      return;
+    }
+
+    // Cleanly reset transforms modified only by the 'dead' pose when returning to living states
+    this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, 0, kLerp);
+    this.leftLeg.rotation.z = THREE.MathUtils.lerp(this.leftLeg.rotation.z, 0, kLerp);
+    this.rightLeg.rotation.z = THREE.MathUtils.lerp(this.rightLeg.rotation.z, 0, kLerp);
+
     if (animState === 'sink') {
       // Heavy upright sinking pose when idle in water (NO automatic swimming!)
       this.animTime += safeDt * 2.2;
