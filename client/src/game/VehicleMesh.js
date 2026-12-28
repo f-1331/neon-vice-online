@@ -9701,6 +9701,112 @@ export class VehicleRig {
     }
   }
 
+  _addSeatedCarInteriorAndDriver({
+    track,
+    darkTrimMat,
+    chromeMat,
+    mirrorGlassMat,
+    leatherMat,
+    dashMat,
+    gaugeMat,
+    seatY = 0.66,
+    seatZ = -0.20,
+    dashY = 0.92,
+    dashZ = 0.56,
+    driverYOffset = 0.0,
+    rvY = 1.26,
+    rvZ = 0.28,
+    isSUV = false,
+  }) {
+    const interior = new THREE.Group();
+
+    const dash = new THREE.Mesh(
+      track(new THREE.BoxGeometry(isSUV ? 1.56 : 1.44, 0.22, 0.34)),
+      dashMat || darkTrimMat
+    );
+    dash.position.set(0, dashY, dashZ);
+    const gauge = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.46, 0.11)),
+      gaugeMat || darkTrimMat
+    );
+    gauge.position.set(-0.42, dashY + 0.03, dashZ - 0.175);
+    gauge.rotation.y = Math.PI;
+    interior.add(dash, gauge);
+
+    // Steering wheel
+    this.steeringWheelPivot = new THREE.Group();
+    this.steeringWheelPivot.position.set(-0.42, dashY + 0.03, dashZ - 0.30);
+    this.steeringWheelPivot.rotation.order = 'XYZ';
+    this.steeringWheelPivot.rotation.x = -0.32;
+    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.15, 0.018, 8, 16)), darkTrimMat);
+    const hub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 10)), chromeMat);
+    hub.rotation.x = Math.PI / 2;
+    this.steeringWheelPivot.add(rim, hub);
+    interior.add(this.steeringWheelPivot);
+
+    // Rearview mirror
+    const rvStem = new THREE.Mesh(track(new THREE.BoxGeometry(0.025, 0.08, 0.025)), darkTrimMat);
+    rvStem.position.set(0, rvY + 0.04, rvZ);
+    const rvHousing = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.06, 0.03)), darkTrimMat);
+    rvHousing.position.set(0, rvY, rvZ);
+    const rvGlass = new THREE.Mesh(track(new THREE.PlaneGeometry(0.22, 0.048)), mirrorGlassMat || chromeMat);
+    rvGlass.position.set(0, rvY, rvZ - 0.016);
+    rvGlass.rotation.y = Math.PI;
+    interior.add(rvStem, rvHousing, rvGlass);
+
+    // Bucket seats
+    const bucketGeo = track(createSportBucketSeatGeometry(isSUV ? 0.48 : 0.44));
+    for (const sx of [-0.43, 0.43]) {
+      const seat = new THREE.Mesh(bucketGeo, leatherMat || darkTrimMat);
+      seat.position.set(sx, seatY - 0.12, seatZ);
+      interior.add(seat);
+    }
+    this.chassisGroup.add(interior);
+
+    // Seated 1986 Tommy Vercetti Driver Bust
+    this.seatedDriver = new THREE.Group();
+    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
+    const hawaiianMat = track(
+      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    );
+    const driverSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
+    const driverHairMat = track(
+      new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 })
+    );
+    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 10)), hawaiianMat);
+    torso.scale.set(1.16, 1.0, 0.72);
+    torso.position.set(-0.42, 0.87 + driverYOffset, seatZ + 0.02);
+
+    this.driverHeadGroup = new THREE.Group();
+    this.driverHeadGroup.position.set(-0.42, 1.15 + driverYOffset, seatZ + 0.03);
+    const head = new THREE.Mesh(track(new THREE.SphereGeometry(0.125, 10, 8)), driverSkinMat);
+    head.scale.set(0.92, 1.05, 0.98);
+    const hair = new THREE.Mesh(track(new THREE.SphereGeometry(0.135, 10, 8)), driverHairMat);
+    hair.scale.set(0.96, 0.76, 1.08);
+    hair.position.set(0, 0.06, -0.015);
+    const shades = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.19, 0.045, 0.02)),
+      track(new THREE.MeshStandardMaterial({ color: '#090914', metalness: 0.92, roughness: 0.1 }))
+    );
+    shades.position.set(0, 0.01, 0.115);
+    this.driverHeadGroup.add(head, hair, shades);
+
+    this.driverArmsGroup = new THREE.Group();
+    this.driverArmsGroup.position.set(-0.42, dashY + 0.03, dashZ - 0.30);
+    const armGeo = track(new THREE.CapsuleGeometry(0.036, 0.24, 4, 8));
+    armGeo.rotateX(Math.PI / 2 - 0.08);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(armGeo, driverSkinMat);
+      arm.position.set(side * 0.14, 0.0, -0.15);
+      this.driverArmsGroup.add(arm);
+    }
+
+    this.seatedDriver.add(torso, this.driverHeadGroup, this.driverArmsGroup);
+    this.seatedDriver.visible = false;
+    this.chassisGroup.add(this.seatedDriver);
+    this._registerLightMeshes();
+  }
+
   getHitMeshes() {
     const meshes = [];
     this.chassisGroup.traverse((obj) => {
