@@ -50,7 +50,7 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint Speed for 45s', durationSec: 45 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
 };
 
@@ -1757,7 +1757,7 @@ export class LocalSoloSocket {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          this.player.cash += cop.kind === 'boat' ? 60 : (cop.kind === 'cruiser' || cop.kind === 'swat') ? 45 : 25;
+          this.player.cash += cop.kind === 'boat' ? 45 : 15;
           this.player.kills += 1;
           this._applyCrimeHeat({ deltaHeat: 4, minStars: 2 });
           killed = true;
@@ -1903,13 +1903,13 @@ export class LocalSoloSocket {
         isEmpire ||
         isBonus;
       const maxCap = id.startsWith('pkg-')
-        ? 45
+        ? 20
         : id.startsWith('stunt-')
-          ? 85
+          ? 35
           : isBonus
             ? 250
             : isEmpire
-              ? 1200
+              ? 600
               : isSideJob
                 ? 600
                 : 25000;
@@ -1951,7 +1951,7 @@ export class LocalSoloSocket {
 
     if (event === 'story:payEntry') {
       const chapterId = typeof payload?.chapterId === 'string' ? payload.chapterId.slice(0, 64) : '';
-      if (chapterId && this.player.completedChapters?.has(chapterId)) {
+      if (chapterId && chapterId.startsWith('ch-') && this.player.completedChapters?.has(chapterId)) {
         return ack?.({ ok: false, error: 'Mission already completed! Replay is locked.' });
       }
       const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
@@ -1959,7 +1959,8 @@ export class LocalSoloSocket {
         return ack?.({ ok: true, paid: 0, cash: this.player.cash });
       }
       if (this.player.cash < entryCost) {
-        return ack?.({ ok: false, error: 'Need $' + entryCost + ' cash for mission buy-in!' });
+        const label = chapterId.startsWith('race-') ? 'race entry' : 'mission buy-in';
+        return ack?.({ ok: false, error: `Need $${entryCost} cash for ${label}!` });
       }
       this.player.cash -= entryCost;
       writeSaveData({ cash: this.player.cash });
@@ -2223,7 +2224,7 @@ export class LocalSoloSocket {
       writeSaveData({ cash: this.player.cash });
       this._dispatch('room:state', this.getSnapshot());
       if (item.id === 'energy_drink') {
-        ack?.({ ok: true, buff: 'energy_drink', durationSec: 45, item, player: this._serializePlayer() });
+        ack?.({ ok: true, buff: 'energy_drink', durationSec: 30, item, player: this._serializePlayer() });
         return;
       }
       if (item.id === 'bodyguard_pager') {

@@ -976,7 +976,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
       policeTargetId: 'vcpd-boat-1',
     });
     assert.equal(boat1.alive, false);
-    assert.equal(hostPlayer.cash, cashBefore + 60, 'Destroying VCPD Predator Boat must award +$60');
+    assert.equal(hostPlayer.cash, cashBefore + 45, 'Destroying VCPD Predator Boat must award +$45');
     assert.equal(hit2.killInfo?.victimName, 'VCPD Predator Boat');
   } finally {
     host.disconnect();

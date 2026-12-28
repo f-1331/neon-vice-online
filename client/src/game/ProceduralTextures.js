@@ -975,3 +975,271 @@ export function createVcpdDoorTexture() {
     tex.anisotropy = 4;
   });
 }
+
+// Seamless 256x256 PBR asphalt roughnessMap (wet puddle pools ~0.12, dry aggregate ~0.78, tire wear tracks)
+// and crisp aggregate + micro-crack bumpMap for tactile directional sunlight & wet mirror reflections.
+export function createAsphaltPBRMaps() {
+  const size = 256;
+
+  const roughCanvas = getCachedCanvas('asphalt-pbr-roughness-v1', size, size, (ctx, w, h) => {
+    // Base dry weathered asphalt (~0.78 roughness -> 199/255)
+    ctx.fillStyle = 'rgb(199, 199, 199)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Fine stone aggregate roughness speckle (0.68..0.90)
+    for (let i = 0; i < 4200; i++) {
+      const px = (i * 67 + (i % 19) * 13) % w;
+      const py = (i * 127 + (i % 11) * 23) % h;
+      const v = i % 3 === 0 ? 228 : i % 2 === 0 ? 174 : 210;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(px, py, 2, 2);
+    }
+
+    // Polished tire-track wear streaks along driving lanes
+    const laneXs = [36, 75, 165, 204];
+    for (const lx of laneXs) {
+      const tg = ctx.createLinearGradient(lx - 14, 0, lx + 14, 0);
+      tg.addColorStop(0.0, 'rgba(128, 128, 128, 0.0)');
+      tg.addColorStop(0.5, 'rgba(112, 112, 112, 0.42)');
+      tg.addColorStop(1.0, 'rgba(128, 128, 128, 0.0)');
+      ctx.fillStyle = tg;
+      ctx.fillRect(lx - 14, 0, 28, h);
+    }
+
+    // Seamless patchy wet-puddle pools (~0.12 roughness -> rgb(31,31,31) in puddle cores)
+    const puddles = [
+      { x: 54, y: 46, rx: 34, ry: 52 },
+      { x: 74, y: 78, rx: 24, ry: 34 },
+      { x: 186, y: 122, rx: 38, ry: 58 },
+      { x: 162, y: 158, rx: 26, ry: 38 },
+      { x: 48, y: 204, rx: 32, ry: 44 },
+      { x: 196, y: 230, rx: 28, ry: 42 },
+      { x: 128, y: 26, rx: 22, ry: 30 },
+    ];
+    for (const p of puddles) {
+      for (const ox of [-w, 0, w]) {
+        for (const oy of [-h, 0, h]) {
+          const cx = p.x + ox;
+          const cy = p.y + oy;
+          if (cx < -80 || cx > w + 80 || cy < -80 || cy > h + 80) continue;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(1, p.ry / p.rx);
+          const rg = ctx.createRadialGradient(0, 0, p.rx * 0.16, 0, 0, p.rx);
+          rg.addColorStop(0.0, 'rgba(28, 28, 28, 0.96)');
+          rg.addColorStop(0.55, 'rgba(42, 42, 42, 0.82)');
+          rg.addColorStop(0.82, 'rgba(132, 132, 132, 0.35)');
+          rg.addColorStop(1.0, 'rgba(199, 199, 199, 0.0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+  });
+
+  const bumpCanvas = getCachedCanvas('asphalt-pbr-bump-v1', size, size, (ctx, w, h) => {
+    // Neutral tarmac elevation base
+    ctx.fillStyle = 'rgb(128, 128, 128)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Crisp fine stone aggregate grain
+    for (let i = 0; i < 6500; i++) {
+      const px = (i * 71 + (i % 17) * 19) % w;
+      const py = (i * 131 + (i % 13) * 23) % h;
+      const v = i % 5 === 0 ? 186 : i % 3 === 0 ? 156 : i % 2 === 0 ? 84 : 106;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(px, py, i % 7 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1);
+    }
+
+    // Subtle longitudinal paving tar seams (seamless vertical wrap)
+    ctx.strokeStyle = 'rgba(42, 42, 42, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (const sx of [64, 128, 192]) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      for (let y = 16; y <= h; y += 16) {
+        ctx.lineTo(sx + Math.sin((y / h) * Math.PI * 2) * 1.4, y);
+      }
+      ctx.stroke();
+    }
+
+    // Hairline tarmac micro-cracks
+    const cracks = [
+      [24, 30, 52, 62, 68, 94],
+      [154, 108, 178, 146, 196, 180],
+      [88, 188, 114, 214, 106, 246],
+    ];
+    ctx.strokeStyle = 'rgba(30, 30, 30, 0.55)';
+    ctx.lineWidth = 1.2;
+    for (const [x0, y0, x1, y1, x2, y2] of cracks) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x1, y1, x2, y2);
+      ctx.stroke();
+    }
+  });
+
+  const roughnessMap = makeCanvasTexture(roughCanvas, (tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+  });
+
+  const bumpMap = makeCanvasTexture(bumpCanvas, (tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+  });
+
+  return { roughnessMap, bumpMap };
+}
+
+// Seamless 256x256 architectural stucco/mortar relief, horizontal panel/brick grooves & recessed window frames
+export function createFacadeBumpTexture() {
+  const c = getCachedCanvas('facade-bump-v1', 256, 256, (ctx, w, h) => {
+    // Raised stucco plaster base
+    ctx.fillStyle = 'rgb(164, 164, 164)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle stucco trowel grain
+    for (let i = 0; i < 3600; i++) {
+      const px = (i * 53 + (i % 13) * 11) % w;
+      const py = (i * 101 + (i % 7) * 17) % h;
+      const v = i % 2 === 0 ? 182 : 144;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(px, py, 2, 1);
+    }
+
+    // Horizontal brick / architectural precast panel mortar grooves
+    for (let y = 0; y < h; y += 16) {
+      ctx.fillStyle = 'rgb(112, 112, 112)';
+      ctx.fillRect(0, y, w, 2);
+      ctx.fillStyle = 'rgb(184, 184, 184)';
+      ctx.fillRect(0, y + 2, w, 1);
+    }
+
+    // Staggered vertical mortar joints
+    for (let row = 0; row < 16; row++) {
+      const y = row * 16;
+      const offset = (row % 2) * 16;
+      ctx.fillStyle = 'rgb(118, 118, 118)';
+      for (let x = offset; x < w; x += 32) {
+        ctx.fillRect(x, y, 2, 16);
+      }
+    }
+
+    // Architectural window bay reliefs + horizontal Art Deco eyebrow ledges (6x6 grid matching facade rhythm)
+    const cols = 6;
+    const rows = 6;
+    const cellW = w / cols;
+    const cellH = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const fy = r * cellH;
+      // Raised concrete eyebrow ledge above windows
+      ctx.fillStyle = 'rgb(228, 228, 228)';
+      ctx.fillRect(0, fy + 2, w, 4);
+      ctx.fillStyle = 'rgb(96, 96, 96)';
+      ctx.fillRect(0, fy + 6, w, 2);
+
+      for (let col = 0; col < cols; col++) {
+        const wx = col * cellW + 5;
+        const wy = fy + 9;
+        const ww = cellW - 10;
+        const wh = cellH - 13;
+        // Raised outer casing
+        ctx.fillStyle = 'rgb(206, 206, 206)';
+        ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+        // Deep recessed glass plane
+        ctx.fillStyle = 'rgb(64, 64, 64)';
+        ctx.fillRect(wx, wy, ww, wh);
+        // Center mullion ridge
+        ctx.fillStyle = 'rgb(176, 176, 176)';
+        ctx.fillRect(wx, wy + wh * 0.48, ww, 2);
+      }
+    }
+  });
+
+  return makeCanvasTexture(c, (tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+  });
+}
+
+// Iconic 1986 128x384 vertical Art Deco Miami hotel & club neon blade sign texture
+export function createVerticalNeonBladeTexture(text = 'HOTEL', colorHex = '#ff2a85', bgHex = '#120826') {
+  const label = String(text || 'HOTEL').toUpperCase().slice(0, 6);
+  const neon = colorHex || '#ff2a85';
+  const bg = bgHex || '#120826';
+  const key = `vertical-blade:${label}:${neon}:${bg}`;
+
+  const c = getCachedCanvas(key, 128, 384, (ctx, w, h) => {
+    // Deep Art Deco midnight enamel backing
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0.0, bg);
+    bgGrad.addColorStop(0.5, '#0d0620');
+    bgGrad.addColorStop(1.0, bg);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle Art Deco vertical rib trim
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillRect(16, 16, 4, h - 32);
+    ctx.fillRect(w - 20, 16, 4, h - 32);
+
+    // Stepped Art Deco top/bottom speedline caps
+    ctx.fillStyle = neon;
+    ctx.fillRect(26, 8, w - 52, 4);
+    ctx.fillRect(26, h - 12, w - 52, 4);
+
+    // Glowing outer neon tube border + white-hot filament core
+    ctx.save();
+    ctx.strokeStyle = neon;
+    ctx.lineWidth = 6;
+    ctx.shadowColor = neon;
+    ctx.shadowBlur = 16;
+    ctx.strokeRect(10, 16, w - 20, h - 32);
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 6;
+    ctx.strokeRect(10, 16, w - 20, h - 32);
+    ctx.restore();
+
+    // Crisp stacked vertical neon lettering
+    const chars = label.split('');
+    const usableH = h - 72;
+    const step = usableH / Math.max(1, chars.length);
+    const fontSize = Math.min(54, Math.floor(step * 0.84));
+    ctx.font = `900 ${fontSize}px Orbitron, Impact, "Arial Black", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < chars.length; i++) {
+      const cy = 38 + step * (i + 0.5);
+      // Outer neon bloom pass
+      ctx.save();
+      ctx.fillStyle = neon;
+      ctx.shadowColor = neon;
+      ctx.shadowBlur = 18;
+      ctx.fillText(chars[i], w * 0.5, cy);
+      ctx.restore();
+
+      // White-hot neon tube filament core
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = neon;
+      ctx.shadowBlur = 6;
+      ctx.fillText(chars[i], w * 0.5, cy);
+      ctx.restore();
+    }
+  });
+
+  return makeCanvasTexture(c, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+  });
+}

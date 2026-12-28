@@ -65,7 +65,7 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', durationSec: 45 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', durationSec: 30 },
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', durationSec: 90 },
 };
 
@@ -299,15 +299,15 @@ function resolveCasinoBet(player, payload = {}) {
 }
 
 const SERVER_PROPERTIES = [
-  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 25, x: 250, z: 148 },
-  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 45, x: -250, z: 148 },
-  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 60, x: -362, z: -102 },
-  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 85, x: -362, z: 148 },
-  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 115, x: -362, z: 20 },
-  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 155, x: 250, z: -102 },
-  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 210, x: 0, z: 38 },
-  { id: 'prop-grand-casino', name: 'Vice Grand Casino', cost: 14000, incomePerCycle: 245, x: 938, z: -275 },
-  { id: 'prop-royal-casino', name: 'Royal Vice Casino', cost: 16500, incomePerCycle: 280, x: 305, z: -1004 },
+  { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 12, x: 250, z: 148 },
+  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 20, x: -250, z: 148 },
+  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 28, x: -362, z: -102 },
+  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 40, x: -362, z: 148 },
+  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 55, x: -362, z: 20 },
+  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 75, x: 250, z: -102 },
+  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 100, x: 0, z: 38 },
+  { id: 'prop-grand-casino', name: 'Vice Grand Casino', cost: 14000, incomePerCycle: 120, x: 938, z: -275 },
+  { id: 'prop-royal-casino', name: 'Royal Vice Casino', cost: 16500, incomePerCycle: 140, x: 305, z: -1004 },
 ];
 
 const SERVER_VIP_DELIVERIES = [
@@ -782,7 +782,8 @@ export class RoomManager {
 
     const pickups = new Map();
     for (const pk of INITIAL_PICKUPS) {
-      pickups.set(pk.id, { ...pk, active: true, respawnAt: 0 });
+      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 125;
+      pickups.set(pk.id, { ...pk, value, active: true, respawnAt: 0 });
     }
 
     const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
@@ -2070,13 +2071,13 @@ export class RoomManager {
     const isEmpire = id.startsWith('empire-income-');
     const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
     const maxCap = isPackage
-      ? 45
+      ? 20
       : isStunt
-        ? 85
+        ? 35
         : isBonus
           ? 250
           : isEmpire
-            ? 1200
+            ? 600
             : isSideJob
               ? 600
               : 25000;
@@ -2141,13 +2142,13 @@ export class RoomManager {
     const isEmpire = chapterId.startsWith('empire-income-');
     const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
     const maxCap = isPackage
-      ? 45
+      ? 20
       : isStunt
-        ? 85
+        ? 35
         : isBonus
           ? 250
           : isEmpire
-            ? 1200
+            ? 600
             : isSideJob
               ? 600
               : 25000;
@@ -2207,7 +2208,7 @@ export class RoomManager {
     if (!player) return { error: 'Player not found.' };
 
     const chapterId = typeof payload?.chapterId === 'string' ? payload.chapterId.slice(0, 64) : '';
-    if (chapterId && player.completedChapters?.has(chapterId)) {
+    if (chapterId && chapterId.startsWith('ch-') && player.completedChapters?.has(chapterId)) {
       return { error: 'Mission already completed! Replay is locked.' };
     }
     const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
@@ -2216,7 +2217,8 @@ export class RoomManager {
       return { room, player, paid: 0, cash: player.cash };
     }
     if (player.cash < entryCost) {
-      return { error: 'Need $' + entryCost + ' cash for mission buy-in!' };
+      const label = chapterId.startsWith('race-') ? 'race entry' : 'mission buy-in';
+      return { error: `Need $${entryCost} cash for ${label}!` };
     }
     player.cash -= entryCost;
     return { room, player, paid: entryCost, cash: player.cash };
@@ -2411,7 +2413,7 @@ export class RoomManager {
       player.crimeHeat = 0;
       player.lastCrimeAt = 0;
     } else if (itemId === 'energy_drink') {
-      return { room, player, item, buff: 'energy_drink', durationSec: 45 };
+      return { room, player, item, buff: 'energy_drink', durationSec: 30 };
     } else if (itemId === 'bodyguard_pager') {
       return { room, player, item, summonBodyguard: true, durationSec: 90 };
     }
@@ -2648,7 +2650,7 @@ export class RoomManager {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          shooter.cash += cop.kind === 'boat' ? 60 : (cop.kind === 'cruiser' || cop.kind === 'swat') ? 45 : 25;
+          shooter.cash += cop.kind === 'boat' ? 45 : 15;
           shooter.kills += 1;
           shooter.killstreak += 1;
           if (shooter.killstreak >= KILLSTREAK_BOUNTY_THRESHOLD && shooter.bounty < KILLSTREAK_BOUNTY_AMOUNT) {

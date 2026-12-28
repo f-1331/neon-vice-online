@@ -309,9 +309,9 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
   }
 
   assert.equal(STORY_CHAPTERS[0].entryCost, 0, 'Chapter 1 buy-in must be free ($0)');
-  assert.equal(STORY_CHAPTERS[0].rewardCash, 120, 'Chapter 1 reward must be $120');
-  assert.equal(STORY_CHAPTERS[6].rewardCash, 2400, 'Chapter 7 reward must be $2,400');
-  assert.equal(STORY_CHAPTERS[7].rewardCash, 3200, 'Chapter 8 Casino Heist reward must be $3,200');
+  assert.equal(STORY_CHAPTERS[0].rewardCash, 55, 'Chapter 1 reward must be $55');
+  assert.equal(STORY_CHAPTERS[6].rewardCash, 1550, 'Chapter 7 reward must be $1,550');
+  assert.equal(STORY_CHAPTERS[7].rewardCash, 2250, 'Chapter 8 Casino Heist reward must be $2,250');
   assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Stinger (220 HP) convoy must exist');
   assert.equal(foundElBancoVault, true, 'Chapter 6 El Banco vault hold_zone stage must exist');
   assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Sonny Forelli (hp: 360) must exist');
@@ -476,7 +476,7 @@ test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spr
     // Package & stunt rewards grant cash without inflating storyChapter
     const cashBefore = solo.player.cash;
     solo.emit('story:reward', { chapterId: 'pkg-01', rewardCash: 9999 }, () => {});
-    assert.equal(solo.player.cash, cashBefore + 45, 'Package reward capped at $45');
+    assert.equal(solo.player.cash, cashBefore + 20, 'Package reward capped at $20');
     assert.equal(solo.player.storyChapter, 0, 'Side-activity does not bump storyChapter');
   } finally {
     solo.destroy();
@@ -866,7 +866,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     assert.equal(solo.police.get('vcpd-boat-1').alive, false);
-    assert.equal(solo.player.cash, cashBefore + 60, 'Destroying VCPD Predator Boat must award +$60');
+    assert.equal(solo.player.cash, cashBefore + 45, 'Destroying VCPD Predator Boat must award +$45');
     assert.equal(killEvents[killEvents.length - 1]?.victimName, 'VCPD Predator Boat');
   } finally {
     solo.destroy();
@@ -1688,6 +1688,22 @@ test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan 
     assert.equal(buyCarRes?.ok, true, 'Dealership purchase must succeed');
     assert.equal(buyCarRes.vehicle.model, 'sabre');
     assert.equal(solo.vehicles.size, beforeCount + 1, 'Bought car must spawn in world');
+
+    // Hardcore economy: Street Race entry fee deducts cash & rejects when broke; SoundFX exposes playPanting
+    assert.ok(STREET_RACES.every((r) => (r.entryFee || 0) >= 30), 'All street races must require upfront entry fee');
+    solo.player.cash = 10;
+    let brokeRace = null;
+    solo.emit('story:payEntry', { chapterId: 'race-ocean-gp', entryCost: 35 }, (r) => { brokeRace = r; });
+    assert.equal(brokeRace?.ok, false, 'Race buy-in must fail when player lacks cash');
+    solo.player.cash = 100;
+    let paidRace = null;
+    solo.emit('story:payEntry', { chapterId: 'race-ocean-gp', entryCost: 35 }, (r) => { paidRace = r; });
+    assert.equal(paidRace?.ok, true, 'Race buy-in must succeed when player has cash');
+    assert.equal(solo.player.cash, 65);
+    const sfx = new SoundFX();
+    assert.equal(typeof sfx.playPanting, 'function', 'SoundFX must expose playPanting for stamina exhaustion');
+    assert.equal(typeof sfx.playSprintStep, 'function', 'SoundFX must expose playSprintStep');
+    sfx.dispose();
   } finally {
     solo.destroy();
   }

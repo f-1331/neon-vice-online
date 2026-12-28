@@ -20,10 +20,13 @@ import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
 import { MISSION_START_MARKERS } from '../config/economy';
 import {
   createArtDecoFacadeTexture,
+  createAsphaltPBRMaps,
   createAsphaltTextures,
   createBeachSandTexture,
+  createFacadeBumpTexture,
   createPalmBarkTexture,
   createSidewalkTexture,
+  createVerticalNeonBladeTexture,
 } from './ProceduralTextures';
 
 function createNeonSignTexture(text, neonColor, bgHex = '#120826') {
@@ -2194,6 +2197,12 @@ export class ViceCityWorld {
     this.neonPointLights = [];
     this.neonAccentMats = [];
     this.warmWindowMats = [];
+    this.roadMaterials = [];
+    this._rainWetness = 0;
+    this.roadNeonReflectionMat = null;
+    this.volumetricShaftMat = null;
+    this._neonBladePlacements = [];
+    this._gantryPositions = [];
     this._facadeTexCache = new Map();
     this.timeOfDay = 18.65;
     this.nightFactor = 0.32;
@@ -2297,6 +2306,9 @@ export class ViceCityWorld {
     this._buildOceanDriveCafesAndSurfboards();
     this._buildViceAtmosphereDetails();
     this._buildInstancedStreetLamps();
+    this._buildBoulevardGantriesAndNeonSigns();
+    this._buildVolumetricLightShafts();
+    this._buildRoadNeonReflections();
     this._buildEasterEggs();
     this._buildFireHydrants();
     this._buildOceanViewSaveCassette();
@@ -4005,14 +4017,54 @@ export class ViceCityWorld {
     } else {
       roadTex = this._track(createAsphaltTextures());
     }
+    const { roughnessMap: baseRoadRoughness, bumpMap: baseRoadBump } = createAsphaltPBRMaps();
+    this._track(baseRoadRoughness);
+    this._track(baseRoadBump);
+    const makeRoadMaterial = (mapTex, repX, repY) => {
+      const rMap = this._track(baseRoadRoughness.clone());
+      rMap.needsUpdate = true;
+      rMap.repeat.set(repX, repY);
+      const bMap = this._track(baseRoadBump.clone());
+      bMap.needsUpdate = true;
+      bMap.repeat.set(repX, repY);
+      const mat = this._track(
+        new THREE.MeshStandardMaterial({
+          map: mapTex,
+          roughnessMap: rMap,
+          bumpMap: bMap,
+          bumpScale: 0.08,
+          roughness: 0.86,
+          metalness: 0.05,
+          envMapIntensity: 0.7,
+        })
+      );
+      this.roadMaterials.push(mat);
+      return mat;
+    };
+
     const sidewalkTex = this._track(createSidewalkTexture());
     sidewalkTex.repeat.set(2, 110);
     const sidewalkMat = this._track(
       new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.82 })
     );
+    const interRough = this._track(baseRoadRoughness.clone());
+    interRough.needsUpdate = true;
+    interRough.repeat.set(1.2, 1.2);
+    const interBump = this._track(baseRoadBump.clone());
+    interBump.needsUpdate = true;
+    interBump.repeat.set(1.2, 1.2);
     const intersectionMat = this._track(
-      new THREE.MeshStandardMaterial({ color: '#1e222c', roughness: 0.56, metalness: 0.14 })
+      new THREE.MeshStandardMaterial({
+        color: '#1e222c',
+        roughnessMap: interRough,
+        bumpMap: interBump,
+        bumpScale: 0.08,
+        roughness: 0.86,
+        metalness: 0.05,
+        envMapIntensity: 0.7,
+      })
     );
+    this.roadMaterials.push(intersectionMat);
     const crosswalkMat = this._track(
       new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.88 })
     );
@@ -4026,7 +4078,7 @@ export class ViceCityWorld {
 
       const mesh = new THREE.Mesh(
         this._track(new THREE.PlaneGeometry(r.width, length)),
-        this._track(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, metalness: 0.14 }))
+        makeRoadMaterial(tex, 1, length / 18)
       );
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(r.x, 0.025, (r.minZ + r.maxZ) / 2);
@@ -4071,7 +4123,7 @@ export class ViceCityWorld {
 
       const mesh = new THREE.Mesh(
         this._track(new THREE.PlaneGeometry(r.width, length)),
-        this._track(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, metalness: 0.14 }))
+        makeRoadMaterial(tex, 1, length / 18)
       );
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = Math.PI / 2;
@@ -5564,6 +5616,8 @@ export class ViceCityWorld {
       this.group.add(finInst);
     }
 
+    const facadeBumpTex = this._track(createFacadeBumpTexture());
+
     for (const cfg of styleConfigs) {
       const count = cfg.list.length;
       if (count === 0) continue;
@@ -5572,6 +5626,8 @@ export class ViceCityWorld {
         new THREE.MeshStandardMaterial({
           color: '#ffffff',
           map: cfg.tex,
+          bumpMap: facadeBumpTex,
+          bumpScale: 0.14,
           roughness: cfg.roughness,
           metalness: cfg.metalness,
         })
@@ -10052,6 +10108,478 @@ export class ViceCityWorld {
     this.group.add(poles, bases, hoods, bulbs);
   }
 
+  _buildBoulevardGantriesAndNeonSigns() {
+    // 1. Overhead Boulevard Traffic Signal Gantries (InstancedMesh, ZERO PointLights)
+    const gantrySpecs = [
+      // Ocean Drive (x = 305)
+      { x: 305, z: -307 },
+      { x: 305, z: -177 },
+      { x: 305, z: 66 },
+      { x: 305, z: 210 },
+      { x: 305, z: 319 },
+      // Washington Ave (x = 195)
+      { x: 195, z: -307 },
+      { x: 195, z: -177 },
+      { x: 195, z: 66 },
+      { x: 195, z: 210 },
+      { x: 195, z: 319 },
+      // Mainland Skyway (x = -305)
+      { x: -305, z: -307 },
+      { x: -305, z: -177 },
+      { x: -305, z: 66 },
+      { x: -305, z: 210 },
+      { x: -305, z: 439 },
+      // Bayshore Blvd (x = -195)
+      { x: -195, z: -307 },
+      { x: -195, z: -177 },
+      { x: -195, z: 66 },
+      { x: -195, z: 210 },
+      { x: -195, z: 439 },
+      // Casino Strip Ave (x = 950)
+      { x: 950, z: -280 },
+      { x: 950, z: -152 },
+      { x: 950, z: 20 },
+      { x: 950, z: 210 },
+      { x: 950, z: 368 },
+    ];
+
+    const validGantries = gantrySpecs.filter((g) => {
+      const leftX = g.x - 9.4;
+      const rightX = g.x + 9.4;
+      return (
+        isPointOnLand(leftX, g.z, 1.0) &&
+        isPointOnLand(rightX, g.z, 1.0) &&
+        !isOnAnyRoad(leftX, g.z, 0.25) &&
+        !isOnAnyRoad(rightX, g.z, 0.25) &&
+        this._isClearOfStructures(leftX, g.z, 0.85, { checkRoads: false }) &&
+        this._isClearOfStructures(rightX, g.z, 0.85, { checkRoads: false }) &&
+        this._isClearOfStructures(g.x, g.z, 0.5, { checkRoads: false })
+      );
+    });
+
+    this._gantryPositions = validGantries;
+    const dummy = new THREE.Object3D();
+
+    if (validGantries.length > 0) {
+      const gCount = validGantries.length;
+      const steelMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.72, roughness: 0.34 })
+      );
+      const housingMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.4, roughness: 0.5 })
+      );
+
+      const pillarGeo = this._track(new THREE.CylinderGeometry(0.18, 0.24, 7.6, 8));
+      const beamGeo = this._track(new THREE.BoxGeometry(19.6, 0.36, 0.42));
+      const chordGeo = this._track(new THREE.BoxGeometry(19.2, 0.16, 0.28));
+      const headGeo = this._track(new THREE.BoxGeometry(0.58, 1.38, 0.44));
+      const lensGeo = this._track(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 8));
+      lensGeo.rotateX(Math.PI / 2);
+
+      const pillars = this._track(new THREE.InstancedMesh(pillarGeo, steelMat, gCount * 2));
+      const beams = this._track(new THREE.InstancedMesh(beamGeo, steelMat, gCount));
+      const chords = this._track(new THREE.InstancedMesh(chordGeo, steelMat, gCount));
+      const heads = this._track(new THREE.InstancedMesh(headGeo, housingMat, gCount * 3));
+
+      const emeraldMat = this._track(new THREE.MeshBasicMaterial({ color: '#10ff88', toneMapped: false }));
+      const amberMat = this._track(new THREE.MeshBasicMaterial({ color: '#ffbe2e', toneMapped: false }));
+      const pinkMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff2a85', toneMapped: false }));
+
+      const emeraldLenses = this._track(new THREE.InstancedMesh(lensGeo, emeraldMat, gCount * 3));
+      const amberLenses = this._track(new THREE.InstancedMesh(lensGeo, amberMat, gCount * 3));
+      const pinkLenses = this._track(new THREE.InstancedMesh(lensGeo, pinkMat, gCount * 3));
+
+      const headOffsets = [-4.2, 0, 4.2];
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+
+      validGantries.forEach((g, i) => {
+        dummy.position.set(g.x - 9.4, 3.8, g.z);
+        dummy.updateMatrix();
+        pillars.setMatrixAt(i * 2, dummy.matrix);
+
+        dummy.position.set(g.x + 9.4, 3.8, g.z);
+        dummy.updateMatrix();
+        pillars.setMatrixAt(i * 2 + 1, dummy.matrix);
+
+        dummy.position.set(g.x, 7.4, g.z);
+        dummy.updateMatrix();
+        beams.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(g.x, 7.92, g.z);
+        dummy.updateMatrix();
+        chords.setMatrixAt(i, dummy.matrix);
+
+        for (let h = 0; h < 3; h++) {
+          const hx = g.x + headOffsets[h];
+          const hi = i * 3 + h;
+          dummy.position.set(hx, 6.56, g.z);
+          dummy.updateMatrix();
+          heads.setMatrixAt(hi, dummy.matrix);
+
+          dummy.position.set(hx, 6.24, g.z);
+          dummy.updateMatrix();
+          emeraldLenses.setMatrixAt(hi, dummy.matrix);
+
+          dummy.position.set(hx, 6.56, g.z);
+          dummy.updateMatrix();
+          amberLenses.setMatrixAt(hi, dummy.matrix);
+
+          dummy.position.set(hx, 6.88, g.z);
+          dummy.updateMatrix();
+          pinkLenses.setMatrixAt(hi, dummy.matrix);
+        }
+      });
+
+      for (const inst of [pillars, beams, chords, heads, emeraldLenses, amberLenses, pinkLenses]) {
+        inst.castShadow = false;
+        inst.receiveShadow = false;
+        inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
+      }
+      this.group.add(pillars, beams, chords, heads, emeraldLenses, amberLenses, pinkLenses);
+    }
+
+    // 2. Vertical Glowing 1986 Art Deco Neon Blade Signs on Urban Building Sides
+    const bladeCatalog = [
+      { text: 'HOTEL', color: '#ff2a85', bg: '#160726' },
+      { text: 'VICE', color: '#00f0ff', bg: '#09182d' },
+      { text: 'CLUB', color: '#ff4d94', bg: '#1b0824' },
+      { text: 'BAR', color: '#ffb347', bg: '#1f1014' },
+      { text: 'PALMS', color: '#22ffaa', bg: '#071d1a' },
+      { text: 'CAFE', color: '#00e5ff', bg: '#0c172c' },
+      { text: 'MOTEL', color: '#ff6ec7', bg: '#190a28' },
+      { text: 'NEON', color: '#ffd84d', bg: '#1a1118' },
+    ];
+    const targetBoulevards = [305, 195, -195, -305, 950];
+    const urbanCandidates = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].filter(
+      (b) =>
+        b &&
+        b.h >= 14 &&
+        b.w <= 56 &&
+        b.z >= -680 &&
+        b.z <= 640 &&
+        targetBoulevards.some((rx) => Math.abs(b.x - rx) <= 68)
+    );
+
+    const bladeBuckets = bladeCatalog.map(() => []);
+    const placedBladeCoords = [];
+    this._neonBladePlacements = [];
+
+    for (let i = 0; i < urbanCandidates.length; i++) {
+      const b = urbanCandidates[i];
+      let roadX = targetBoulevards[0];
+      let bestDist = Infinity;
+      for (const rx of targetBoulevards) {
+        const d = Math.abs(b.x - rx);
+        if (d < bestDist) {
+          bestDist = d;
+          roadX = rx;
+        }
+      }
+
+      const dir = roadX >= b.x ? 1 : -1;
+      const wallX = b.x + dir * (b.w * 0.5);
+      const signX = wallX + dir * 1.35;
+      if (Math.abs(roadX - wallX) > 46 || Math.abs(roadX - signX) < 9.2) continue;
+      if (!isPointOnLand(signX, b.z, 0.5)) continue;
+      if (!this._isClearOfStructures(signX, b.z, 0.85, { checkRoads: true })) continue;
+
+      let tooClose = false;
+      for (let j = 0; j < placedBladeCoords.length; j++) {
+        const prev = placedBladeCoords[j];
+        if (Math.abs(prev.x - signX) < 16 && Math.abs(prev.z - b.z) < 26) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+
+      const signY = THREE.MathUtils.clamp(b.h * 0.48, 7.2, 11.2);
+      const catIdx = Math.abs(Math.round(b.x * 3 + b.z)) % bladeCatalog.length;
+      const spec = bladeCatalog[catIdx];
+      const placement = { x: signX, y: signY, z: b.z, dir, wallX, roadX, color: spec.color };
+      bladeBuckets[catIdx].push(placement);
+      placedBladeCoords.push(placement);
+      this._neonBladePlacements.push(placement);
+    }
+
+    if (placedBladeCoords.length > 0) {
+      const bracketGeo = this._track(new THREE.BoxGeometry(1.15, 0.16, 0.16));
+      const bracketMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.7, roughness: 0.38 })
+      );
+      const brackets = this._track(
+        new THREE.InstancedMesh(bracketGeo, bracketMat, placedBladeCoords.length * 2)
+      );
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      placedBladeCoords.forEach((p, i) => {
+        const bx = p.wallX + p.dir * 0.55;
+        dummy.position.set(bx, p.y + 1.65, p.z);
+        dummy.updateMatrix();
+        brackets.setMatrixAt(i * 2, dummy.matrix);
+
+        dummy.position.set(bx, p.y - 1.65, p.z);
+        dummy.updateMatrix();
+        brackets.setMatrixAt(i * 2 + 1, dummy.matrix);
+      });
+      brackets.castShadow = false;
+      brackets.receiveShadow = false;
+      brackets.instanceMatrix.needsUpdate = true;
+      brackets.computeBoundingSphere();
+      this.group.add(brackets);
+
+      const bladeGeo = this._track(new THREE.BoxGeometry(1.5, 4.6, 0.24));
+      const edgeMat = this._track(
+        new THREE.MeshStandardMaterial({ color: '#141926', metalness: 0.6, roughness: 0.35 })
+      );
+
+      for (let c = 0; c < bladeCatalog.length; c++) {
+        const list = bladeBuckets[c];
+        if (list.length === 0) continue;
+        const spec = bladeCatalog[c];
+        const tex = this._track(createVerticalNeonBladeTexture(spec.text, spec.color, spec.bg));
+        const faceMat = this._track(
+          new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+        );
+        const bladeInst = this._track(
+          new THREE.InstancedMesh(
+            bladeGeo,
+            [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, faceMat],
+            list.length
+          )
+        );
+        bladeInst.castShadow = false;
+        bladeInst.receiveShadow = false;
+        list.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          bladeInst.setMatrixAt(i, dummy.matrix);
+        });
+        bladeInst.instanceMatrix.needsUpdate = true;
+        bladeInst.computeBoundingSphere();
+        this.group.add(bladeInst);
+      }
+    }
+  }
+
+  _buildVolumetricLightShafts() {
+    if (this.streetPoles.length === 0) return;
+    const count = this.streetPoles.length;
+    const coneGeo = this._track(new THREE.ConeGeometry(3.2, 6.2, 10, 1, true));
+
+    this.volumetricShaftMat = this._track(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uIntensity: { value: 0.45 },
+        },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          varying vec3 vInstColor;
+          void main() {
+            vUv = uv;
+            vec4 localPos = vec4(position, 1.0);
+            vec3 localNorm = normal;
+            #ifdef USE_INSTANCING
+              localPos = instanceMatrix * localPos;
+              localNorm = mat3(instanceMatrix) * localNorm;
+            #endif
+            #ifdef USE_INSTANCING_COLOR
+              vInstColor = instanceColor;
+            #else
+              vInstColor = vec3(1.0, 0.78, 0.45);
+            #endif
+            vec4 mvPos = modelViewMatrix * localPos;
+            vViewPos = -mvPos.xyz;
+            vNormalView = length(localNorm) > 0.0001 ? normalize(normalMatrix * localNorm) : vec3(0.0, 1.0, 0.0);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uIntensity;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          varying vec3 vInstColor;
+          void main() {
+            vec3 N = normalize(vNormalView);
+            vec3 V = normalize(vViewPos);
+            float fresnel = pow(abs(dot(N, V)), 1.75);
+            float topFade = smoothstep(1.0, 0.84, vUv.y);
+            float bottomFade = smoothstep(0.0, 0.56, vUv.y);
+            float shaftGrad = mix(0.16, 1.0, vUv.y) * topFade * bottomFade;
+            float alpha = clamp(fresnel * shaftGrad * uIntensity * 0.34, 0.0, 0.55);
+            if (alpha < 0.003) discard;
+            gl_FragColor = vec4(vInstColor * (0.88 + 0.32 * vUv.y), alpha);
+          }
+        `,
+      })
+    );
+
+    const shaftInst = this._track(new THREE.InstancedMesh(coneGeo, this.volumetricShaftMat, count));
+    shaftInst.castShadow = false;
+    shaftInst.receiveShadow = false;
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+    const palette = ['#ffbe66', '#ffbe66', '#38e8ff', '#ff5ca8'];
+
+    for (let i = 0; i < count; i++) {
+      const p = this.streetPoles[i];
+      dummy.position.set(p.x + p.dir * 1.55, 3.05, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      shaftInst.setMatrixAt(i, dummy.matrix);
+
+      // Warm amber streetlights predominantly, with cyan & neon pink atmospheric accents
+      const tint = Math.abs(p.x) > 250 && i % 4 === 2 ? palette[2] : Math.abs(p.x) > 250 && i % 5 === 3 ? palette[3] : palette[0];
+      tmpColor.set(tint);
+      shaftInst.setColorAt(i, tmpColor);
+    }
+
+    shaftInst.instanceMatrix.needsUpdate = true;
+    if (shaftInst.instanceColor) shaftInst.instanceColor.needsUpdate = true;
+    shaftInst.computeBoundingSphere();
+    this.group.add(shaftInst);
+  }
+
+  _buildRoadNeonReflections() {
+    const placements = [];
+    const lampPalette = ['#ffbe66', '#ffbe66', '#38e8ff', '#ff5ca8'];
+
+    // 1. Shimmering wet-puddle reflection streaks beneath roadside street lamps
+    for (let i = 0; i < this.streetPoles.length; i++) {
+      const p = this.streetPoles[i];
+      const tint =
+        Math.abs(p.x) > 250 && i % 4 === 2
+          ? lampPalette[2]
+          : Math.abs(p.x) > 250 && i % 5 === 3
+            ? lampPalette[3]
+            : lampPalette[0];
+      placements.push({
+        x: p.x + p.dir * 2.1,
+        z: p.z,
+        w: 2.3,
+        l: 9.8,
+        color: tint,
+      });
+    }
+
+    // 2. Elongated neon blade sign reflections along major wet boulevards
+    for (let i = 0; i < this._neonBladePlacements.length; i++) {
+      const nb = this._neonBladePlacements[i];
+      const laneOffset = nb.x < nb.roadX ? -4.8 : 4.8;
+      placements.push({
+        x: nb.roadX + laneOffset,
+        z: nb.z,
+        w: 3.4,
+        l: 13.8,
+        color: nb.color,
+      });
+    }
+
+    // 3. Emerald / Amber / Pink traffic gantry reflections on wet asphalt beneath overhead heads
+    const gantryHeadOffsets = [
+      { dx: -4.2, color: '#ff2a85' },
+      { dx: 0, color: '#ffbe2e' },
+      { dx: 4.2, color: '#10ff88' },
+    ];
+    for (let i = 0; i < this._gantryPositions.length; i++) {
+      const g = this._gantryPositions[i];
+      for (const gh of gantryHeadOffsets) {
+        placements.push({
+          x: g.x + gh.dx,
+          z: g.z,
+          w: 2.5,
+          l: 10.6,
+          color: gh.color,
+        });
+      }
+    }
+
+    if (placements.length === 0) return;
+
+    let streakTex;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, 64, 256);
+        // Shimmering broken horizontal rain-puddle ripple bands inside a soft Gaussian streak
+        for (let y = 0; y < 256; y += 3) {
+          const ny = (y / 255) * 2 - 1;
+          const vFade = Math.exp(-ny * ny * 3.4);
+          const ripple = 0.45 + 0.55 * Math.pow(Math.sin(y * 0.42 + Math.cos(y * 0.13)), 2);
+          const halfW = (14 + 16 * (1 - Math.abs(ny))) * (0.72 + 0.28 * ripple);
+          const grad = ctx.createLinearGradient(32 - halfW, y, 32 + halfW, y);
+          const peak = Math.min(1, vFade * ripple);
+          grad.addColorStop(0.0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.5, `rgba(255,255,255,${peak.toFixed(3)})`);
+          grad.addColorStop(1.0, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(32 - halfW, y, halfW * 2, 3);
+        }
+      }
+      streakTex = this._track(new THREE.CanvasTexture(c));
+      streakTex.colorSpace = THREE.SRGBColorSpace;
+    } else {
+      streakTex = this._track(createAsphaltTextures());
+    }
+
+    const streakGeo = this._track(new THREE.PlaneGeometry(1, 1));
+    streakGeo.rotateX(-Math.PI / 2);
+
+    this.roadNeonReflectionMat = this._track(
+      new THREE.MeshBasicMaterial({
+        map: streakTex,
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+
+    const reflectInst = this._track(
+      new THREE.InstancedMesh(streakGeo, this.roadNeonReflectionMat, placements.length)
+    );
+    reflectInst.castShadow = false;
+    reflectInst.receiveShadow = false;
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+    for (let i = 0; i < placements.length; i++) {
+      const pl = placements[i];
+      dummy.position.set(pl.x, 0.055, pl.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(pl.w, 1, pl.l);
+      dummy.updateMatrix();
+      reflectInst.setMatrixAt(i, dummy.matrix);
+      tmpColor.set(pl.color);
+      reflectInst.setColorAt(i, tmpColor);
+    }
+
+    reflectInst.instanceMatrix.needsUpdate = true;
+    if (reflectInst.instanceColor) reflectInst.instanceColor.needsUpdate = true;
+    reflectInst.computeBoundingSphere();
+    this.group.add(reflectInst);
+  }
+
   _updateSinglePoleMatrix(pole) {
     if (!this.poleInstanced) return;
     const obj = this._poleTmpObj;
@@ -11473,7 +12001,46 @@ export class ViceCityWorld {
     if (this.lampGlobeMat) {
       this.lampGlobeMat.emissiveIntensity = 0.75 + nightFactor * 2.15;
     }
+    this._updateRoadWetness();
     return nightFactor;
+  }
+
+  _updateRoadWetness() {
+    const wetness = THREE.MathUtils.clamp(
+      Math.max(this._rainWetness, this.nightFactor * 0.82),
+      0,
+      1
+    );
+    const mirrorBlend = wetness > 0.15 ? (wetness - 0.15) / 0.85 : 0;
+    const roughness = THREE.MathUtils.lerp(0.86, 0.16, mirrorBlend);
+    const metalness = THREE.MathUtils.lerp(0.05, 0.58, mirrorBlend);
+    const envMapIntensity = THREE.MathUtils.lerp(0.7, 2.4, mirrorBlend);
+
+    for (let i = 0; i < this.roadMaterials.length; i++) {
+      const mat = this.roadMaterials[i];
+      mat.roughness = roughness;
+      mat.metalness = metalness;
+      mat.envMapIntensity = envMapIntensity;
+    }
+
+    if (this.roadNeonReflectionMat) {
+      const reflectStrength = Math.max(this._rainWetness, this.nightFactor * 0.75);
+      this.roadNeonReflectionMat.opacity = reflectStrength * 0.55;
+      this.roadNeonReflectionMat.visible = reflectStrength > 0.02;
+    }
+
+    if (this.volumetricShaftMat) {
+      this.volumetricShaftMat.uniforms.uIntensity.value = Math.max(
+        0.18,
+        this.nightFactor * 0.85 + this._rainWetness * 0.45
+      );
+    }
+  }
+
+  setRainWetness(wetFactor) {
+    this._rainWetness = THREE.MathUtils.clamp(Number(wetFactor) || 0, 0, 1);
+    this._updateRoadWetness();
+    return this._rainWetness;
   }
 
   cycleAtmosphere() {

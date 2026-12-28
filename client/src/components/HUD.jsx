@@ -547,6 +547,9 @@ export default function HUD({
   const isHost = roomMeta?.hostId && selfPlayer?.id === roomMeta.hostId;
   const weapon = radarData?.weapon || { id: 'fists', name: 'Fists', slot: 1, ammo: Infinity, magSize: 0 };
   const driving = radarData?.driving;
+  const stamina = Math.max(0, Math.min(100, Math.round(radarData?.stamina ?? 100)));
+  const staminaExhausted = Boolean(radarData?.staminaExhausted);
+  const superSprinting = Boolean(radarData?.superSprinting);
   const nearbyVehicle = radarData?.nearbyVehicle;
   const frame = hud || radarData;
   const mission = frame?.mission;
@@ -1496,7 +1499,15 @@ export default function HUD({
               boxShadow: '0 0 22px rgba(0, 240, 255, 0.48), 0 0 12px rgba(253, 224, 71, 0.35)',
             }}
           >
-            🏁 Press <span className="text-white">E</span> or <span className="text-white">F</span> &bull; Enter {radarData.nearStreetRace.name} (+${radarData.nearStreetRace.reward}) &bull; Teleports to {radarData.nearStreetRace.gridLabel}
+            🏁 Press <span className="text-white">E</span> or <span className="text-white">F</span> &bull; Enter {radarData.nearStreetRace.name}{' '}
+            {(radarData.nearStreetRace.entryFee || 0) > 0 ? (
+              <span className="text-emerald-300">
+                (<span className="text-amber-200">Entry ${radarData.nearStreetRace.entryFee}</span> &rarr; Win +${radarData.nearStreetRace.reward})
+              </span>
+            ) : (
+              <span>(+${radarData.nearStreetRace.reward})</span>
+            )}{' '}
+            &bull; Teleports to {radarData.nearStreetRace.gridLabel}
           </div>
         </div>
       )}
@@ -1872,6 +1883,63 @@ export default function HUD({
                 />
               </div>
             </div>
+
+            {/* On-Foot Stamina Bar & Classic Vice City Exhaustion ('zadihatsa') Warning */}
+            {!driving && !introActive && wastedState.seconds === 0 && (
+              <div className="mt-1.5 w-40 flex flex-col items-end">
+                <div className="w-full flex items-center justify-between text-[9px] font-display font-black uppercase tracking-wider leading-none mb-0.5">
+                  {staminaExhausted ? (
+                    <span className="text-rose-400 animate-pulse vc-outline">WINDED</span>
+                  ) : superSprinting ? (
+                    <span className="text-[#ff70b8] animate-pulse vc-outline">⚡ TURBO SPRINT</span>
+                  ) : (
+                    <span className="text-[#80ecff] vc-outline">STAMINA</span>
+                  )}
+                  <span
+                    className={`font-mono font-bold tabular-nums vc-outline ${
+                      staminaExhausted
+                        ? 'text-amber-300 animate-pulse'
+                        : superSprinting
+                          ? 'text-[#00f0ff]'
+                          : 'text-emerald-300'
+                    }`}
+                  >
+                    {stamina}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/80 border border-black overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-150 ${
+                      staminaExhausted || superSprinting ? 'animate-pulse' : ''
+                    }`}
+                    style={{
+                      width: `${stamina}%`,
+                      background: staminaExhausted
+                        ? 'linear-gradient(90deg, #f43f5e 0%, #f59e0b 100%)'
+                        : superSprinting
+                          ? 'linear-gradient(90deg, #ff2a85 0%, #00f0ff 100%)'
+                          : 'linear-gradient(90deg, #00f0ff 0%, #52e685 100%)',
+                      boxShadow: staminaExhausted
+                        ? '0 0 8px rgba(244, 63, 94, 0.80)'
+                        : superSprinting
+                          ? '0 0 9px rgba(255, 42, 133, 0.85)'
+                          : '0 0 6px rgba(0, 240, 255, 0.55)',
+                    }}
+                  />
+                </div>
+                {staminaExhausted && (
+                  <div
+                    className="mt-1 px-2 py-0.5 rounded-full border border-rose-500/80 text-[9px] font-display font-black uppercase tracking-wider text-amber-200 animate-pulse whitespace-nowrap shadow"
+                    style={{
+                      backgroundColor: 'rgba(48, 10, 18, 0.90)',
+                      boxShadow: '0 0 12px rgba(244, 63, 94, 0.45)',
+                    }}
+                  >
+                    😮‍💨 WINDED! CATCHING BREATH...
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Classic Vice City Green Cash Counter */}
             <div className="mt-1.5 font-display text-2xl font-black tracking-wider text-[#52e685] vc-outline tabular-nums">

@@ -40,7 +40,7 @@ export const STORY_CHAPTERS = [
       },
     ],
     entryCost: 0,
-    rewardCash: 120,
+    rewardCash: 55,
   },
   {
     id: 'ch-2-the-party',
@@ -90,8 +90,8 @@ export const STORY_CHAPTERS = [
         toast: 'RACE START! Beat the 2 rival supercars to Malibu Club!',
       },
     ],
-    entryCost: 40,
-    rewardCash: 220,
+    entryCost: 65,
+    rewardCash: 145,
   },
   {
     id: 'ch-3-back-alley',
@@ -135,8 +135,8 @@ export const STORY_CHAPTERS = [
         toast: "VCPD inbound! Floor it to Ocean Beach Pay 'n' Spray!",
       },
     ],
-    entryCost: 80,
-    rewardCash: 380,
+    entryCost: 130,
+    rewardCash: 260,
   },
   {
     id: 'ch-4-the-chase',
@@ -184,8 +184,8 @@ export const STORY_CHAPTERS = [
         toast: 'Convoy destroyed! Take the briefcase to Starfish Island Mansion!',
       },
     ],
-    entryCost: 140,
-    rewardCash: 600,
+    entryCost: 240,
+    rewardCash: 430,
   },
   {
     id: 'ch-5-rub-out',
@@ -249,8 +249,8 @@ export const STORY_CHAPTERS = [
         toast: 'Blow up both red Syndicate vehicles ([5] RPG, [4] Shotgun, or ram them)!',
       },
     ],
-    entryCost: 220,
-    rewardCash: 950,
+    entryCost: 380,
+    rewardCash: 660,
   },
   {
     id: 'ch-6-the-job',
@@ -295,8 +295,8 @@ export const STORY_CHAPTERS = [
         toast: "VAULT CRACKED! Get to Ocean Beach Pay 'n' Spray to shake the 3★ VCPD heat!",
       },
     ],
-    entryCost: 360,
-    rewardCash: 1450,
+    entryCost: 650,
+    rewardCash: 1050,
   },
   {
     id: 'ch-7-keep-friends-close',
@@ -355,8 +355,8 @@ export const STORY_CHAPTERS = [
         toast: 'SONNY FORELLI HAS ARRIVED! Take him down to claim Vice City!',
       },
     ],
-    entryCost: 550,
-    rewardCash: 2400,
+    entryCost: 950,
+    rewardCash: 1550,
   },
   {
     id: 'ch-8-vice-casino-heist',
@@ -370,7 +370,7 @@ export const STORY_CHAPTERS = [
     type: 'heat_escape',
     objective: 'Infiltrate Vice Grand Casino, clear Vault Guards & escape 3★ VCPD!',
     briefing:
-      "Tommy, Paradise Island's Vice Grand Casino is locking down $3,200 in high-roller VIP vault chips tonight! Wire the $750 tux & vault-drill buy-in, cross Paradise Causeway, clear the Starlight Vault security squad, and lose the 3★ VCPD heat back at Ocean Beach Pay 'n' Spray!",
+      "Tommy, Paradise Island's Vice Grand Casino is locking down $2,250 in high-roller VIP vault chips tonight! Wire the $1,450 tux & vault-drill buy-in, cross Paradise Causeway, clear the Starlight Vault security squad, and lose the 3★ VCPD heat back at Ocean Beach Pay 'n' Spray!",
     completion:
       "JACKPOT, TOMMY! The Starlight Vault at Vice Grand Casino is ours — 1986 Vice City's neon nightlife empire answers only to Vercetti!",
     grantStars: 3,
@@ -405,7 +405,7 @@ export const STORY_CHAPTERS = [
         toast: "VAULT CHIPS SECURED! Race across Paradise Causeway to Ocean Beach Pay 'n' Spray!",
       },
     ],
-    entryCost: 750,
-    rewardCash: 3200,
+    entryCost: 1450,
+    rewardCash: 2250,
   },
 ];

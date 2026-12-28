@@ -52,7 +52,7 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint Speed for 45s', durationSec: 45 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
 };
 
@@ -745,7 +745,7 @@ export class P2PHostSocket {
 
     this.pickups = new Map();
     for (const pk of INITIAL_PICKUPS) {
-      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 350;
+      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 125;
       this.pickups.set(pk.id, { ...pk, value, active: true, respawnAt: 0 });
     }
 
@@ -2139,7 +2139,7 @@ export class P2PHostSocket {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          player.cash += cop.kind === 'boat' ? 60 : (cop.kind === 'cruiser' || cop.kind === 'swat') ? 45 : 25;
+          player.cash += cop.kind === 'boat' ? 45 : 15;
           player.kills += 1;
           this._applyCrimeHeat(player, { deltaHeat: 4, minStars: 2 });
           killed = true;
@@ -2304,13 +2304,13 @@ export class P2PHostSocket {
       const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
       const isSide = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
       const maxCap = id.startsWith('pkg-')
-        ? 45
+        ? 20
         : id.startsWith('stunt-')
-          ? 85
+          ? 35
           : isBonus
             ? 250
             : id.startsWith('empire-income-')
-              ? 1200
+              ? 600
               : isSide
                 ? 600
                 : 25000;
@@ -2326,7 +2326,7 @@ export class P2PHostSocket {
     if (event === 'story:payEntry') {
       player.lastActivityAt = now;
       const chapterId = typeof payload?.chapterId === 'string' ? payload.chapterId.slice(0, 64) : '';
-      if (chapterId && player.completedChapters?.has(chapterId)) {
+      if (chapterId && chapterId.startsWith('ch-') && player.completedChapters?.has(chapterId)) {
         return ack?.({ ok: false, error: 'Mission already completed! Replay is locked.' });
       }
       const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
@@ -2334,7 +2334,8 @@ export class P2PHostSocket {
         return ack?.({ ok: true, paid: 0, cash: player.cash });
       }
       if (player.cash < entryCost) {
-        return ack?.({ ok: false, error: 'Need $' + entryCost + ' cash for mission buy-in!' });
+        const label = chapterId.startsWith('race-') ? 'race entry' : 'mission buy-in';
+        return ack?.({ ok: false, error: `Need $${entryCost} cash for ${label}!` });
       }
       player.cash -= entryCost;
       this._broadcastAll('room:state', this.getSnapshot());
@@ -2378,13 +2379,13 @@ export class P2PHostSocket {
       const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
       const isSide = chapterId.startsWith('sidejob-') || chapterId.startsWith('rampage-') || chapterId.startsWith('race-');
       const maxCap = chapterId.startsWith('pkg-')
-        ? 45
+        ? 20
         : chapterId.startsWith('stunt-')
-          ? 85
+          ? 35
           : isBonus
             ? 250
             : chapterId.startsWith('empire-income-')
-              ? 1200
+              ? 600
               : isSide
                 ? 600
                 : 25000;
@@ -2640,7 +2641,7 @@ export class P2PHostSocket {
       }
       this._broadcastAll('room:state', this.getSnapshot());
       if (item.id === 'energy_drink') {
-        return ack?.({ ok: true, buff: 'energy_drink', durationSec: 45, item, player: this._serializePlayer(player) });
+        return ack?.({ ok: true, buff: 'energy_drink', durationSec: 30, item, player: this._serializePlayer(player) });
       }
       if (item.id === 'bodyguard_pager') {
         return ack?.({ ok: true, summonBodyguard: true, durationSec: 90, item, player: this._serializePlayer(player) });

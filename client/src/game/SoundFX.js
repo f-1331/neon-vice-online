@@ -2590,6 +2590,100 @@ export class SoundFX {
     scuff.start(now);
   }
 
+  playPanting(heavy = true) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Breath Puff 1: Sharp yet soft airy exhale (bandpass 520Hz -> 320Hz)
+    const exhaleDur = heavy ? 0.24 : 0.2;
+    const exhaleLen = Math.floor(ctx.sampleRate * exhaleDur);
+    const exhaleBuf = ctx.createBuffer(1, exhaleLen, ctx.sampleRate);
+    const exhaleData = exhaleBuf.getChannelData(0);
+    for (let i = 0; i < exhaleLen; i++) {
+      const tNorm = i / exhaleLen;
+      exhaleData[i] = (Math.random() * 2 - 1) * Math.sin(tNorm * Math.PI);
+    }
+    const exhaleSrc = ctx.createBufferSource();
+    exhaleSrc.buffer = exhaleBuf;
+    const exhaleBp = ctx.createBiquadFilter();
+    exhaleBp.type = 'bandpass';
+    exhaleBp.frequency.setValueAtTime(520, now);
+    exhaleBp.frequency.exponentialRampToValueAtTime(320, now + exhaleDur);
+    exhaleBp.Q.value = 1.4;
+    const exhaleGain = ctx.createGain();
+    exhaleGain.gain.setValueAtTime(0.0005, now);
+    exhaleGain.gain.linearRampToValueAtTime(heavy ? 0.068 : 0.044, now + 0.045);
+    exhaleGain.gain.exponentialRampToValueAtTime(0.0005, now + exhaleDur);
+    exhaleSrc.connect(exhaleBp).connect(exhaleGain).connect(ctx.destination);
+    exhaleSrc.start(now);
+    exhaleSrc.stop(now + exhaleDur + 0.01);
+
+    // Breath Puff 2: Brief subtle inhale catch
+    const inhaleStart = now + exhaleDur + 0.025;
+    const inhaleDur = heavy ? 0.17 : 0.14;
+    const inhaleLen = Math.floor(ctx.sampleRate * inhaleDur);
+    const inhaleBuf = ctx.createBuffer(1, inhaleLen, ctx.sampleRate);
+    const inhaleData = inhaleBuf.getChannelData(0);
+    for (let i = 0; i < inhaleLen; i++) {
+      const tNorm = i / inhaleLen;
+      inhaleData[i] = (Math.random() * 2 - 1) * Math.sin(tNorm * Math.PI);
+    }
+    const inhaleSrc = ctx.createBufferSource();
+    inhaleSrc.buffer = inhaleBuf;
+    const inhaleBp = ctx.createBiquadFilter();
+    inhaleBp.type = 'bandpass';
+    inhaleBp.frequency.setValueAtTime(640, inhaleStart);
+    inhaleBp.frequency.exponentialRampToValueAtTime(860, inhaleStart + inhaleDur);
+    inhaleBp.Q.value = 1.8;
+    const inhaleGain = ctx.createGain();
+    inhaleGain.gain.setValueAtTime(0.0005, inhaleStart);
+    inhaleGain.gain.linearRampToValueAtTime(heavy ? 0.036 : 0.022, inhaleStart + 0.045);
+    inhaleGain.gain.exponentialRampToValueAtTime(0.0005, inhaleStart + inhaleDur);
+    inhaleSrc.connect(inhaleBp).connect(inhaleGain).connect(ctx.destination);
+    inhaleSrc.start(inhaleStart);
+    inhaleSrc.stop(inhaleStart + inhaleDur + 0.01);
+  }
+
+  playSprintStep(superSprint = false) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Lightweight heel thump
+    const thump = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(superSprint ? 132 : 110, now);
+    thump.frequency.exponentialRampToValueAtTime(42, now + 0.048);
+    tGain.gain.setValueAtTime(superSprint ? 0.052 : 0.038, now);
+    tGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.052);
+    thump.connect(tGain).connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.058);
+
+    // Crisp short shoe sole scuff
+    const dur = 0.042;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    }
+    const scuff = ctx.createBufferSource();
+    scuff.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(superSprint ? 1120 : 860, now);
+    bp.Q.value = 1.2;
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(superSprint ? 0.032 : 0.022, now);
+    sGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    scuff.connect(bp).connect(sGain).connect(ctx.destination);
+    scuff.start(now);
+    scuff.stop(now + dur + 0.008);
+  }
+
   dispose() {
     this._stopRadioLoop();
     this._stopRainAudio();

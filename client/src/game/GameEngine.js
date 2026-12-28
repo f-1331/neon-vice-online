@@ -2,7 +2,49 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+// 1986 Miami Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
+const VICE_CINEMA_LUT_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uNight: { value: 0.0 },
+    uVignette: { value: 0.22 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uNight;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 c = tex.rgb;
+      // Crisp filmic S-curve contrast
+      c = clamp((c - 0.5) * 1.07 + 0.5, 0.0, 2.0);
+      // Warm golden-amber highlights + deep teal-indigo shadows (1986 Vice City cinema palette)
+      float luma = dot(c, vec3(0.299, 0.587, 0.114));
+      vec3 shadowTint = mix(vec3(0.94, 0.99, 1.06), vec3(0.86, 0.96, 1.12), uNight);
+      vec3 hiTint = mix(vec3(1.06, 1.01, 0.95), vec3(1.08, 0.95, 1.06), uNight);
+      c *= mix(shadowTint, hiTint, smoothstep(0.18, 0.82, luma));
+      // Subtle saturation lift
+      float l2 = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l2), c, 1.10);
+      // Soft optical cinema lens vignette
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - dot(d, d) * uVignette * 2.1;
+      c *= clamp(vig, 0.72, 1.0);
+      gl_FragColor = vec4(c, tex.a);
+    }
+  `,
+};
 import { ViceCityWorld } from './ViceCityWorld';
 import { CollisionSystem } from './CollisionSystem';
 import { CharacterRig } from './CharacterMesh';
@@ -65,7 +107,9 @@ const CLASSIC_CHEAT_CODES = [
 ];
 
 const WALK_SPEED = 7.2;
-const SPRINT_SPEED = 12.6;
+const SPRINT_SPEED = 17.5; // Classic Vice City fast sprint (~63 km/h)
+const SUPER_SPRINT_SPEED = 24.0; // Tap-Shift burst faster than city traffic (~86 km/h!)
+const EXHAUSTED_SPEED = 5.0; // Winded / zadihatsa slow jog
 const JUMP_VELOCITY = 8.4;
 const GRAVITY = 22.0;
 const SEND_INTERVAL_MS = 33; // Silky 30Hz velocity-synced multiplayer updates
@@ -262,6 +306,13 @@ export class GameEngine {
     this._lastEmptyFuelToastAt = 0;
     this._lastPoleSnapAt = 0;
     this._driveByReloadWeapon = null;
+    this.stamina = 100;
+    this.staminaExhausted = false;
+    this.superSprinting = false;
+    this._shiftTapBoostSec = 0;
+    this._lastShiftTapAt = 0;
+    this._pantCooldown = 0;
+    this._sprintStepTimer = 0;
     this.nearSubmergedVehicle = null;
     this.towingVehicleId = null;
     this._towCableMesh = null;
@@ -555,6 +606,20 @@ export class GameEngine {
       this.keys.add(e.code);
       if (e.repeat) return;
 
+      // Classic GTA Vice City rapid-tap [Shift] Super-Sprint burst (outruns street cars, drains stamina fast!)
+      if (
+        (e.code === 'ShiftLeft' || e.code === 'ShiftRight') &&
+        !this.localState.vehicleId &&
+        !this.staminaExhausted &&
+        this.localState.alive
+      ) {
+        const nowTap = performance.now();
+        if (nowTap - this._lastShiftTapAt < 450) {
+          this._shiftTapBoostSec = 0.72;
+        }
+        this._lastShiftTapAt = nowTap;
+      }
+
       // Classic GTA Vice City typed PC cheat code detector (last 24 uppercase A-Z letters)
       if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
         this._cheatBuffer = (this._cheatBuffer + e.key.toUpperCase()).slice(-24);
@@ -678,7 +743,8 @@ export class GameEngine {
         }
         const rainOn = this.atmosphereFX.toggleRain();
         this.sfx.setRainAudio(rainOn);
-        this.onToast?.(rainOn ? 'Weather: Tropical Neon Rain' : 'Weather: Clear Sunset');
+        this.world?.setRainWetness?.(rainOn ? 1.0 : 0.0);
+        this.onToast?.(rainOn ? 'Weather: Tropical Neon Rain (Wet Mirror Roads)' : 'Weather: Clear Sunset');
       } else if (e.code === 'KeyL') {
         const modeName = this.world.cycleAtmosphere();
         if (Number.isFinite(this.world.timeOfDay)) {
@@ -1189,13 +1255,16 @@ export class GameEngine {
     this.composer.setPixelRatio?.(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const bloomScale = this.graphicsQuality === 'high' ? 0.5 : 0.35;
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
-      0.26, // Crisp subtle Miami glow without washing out sunlit Art Deco pastel stucco
-      0.42, // Tight clean glow spread
-      0.88 // Only emissive neon signs, sun, headlights & tracers bloom!
+      new THREE.Vector2(Math.max(1, Math.floor(w * bloomScale)), Math.max(1, Math.floor(h * bloomScale))),
+      0.34, // Crisp neon cinema bloom (Video Upgrade 4/6)
+      0.44,
+      0.82
     );
     this.composer.addPass(this.bloomPass);
+    this.colorGradePass = new ShaderPass(VICE_CINEMA_LUT_SHADER);
+    this.composer.addPass(this.colorGradePass);
     this.composer.addPass(new OutputPass());
   }
 
@@ -1249,16 +1318,17 @@ export class GameEngine {
       }
     }
 
-    if (safeQuality === 'high') {
+    if (safeQuality === 'high' || safeQuality === 'balanced') {
       this._ensureComposer();
       if (this.composer && this.container) {
         const w = Math.max(1, this.container.clientWidth);
         const h = Math.max(1, this.container.clientHeight);
+        const bloomScale = safeQuality === 'high' ? 0.5 : 0.35;
         this.composer.setPixelRatio?.(pixelRatio);
         this.composer.setSize(w, h);
         this.bloomPass?.resolution.set(
-          Math.max(1, Math.floor(w * 0.5)),
-          Math.max(1, Math.floor(h * 0.5))
+          Math.max(1, Math.floor(w * bloomScale)),
+          Math.max(1, Math.floor(h * bloomScale))
         );
       }
     }
@@ -2795,8 +2865,8 @@ export class GameEngine {
       const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
       const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
       const reward = isHit
-        ? Math.round(180 * malibuMult * hustlerMult)
-        : Math.round((55 + Math.min(80, level * 15)) * malibuMult * hustlerMult);
+        ? Math.round(80 * malibuMult * hustlerMult)
+        : Math.round((28 + Math.min(36, level * 6)) * malibuMult * hustlerMult);
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: isHit
@@ -2862,9 +2932,9 @@ export class GameEngine {
       );
       if (dist <= 8.5) {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(18, Math.round(this.sideJob.timeLeft * 0.25));
+        const speedBonus = Math.min(8, Math.round(this.sideJob.timeLeft * 0.12));
         const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
-        const reward = Math.round((32 + Math.min(28, level * 5) + speedBonus) * hustlerMult);
+        const reward = Math.round((16 + Math.min(14, level * 2) + speedBonus) * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-courier-${Date.now().toString(36)}-${level}`,
@@ -2891,10 +2961,10 @@ export class GameEngine {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       if (dist <= 10 && activeVeh?.meta?.model === 'taxi') {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(25, Math.round(this.sideJob.timeLeft * 0.4));
+        const speedBonus = Math.min(12, Math.round(this.sideJob.timeLeft * 0.18));
         const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 1.5 : 1;
         const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
-        const reward = Math.round((42 + Math.min(35, level * 7) + speedBonus) * kaufmanMult * hustlerMult);
+        const reward = Math.round((20 + Math.min(18, level * 3) + speedBonus) * kaufmanMult * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-taxi-${Date.now().toString(36)}-${level}`,
@@ -4439,6 +4509,21 @@ export class GameEngine {
 
   _startStreetRace(sr) {
     if (!sr || !Array.isArray(sr.checkpoints) || sr.checkpoints.length === 0) return;
+    const entryFee = Math.max(0, Number(sr.entryFee) || 0);
+    if (entryFee > 0 && !sr._entryPaid) {
+      this.socket.emit('story:payEntry', { chapterId: sr.id, entryCost: entryFee }, (res) => {
+        if (res && res.ok === false) {
+          this.sfx.playSwitchClick?.();
+          this.onToast?.(`💵 Need $${entryFee} race buy-in for ${sr.name}! Work Courier [G] or Taxi [G].`);
+          return;
+        }
+        if (res?.paid > 0) {
+          this.onToast?.(`💵 Paid $${res.paid} street race stake for ${sr.name}!`);
+        }
+        this._startStreetRace({ ...sr, _entryPaid: true });
+      });
+      return;
+    }
     this._cancelStreetRace(false);
     this.nearStreetRace = null;
 
@@ -6463,7 +6548,7 @@ export class GameEngine {
           this._reportCrime(1);
           this._advanceChallenge('ko', 1);
           if (meleeHit.cashDrop > 0) {
-            const drop = Math.max(8, Math.min(22, Math.round(meleeHit.cashDrop * 0.35)));
+            const drop = Math.max(3, Math.min(9, Math.round(meleeHit.cashDrop * 0.15)));
             this.socket.emit('story:reward', {
               chapterId: `combo-ko-${Date.now().toString(36)}`,
               rewardCash: drop,
@@ -6501,7 +6586,7 @@ export class GameEngine {
         else this.effects?.spawnWallSparks?.(sp.x, sp.y ?? 1.0, sp.z);
         if ((pedShot.knockedOut || pedShot.killed) && pedShot.cashDrop > 0) {
           this._advanceChallenge('ko', 1);
-          const drop = Math.max(8, Math.min(22, Math.round(pedShot.cashDrop * 0.35)));
+          const drop = Math.max(3, Math.min(9, Math.round(pedShot.cashDrop * 0.15)));
           this.socket.emit('story:reward', {
             chapterId: `combo-ko-${Date.now().toString(36)}`,
             rewardCash: drop,
@@ -7125,15 +7210,70 @@ export class GameEngine {
     }
 
     const moving = forward !== 0 || right !== 0;
-    const sprinting = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    const wantSprint = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    this._shiftTapBoostSec = Math.max(0, (this._shiftTapBoostSec || 0) - dt);
+    this._pantCooldown = Math.max(0, (this._pantCooldown || 0) - dt);
+    const hasCardio = Boolean(this.ownedPerks?.has('perk_stamina'));
+    const hasCola = (this.colaBuffSec || 0) > 0;
+    const drainMult = hasCola ? 0 : hasCardio ? 0.65 : 1.0;
+
+    // Classic GTA Vice City Super-Sprint (outruns street cars!) + Stamina Exhaustion (zadihatsa!)
+    const canSprint = wantSprint && !this.staminaExhausted;
+    const isSuperSprint = canSprint && this._shiftTapBoostSec > 0;
+    const sprinting = canSprint;
+    this.superSprinting = Boolean(isSuperSprint);
+
+    if (canSprint) {
+      const drainRate = isSuperSprint ? 36.0 : 22.0;
+      this.stamina = Math.max(0, (this.stamina ?? 100) - drainRate * drainMult * dt);
+      if (this.stamina <= 0.1) {
+        this.stamina = 0;
+        this.staminaExhausted = true;
+        this.superSprinting = false;
+        this._shiftTapBoostSec = 0;
+        this.sfx.playPanting?.(true);
+        this._pantCooldown = 1.6;
+        this.onToast?.('😮‍💨 OUT OF BREATH! Catch your breath before sprinting again!');
+        this.lastHudEmit = 0;
+      } else {
+        this._sprintStepTimer = (this._sprintStepTimer || 0) - dt;
+        if (this._sprintStepTimer <= 0) {
+          this._sprintStepTimer = isSuperSprint ? 0.22 : 0.30;
+          this.sfx.playSprintStep?.(isSuperSprint);
+        }
+      }
+    } else {
+      const recRate = this.staminaExhausted
+        ? (moving ? 7.5 : 13.0)
+        : (moving ? 11.5 : 21.0);
+      this.stamina = Math.min(100, (this.stamina ?? 100) + recRate * dt);
+      if (this.staminaExhausted) {
+        if (this._pantCooldown <= 0) {
+          this._pantCooldown = 1.65;
+          this.sfx.playPanting?.(false);
+        }
+        if (this.stamina >= 32) {
+          this.staminaExhausted = false;
+          this.lastHudEmit = 0;
+        }
+      }
+    }
+
     const wasOnLand = isPointOnLand(this.localState.x, this.localState.z, 0.25);
     const sprintMult =
-      (this.ownedPerks?.has('perk_stamina') ? 1.18 : 1.0) * (this.colaBuffSec > 0 ? 1.25 : 1.0);
+      (hasCardio ? 1.15 : 1.0) * (hasCola ? 1.2 : 1.0);
     const towMult = this.towingVehicleId ? (sprinting ? 0.78 : 0.65) : 1.0;
+    const landSpeed = this.staminaExhausted
+      ? EXHAUSTED_SPEED
+      : isSuperSprint
+        ? SUPER_SPRINT_SPEED * sprintMult
+        : sprinting
+          ? SPRINT_SPEED * sprintMult
+          : WALK_SPEED;
     const speed =
       (wasOnLand
-        ? (sprinting ? SPRINT_SPEED * sprintMult : WALK_SPEED)
-        : (sprinting ? 10.2 * sprintMult : 7.2)) * towMult;
+        ? landSpeed
+        : (sprinting ? 10.6 * sprintMult : this.staminaExhausted ? 5.0 : 7.2)) * towMult;
     let footVx = 0;
     let footVz = 0;
 
@@ -8702,11 +8842,11 @@ export class GameEngine {
       }
     }
 
-    // 7. 45-Second Vice City Property Empire Passive Income Timer (balanced gritty economy)
+    // 7. 60-Second Vice City Property Empire Passive Income Timer (tight gritty economy)
     if (this.ownedProperties.size > 0) {
       this.empireIncomeTimer -= dt;
       if (this.empireIncomeTimer <= 0) {
-        this.empireIncomeTimer = 45.0;
+        this.empireIncomeTimer = 60.0;
         let totalIncome = 0;
         for (let i = 0; i < PROPERTIES.length; i++) {
           if (this.ownedProperties.has(PROPERTIES[i].id)) {
@@ -9217,9 +9357,13 @@ export class GameEngine {
             id: this.nearStreetRace.id,
             name: this.nearStreetRace.name,
             reward: this.nearStreetRace.reward,
+            entryFee: this.nearStreetRace.entryFee || 0,
             gridLabel: this.nearStreetRace.gridLabel || 'Starting Grid',
           }
         : null,
+      stamina: Math.round(this.stamina ?? 100),
+      staminaExhausted: Boolean(this.staminaExhausted),
+      superSprinting: Boolean(this.superSprinting && !this.localState.vehicleId),
       completedChapters: Array.from(this.completedChapters || []),
       completedRampages: Array.from(this.completedRampages || []),
       nearSubmergedVehicle: this.nearSubmergedVehicle,
@@ -9536,6 +9680,9 @@ export class GameEngine {
     if (this._timeSyncAccum >= 0.1) {
       this._timeSyncAccum = 0;
       const nf = this.world.setTimeOfDay?.(this.timeOfDay) ?? 0;
+      if (this.colorGradePass?.uniforms?.uNight) {
+        this.colorGradePass.uniforms.uNight.value = nf;
+      }
       this.landmarks?.setNightFactor?.(nf);
       const isNightNow = this.timeOfDay >= 19.5 || this.timeOfDay < 5.75;
       if (isNightNow !== this._lastTrafficNight) {
@@ -9665,7 +9812,7 @@ export class GameEngine {
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
 
-    if (this.graphicsQuality === 'high' && this.composer) {
+    if ((this.graphicsQuality === 'high' || this.graphicsQuality === 'balanced') && this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -10076,10 +10223,12 @@ export class GameEngine {
     return false;
   }
 
-  activateEnergyDrink(durationSec = 45) {
-    this.colaBuffSec = Math.max(this.colaBuffSec || 0, Number(durationSec) || 45);
+  activateEnergyDrink(durationSec = 30) {
+    this.colaBuffSec = Math.max(this.colaBuffSec || 0, Number(durationSec) || 30);
+    this.stamina = 100;
+    this.staminaExhausted = false;
     this.sfx.playHeal?.();
-    this.onToast?.('⚡ 1986 VICE COLA TURBO! +25% Sprint Speed for 45 seconds!');
+    this.onToast?.('⚡ 1986 VICE COLA TURBO! Full Stamina + Infinite Sprint for 30s!');
     this.lastHudEmit = 0;
   }
 
