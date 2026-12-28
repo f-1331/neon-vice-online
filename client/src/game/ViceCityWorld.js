@@ -7754,6 +7754,7 @@ export class ViceCityWorld {
 
       this.missionStartMarkers.push({
         id: mk.id,
+        chapterIndex: mk.chapterIndex,
         letter: mk.letter,
         group: g,
         outerCyl,
@@ -7881,10 +7882,45 @@ export class ViceCityWorld {
     const startLineGeo = this._track(new THREE.PlaneGeometry(15.6, 2.2));
     startLineGeo.rotateX(-Math.PI / 2);
 
+    const kioskPoleGeo = this._track(new THREE.CylinderGeometry(0.16, 0.22, 5.2, 8));
+    const kioskBaseGeo = this._track(new THREE.BoxGeometry(2.6, 0.24, 2.6));
+    const kioskSignGeo = this._track(new THREE.PlaneGeometry(5.6, 1.55));
+    const kioskFlagGeo = this._track(new THREE.BoxGeometry(1.05, 1.05, 1.05));
+    const kioskRingGeo = this._track(new THREE.RingGeometry(2.1, 2.9, 28));
+    kioskRingGeo.rotateX(-Math.PI / 2);
+    const kioskRingMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#00f0ff',
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const kioskInnerGeo = this._track(new THREE.RingGeometry(1.1, 1.55, 24));
+    kioskInnerGeo.rotateX(-Math.PI / 2);
+    const kioskInnerMat = this._track(
+      new THREE.MeshBasicMaterial({
+        color: '#fde047',
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+
     STREET_RACES.forEach((sr, idx) => {
+      // A. Dedicated Checkered Starting Grid Arch at (sr.gridX, sr.gridZ) on the actual circuit!
+      const gx = Number.isFinite(sr.gridX) ? sr.gridX : sr.startX;
+      const gz = Number.isFinite(sr.gridZ) ? sr.gridZ : sr.startZ;
+      const gYaw = Number.isFinite(sr.gridYaw) ? sr.gridYaw : sr.startYaw || 0;
+      const gridY = getTerrainHeight(gx, gz);
+
       const arch = new THREE.Group();
-      arch.position.set(sr.startX, 0, sr.startZ);
-      arch.rotation.y = sr.startYaw || 0;
+      arch.position.set(gx, gridY, gz);
+      arch.rotation.y = gYaw;
 
       // Checkered racing start-line strip flat on road asphalt
       const startLine = new THREE.Mesh(startLineGeo, startLineMat);
@@ -7921,7 +7957,7 @@ export class ViceCityWorld {
         arch.add(flagBox);
       }
 
-      // Glowing "RACE [DRIVE IN]" double-sided overhead banner (readable from both directions!)
+      // Glowing double-sided overhead circuit banner
       const bannerTex = this._track(createRaceBannerTexture(sr.name));
       const bannerMat = this._track(
         new THREE.MeshBasicMaterial({
@@ -7935,17 +7971,177 @@ export class ViceCityWorld {
       backBanner.position.set(0, 6.95, -0.56);
       backBanner.rotation.y = Math.PI;
       arch.add(frontBanner, backBanner);
-
       this.group.add(arch);
+
+      // B. Off-Road Street Race Registration Signpost & Pit Kiosk at (sr.startX, sr.startZ) — NEVER in the middle of the road!
+      const kioskY = getTerrainHeight(sr.startX, sr.startZ);
+      const kiosk = new THREE.Group();
+      kiosk.position.set(sr.startX, kioskY, sr.startZ);
+      kiosk.rotation.y = sr.startYaw || 0;
+
+      const basePad = new THREE.Mesh(kioskBaseGeo, trussMat);
+      basePad.position.set(0, 0.12, 0);
+      const pole = new THREE.Mesh(kioskPoleGeo, pylonMat);
+      pole.position.set(0, 2.6, 0);
+
+      // Double-sided glowing checkered roadside sign board facing traffic & sidewalk
+      const signFront = new THREE.Mesh(kioskSignGeo, bannerMat);
+      signFront.position.set(0, 4.35, 0.24);
+      const signBack = new THREE.Mesh(kioskSignGeo, bannerMat);
+      signBack.position.set(0, 4.35, -0.24);
+      signBack.rotation.y = Math.PI;
+      const signFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(5.8, 1.72, 0.34)), cyanNeonMat);
+      signFrame.position.set(0, 4.35, 0);
+
+      // Floating rotating checkered trophy cube atop the roadside signpost
+      const flagBeacon = new THREE.Mesh(kioskFlagGeo, checkerMat);
+      flagBeacon.position.set(0, 6.05, 0);
+
+      // Ground pit-entry halo rings strictly on the roadside shoulder/plaza
+      const outerRing = new THREE.Mesh(kioskRingGeo, kioskRingMat);
+      outerRing.position.y = 0.08;
+      const innerRing = new THREE.Mesh(kioskInnerGeo, kioskInnerMat);
+      innerRing.position.y = 0.1;
+
+      kiosk.add(basePad, pole, signFrame, signFront, signBack, flagBeacon, outerRing, innerRing);
+      this.group.add(kiosk);
+
       this.raceArches.push({
         id: sr.id,
         x: sr.startX,
         z: sr.startZ,
+        gridX: gx,
+        gridZ: gz,
         group: arch,
+        kiosk,
+        flagBeacon,
+        outerRing,
         orbs,
         phase: idx * 1.7,
       });
     });
+
+    this._buildUrbanStreetProps();
+  }
+
+  // Dense GPU-Instanced 1986 Miami Street Props (Bus Shelters, Sidewalk Planters & Neon A-Frame Signs — 0 PointLights!)
+  _buildUrbanStreetProps() {
+    const planterCandidates = [];
+    const shelterCandidates = [];
+    const avenues = [305, 195, -195, -305, -460, 785, 950];
+    for (const ax of avenues) {
+      const zMin = ax > 500 ? -340 : -580;
+      const zMax = ax > 500 ? 340 : 540;
+      for (let z = zMin; z <= zMax; z += 44) {
+        for (const side of [-1, 1]) {
+          const px = ax + side * 11.4;
+          if (!isPointOnLand(px, z, 2.0)) continue;
+          // Keep clear of cross-roads & buildings
+          let blocked = false;
+          for (let i = 0; i < ROADS.horizontal.length; i++) {
+            const hr = ROADS.horizontal[i];
+            if (Math.abs(z - hr.z) < hr.width / 2 + 8 && px >= hr.minX - 6 && px <= hr.maxX + 6) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+          for (let i = 0; i < BUILDING_AABBS.length; i++) {
+            const b = BUILDING_AABBS[i];
+            if (px >= b.minX - 2.2 && px <= b.maxX + 2.2 && z >= b.minZ - 2.2 && z <= b.maxZ + 2.2) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+          if (Math.abs(z % 132) < 22 && side < 0) {
+            shelterCandidates.push({ x: px, z, rotY: side < 0 ? Math.PI / 2 : -Math.PI / 2 });
+          } else {
+            planterCandidates.push({ x: px, z });
+          }
+        }
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+
+    // 1. Lush Tropical Sidewalk Planters (pastel stucco box + vibrant green hedge)
+    if (planterCandidates.length > 0) {
+      const boxGeo = this._track(new THREE.BoxGeometry(1.7, 0.62, 3.2));
+      const boxMat = this._track(new THREE.MeshStandardMaterial({ color: '#f3e5d8', roughness: 0.78 }));
+      const hedgeGeo = this._track(new THREE.BoxGeometry(1.45, 0.72, 2.9));
+      const hedgeMat = this._track(new THREE.MeshStandardMaterial({ color: '#2b9c54', roughness: 0.82 }));
+      const boxInst = new THREE.InstancedMesh(boxGeo, boxMat, planterCandidates.length);
+      const hedgeInst = new THREE.InstancedMesh(hedgeGeo, hedgeMat, planterCandidates.length);
+      for (let i = 0; i < planterCandidates.length; i++) {
+        const p = planterCandidates[i];
+        dummy.position.set(p.x, 0.31, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        boxInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, 0.82, p.z);
+        dummy.updateMatrix();
+        hedgeInst.setMatrixAt(i, dummy.matrix);
+      }
+      boxInst.instanceMatrix.needsUpdate = true;
+      hedgeInst.instanceMatrix.needsUpdate = true;
+      this.group.add(boxInst, hedgeInst);
+    }
+
+    // 2. 1986 Retro Miami Art Deco Bus-Stop Canopies (pastel roof + cyan neon sign strip)
+    if (shelterCandidates.length > 0) {
+      const roofGeo = this._track(new THREE.BoxGeometry(2.1, 0.2, 4.6));
+      const roofMat = this._track(new THREE.MeshStandardMaterial({ color: '#ffd6e7', roughness: 0.45, metalness: 0.25 }));
+      const backGeo = this._track(new THREE.BoxGeometry(0.18, 2.4, 4.2));
+      const backMat = this._track(new THREE.MeshStandardMaterial({ color: '#1e1b4b', roughness: 0.35, metalness: 0.5 }));
+      const trimGeo = this._track(new THREE.BoxGeometry(2.18, 0.12, 4.7));
+      const trimMat = this._track(new THREE.MeshBasicMaterial({ color: '#00f0ff' }));
+
+      const roofInst = new THREE.InstancedMesh(roofGeo, roofMat, shelterCandidates.length);
+      const backInst = new THREE.InstancedMesh(backGeo, backMat, shelterCandidates.length);
+      const trimInst = new THREE.InstancedMesh(trimGeo, trimMat, shelterCandidates.length);
+
+      for (let i = 0; i < shelterCandidates.length; i++) {
+        const s = shelterCandidates[i];
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+
+        dummy.position.set(s.x, 2.55, s.z);
+        dummy.updateMatrix();
+        roofInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(s.x - 0.85, 1.25, s.z);
+        dummy.updateMatrix();
+        backInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(s.x, 2.66, s.z);
+        dummy.updateMatrix();
+        trimInst.setMatrixAt(i, dummy.matrix);
+      }
+      roofInst.instanceMatrix.needsUpdate = true;
+      backInst.instanceMatrix.needsUpdate = true;
+      trimInst.instanceMatrix.needsUpdate = true;
+      this.group.add(roofInst, backInst, trimInst);
+    }
+  }
+
+  setCompletedActivities(completedChapterIndexes = [], completedRampageIds = []) {
+    const chSet = new Set(completedChapterIndexes || []);
+    const rmSet = new Set(completedRampageIds || []);
+    for (let i = 0; i < this.missionStartMarkers.length; i++) {
+      const mk = this.missionStartMarkers[i];
+      if (mk.group) {
+        mk.group.visible = !chSet.has(mk.chapterIndex);
+      }
+    }
+    for (let i = 0; i < this.rampageMarkers.length; i++) {
+      const rm = this.rampageMarkers[i];
+      if (rm.root) {
+        rm.root.visible = !rmSet.has(rm.id);
+      }
+    }
   }
 
   // =========================================================================
@@ -10948,7 +11144,7 @@ export class ViceCityWorld {
       rm.groundRing.scale.set(ringScale, ringScale, 1);
     }
 
-    // 2 Checkered Street Race Start Arches (gently pulse beacon orbs within 220m!)
+    // Checkered Street Race Arches & Off-Road Registration Kiosks (pulse within 240m!)
     for (const ra of this.raceArches) {
       const dx = ra.x - playerX;
       const dz = ra.z - playerZ;
@@ -10956,6 +11152,15 @@ export class ViceCityWorld {
       const orbScale = 1 + Math.sin(elapsedSec * 4.6 + ra.phase) * 0.2;
       for (const orb of ra.orbs) {
         orb.scale.setScalar(orbScale);
+      }
+      if (ra.flagBeacon) {
+        ra.flagBeacon.rotation.y = elapsedSec * 1.9 + ra.phase;
+        ra.flagBeacon.rotation.x = Math.sin(elapsedSec * 1.5 + ra.phase) * 0.25;
+        ra.flagBeacon.position.y = 6.05 + Math.sin(elapsedSec * 3.1 + ra.phase) * 0.22;
+      }
+      if (ra.outerRing) {
+        const rs = 1 + Math.sin(elapsedSec * 4.0 + ra.phase) * 0.1;
+        ra.outerRing.scale.set(rs, rs, 1);
       }
     }
 

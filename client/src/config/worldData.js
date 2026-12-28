@@ -1119,16 +1119,16 @@ export const VCPD_PATROL_ROUTES = {
 };
 
 export const SAFE_SPAWNS = [
-  { x: 288, y: 0, z: 148, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel!
-  { x: 288, y: 0, z: 274, yaw: Math.PI / 2 }, // Outside K. Rosenberg & Co.
-  { x: 288, y: 0, z: -102, yaw: Math.PI / 2 }, // Outside Malibu Club
-  { x: 332, y: 0, z: 148, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach
-  { x: 0, y: 0, z: 62, yaw: 0 }, // Starfish Island Vercetti Estate Courtyard
-  { x: -32, y: 0, z: 78, yaw: Math.PI / 2 }, // Starfish Causeway
-  { x: -216, y: 0, z: -230, yaw: Math.PI / 2 }, // Downtown VCN Tower
-  { x: -216, y: 0, z: 20, yaw: Math.PI / 2 }, // Little Havana Cafe Robina
-  { x: -322, y: 0, z: 148, yaw: Math.PI / 2 }, // Sunshine Autos
-  { x: 355, y: 0, z: 78, yaw: -Math.PI / 2 }, // Vice Beach
+  { x: 288, y: 0, z: 148, yaw: Math.PI / 2 }, // Right outside Ocean View Hotel! (bandit-free)
+  { x: 332, y: 0, z: 148, yaw: -Math.PI / 2 }, // Lummus Park Ocean Beach Boardwalk
+  { x: 288, y: 0, z: 20, yaw: Math.PI / 2 }, // Washington Mall Front Plaza
+  { x: 344, y: 0, z: -10, yaw: -Math.PI / 2 }, // Vice Beach Palm Promenade
+  { x: 288, y: 0, z: -230, yaw: Math.PI / 2 }, // Coral Bay Resort Entrance
+  { x: 168, y: 0, z: -280, yaw: Math.PI / 2 }, // Vice Point Bayfront Plaza
+  { x: 288, y: 0, z: 415, yaw: Math.PI / 2 }, // Ocean Beach South Marina
+  { x: 0, y: 0, z: 548, yaw: 0 }, // Key Vice Island Tropical Plaza
+  { x: -322, y: 0, z: -230, yaw: Math.PI / 2 }, // Downtown Civic Center Plaza
+  { x: 1130, y: 0, z: 0, yaw: -Math.PI / 2 }, // Paradise Beach Boardwalk
 ];
 
 // Deterministic 1986 Art Deco Block Filler Generator (115+ Dense Miami Condos, Hotels, Towers & Storefronts)
@@ -1178,13 +1178,31 @@ function generateCityFillerBuildings() {
     { x: -324, z: -102, r: 10 },
     { x: -324, z: 148, r: 10 },
     { x: -395, z: 392, r: 12 },
-    // Rampage icons (3)
+    // Rampage icons (5)
     { x: 326, z: 18, r: 12 },
     { x: -216, z: -490, r: 12 },
     { x: 288, z: -490, r: 12 },
-    // Street race start gates & checkpoints
-    { x: 305, z: 48, r: 12 },
-    { x: 305, z: 315, r: 12 },
+    { x: 292, z: -1010, r: 12 },
+    { x: 145, z: 1020, r: 12 },
+    // Off-road Street Race Registration Kiosks & Starting Grids (5)
+    { x: 326, z: 48, r: 14 },
+    { x: 326, z: 315, r: 14 },
+    { x: 924, z: -132, r: 14 },
+    { x: -1184, z: -262, r: 14 },
+    { x: -418, z: -772, r: 14 },
+    // Expansion Hidden Packages (21..30) & Malibu VIP Portal + Vice Stunt Park
+    { x: 936, z: -275, r: 12 },
+    { x: 1148, z: 0, r: 12 },
+    { x: 798, z: 300, r: 12 },
+    { x: -1194, z: 85, r: 12 },
+    { x: -996, z: -390, r: 12 },
+    { x: -996, z: 350, r: 12 },
+    { x: 305, z: -1115, r: 12 },
+    { x: -290, z: -1115, r: 12 },
+    { x: 305, z: 1120, r: 12 },
+    { x: -290, z: 1120, r: 12 },
+    { x: 276.5, z: -102, r: 12 },
+    { x: 68, z: -1124, r: 85 },
     // Story waypoints, guards, mission markers & Easter eggs
     { x: 282, z: 274, r: 10 },
     { x: 132, z: 256, r: 10 },
@@ -1199,6 +1217,9 @@ function generateCityFillerBuildings() {
     { x: 356, z: 148, r: 12 },
     { x: 282, z: 200, r: 10 },
     { x: 0, z: 14, r: 10 },
+    { x: 912, z: -275, r: 16 },
+    { x: -540, z: 445, r: 105 }, // Keep Fort Baxter Air Base courtyard & helipads open
+    { x: -345, z: 375, r: 82 }, // Keep Escobar Int'l runways open
   ];
 
   const hash = (a, b) => {
@@ -1303,47 +1324,55 @@ function generateCityFillerBuildings() {
     return true;
   }
 
-  // City block columns across ALL 10 Islands (East, West, Paradise Island, West Industrial, North Bay Keys & South Vice Keys!)
+  // Dense 1986 Urban City Block Columns across ALL 10 Islands (tight Miami blocks, zero sparse empty lots!)
   const columns = [
-    // East Island
-    { x: 168, minW: 16, maxW: 20, island: 'east' },
+    // East Island (Bayfront -> Washington Ave -> Ocean Drive -> Collins Beach)
+    { x: 168, minW: 18, maxW: 22, island: 'east' },
+    { x: 228, minW: 26, maxW: 32, island: 'east' },
+    { x: 272, minW: 24, maxW: 30, island: 'east' },
     { x: 250, minW: 34, maxW: 44, island: 'east' },
-    { x: 342, minW: 26, maxW: 32, island: 'east' },
-    { x: 384, minW: 24, maxW: 30, island: 'east' },
-    { x: 454, minW: 24, maxW: 30, island: 'east' },
-    // West Island Mainland
+    { x: 342, minW: 26, maxW: 34, island: 'east' },
+    { x: 384, minW: 26, maxW: 32, island: 'east' },
+    { x: 454, minW: 26, maxW: 34, island: 'east' },
+    // West Island Mainland (Bayshore -> Downtown -> Little Havana -> Westside -> Far West)
+    { x: -168, minW: 18, maxW: 22, island: 'west' },
     { x: -250, minW: 34, maxW: 44, island: 'west' },
     { x: -354, minW: 32, maxW: 40, island: 'west' },
     { x: -414, minW: 32, maxW: 40, island: 'west' },
-    { x: -508, minW: 32, maxW: 42, island: 'west' },
-    { x: -572, minW: 32, maxW: 42, island: 'west' },
-    { x: -680, minW: 32, maxW: 44, island: 'west' },
+    { x: -508, minW: 34, maxW: 44, island: 'west' },
+    { x: -572, minW: 34, maxW: 44, island: 'west' },
+    { x: -678, minW: 34, maxW: 44, island: 'west' },
     // Paradise Island (East Atlantic Resort Key)
-    { x: 742, minW: 24, maxW: 30, island: 'east' },
-    { x: 865, minW: 34, maxW: 44, island: 'east' },
-    { x: 1030, minW: 34, maxW: 44, island: 'east' },
-    { x: 1170, minW: 26, maxW: 34, island: 'east' },
+    { x: 740, minW: 24, maxW: 32, island: 'east' },
+    { x: 834, minW: 30, maxW: 38, island: 'east' },
+    { x: 894, minW: 30, maxW: 38, island: 'east' },
+    { x: 1002, minW: 30, maxW: 38, island: 'east' },
+    { x: 1062, minW: 30, maxW: 38, island: 'east' },
+    { x: 1168, minW: 28, maxW: 36, island: 'east' },
     // West Industrial Peninsula
-    { x: -935, minW: 24, maxW: 30, island: 'west' },
-    { x: -1045, minW: 34, maxW: 44, island: 'west' },
-    { x: -1145, minW: 34, maxW: 44, island: 'west' },
-    { x: -1280, minW: 30, maxW: 40, island: 'west' },
+    { x: -935, minW: 24, maxW: 32, island: 'west' },
+    { x: -1034, minW: 32, maxW: 42, island: 'west' },
+    { x: -1096, minW: 32, maxW: 42, island: 'west' },
+    { x: -1158, minW: 32, maxW: 40, island: 'west' },
+    { x: -1278, minW: 34, maxW: 44, island: 'west' },
     // North Bay Keys & South Vice Keys central columns
-    { x: -395, minW: 32, maxW: 42, island: 'keys' },
-    { x: -215, minW: 32, maxW: 42, island: 'keys' },
-    { x: -95, minW: 32, maxW: 40, island: 'keys' },
-    { x: 95, minW: 32, maxW: 40, island: 'keys' },
-    { x: 215, minW: 32, maxW: 42, island: 'keys' },
-    { x: 395, minW: 32, maxW: 42, island: 'keys' },
+    { x: -405, minW: 32, maxW: 42, island: 'keys' },
+    { x: -235, minW: 32, maxW: 42, island: 'keys' },
+    { x: -145, minW: 30, maxW: 38, island: 'keys' },
+    { x: -65, minW: 30, maxW: 38, island: 'keys' },
+    { x: 65, minW: 30, maxW: 38, island: 'keys' },
+    { x: 145, minW: 30, maxW: 38, island: 'keys' },
+    { x: 235, minW: 32, maxW: 42, island: 'keys' },
+    { x: 405, minW: 32, maxW: 42, island: 'keys' },
   ];
 
-  // Clean Z row centers spanning -1265..+1275 across ALL 10 Islands!
+  // Tightly-spaced urban Z rows (~36-42m pitch) spanning -1272..+1272 across ALL 10 Islands!
   const zRows = [
-    -1265, -1165, -1065, -965,
-    -738, -662, -604, -518, -460, -404, -348,
-    -254, -206, -124, -76, 18, 122, 178,
-    276, 370, 412, 504, 602, 646,
-    1070, 1170, 1270,
+    -1268, -1168, -1112, -1060, -962,
+    -742, -662, -622, -598, -518, -478, -438, -398, -352,
+    -256, -214, -124, -84, -4, 34, 118, 158, 186,
+    264, 302, 366, 408, 496, 524, 600, 642, 682,
+    1068, 1116, 1168, 1272,
   ];
 
   let idx = 1;
@@ -1369,11 +1398,11 @@ function generateCityFillerBuildings() {
       const minZ = z - d / 2;
       const maxZ = z + d / 2;
 
-      if (!fitsStrictlyOnLand(col.x, z, w, d, 5)) continue;
-      if (overlapsRoad(minX, maxX, minZ, maxZ, 6)) continue;
-      if (overlapsBoxList(minX, maxX, minZ, maxZ, BUILDINGS, 6)) continue;
+      if (!fitsStrictlyOnLand(col.x, z, w, d, 4)) continue;
+      if (overlapsRoad(minX, maxX, minZ, maxZ, 5)) continue;
+      if (overlapsBoxList(minX, maxX, minZ, maxZ, BUILDINGS, 4)) continue;
       if (overlapsProtectedPoint(minX, maxX, minZ, maxZ)) continue;
-      if (overlapsBoxList(minX, maxX, minZ, maxZ, results, 4)) continue;
+      if (overlapsBoxList(minX, maxX, minZ, maxZ, results, 3)) continue;
 
       let color, neon, style, h;
       if (col.island === 'east' || col.island === 'keys') {

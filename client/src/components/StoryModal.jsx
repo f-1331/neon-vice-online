@@ -172,6 +172,7 @@ export default function StoryModal({
   cash = 0,
   currentChapterIndex = 0,
   storyCompletedAll = false,
+  completedChapters = [],
   discoveredEggIds,
   discoveredEggs,
   secrets,
@@ -182,6 +183,7 @@ export default function StoryModal({
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('story');
+  const completedSet = new Set(Array.isArray(completedChapters) ? completedChapters : []);
   const resolvedEggs =
     discoveredEggIds ||
     discoveredEggs ||
@@ -281,10 +283,10 @@ export default function StoryModal({
         {activeTab === 'story' ? (
           <div className="p-4 overflow-y-auto space-y-2.5">
             {STORY_CHAPTERS.map((ch, idx) => {
-              const isCompleted = storyCompletedAll || idx < currentChapterIndex;
-              const isActive = !storyCompletedAll && idx === currentChapterIndex;
+              const isCompleted = storyCompletedAll || completedSet.has(ch.id) || idx < currentChapterIndex;
+              const isActive = !storyCompletedAll && !isCompleted && idx === currentChapterIndex;
               const entryCost = Number(ch.entryCost || 0);
-              const needsMoreCash = entryCost > 0 && cash < entryCost;
+              const needsMoreCash = !isCompleted && entryCost > 0 && cash < entryCost;
               return (
                 <div
                   key={ch.id}
@@ -361,22 +363,28 @@ export default function StoryModal({
                       </div>
                       {needsMoreCash && (
                         <span className="font-mono text-[10px] font-bold text-amber-300">
-                          Need ${(entryCost - cash).toLocaleString()} more cash (work [G] or replay Ch.1)
+                          Need ${(entryCost - cash).toLocaleString()} more cash (work [G] or Casino [K])
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectChapter?.(idx);
-                          onClose?.();
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        {isActive ? 'Restart' : isCompleted ? 'Replay' : 'Start'}
-                      </button>
+                      {isCompleted ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-display font-bold text-[11px] uppercase tracking-wider select-none">
+                          🔒 Completed
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectChapter?.(idx);
+                            onClose?.();
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          {isActive ? 'Restart' : 'Start'}
+                        </button>
+                      )}
                       {isActive && onOpenMap && (
                         <button
                           type="button"

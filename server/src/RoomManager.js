@@ -1941,6 +1941,10 @@ export class RoomManager {
     const player = room.players.get(socketId);
     if (!player) return { error: 'Player not found.' };
 
+    const chapterId = typeof payload?.chapterId === 'string' ? payload.chapterId.slice(0, 64) : '';
+    if (chapterId && player.completedChapters?.has(chapterId)) {
+      return { error: 'Mission already completed! Replay is locked.' };
+    }
     const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
     player.lastActivityAt = Date.now();
     if (entryCost === 0) {

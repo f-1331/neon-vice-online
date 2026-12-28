@@ -2080,6 +2080,10 @@ export class P2PHostSocket {
 
     if (event === 'story:payEntry') {
       player.lastActivityAt = now;
+      const chapterId = typeof payload?.chapterId === 'string' ? payload.chapterId.slice(0, 64) : '';
+      if (chapterId && player.completedChapters?.has(chapterId)) {
+        return ack?.({ ok: false, error: 'Mission already completed! Replay is locked.' });
+      }
       const entryCost = Math.max(0, Math.min(5000, Math.round(Number(payload?.entryCost) || 0)));
       if (entryCost === 0) {
         return ack?.({ ok: true, paid: 0, cash: player.cash });

@@ -24,6 +24,8 @@ import {
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
   POLICE_PATROL_SPAWNS,
+  ROADS,
+  SAFE_SPAWNS,
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestWater,
@@ -1541,6 +1543,73 @@ test('1986 Malibu Club VIP Penthouse Lounge: rooftop walkability at y=20.05 & VI
     assert.equal(barRes?.cost, 25);
     assert.equal(solo.player.hp, 100);
     assert.equal(solo.player.cash, 75);
+  } finally {
+    solo.destroy();
+  }
+});
+
+test('Dense City (350+ fillers), Bandit-Free SAFE_SPAWNS, Off-Road Race Kiosks w/ Separate Grids, No-Replay Lock & 30-Package Save Fix', () => {
+  // 1. Dense urban blocks across Vice City (350+ fillers)
+  assert.ok(
+    CITY_FILLER_BUILDINGS.length >= 350,
+    `Expected >= 350 dense city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`
+  );
+
+  // 2. Every SAFE_SPAWN stays >= 28m clear of all Story Mission Guards & Rampage spawns
+  const allGuards = [];
+  for (const ch of STORY_CHAPTERS) {
+    for (const g of ch.guards || []) allGuards.push(g);
+    for (const st of ch.stages || []) {
+      for (const g of st.guards || []) allGuards.push(g);
+    }
+  }
+  for (const sp of SAFE_SPAWNS) {
+    assert.equal(isPointOnLand(sp.x, sp.z), true, `SAFE_SPAWN (${sp.x},${sp.z}) must be on land`);
+    assert.equal(overlapsBuilding(sp.x, sp.z, 0.8), null, `SAFE_SPAWN (${sp.x},${sp.z}) overlaps building`);
+    for (const g of allGuards) {
+      const dist = Math.hypot(sp.x - g.x, sp.z - g.z);
+      assert.ok(dist >= 28, `SAFE_SPAWN (${sp.x},${sp.z}) is too close (${dist.toFixed(1)}m) to bandit ${g.id}`);
+    }
+  }
+
+  // 3. Every STREET_RACES kiosk sits strictly OFF the road & has a distinct separate teleport Starting Grid
+  for (const sr of STREET_RACES) {
+    const onRoadV = ROADS.vertical.some(
+      (r) => Math.abs(sr.startX - r.x) < r.width / 2 + 2 && sr.startZ >= r.minZ && sr.startZ <= r.maxZ
+    );
+    const onRoadH = ROADS.horizontal.some(
+      (r) => Math.abs(sr.startZ - r.z) < r.width / 2 + 2 && sr.startX >= r.minX && sr.startX <= r.maxX
+    );
+    assert.equal(onRoadV || onRoadH, false, `Race kiosk ${sr.id} must NOT sit in the middle of a road!`);
+    assert.ok(Number.isFinite(sr.gridX) && Number.isFinite(sr.gridZ), `Race ${sr.id} needs separate gridX/gridZ`);
+    assert.equal(isPointOnLand(sr.gridX, sr.gridZ), true, `Race ${sr.id} grid must be on land`);
+    assert.equal(overlapsBuilding(sr.gridX, sr.gridZ, 0.8), null, `Race ${sr.id} grid overlaps building`);
+    assert.ok(
+      Math.hypot(sr.gridX - sr.startX, sr.gridZ - sr.startZ) >= 30,
+      `Race ${sr.id} must teleport to a separate starting grid >= 30m away`
+    );
+  }
+
+  // 4. SaveManager persists all 30 Hidden Packages (fixes 20-cap bug) + completedChapters & completedRampages
+  resetSaveData();
+  const all30 = HIDDEN_PACKAGES.map((p) => p.id);
+  const saved = writeSaveData({
+    collectedPackages: all30,
+    completedChapters: ['ch-1-old-friend'],
+    completedRampages: ['rampage-beach'],
+  });
+  assert.equal(saved.collectedPackages.length, 30, 'SaveManager must persist all 30 hidden packages');
+  assert.deepEqual(saved.completedChapters, ['ch-1-old-friend']);
+  assert.deepEqual(saved.completedRampages, ['rampage-beach']);
+
+  // 5. Completed chapters cannot be re-entered via story:payEntry (no replay exploit!)
+  const solo = new LocalSoloSocket({ nickname: 'NoReplay', outfit: 'tommy-hawaiian' });
+  try {
+    solo.player.cash = 500;
+    let replayRes = null;
+    solo.emit('story:payEntry', { chapterId: 'ch-1-old-friend', entryCost: 40 }, (r) => { replayRes = r; });
+    assert.equal(replayRes?.ok, false, 'Completed mission buy-in must be blocked');
+    assert.equal(solo.player.cash, 500, 'Blocked replay must not deduct cash');
   } finally {
     solo.destroy();
   }

@@ -66,9 +66,15 @@ export const STREET_RACES = [
   {
     id: 'race-ocean-gp',
     name: 'Ocean Drive Midnight GP',
-    startX: 305,
+    // Roadside registration kiosk strictly OFF Ocean Drive (x=305 road edge is 313 -> kiosk at x=326 in Lummus Park bay!)
+    startX: 326,
     startZ: 48,
-    startYaw: Math.PI,
+    startYaw: -Math.PI / 2,
+    // Separate teleport starting grid on Ocean Drive Grand Prix straightaway!
+    gridX: 305,
+    gridZ: -20,
+    gridYaw: Math.PI,
+    gridLabel: 'Ocean Drive Grand Prix Grid',
     reward: 260,
     entryFee: 0,
     checkpoints: [
@@ -84,9 +90,15 @@ export const STREET_RACES = [
   {
     id: 'race-south-key',
     name: 'Key Vice Coastal Sprint',
-    startX: 305,
+    // Roadside registration kiosk strictly OFF Ocean Drive on Ocean Beach South plaza (x=326)
+    startX: 326,
     startZ: 315,
-    startYaw: 0,
+    startYaw: -Math.PI / 2,
+    // Separate teleport starting grid on South Ocean Drive straight!
+    gridX: 305,
+    gridZ: 392,
+    gridYaw: 0,
+    gridLabel: 'South Ocean Coastal Grid',
     reward: 290,
     entryFee: 0,
     checkpoints: [
@@ -101,9 +113,15 @@ export const STREET_RACES = [
   {
     id: 'race-paradise-gp',
     name: 'Paradise Island Grand Prix',
-    startX: 950,
-    startZ: -165,
-    startYaw: 0,
+    // Roadside registration kiosk off Casino Strip Ave (x=950 -> west bay x=924, z=-132)
+    startX: 924,
+    startZ: -132,
+    startYaw: Math.PI / 2,
+    // Separate teleport starting grid on Paradise Casino Strip!
+    gridX: 950,
+    gridZ: -65,
+    gridYaw: 0,
+    gridLabel: 'Paradise Casino Strip Grid',
     reward: 315,
     entryFee: 0,
     checkpoints: [
@@ -119,9 +137,15 @@ export const STREET_RACES = [
   {
     id: 'race-sunshine-turbo',
     name: 'Sunshine Motorway Turbo Cup',
-    startX: -1210,
-    startZ: -295,
-    startYaw: 0,
+    // Roadside registration paddock off Sunshine Motorway (x=-1210 -> east bay x=-1184, z=-262)
+    startX: -1184,
+    startZ: -262,
+    startYaw: -Math.PI / 2,
+    // Separate teleport starting grid on Sunshine Motorway straightaway!
+    gridX: -1210,
+    gridZ: -195,
+    gridYaw: 0,
+    gridLabel: 'Sunshine Speedway Grid',
     reward: 340,
     entryFee: 0,
     checkpoints: [
@@ -137,9 +161,15 @@ export const STREET_RACES = [
   {
     id: 'race-mt-vice-hillclimb',
     name: 'Mt. Vice Summit Hillclimb',
-    startX: -450,
+    // Roadside rally staging pad east of Mt. Vice trailhead (x=-450 -> pad at x=-418, z=-772)
+    startX: -418,
     startZ: -772,
-    startYaw: Math.PI,
+    startYaw: -Math.PI / 2,
+    // Separate teleport starting grid aligned at the base of the Mt. Vice switchback climb!
+    gridX: -450,
+    gridZ: -792,
+    gridYaw: Math.PI,
+    gridLabel: 'Mt. Vice Foothills Rally Grid',
     reward: 180,
     entryFee: 0,
     checkpoints: [

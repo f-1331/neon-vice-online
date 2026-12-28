@@ -1026,13 +1026,13 @@ export default function HUD({
           </div>
         )}
 
-      {/* TOP-CENTER: Toast Notification Only (zero overlap with top-right server bar at any width!) */}
+      {/* TOP-CENTER: Toast Notification Only (zero overlap with GPS bar, VIP header, or top-right server bar!) */}
       {toastText && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
             radioBanner && !introActive && !anyModalOpen
               ? 'top-3'
-              : customWaypoint && radarData?.gpsRoute
+              : (customWaypoint && radarData?.gpsRoute) || radarData?.inMalibuVip
                 ? 'top-28'
                 : 'top-14'
           }`}
@@ -1393,6 +1393,25 @@ export default function HUD({
             }}
           >
             🔫 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Enter {radarData.nearAmmuNation.name} (Weapons, Ammo &amp; Work Guide)
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM-CENTER: Off-Road Street Race Registration Kiosk Prompt (Teleports to Starting Grid!) */}
+      {radarData?.nearStreetRace && !radarData?.nearPayphone && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
+            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
+          }`}
+        >
+          <div
+            className="px-4 py-2 rounded-full border-2 border-[#fde047]/90 text-xs font-display font-bold tracking-wider text-[#fde047] backdrop-blur-md whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(14, 16, 42, 0.94)',
+              boxShadow: '0 0 22px rgba(0, 240, 255, 0.48), 0 0 12px rgba(253, 224, 71, 0.35)',
+            }}
+          >
+            🏁 Press <span className="text-white">E</span> or <span className="text-white">F</span> &bull; Enter {radarData.nearStreetRace.name} (+${radarData.nearStreetRace.reward}) &bull; Teleports to {radarData.nearStreetRace.gridLabel}
           </div>
         </div>
       )}

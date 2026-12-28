@@ -34,6 +34,8 @@ export const DEFAULT_SAVE = {
   accessory: 'aviators',
   collectedPackages: [],
   discoveredEggs: [],
+  completedChapters: [],
+  completedRampages: [],
   ownedProperties: [],
   ownedWeapons: ['fists'],
   ownedOutfits: ['tommy-hawaiian'],
@@ -71,7 +73,22 @@ function sanitizePackages(list) {
   for (const item of list) {
     if (typeof item === 'string' && /^pkg-\d{2}$/.test(item)) {
       seen.add(item);
-      if (seen.size >= 20) break;
+      if (seen.size >= 30) break;
+    }
+  }
+  return [...seen];
+}
+
+function sanitizeIdList(list, maxLen = 20) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  for (const item of list) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (clean.length > 0 && clean.length <= 48) {
+        seen.add(clean);
+        if (seen.size >= maxLen) break;
+      }
     }
   }
   return [...seen];
@@ -218,6 +235,8 @@ function cloneDefaultSave() {
     ...DEFAULT_SAVE,
     collectedPackages: [],
     discoveredEggs: [],
+    completedChapters: [],
+    completedRampages: [],
     ownedProperties: [],
     ownedWeapons: ['fists'],
     ownedOutfits: ['tommy-hawaiian'],
@@ -244,6 +263,8 @@ export function loadSaveData() {
       accessory: sanitizeAccessory(parsed.accessory),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
+      completedChapters: sanitizeIdList(parsed.completedChapters, 16),
+      completedRampages: sanitizeIdList(parsed.completedRampages, 12),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
       ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
       ownedOutfits: sanitizeOwnedOutfits(parsed.ownedOutfits),
@@ -270,6 +291,8 @@ export function writeSaveData(patch) {
   next.accessory = sanitizeAccessory(next.accessory);
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
+  next.completedChapters = sanitizeIdList(next.completedChapters, 16);
+  next.completedRampages = sanitizeIdList(next.completedRampages, 12);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
   next.ownedWeapons = sanitizeWeapons(next.ownedWeapons);
   next.ownedOutfits = sanitizeOwnedOutfits(next.ownedOutfits);

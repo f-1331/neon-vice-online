@@ -884,6 +884,7 @@ export default function GameView({ session, onExitToMenu }) {
           cash={selfPlayer?.cash ?? 0}
           currentChapterIndex={radarData?.storyIndex ?? 0}
           storyCompletedAll={Boolean(radarData?.storyCompletedAll)}
+          completedChapters={radarData?.completedChapters || []}
           discoveredEggIds={radarData?.secrets?.ids}
           onSelectChapter={handleSelectChapter}
           onOpenMap={handleOpenMap}

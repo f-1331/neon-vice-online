@@ -45,6 +45,8 @@ const QUICK_LANDMARKS = [
   { id: 'mt-vice-summit', label: '🏔️ Mt. Vice Highlands Summit', x: -450, z: -1140, color: '#34d399' },
   { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
   { id: 'malibu-vip', label: '✨ Malibu VIP Lounge', x: 277, z: -102, color: '#ff2a85' },
+  { id: 'race-ocean', label: '🏁 Ocean Drive Midnight GP', x: 326, z: 48, color: '#fde047' },
+  { id: 'race-paradise', label: '🏁 Paradise Grand Prix', x: 924, z: -132, color: '#00f0ff' },
   { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
   { id: 'stunt-park', label: 'Vice Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },
   { id: 'paradise-casino', label: 'Vice Grand Casino (Paradise)', x: 938, z: -275, color: '#ff2a85' },

@@ -24,6 +24,7 @@ import {
   BUILDING_AABBS,
   OCEAN_BOUNDS,
   PAY_N_SPRAY,
+  SAFE_SPAWNS,
   WEAPON_STATS,
   WORLD_BOUNDS,
   clampToNearestLand,
@@ -245,6 +246,8 @@ export class GameEngine {
     this.nearCasino = null;
     this.inMalibuVip = false;
     this.nearVipAction = null;
+    this.nearStreetRace = null;
+    this._lastAirborneMissionHintAt = 0;
     this.nearSubmergedVehicle = null;
     this.towingVehicleId = null;
     this._towCableMesh = null;
@@ -432,6 +435,14 @@ export class GameEngine {
     this.collectedPackages = new Set(saved.collectedPackages || []);
     this.discoveredEggs = new Set(Array.isArray(saved.discoveredEggs) ? saved.discoveredEggs : []);
     this.ownedProperties = this._loadOwnedProperties(saved);
+    this.completedChapters = new Set(Array.isArray(saved.completedChapters) ? saved.completedChapters : []);
+    this.completedRampages = new Set(Array.isArray(saved.completedRampages) ? saved.completedRampages : []);
+    // Backward-compat: seed completedChapters from legacy storyIndex so previously passed chapters stay locked!
+    const legacyDoneCount = Math.max(0, Math.min(STORY_CHAPTERS.length, Number(saved.storyIndex) || 0));
+    for (let i = 0; i < legacyDoneCount; i++) {
+      if (STORY_CHAPTERS[i]?.id) this.completedChapters.add(STORY_CHAPTERS[i].id);
+    }
+    this._syncCompletedWorldMarkers();
     this.stuntCount = saved.stuntsCompleted || 0;
     this.stunts = new StuntSystem(this.scene);
     this.stunts.setCollectedIds(this.collectedPackages);
@@ -476,8 +487,12 @@ export class GameEngine {
       this.missionMode === 'coop' && roomSharedIdx !== null
         ? roomSharedIdx
         : saved.storyIndex || 0;
-    const startChapter = Math.min(STORY_CHAPTERS.length - 1, Math.max(0, initialStory));
-    this._startStoryChapter(startChapter);
+    const nextUnfinished = this._findNextUncompletedChapterIndex(initialStory);
+    if (nextUnfinished === -1) {
+      this._startStoryChapter(STORY_CHAPTERS.length);
+    } else {
+      this._startStoryChapter(nextUnfinished);
+    }
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
@@ -1054,9 +1069,48 @@ export class GameEngine {
     this._emitHudSnapshot(performance.now());
   }
 
+  _syncCompletedWorldMarkers() {
+    const doneIndexes = [];
+    for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+      if (this.completedChapters?.has(STORY_CHAPTERS[i].id)) {
+        doneIndexes.push(i);
+      }
+    }
+    this.world?.setCompletedActivities?.(doneIndexes, Array.from(this.completedRampages || []));
+  }
+
+  _findNextUncompletedChapterIndex(preferredIdx = 0) {
+    const start = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Math.floor(Number(preferredIdx) || 0)));
+    for (let i = start; i < STORY_CHAPTERS.length; i++) {
+      if (!this.completedChapters?.has(STORY_CHAPTERS[i].id)) return i;
+    }
+    for (let i = 0; i < start; i++) {
+      if (!this.completedChapters?.has(STORY_CHAPTERS[i].id)) return i;
+    }
+    return -1;
+  }
+
+  _isGroundedForTrigger(x, z, maxAgl = 3.0) {
+    if (this.parachuteActive) return false;
+    const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
+    const vModel = activeVeh?.meta?.model || '';
+    const floorY = this._getTerrainY(x, z);
+    const agl = (this.localState.y || 0) - floorY;
+    if (vModel === 'maverick' || vModel === 'skimmer') {
+      return agl <= 2.0 && Math.abs(this.carState?.vy || 0) < 1.5;
+    }
+    return agl <= maxAgl;
+  }
+
   selectStoryChapter(idx) {
     const safeIdx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Math.floor(Number(idx) || 0)));
     const chapter = STORY_CHAPTERS[safeIdx];
+    if (!chapter) return;
+    if (this.completedChapters?.has(chapter.id)) {
+      this.sfx.playSwitchClick?.();
+      this.onToast?.(`🔒 "${chapter.title}" is already completed! Missions cannot be replayed.`);
+      return;
+    }
     const entryCost = Math.max(0, Number(chapter?.entryCost) || 0);
     const launch = () => {
       clearTimeout(this._chapterNextTimer);
@@ -3157,7 +3211,38 @@ export class GameEngine {
   }
 
   _spawnMissionGuard(g, { rampage = false } = {}) {
-    const landed = clampToNearestLand(g.x, g.z, 0.8);
+    let rawX = g.x;
+    let rawZ = g.z;
+    // Enforce >= 26m safe standoff from the player so bandits NEVER spawn right in front of your face!
+    const px = this.localState?.x;
+    const pz = this.localState?.z;
+    if (Number.isFinite(px) && Number.isFinite(pz)) {
+      const dx = rawX - px;
+      const dz = rawZ - pz;
+      const d = Math.hypot(dx, dz);
+      const minStandoff = rampage ? 24 : 26;
+      if (d < minStandoff) {
+        const ang = d > 0.25 ? Math.atan2(dz, dx) : Math.random() * Math.PI * 2;
+        const pushDist = minStandoff + 3.5;
+        let bestX = px + Math.cos(ang) * pushDist;
+        let bestZ = pz + Math.sin(ang) * pushDist;
+        if (!isPointOnLand(bestX, bestZ, 1.0)) {
+          for (let k = 1; k <= 7; k++) {
+            const altAng = ang + (k * Math.PI) / 4;
+            const cx = px + Math.cos(altAng) * pushDist;
+            const cz = pz + Math.sin(altAng) * pushDist;
+            if (isPointOnLand(cx, cz, 1.0)) {
+              bestX = cx;
+              bestZ = cz;
+              break;
+            }
+          }
+        }
+        rawX = bestX;
+        rawZ = bestZ;
+      }
+    }
+    const landed = clampToNearestLand(rawX, rawZ, 0.8);
     const safe = this.collision.resolvePlayerCircle(landed.x, landed.z, 0.55);
     const isBoss = Boolean(g.isBoss);
     const weapon = g.weapon || 'smg';
@@ -3170,7 +3255,8 @@ export class GameEngine {
       role: 'syndicate',
     });
     rig.setWeapon(weapon === 'shotgun' || weapon === 'pistol' || weapon === 'smg' ? weapon : 'smg');
-    rig.group.position.set(safe.x, 0, safe.z);
+    const gy = this._getTerrainY(safe.x, safe.z);
+    rig.group.position.set(safe.x, gy, safe.z);
     if (isBoss) {
       rig.group.scale.setScalar(1.12);
     }
@@ -3201,7 +3287,8 @@ export class GameEngine {
       angle: Math.random() * Math.PI * 2,
       strafeDir: Math.random() < 0.5 ? -1 : 1,
       strafeTimer: 1.4 + Math.random() * 2.0,
-      fireCooldown: 0.75 + Math.random() * 0.7,
+      // 1.8s grace reaction delay on spawn so bandits never insta-laser the player!
+      fireCooldown: 1.8 + Math.random() * 0.8,
       lastRamAt: 0,
     };
     this.missionGuards.set(guardEntry.id, guardEntry);
@@ -3531,15 +3618,23 @@ export class GameEngine {
     if (!chapter) return;
 
     this._clearMissionEntities(false);
-    const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-    const totalReward = Math.round((chapter.rewardCash || 0) * malibuMult);
-    this.sfx.playMissionChime();
-    this.socket.emit('story:reward', {
-      chapterId: chapter.id,
-      rewardCash: totalReward,
-    });
+    // Lock this chapter permanently so it cannot be replayed/farmed!
+    const alreadyDone = this.completedChapters?.has(chapter.id);
+    this.completedChapters.add(chapter.id);
+    this._syncCompletedWorldMarkers();
 
-    const nextIdx = this.storyIndex + 1;
+    const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
+    const totalReward = alreadyDone ? 0 : Math.round((chapter.rewardCash || 0) * malibuMult);
+    this.sfx.playMissionChime();
+    if (totalReward > 0) {
+      this.socket.emit('story:reward', {
+        chapterId: chapter.id,
+        rewardCash: totalReward,
+      });
+    }
+
+    const nextUnfinished = this._findNextUncompletedChapterIndex(this.storyIndex + 1);
+    const nextIdx = nextUnfinished === -1 ? STORY_CHAPTERS.length : nextUnfinished;
     if (this.missionMode === 'coop') {
       this.socket.emit('story:sync', {
         storyIndex: nextIdx,
@@ -3549,7 +3644,10 @@ export class GameEngine {
         completed: true,
       });
     }
-    writeSaveData({ storyIndex: Math.min(STORY_CHAPTERS.length, nextIdx) });
+    writeSaveData({
+      storyIndex: Math.min(STORY_CHAPTERS.length, nextIdx),
+      completedChapters: [...this.completedChapters],
+    });
 
     this.onStoryEvent?.({
       type: 'completed',
@@ -4071,6 +4169,9 @@ export class GameEngine {
     this._clearRampageGuards();
     this.activeRampage = null;
     this._rampageCooldownUntil = performance.now() + 15000;
+    this.completedRampages.add(rm.id);
+    this._syncCompletedWorldMarkers();
+    writeSaveData({ completedRampages: [...this.completedRampages] });
 
     const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
     const totalReward = Math.round(rm.reward * malibuMult);
@@ -4123,20 +4224,111 @@ export class GameEngine {
   _startStreetRace(sr) {
     if (!sr || !Array.isArray(sr.checkpoints) || sr.checkpoints.length === 0) return;
     this._cancelStreetRace(false);
+    this.nearStreetRace = null;
+
+    const gx = Number.isFinite(sr.gridX) ? sr.gridX : sr.startX;
+    const gz = Number.isFinite(sr.gridZ) ? sr.gridZ : sr.startZ;
+    const gYaw = Number.isFinite(sr.gridYaw) ? sr.gridYaw : sr.startYaw || 0;
+    const gy = this._getTerrainY(gx, gz);
+
+    // Teleport player (+ their land car, or provide a Race Cheetah if on foot!) cleanly onto the separate Starting Grid!
+    const curVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
+    const curModel = curVeh?.meta?.model || '';
+    const isLandCar = Boolean(curVeh && curModel !== 'squalo' && curModel !== 'maverick' && curModel !== 'skimmer');
+
+    if (isLandCar) {
+      this.carState.x = gx;
+      this.carState.y = gy;
+      this.carState.z = gz;
+      this.carState.yaw = gYaw;
+      this.carState.speed = 0;
+      this.carState.vy = 0;
+      this.carState.steer = 0;
+      this.localState.x = gx;
+      this.localState.y = gy;
+      this.localState.z = gz;
+      this.localState.yaw = gYaw;
+      this.camYaw = gYaw + Math.PI;
+      curVeh.current.x = gx;
+      curVeh.current.y = gy;
+      curVeh.current.z = gz;
+      curVeh.current.yaw = gYaw;
+      curVeh.rig.group.position.set(gx, gy, gz);
+      curVeh.rig.group.rotation.y = gYaw;
+      this.socket.emit('vehicle:update', {
+        x: gx,
+        y: gy,
+        z: gz,
+        yaw: gYaw,
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        nitro: false,
+      });
+    } else {
+      // Spawn a dedicated 1986 Race Cheetah supercar on the starting grid & seat the player in it!
+      if (this.localState.vehicleId) {
+        this.socket.emit('vehicle:exit', {}, () => {});
+        this.localState.vehicleId = null;
+      }
+      const raceCarId = `hijack-race-${Date.now().toString(36)}`;
+      const spec = {
+        id: raceCarId,
+        model: 'cheetah',
+        name: 'Vice GP Cheetah',
+        color: '#ff2a85',
+        neon: '#00f0ff',
+        x: gx,
+        y: gy,
+        z: gz,
+        yaw: gYaw,
+        hp: 100,
+        driverId: this.selfId,
+        localOnly: true,
+      };
+      const rig = new VehicleRig(spec);
+      rig.group.position.set(gx, gy, gz);
+      rig.group.rotation.y = gYaw;
+      rig.setHeadlights?.(true);
+      this.scene.add(rig.group);
+      this.vehicles.set(raceCarId, {
+        rig,
+        current: { x: gx, y: gy, z: gz, yaw: gYaw, speed: 0, steer: 0 },
+        target: { x: gx, y: gy, z: gz, yaw: gYaw, speed: 0, steer: 0, drifting: false, nitro: false },
+        meta: spec,
+      });
+      this.localState.vehicleId = raceCarId;
+      this.localSeatRole = 'driver';
+      this.localState.x = gx;
+      this.localState.y = gy;
+      this.localState.z = gz;
+      this.localState.yaw = gYaw;
+      this.localState.swimming = false;
+      this.localRig.group.visible = false;
+      this.carState = {
+        id: raceCarId,
+        x: gx,
+        y: gy,
+        z: gz,
+        yaw: gYaw,
+        speed: 0,
+        steer: 0,
+        vy: 0,
+        onGround: true,
+        drifting: false,
+        nitro: false,
+        pitch: 0,
+        roll: 0,
+      };
+      this.camYaw = gYaw + Math.PI;
+    }
 
     const rivalsSpec = [
       { name: 'Neon Infernus', model: 'infernus', color: '#00f0ff', neon: '#00f0ff', speed: 27.5 },
       { name: 'Vice Cheetah', model: 'cheetah', color: '#ff2a85', neon: '#ff2a85', speed: 25.8 },
       { name: 'Gold Stinger', model: 'stinger', color: '#facc15', neon: '#ffb347', speed: 24.4 },
     ];
-    this._spawnRaceRivals(
-      rivalsSpec,
-      sr.checkpoints,
-      sr.startX ?? this.localState.x,
-      sr.startZ ?? this.localState.z,
-      sr.startYaw,
-      true
-    );
+    this._spawnRaceRivals(rivalsSpec, sr.checkpoints, gx, gz, gYaw, true);
 
     this.activeStreetRace = {
       id: sr.id,
@@ -4145,17 +4337,12 @@ export class GameEngine {
       checkpoints: sr.checkpoints,
       cpIdx: 0,
       startedAt: performance.now(),
+      countdownSec: 3.0,
     };
     this.world.setMissionMarker(sr.checkpoints[0]);
     this.sfx.playMissionChime();
-    this.effects?.spawnFloatingText?.(
-      this.localState.x,
-      (this.localState.y || 0) + 2.6,
-      this.localState.z,
-      '🏁 STREET RACE GO!',
-      '#00f0ff'
-    );
-    this.onToast?.(`🏁 STREET RACE: ${this.activeStreetRace.name} — Beat 3 AI Supercars!`);
+    this.effects?.spawnFloatingText?.(gx, gy + 2.6, gz, '🏁 TELEPORTED TO STARTING GRID!', '#00f0ff');
+    this.onToast?.(`🏁 ${this.activeStreetRace.name}: Teleported to ${sr.gridLabel || 'Starting Grid'}! 3... 2... 1... GO!`);
     this.lastHudEmit = 0;
   }
 
@@ -4234,15 +4421,21 @@ export class GameEngine {
     const px = this.localState.x;
     const pz = this.localState.z;
 
-    // 1. Active Rampage countdown & trigger check
+    // 1. Active Rampage countdown & ground-only trigger check (never replays completed rampages or triggers from sky!)
     if (this.activeRampage) {
       this.activeRampage.timeLeft = Math.max(0, this.activeRampage.timeLeft - dt);
       if (this.activeRampage.timeLeft === 0) {
         this._cancelRampage(true);
       }
-    } else if (!this.localState.vehicleId && !this.activeStreetRace && now >= this._rampageCooldownUntil) {
+    } else if (
+      !this.localState.vehicleId &&
+      !this.activeStreetRace &&
+      now >= this._rampageCooldownUntil &&
+      this._isGroundedForTrigger(px, pz, 2.5)
+    ) {
       for (let i = 0; i < RAMPAGE_MISSIONS.length; i++) {
         const rm = RAMPAGE_MISSIONS[i];
+        if (this.completedRampages?.has(rm.id)) continue;
         if (Math.hypot(px - rm.x, pz - rm.z) <= 3.2) {
           this._startRampage(rm);
           break;
@@ -4250,14 +4443,28 @@ export class GameEngine {
       }
     }
 
-    // 2. Active Open-World Street Race progress & trigger check
+    // 2. Active Open-World Street Race progress OR off-road Roadside Race Kiosk proximity check!
     if (this.activeStreetRace) {
+      this.nearStreetRace = null;
       const sr = this.activeStreetRace;
+      if ((sr.countdownSec || 0) > 0) {
+        const prevSec = Math.ceil(sr.countdownSec);
+        sr.countdownSec = Math.max(0, sr.countdownSec - dt);
+        const nextSec = Math.ceil(sr.countdownSec);
+        if (nextSec !== prevSec) {
+          this.sfx.playHitmarker();
+          this.onToast?.(nextSec > 0 ? `🏁 ${nextSec}...` : '🏁 GO! FLOOR IT!');
+        }
+        if (this.localState.vehicleId) {
+          this.carState.speed = 0;
+        }
+        return;
+      }
       this._updateRaceRivals(dt, sr.checkpoints, sr.cpIdx, true);
       const cp = sr.checkpoints[sr.cpIdx];
       if (cp) {
         const dist = Math.hypot(px - cp.x, pz - cp.z);
-        if (dist <= (this.localState.vehicleId ? 11.0 : 5.5)) {
+        if (dist <= (this.localState.vehicleId ? 11.0 : 5.5) && this._isGroundedForTrigger(cp.x, cp.z, 3.6)) {
           sr.cpIdx += 1;
           if (sr.cpIdx >= sr.checkpoints.length) {
             this._finishStreetRace();
@@ -4269,22 +4476,28 @@ export class GameEngine {
           }
         }
       }
-    } else if (this.localState.vehicleId && !this.activeRampage && now >= this._streetRaceCooldownUntil) {
-      const activeVeh = this.vehicles.get(this.localState.vehicleId);
+    } else if (!this.activeRampage && now >= this._streetRaceCooldownUntil) {
+      const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       const vModel = activeVeh?.meta?.model || '';
-      const isLandCar = vModel !== 'squalo' && vModel !== 'maverick';
+      const isAircraftOrBoat = vModel === 'squalo' || vModel === 'maverick' || vModel === 'skimmer';
       const curCh = !this.storyCompletedAll ? STORY_CHAPTERS[this.storyIndex] : null;
       const curStage = this._getCurrentStoryStage(curCh);
       const inStoryRace = (curStage?.kind || curCh?.type) === 'race';
-      if (isLandCar && !inStoryRace) {
+      let nearSr = null;
+      let bestDist = Infinity;
+      if (!isAircraftOrBoat && !inStoryRace && !this.localState.swimming && this._isGroundedForTrigger(px, pz, 2.8)) {
         for (let i = 0; i < STREET_RACES.length; i++) {
           const sr = STREET_RACES[i];
-          if (Math.hypot(px - sr.startX, pz - sr.startZ) <= 7.5) {
-            this._startStreetRace(sr);
-            break;
+          const d = Math.hypot(px - sr.startX, pz - sr.startZ);
+          if (d <= 7.0 && d < bestDist) {
+            bestDist = d;
+            nearSr = sr;
           }
         }
       }
+      this.nearStreetRace = nearSr;
+    } else {
+      this.nearStreetRace = null;
     }
   }
 
@@ -4352,11 +4565,18 @@ export class GameEngine {
       if (!wp) return;
       const dist = Math.hypot(this.localState.x - wp.x, this.localState.z - wp.z);
       const radius = wp.radius || 9.5;
-      if (dist <= radius) {
+      const grounded = this._isGroundedForTrigger(wp.x, wp.z, 3.0);
+      if (dist <= radius && grounded) {
         this.storyHoldSec = Math.min(holdReq, this.storyHoldSec + dt);
         if (this.storyHoldSec >= holdReq) {
           this.sfx.playMissionChime();
           this._advanceStoryStage();
+        }
+      } else if (dist <= radius && !grounded) {
+        const now = performance.now();
+        if (now - this._lastAirborneMissionHintAt > 3500) {
+          this._lastAirborneMissionHintAt = now;
+          this.onToast?.('🚁 Land on the ground to hold the mission zone!');
         }
       } else if (this.storyHoldSec > 0) {
         const now = performance.now();
@@ -4386,6 +4606,14 @@ export class GameEngine {
       : (this.localState.vehicleId ? 7.5 : 4.5);
     const triggerR = wp.radius || defaultTriggerR;
     if (dist <= triggerR) {
+      if (!this._isGroundedForTrigger(wp.x, wp.z, 3.2)) {
+        const now = performance.now();
+        if (now - this._lastAirborneMissionHintAt > 3500) {
+          this._lastAirborneMissionHintAt = now;
+          this.onToast?.('🚁 Land on the ground to enter this mission zone!');
+        }
+        return;
+      }
       if ((stage.requireVehicle || kind === 'race') && !this.localState.vehicleId) {
         const now = performance.now();
         if (now - this.lastVehicleHintAt > 3500) {
@@ -4421,6 +4649,7 @@ export class GameEngine {
 
   _checkPayNSpray(now) {
     if (!this.localState.alive) return;
+    if (!this._isGroundedForTrigger(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 2.8)) return;
     const dist = Math.hypot(this.localState.x - PAY_N_SPRAY.x, this.localState.z - PAY_N_SPRAY.z);
     if (dist <= PAY_N_SPRAY.radius && now - this.lastPayNSprayAt > 5000) {
       this.lastPayNSprayAt = now;
@@ -4679,6 +4908,12 @@ export class GameEngine {
     this.sniperScopeToggle = false;
     this.playerSirenOn = false;
     this._playerSirenTimer = 0;
+
+    // Enter an Off-Road Street Race Kiosk -> Teleports player & car cleanly to the separate Starting Grid!
+    if (this.nearStreetRace && !this.activeStreetRace && !this.nearPayphone) {
+      this._startStreetRace(this.nearStreetRace);
+      return;
+    }
 
     // Answer ringing Mr. Black Payphone when standing beside a booth on foot!
     if (!this.localState.vehicleId && this.nearPayphone) {
@@ -6138,10 +6373,56 @@ export class GameEngine {
 
   handleLocalRespawn(playerData) {
     if (!playerData) return;
-    this.localState.x = playerData.x;
-    this.localState.y = playerData.y;
-    this.localState.z = playerData.z;
-    this.localState.yaw = playerData.yaw;
+    let rx = playerData.x;
+    let ry = playerData.y || 0;
+    let rz = playerData.z;
+    let ryaw = playerData.yaw || 0;
+
+    // Guarantee player NEVER respawns near active mission guards, rampage bandits, or hostile drivers!
+    const hostiles = [];
+    for (const g of this.missionGuards.values()) {
+      if (g.alive) hostiles.push({ x: g.rig.group.position.x, z: g.rig.group.position.z });
+    }
+    for (const d of this.traffic?.ejectedDrivers || []) {
+      if (d.alive && d.angry) hostiles.push({ x: d.x, z: d.z });
+    }
+    const minDistAt = (cx, cz) => {
+      let best = Infinity;
+      for (let i = 0; i < hostiles.length; i++) {
+        const dist = Math.hypot(cx - hostiles[i].x, cz - hostiles[i].z);
+        if (dist < best) best = dist;
+      }
+      return best;
+    };
+    if (hostiles.length > 0 && minDistAt(rx, rz) < 48) {
+      let safest = SAFE_SPAWNS[0];
+      let safestDist = -1;
+      for (let i = 0; i < SAFE_SPAWNS.length; i++) {
+        const sp = SAFE_SPAWNS[i];
+        const md = minDistAt(sp.x, sp.z);
+        if (md > safestDist) {
+          safestDist = md;
+          safest = sp;
+        }
+      }
+      rx = safest.x;
+      ry = safest.y || 0;
+      rz = safest.z;
+      ryaw = safest.yaw || 0;
+      this.socket.emit('player:move', {
+        x: rx,
+        y: ry,
+        z: rz,
+        yaw: ryaw,
+        anim: 'idle',
+        weapon: this.localState.weapon,
+      });
+    }
+
+    this.localState.x = rx;
+    this.localState.y = ry;
+    this.localState.z = rz;
+    this.localState.yaw = ryaw;
     this.localState.vy = 0;
     this.localState.onGround = true;
     this.localState.swimming = false;
@@ -6151,7 +6432,7 @@ export class GameEngine {
     this.localState.alive = true;
     this.localState.vehicleId = null;
     this.carState.id = null;
-    this.camYaw = playerData.yaw + Math.PI;
+    this.camYaw = ryaw + Math.PI;
     this.ammo.pistol = WEAPON_STATS.pistol.magSize;
     this.ammo.smg = WEAPON_STATS.smg.magSize;
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
@@ -6167,7 +6448,7 @@ export class GameEngine {
     this._playerSirenTimer = 0;
     this.reloadingUntil = 0;
     this.localRig.group.visible = true;
-    this.localRig.group.position.set(playerData.x, playerData.y, playerData.z);
+    this.localRig.group.position.set(rx, ry, rz);
   }
 
   _applyOutfitHotSwap(nextOutfitId, notify = true) {
@@ -7820,6 +8101,7 @@ export class GameEngine {
 
   _checkHiddenPackages() {
     if (!this.localState.alive) return;
+    if (!this._isGroundedForTrigger(this.localState.x, this.localState.z, 3.5)) return;
     const pkg = this.stunts.checkPackagePickup(
       this.localState.x,
       this.localState.z,
@@ -7957,10 +8239,12 @@ export class GameEngine {
       }
     }
 
-    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (3.2m proximity, 8s cooldown)
-    if (!this.introActive && now - this.lastMissionMarkerAt > 8000) {
+    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (ground-only, skips already-completed chapters!)
+    if (!this.introActive && now - this.lastMissionMarkerAt > 8000 && this._isGroundedForTrigger(px, pz, 2.8)) {
       for (let i = 0; i < MISSION_START_MARKERS.length; i++) {
         const mk = MISSION_START_MARKERS[i];
+        const targetCh = STORY_CHAPTERS[mk.chapterIndex];
+        if (targetCh && this.completedChapters?.has(targetCh.id)) continue;
         if (Math.hypot(px - mk.x, pz - mk.z) < 3.2) {
           this.lastMissionMarkerAt = now;
           this.sfx.playMissionChime();
@@ -8484,6 +8768,16 @@ export class GameEngine {
       nearCasino: this.nearCasino,
       inMalibuVip: Boolean(this.inMalibuVip),
       nearVipAction: this.nearVipAction,
+      nearStreetRace: this.nearStreetRace
+        ? {
+            id: this.nearStreetRace.id,
+            name: this.nearStreetRace.name,
+            reward: this.nearStreetRace.reward,
+            gridLabel: this.nearStreetRace.gridLabel || 'Starting Grid',
+          }
+        : null,
+      completedChapters: Array.from(this.completedChapters || []),
+      completedRampages: Array.from(this.completedRampages || []),
       nearSubmergedVehicle: this.nearSubmergedVehicle,
       towingVehicle: this.towingVehicleId
         ? {
