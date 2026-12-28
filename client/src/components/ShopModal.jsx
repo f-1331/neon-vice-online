@@ -300,7 +300,7 @@ export default function ShopModal({
   const handleBuyDealership = async (veh) => {
     setBusyId(`dealer-${veh.model}`);
     setMsg({ text: '', ok: true });
-    const res = await onBuyDealershipVehicle?.(veh.model, veh.defaultColor);
+    const res = await onBuyDealershipVehicle?.(veh.model, veh.color || veh.defaultColor);
     setBusyId(null);
     if (res?.ok) {
       onClose?.();
@@ -387,7 +387,7 @@ export default function ShopModal({
 
         {/* 7-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5"
+          className="px-5 pt-3 pb-2 border-b border-white/10 flex flex-wrap gap-1.5"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -1306,7 +1306,7 @@ export default function ShopModal({
                   const canAfford = cash >= v.price;
                   const fuelInfo = getFuelTypeInfo(v.fuelType);
                   const topKmh = Math.round((v.maxSpeed || 30) * 3.6);
-                  const nitroKmh = Math.round((v.nitroSpeed || 36) * 3.6);
+                  const nitroKmh = Math.round((v.nitroSpeed || (v.maxSpeed || 30) * 1.18) * 3.6);
                   return (
                     <div
                       key={v.model}
@@ -1318,12 +1318,12 @@ export default function ShopModal({
                           <div className="font-display text-xs font-black uppercase tracking-wide text-white flex items-center gap-1.5">
                             <span
                               className="w-2.5 h-2.5 rounded-full border border-white/40 inline-block"
-                              style={{ backgroundColor: v.defaultColor || '#00f0ff' }}
+                              style={{ backgroundColor: v.color || v.defaultColor || '#00f0ff' }}
                             />
                             {v.name}
                           </div>
                           <div className="text-[10px] font-mono text-white/60 uppercase mt-0.5">
-                            {v.category} &bull; {v.mass.toLocaleString()} kg &bull; ⛽ {fuelInfo.shortLabel}
+                            {v.category} &bull; {v.mass.toLocaleString()} kg &bull; ⛽ {fuelInfo.label || fuelInfo.short}
                           </div>
                         </div>
                         <span className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 font-mono text-[10px] font-bold text-cyan-200 shrink-0">

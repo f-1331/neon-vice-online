@@ -7329,7 +7329,7 @@ export class ViceCityWorld {
     const tealTrimGeo = this._track(new THREE.BoxGeometry(11.16, 0.16, 7.16));
     const pinkTrimGeo = this._track(new THREE.BoxGeometry(11.2, 0.1, 7.2));
     const amberTrimGeo = this._track(new THREE.BoxGeometry(11.22, 0.08, 7.22));
-    const pillarGeo = this._track(new THREE.BoxGeometry(0.32, 4.45, 0.32));
+    const pillarGeo = this._track(new THREE.BoxGeometry(0.34, 6.0, 0.34));
     const signGeo = this._track(new THREE.PlaneGeometry(7.2, 0.85));
     const islandGeo = this._track(new THREE.BoxGeometry(1.35, 0.22, 4.8));
     const pumpGeo = this._track(new THREE.BoxGeometry(0.68, 1.55, 0.56));
@@ -7356,31 +7356,31 @@ export class ViceCityWorld {
       slab.receiveShadow = true;
       g.add(slab);
 
-      // 4 steel pillars supporting 11m x 7m retro illuminated canopy
+      // 4 steel pillars supporting 11m x 7m retro illuminated canopy (high 6.2m clearance for clear 3rd-person camera!)
       for (const [px, pz] of [[-4.5, -2.6], [4.5, -2.6], [-4.5, 2.6], [4.5, 2.6]]) {
         const pillar = new THREE.Mesh(pillarGeo, steelMat);
-        pillar.position.set(px, 2.24, pz);
+        pillar.position.set(px, 3.0, pz);
         pillar.castShadow = true;
         g.add(pillar);
       }
 
       const canopy = new THREE.Mesh(canopyGeo, canopyMat);
-      canopy.position.y = 4.65;
+      canopy.position.y = 6.2;
       canopy.castShadow = true;
       const tealTrim = new THREE.Mesh(tealTrimGeo, tealNeonMat);
-      tealTrim.position.y = 4.48;
+      tealTrim.position.y = 6.02;
       const pinkTrim = new THREE.Mesh(pinkTrimGeo, pinkNeonMat);
-      pinkTrim.position.y = 4.86;
+      pinkTrim.position.y = 6.4;
       const amberTrim = new THREE.Mesh(amberTrimGeo, amberNeonMat);
-      amberTrim.position.y = 4.96;
+      amberTrim.position.y = 6.5;
       g.add(canopy, tealTrim, pinkTrim, amberTrim);
 
       // Glowing "VICE PETROL & GAZ" sign strip on front & back fascia
       const signFront = new THREE.Mesh(signGeo, signMat);
-      signFront.position.set(0, 4.68, 3.64);
+      signFront.position.set(0, 6.22, 3.64);
       const signBack = new THREE.Mesh(signGeo, signMat);
       signBack.rotation.y = Math.PI;
-      signBack.position.set(0, 4.68, -3.64);
+      signBack.position.set(0, 6.22, -3.64);
       g.add(signFront, signBack);
 
       // 2 fuel pump islands with retro 95 BENZIN, METAN GAZ & DIZEL dispensers + digital price faces

@@ -2252,7 +2252,7 @@ export class GameEngine {
           id: closestGas.id,
           name: closestGas.name,
           fuelType,
-          fuelLabel: fuelInfo.shortLabel || fuelInfo.label,
+          fuelLabel: fuelInfo.label || fuelInfo.short || 'FUEL',
           fuelPct: Math.round(fuelVal),
           estCost,
           hasVehicle: Boolean(activeVeh),
@@ -2497,7 +2497,7 @@ export class GameEngine {
       if (now - this._lastEmptyFuelToastAt > 4200) {
         this._lastEmptyFuelToastAt = now;
         const fi = getFuelTypeInfo(spec.fuelType);
-        this.onToast?.(`⛽ OUT OF ${fi.shortLabel}! Refuel at any ⛽ Gas Station or buy a $60 Jerrycan in Shop [B]!`);
+        this.onToast?.(`⛽ OUT OF ${fi.label || fi.short || 'FUEL'}! Refuel at any ⛽ Gas Station or buy a $60 Jerrycan in Shop [B]!`);
       }
     }
     return isEmpty;
@@ -7668,7 +7668,7 @@ export class GameEngine {
     const accel = (spec.accel || CAR_ACCEL) * turboMult * (outOfFuel ? 0.25 : 1.0);
     const brakeRate = spec.brake || CAR_BRAKE;
     const baseMaxSpd = outOfFuel ? 3.5 : (spec.maxSpeed || CAR_MAX_SPEED) * turboMult;
-    const nitroMaxSpd = outOfFuel ? 3.5 : (spec.nitroSpeed || CAR_NITRO_SPEED) * turboMult;
+    const nitroMaxSpd = outOfFuel ? 3.5 : (spec.nitroSpeed || (spec.maxSpeed || CAR_MAX_SPEED) * 1.18) * turboMult;
     const steerRate = spec.turnRate || CAR_STEER_RATE;
     const vehicleRadius = spec.radius || (isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85);
     const minSepCar = vehicleRadius + 1.55;
@@ -7722,7 +7722,8 @@ export class GameEngine {
     const fwdZ = Math.cos(this.carState.yaw);
     const desiredVx = fwdX * this.carState.speed;
     const desiredVz = fwdZ * this.carState.speed;
-    const grip = drifting ? Math.max(2.1, (spec.grip || 9.0) * 0.28) : (spec.grip || (isBike ? 11.5 : 9.0));
+    const baseGrip = spec.grip && spec.grip <= 2 ? 7.2 + spec.grip * 4.2 : (spec.grip || (isBike ? 11.5 : 9.5));
+    const grip = drifting ? Math.max(2.1, baseGrip * 0.26) : baseGrip;
     const blend = 1 - Math.exp(-grip * dt);
 
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
@@ -9354,7 +9355,7 @@ export class GameEngine {
               maxHp: activeVehicle.meta.maxHp ?? 100,
               fuel: Math.round(Number.isFinite(activeVehicle.meta.fuel) ? activeVehicle.meta.fuel : 100),
               fuelType: dSpec.fuelType,
-              fuelLabel: dFuelInfo.shortLabel || dFuelInfo.label,
+              fuelLabel: dFuelInfo.short || dFuelInfo.label || 'FUEL',
               mass: dSpec.mass,
               soundProfile: dSpec.soundProfile,
               turbo: Boolean(activeVehicle.meta.turbo),
