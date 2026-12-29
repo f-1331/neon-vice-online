@@ -6762,6 +6762,8 @@ export class GameEngine {
       entry.rig.setWeapon(shotEvent.weapon);
       entry.rig.triggerAttack();
     }
+    // Another player's browser sends these, so they may be missing
+    if (!shotEvent.origin || !shotEvent.hitPoint) return;
     this.effects.spawnTracer(shotEvent.origin, shotEvent.hitPoint, shotEvent.weapon);
     const dist = Math.hypot(
       shotEvent.origin.x - this.localState.x,
