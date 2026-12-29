@@ -1,8 +1,8 @@
 import { ROADS, getTerrainHeight, isPointOnLand } from '../config/worldData.js';
 
-// Google Maps-style Shortest Road-Network GPS Navigator for 1986 Neon Vice City
+// Google Maps-style Shortest Road-Network GPS Navigator for 1986 Neon Solmar
 // Builds a unified bidirectional street graph across ALL 10 islands, 14 causeway/skyway bridges,
-// and the winding Mt. Vice Highlands mountain switchback highway (~150 nodes, <0.25ms Dijkstra).
+// and the winding Mt. Solmar Highlands mountain switchback highway (~150 nodes, <0.25ms Dijkstra).
 
 let _cachedGraph = null;
 
@@ -129,48 +129,48 @@ function getRoadGraph() {
     }
   }
 
-  // 4. Add Mt. Vice Highlands Winding Switchback Highway from North Rim Blvd (z=-700, x=-460) up to Summit (-450, -1140)
+  // 4. Add Mt. Solmar Highlands Winding Switchback Highway from North Rim Blvd (z=-700, x=-460) up to Summit (-450, -1140)
   const baseNodeId = addNode(-460, -700);
   const trailEntryId = addNode(-450, -775);
-  addEdge(baseNodeId, trailEntryId, 'Mt. Vice Trailhead');
+  addEdge(baseNodeId, trailEntryId, 'Mt. Solmar Trailhead');
 
   let prevMountainId = trailEntryId;
   for (let z = -810; z >= -1110; z -= 35) {
     const mx = getMtViceSwitchbackX(z);
     const id = addNode(mx, z);
-    addEdge(prevMountainId, id, 'Mt. Vice Switchback Hwy');
+    addEdge(prevMountainId, id, 'Mt. Solmar Switchback Hwy');
     prevMountainId = id;
   }
   const summitId = addNode(-450, -1140);
-  addEdge(prevMountainId, summitId, 'Mt. Vice Observatory Plaza');
+  addEdge(prevMountainId, summitId, 'Mt. Solmar Observatory Plaza');
 
-  // 5. Connect Leaf Links Golf Island (center 0, -165 already on Leaf Links Bridge -> add South Golf Spur)
+  // 5. Connect Fairway Cay Golf Island (center 0, -165 already on Fairway Cay Bridge -> add South Golf Spur)
   const leafNorthId = addNode(0, -165);
   const leafBridgeWest = addNode(-195, -165);
   const leafBridgeEast = addNode(195, -165);
-  // Insert node on Leaf Links Bridge at x=0 so golf course routes cleanly
-  addEdge(leafBridgeWest, leafNorthId, 'Leaf Links Bridge');
-  addEdge(leafNorthId, leafBridgeEast, 'Leaf Links Bridge');
+  // Insert node on Fairway Cay Bridge at x=0 so golf course routes cleanly
+  addEdge(leafBridgeWest, leafNorthId, 'Fairway Cay Bridge');
+  addEdge(leafNorthId, leafBridgeEast, 'Fairway Cay Bridge');
   const leafSouthId = addNode(0, -90);
-  addEdge(leafNorthId, leafSouthId, 'Leaf Links Fairway Path');
+  addEdge(leafNorthId, leafSouthId, 'Fairway Cay Fairway Path');
 
-  // 6. Connect Starfish Island Vercetti Estate Driveway (x=0, z=78 on Starfish Causeway -> Mansion front 0, 56)
+  // 6. Connect Orchid Key Marlow House Driveway (x=0, z=78 on Orchid Causeway -> Mansion front 0, 56)
   const starfishMid = addNode(0, 78);
   const starfishWest = addNode(-195, 78);
   const starfishEast = addNode(195, 78);
-  addEdge(starfishWest, starfishMid, 'Starfish Island Causeway');
-  addEdge(starfishMid, starfishEast, 'Starfish Island Causeway');
+  addEdge(starfishWest, starfishMid, 'Orchid Key Causeway');
+  addEdge(starfishMid, starfishEast, 'Orchid Key Causeway');
   const vercettiFront = addNode(0, 56);
-  addEdge(starfishMid, vercettiFront, 'Vercetti Estate Driveway');
+  addEdge(starfishMid, vercettiFront, 'Marlow House Driveway');
 
-  // 7. Connect Key Vice Island (x=0, z=560)
+  // 7. Connect Key Solmar Island (x=0, z=560)
   const keyViceMid = addNode(0, 560);
   const keyViceWest = addNode(-195, 560);
   const keyViceEast = addNode(195, 560);
   addEdge(keyViceWest, keyViceMid, 'South Bay Causeway');
   addEdge(keyViceMid, keyViceEast, 'South Bay Causeway');
 
-  // 8. Connect Prawn Island (x=0, z=-295)
+  // 8. Connect Studio Cay (x=0, z=-295)
   const prawnMid = addNode(0, -295);
   const prawnWest = addNode(-195, -295);
   const prawnEast = addNode(195, -295);
@@ -373,7 +373,7 @@ function getLookaheadPoint(points, lookaheadDist = 28) {
 
 /**
  * Computes the shortest Google Maps-style road route from (startX, startZ) to (destX, destZ).
- * Uses Dijkstra over the 10-island + 14-bridge + Mt. Vice Switchback road network.
+ * Uses Dijkstra over the 10-island + 14-bridge + Mt. Solmar Switchback road network.
  */
 export function computeShortestRoadRoute(
   startX,

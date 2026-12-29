@@ -98,7 +98,7 @@ function MinimapRadarOverlay({ radarData }) {
       ctx.arc(RADAR_RADIUS, RADAR_RADIUS, RADAR_RADIUS - 5, 0, Math.PI * 2);
       ctx.clip();
 
-      // 1. Subtle topographic green/amber contour rings for Mt. Vice Highlands when near northern highland sector
+      // 1. Subtle topographic green/amber contour rings for Mt. Solmar Highlands when near northern highland sector
       if (self.z < -520 || Math.hypot(self.x + 450, self.z + 1070) < 460) {
         ctx.save();
         ctx.translate(RADAR_RADIUS, RADAR_RADIUS);
@@ -163,7 +163,7 @@ function MinimapRadarOverlay({ radarData }) {
         }
       }
 
-      // 2b. 10 Vice Petrol & Metan-Gaz Stations (emerald dots) + 2 Car Dealerships (cyan diamonds)
+      // 2b. 10 Solmar Petrol & Metan-Gaz Stations (emerald dots) + 2 Car Dealerships (cyan diamonds)
       for (let i = 0; i < GAS_STATIONS.length; i++) {
         const gs = GAS_STATIONS[i];
         const gp = project(gs.x, gs.z);
@@ -265,11 +265,11 @@ function computeViceCriminalRating({
   propertiesCount = 0,
   secretsCount = 0,
 }) {
-  const storyDone = storyCompletedAll ? 7 : Math.min(7, Math.max(0, storyIndex || 0));
+  const storyDone = storyCompletedAll ? 8 : Math.min(8, Math.max(0, storyIndex || 0));
   const completionPct = Math.min(
     100,
     Math.round(
-      (storyDone / 7) * 35 +
+      (storyDone / 8) * 35 +
         (Math.min(30, packagesCount || 0) / 30) * 25 +
         (Math.min(9, propertiesCount || 0) / 9) * 25 +
         (Math.min(7, secretsCount || 0) / 7) * 15
@@ -284,13 +284,13 @@ function computeViceCriminalRating({
     (secretsCount || 0) * 45;
 
   let rank = 'Street Thug';
-  if (score >= 4500) rank = 'Godfather 1986';
-  else if (score >= 3200) rank = 'Don of Vice City';
+  if (score >= 4500) rank = 'Legend of Solmar';
+  else if (score >= 3200) rank = 'Don of Solmar';
   else if (score >= 2200) rank = 'Neon Kingpin';
-  else if (score >= 1400) rank = 'Vice Underboss';
+  else if (score >= 1400) rank = 'Solmar Underboss';
   else if (score >= 800) rank = 'Syndicate Capo';
   else if (score >= 400) rank = 'Street Enforcer';
-  else if (score >= 150) rank = 'Vice Hustler';
+  else if (score >= 150) rank = 'Solmar Hustler';
 
   return { rank, completionPct, score };
 }
@@ -589,7 +589,7 @@ export default function HUD({
       sideJob.targetName ||
       (Number.isFinite(sideJob.targetX) && Number.isFinite(sideJob.targetZ)
         ? getDistrictAt(sideJob.targetX, sideJob.targetZ)
-        : 'Vice City')
+        : 'Solmar')
     : '';
   const sideJobNumber = sideJob ? sideJob.level ?? sideJob.fare ?? sideJob.count ?? 1 : 1;
   const sideJobTimeLeft =
@@ -649,7 +649,7 @@ export default function HUD({
         }}
       />
 
-      {/* TOP-LEFT: Ultra-clean Vice City Chat + Compact Mission Card (unobtrusive, leaves 90% screen pure 3D Miami!) */}
+      {/* TOP-LEFT: Ultra-clean Solmar Chat + Compact Mission Card (unobtrusive, leaves 90% screen pure 3D Miami!) */}
       {!introActive && (
       <div className="absolute top-12 left-4 w-60 lg:w-68 max-w-[calc(100vw-2rem)] space-y-1.5">
         <div>
@@ -785,7 +785,7 @@ export default function HUD({
           </div>
         )}
 
-        {/* Live Vice Challenge Tracker + Active Tactical Buff Pills */}
+        {/* Live Challenge Tracker + Active Tactical Buff Pills */}
         {!anyModalOpen && (radarData?.challenge || (radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
           <div className="space-y-1.5">
             {radarData?.challenge && (() => {
@@ -804,7 +804,7 @@ export default function HUD({
                   }}
                 >
                   <div className="flex items-center justify-between gap-1.5 text-[10px] font-display font-black uppercase tracking-wider">
-                    <span className="text-[#ffd84d] truncate">⚡ LIVE VICE CHALLENGE</span>
+                    <span className="text-[#ffd84d] truncate">⚡ LIVE CHALLENGE</span>
                     {reward > 0 && (
                       <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shrink-0">
                         +${reward.toLocaleString()}
@@ -841,7 +841,7 @@ export default function HUD({
                       boxShadow: '0 0 14px rgba(16, 185, 129, 0.45)',
                     }}
                   >
-                    🕶️ LANCE BODYGUARD: {Math.ceil(radarData.bodyguardSec)}s
+                    🕶️ BRAM BODYGUARD: {Math.ceil(radarData.bodyguardSec)}s
                   </span>
                 )}
                 {(radarData?.colaBuffSec || 0) > 0 && (
@@ -852,7 +852,7 @@ export default function HUD({
                       boxShadow: '0 0 14px rgba(0, 240, 255, 0.40)',
                     }}
                   >
-                    ⚡ VICE COLA +25% SPD: {Math.ceil(radarData.colaBuffSec)}s
+                    ⚡ SOLMAR COLA +25% SPD: {Math.ceil(radarData.colaBuffSec)}s
                   </span>
                 )}
               </div>
@@ -860,7 +860,7 @@ export default function HUD({
           </div>
         )}
 
-        {/* Active Side Job Card (Taxi Fare / Vigilante / Mr. Black Payphone Contract) */}
+        {/* Active Side Job Card (Taxi Fare / Vigilante / The Operator Payphone Contract) */}
         {sideJob && (
           <div
             className={`rounded-xl border backdrop-blur-md p-2.5 shadow-lg ${
@@ -896,7 +896,7 @@ export default function HUD({
                 </span>
               ) : sideJob.kind === 'hit' ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-400/20 border border-[#00f0ff]/70 text-[#80ecff]">
-                  ☎ MR. BLACK HIT #{sideJobNumber}
+                  ☎ THE OPERATOR HIT #{sideJobNumber}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-sky-400/70 text-rose-200">
@@ -964,7 +964,7 @@ export default function HUD({
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md"
                 style={{ backgroundColor: 'rgba(6, 26, 46, 0.90)' }}
               >
-                SEAWAYS
+                DRYWHEELS
               </span>
             )}
             {radarData.activeCheats.flyingCars && (
@@ -980,7 +980,7 @@ export default function HUD({
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#ffd84d]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#ffd84d] shadow-lg backdrop-blur-md"
                 style={{ backgroundColor: 'rgba(42, 26, 8, 0.90)' }}
               >
-                NUTTERTOOLS
+                FULLCLIP
               </span>
             )}
           </div>
@@ -1098,7 +1098,7 @@ export default function HUD({
               : 'top-14'
           }`}
         >
-          {/* BUSTED ARREST WARNING BAR */}
+          {/* ARRESTED ARREST WARNING BAR */}
           {bustProgress > 0 && (
             <div
               className="w-full rounded-xl border-2 border-rose-500/90 px-3.5 py-2.5 backdrop-blur-md animate-pulse"
@@ -1110,7 +1110,7 @@ export default function HUD({
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="font-display text-xs font-black uppercase tracking-wider text-white">
-                  🚨 VCPD ARRESTING — RUN OR DRIVE AWAY!
+                  🚨 SPD ARRESTING — RUN OR DRIVE AWAY!
                 </span>
                 <span className="font-mono text-xs font-black tabular-nums text-[#80ecff] shrink-0">
                   {Math.round(bustProgress * 100)}%
@@ -1241,7 +1241,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* ICONIC 1986 GTA VICE CITY TOP-CENTER NEON RADIO STATION BANNER */}
+      {/* ICONIC 1986 arcade SOLMAR TOP-CENTER NEON RADIO STATION BANNER */}
       {radioBanner && !introActive && !anyModalOpen && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center px-4">
           <style>{`
@@ -1295,7 +1295,7 @@ export default function HUD({
               </div>
             </div>
             <div className="mt-1 flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-white/80">
-              <span>{radioBanner.genre || 'Vice City FM'}</span>
+              <span>{radioBanner.genre || 'Solmar FM'}</span>
               <span className="text-white/30">&bull;</span>
               <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[#80ecff]">
                 [J] Tune
@@ -1319,7 +1319,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* CLASSIC GTA VICE CITY UPPER-CENTER MISSION TITLE BANNER */}
+      {/* CLASSIC arcade SOLMAR UPPER-CENTER MISSION TITLE BANNER */}
       {missionBannerTitle && !anyModalOpen && !introActive && (
         <div
           className={`fixed inset-x-0 flex flex-col items-center pointer-events-none px-4 text-center ${
@@ -1398,7 +1398,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Ringing Mr. Black Payphone Interaction Prompt */}
+      {/* BOTTOM-CENTER: Ringing The Operator Payphone Interaction Prompt */}
       {radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
@@ -1412,12 +1412,12 @@ export default function HUD({
               boxShadow: '0 0 22px rgba(0, 240, 255, 0.55)',
             }}
           >
-            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer Mr. Black&apos;s Payphone (+$650 Contract)
+            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer The Operator&apos;s Payphone (+$650 Contract)
           </div>
         </div>
       )}
 
-      {/* BOTTOM-CENTER: 3D Vice Petrol & Metan-Gaz Refueling Station Prompt */}
+      {/* BOTTOM-CENTER: 3D Solmar Petrol & Metan-Gaz Refueling Station Prompt */}
       {radarData?.nearGasStation && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
@@ -1466,7 +1466,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: 3D Walk-Up AMMU-NATION Weapon Storefront Prompt */}
+      {/* BOTTOM-CENTER: 3D Walk-Up GULF OUTFITTERS Weapon Storefront Prompt */}
       {radarData?.nearAmmuNation && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
         <div
           className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
@@ -1512,7 +1512,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: 1986 Malibu Club VIP Penthouse Lounge Prompts & Inside Badge */}
+      {/* BOTTOM-CENTER: 1986 Club Meridian VIP Penthouse Lounge Prompts & Inside Badge */}
       {radarData?.inMalibuVip && !anyModalOpen && !introActive && wastedState.seconds === 0 && (
         <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-14 z-20">
           <div
@@ -1522,7 +1522,7 @@ export default function HUD({
               boxShadow: '0 0 22px rgba(255, 42, 133, 0.45)',
             }}
           >
-            ✨ MALIBU CLUB — 1986 VIP PENTHOUSE LOUNGE
+            ✨ CLUB MERIDIAN — 1986 VIP PENTHOUSE LOUNGE
           </div>
         </div>
       )}
@@ -1635,7 +1635,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* ICONIC 1986 GTA VICE CITY FLOATING MISSION PASSED BANNER (non-blocking upper-middle so player can keep driving!) */}
+      {/* ICONIC 1986 arcade SOLMAR FLOATING MISSION PASSED BANNER (non-blocking upper-middle so player can keep driving!) */}
       {cinematicBanner?.type === 'mission_passed' && !anyModalOpen && !introActive && (
         <div
           className={`fixed inset-x-0 z-30 pointer-events-none flex flex-col items-center px-4 text-center ${
@@ -1665,7 +1665,7 @@ export default function HUD({
                   '0 0 18px rgba(255, 42, 133, 0.92), 0 0 38px rgba(255, 216, 77, 0.55), -2px -2px 0 #090612, 2px -2px 0 #090612, -2px 2px 0 #090612, 2px 2px 0 #090612, 0 6px 18px rgba(0, 0, 0, 0.82)',
               }}
             >
-              {cinematicBanner.title || 'MISSION PASSED!'}
+              {cinematicBanner.title || 'JOB DONE!'}
             </div>
             {cinematicBanner.subtitle && (
               <div className="mt-1.5 font-display text-xs sm:text-sm font-extrabold uppercase tracking-[0.26em] text-[#ff85c0] vc-outline-sm">
@@ -1688,17 +1688,17 @@ export default function HUD({
         </div>
       )}
 
-      {/* TOP-RIGHT: Slim Translucent Action Strip + Authentic Iconic 1986 GTA Vice City HUD Cluster */}
+      {/* TOP-RIGHT: Slim Translucent Action Strip + Authentic Iconic 1986 Solmar HUD Cluster */}
       {!introActive && (
       <div className="absolute top-2.5 right-4 flex flex-col items-end gap-2">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {/* Compact translucent game shortcuts so the 3D Vice City world dominates the screen */}
+          {/* Compact translucent game shortcuts so the 3D Solmar world dominates the screen */}
           <button
             type="button"
             onClick={onOpenMap}
             className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#00f0ff]/60 hover:border-[#ff5fa2] text-[#80ecff] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
             style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
-            title="Open Full-Screen Interactive Vice City Map (M)"
+            title="Open Full-Screen Interactive Solmar Map (M)"
           >
             <MapIcon className="w-3 h-3 text-[#00f0ff]" />
             <span>MAP</span>
@@ -1709,7 +1709,7 @@ export default function HUD({
             onClick={onOpenStory}
             className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#ffd84d]/60 hover:border-[#ff5fa2] text-[#ffd84d] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
             style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
-            title="Open 7-Chapter Vice City Story Journal (Q)"
+            title="Open 7-Chapter Solmar Story Journal (Q)"
           >
             <BookOpen className="w-3 h-3 text-[#ff70b8]" />
             <span>STORY</span>
@@ -1720,7 +1720,7 @@ export default function HUD({
             onClick={onOpenShop}
             className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-400/70 hover:border-[#ffd84d] text-emerald-300 hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
             style={{ backgroundColor: 'rgba(8, 26, 22, 0.74)' }}
-            title="Open Vice City Empire Shop — Properties, VIP Cars & Ammu-Nation (B)"
+            title="Open Solmar Empire Shop — Properties, VIP Cars & Gulf Outfitters (B)"
           >
             <ShoppingBag className="w-3 h-3 text-[#ffd84d]" />
             <span>SHOP</span>
@@ -1743,7 +1743,7 @@ export default function HUD({
           >
             {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
             <span className="font-display font-bold tracking-wide text-white max-w-[165px] truncate">
-              {roomMeta?.name || 'Neon Vice'}
+              {roomMeta?.name || 'Solmar Nights'}
             </span>
             {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (
               <button
@@ -1788,7 +1788,7 @@ export default function HUD({
               type="button"
               onClick={onOpenShop}
               className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-emerald-300 transition"
-              title="Vice Stash Shop (B)"
+              title="Solmar Stash Shop (B)"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
             </button>
@@ -1821,11 +1821,11 @@ export default function HUD({
           </div>
         </div>
 
-        {/* ICONIC 1986 GTA VICE CITY TOP-RIGHT HUD CLUSTER */}
+        {/* ICONIC 1986 arcade SOLMAR TOP-RIGHT HUD CLUSTER */}
         <div className="flex items-start gap-3 pr-1">
           {/* Left Column: Clock, Armor + Health, Emerald Cash */}
           <div className="flex flex-col items-end leading-none">
-            {/* Live 24h Vice City Clock (1:1 synced with 3D Sun / Sunset / Moon cycle) */}
+            {/* Live 24h Solmar Clock (1:1 synced with 3D Sun / Sunset / Moon cycle) */}
             <button
               type="button"
               onClick={() => onAtmosphereHint?.()}
@@ -1884,7 +1884,7 @@ export default function HUD({
               </div>
             </div>
 
-            {/* On-Foot Stamina Bar & Classic Vice City Exhaustion ('zadihatsa') Warning */}
+            {/* On-Foot Stamina Bar & Classic Solmar Exhaustion ('zadihatsa') Warning */}
             {!driving && !introActive && wastedState.seconds === 0 && (
               <div className="mt-1.5 w-40 flex flex-col items-end">
                 <div className="w-full flex items-center justify-between text-[9px] font-display font-black uppercase tracking-wider leading-none mb-0.5">
@@ -1941,12 +1941,12 @@ export default function HUD({
               </div>
             )}
 
-            {/* Classic Vice City Green Cash Counter */}
+            {/* Classic Solmar Green Cash Counter */}
             <div className="mt-1.5 font-display text-2xl font-black tracking-wider text-[#52e685] vc-outline tabular-nums">
               ${String(cash).padStart(8, '0')}
             </div>
 
-            {/* 5 Iconic Golden-Yellow Vice City Wanted Stars */}
+            {/* 5 Iconic Golden-Yellow Solmar Wanted Stars */}
             <div
               className="mt-1.5 flex items-center gap-1"
               title={`Wanted Level: ${wantedStars}/5`}
@@ -1966,7 +1966,7 @@ export default function HUD({
               })}
             </div>
 
-            {/* Vice City Criminal Rating & 100% Completion Pill */}
+            {/* Solmar Criminal Rating & 100% Completion Pill */}
             {(() => {
               const rating = computeViceCriminalRating({
                 cash,
@@ -1981,7 +1981,7 @@ export default function HUD({
                 <div
                   className="mt-1 px-2 py-0.5 rounded-md border border-[#ffd84d]/50 text-[9px] font-display font-bold uppercase tracking-wider text-[#ffe8a3] shadow"
                   style={{ backgroundColor: 'rgba(11, 7, 24, 0.78)' }}
-                  title={`Criminal Rating Score: ${rating.score} • Vice City Completion: ${rating.completionPct}%`}
+                  title={`Criminal Rating Score: ${rating.score} • Solmar Completion: ${rating.completionPct}%`}
                 >
                   ★ {rating.rank} &bull; <span className="text-[#80ecff]">{rating.completionPct}%</span>
                 </div>
@@ -1989,7 +1989,7 @@ export default function HUD({
             })()}
           </div>
 
-            {/* Right Square Weapon Icon Box (Signature GTA Vice City Square) */}
+            {/* Right Square Weapon Icon Box (Signature Solmar Square) */}
           <div className="flex flex-col items-center">
             <div
               className="w-[78px] h-[78px] rounded-xl border-2 border-[#ff5fa2] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-sm flex flex-col items-center justify-center relative"
@@ -2022,7 +2022,7 @@ export default function HUD({
                 return (
                   <span
                     key={slot.id}
-                    title={owned ? `${slot.key}: ${slot.label}` : `${slot.key}: ${slot.label} (Buy at Ammu-Nation [B])`}
+                    title={owned ? `${slot.key}: ${slot.label}` : `${slot.key}: ${slot.label} (Buy at Gulf Outfitters [B])`}
                     className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none ${
                       active
                         ? 'bg-[#ff5fa2] border-white text-white shadow'
@@ -2044,14 +2044,14 @@ export default function HUD({
           </div>
         </div>
 
-        {/* Kill / Stunt Combo Multiplier Badge + Hostile VCPD Air 1 Warning */}
+        {/* Kill / Stunt Combo Multiplier Badge + Hostile SPD Air 1 Warning */}
         {radarData?.combo?.count >= 2 && (
           <div
             className="mt-1 px-3 py-1 rounded-xl border border-[#ffd84d]/80 backdrop-blur-md shadow-lg"
             style={{ backgroundColor: 'rgba(34, 8, 28, 0.90)' }}
           >
             <div className="font-display text-xs font-black uppercase tracking-wider text-[#ffd84d]">
-              🔥 {radarData.combo.count}x VICE COMBO!
+              🔥 {radarData.combo.count}x SOLMAR COMBO!
             </div>
             <div className="mt-1 w-full h-1 rounded-full bg-black/70 overflow-hidden">
               <div
@@ -2068,13 +2068,13 @@ export default function HUD({
             className="mt-1 px-3 py-1 rounded-xl border border-rose-500/80 backdrop-blur-md shadow-lg font-display text-[10px] font-black uppercase tracking-wider text-rose-200"
             style={{ backgroundColor: 'rgba(30, 6, 18, 0.90)' }}
           >
-            🚁 VCPD AIR 1 LOCKED ON &bull; {Math.round(radarData.helicopter.hp || 0)}/{radarData.helicopter.maxHp || 220} HP
+            🚁 SPD AIR 1 LOCKED ON &bull; {Math.round(radarData.helicopter.hp || 0)}/{radarData.helicopter.maxHp || 220} HP
           </div>
         )}
       </div>
       )}
 
-      {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Vice City Map */}
+      {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Solmar Map */}
       {!introActive && (
       <div className="absolute bottom-5 left-5">
         <div
@@ -2088,8 +2088,8 @@ export default function HUD({
             }
           }}
           className="pointer-events-auto cursor-pointer group relative inline-flex flex-col items-center focus:outline-none"
-          title="Click or press M to open Full-Screen Interactive Vice City Map"
-          aria-label="Open Full-Screen Vice City Map"
+          title="Click or press M to open Full-Screen Interactive Solmar Map"
+          aria-label="Open Full-Screen Solmar Map"
         >
           <div className="relative">
             <Minimap radarData={radarData} />
@@ -2105,14 +2105,14 @@ export default function HUD({
       </div>
       )}
 
-      {/* BOTTOM-CENTER: Classic GTA Story Dialogue Subtitles with Character Portrait */}
+      {/* BOTTOM-CENTER: Classic arcade Story Dialogue Subtitles with Character Portrait */}
       {storyDialogue && !anyModalOpen && !introActive && (
         <div
           className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[580px] max-w-[calc(100vw-24rem)] rounded-2xl border border-[#ffb347]/60 px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-center gap-3.5"
           style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
         >
           <CharacterPortrait
-            portrait={storyDialogue.portrait || storyDialogue.chapter?.portrait || 'ken'}
+            portrait={storyDialogue.portrait || storyDialogue.chapter?.portrait || 'odette'}
             size="md"
           />
           <div className="flex-1 min-w-0">
@@ -2132,7 +2132,7 @@ export default function HUD({
               </div>
               {storyDialogue.type === 'completed' && (
                 <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
-                  MISSION PASSED! +${storyDialogue.rewardCash}
+                  JOB DONE! +${storyDialogue.rewardCash}
                 </span>
               )}
             </div>
@@ -2141,7 +2141,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* BOTTOM-RIGHT: Live AI Street Race Pill + Speedometer + Nitro Bar (Driving) & Real Vice City District Tag */}
+      {/* BOTTOM-RIGHT: Live AI Street Race Pill + Speedometer + Nitro Bar (Driving) & Real Solmar District Tag */}
       {!introActive && (
       <div className="absolute bottom-5 right-5 flex flex-col items-end gap-2">
         {/* AI Street Race Live Position Pill */}
@@ -2403,7 +2403,7 @@ export default function HUD({
                 </>
               ) : driving.model === 'squalo' ? (
                 <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-pink-200">
-                  [W/S] Throttle &bull; Vice Bay &amp; Ocean
+                  [W/S] Throttle &bull; Solmar Bay &amp; Ocean
                 </div>
               ) : (
                 <>
@@ -2581,7 +2581,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* 1986 VICE CITY 3D STORY MISSION CUTSCENE LETTERBOX OVERLAY */}
+      {/* 1986 SOLMAR 3D STORY MISSION CUTSCENE LETTERBOX OVERLAY */}
       {!introActive && !paused && radarData?.cutscene && (
         <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
           <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ffd84d]/50 flex flex-col justify-between">
@@ -2643,13 +2643,13 @@ export default function HUD({
         </div>
       )}
 
-      {/* 1986 VICE CITY CINEMATIC INTRO CUTSCENE OVERLAY */}
+      {/* 1986 SOLMAR CINEMATIC INTRO CUTSCENE OVERLAY */}
       {introActive && !paused && (
         <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
           {/* Top Letterbox Bar */}
           <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ff5fa2]/50 flex items-center justify-between px-6">
             <span className="font-display text-[11px] uppercase tracking-[0.3em] text-[#80ecff]">
-              NEON VICE ONLINE &bull; 1986
+              SOLMAR NIGHTS &bull; 1986
             </span>
             <span className="font-mono text-[11px] uppercase tracking-widest text-[#ffd84d]">
               LIVE AERIAL INTRO
@@ -2659,7 +2659,7 @@ export default function HUD({
           {/* Center-Bottom Title Card */}
           <div className="flex-1 flex flex-col items-center justify-end pb-10 px-4 text-center">
             <div className="font-script text-4xl sm:text-6xl text-[#ff5fa2] vc-outline drop-shadow-[0_6px_26px_rgba(255,42,133,0.75)]">
-              Ocean Beach, Vice City — 1986
+              Palmetto Beach, Solmar — 1986
             </div>
             <div className="mt-1.5 font-display text-xs sm:text-sm font-bold uppercase tracking-[0.28em] text-[#ffe8b8] vc-outline-sm">
               Ocean View Hotel &bull; The Neon Syndicate
@@ -2684,7 +2684,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* ICONIC 1986 GTA VICE CITY FULL-SCREEN WASTED / BUSTED CINEMATIC OVERLAY */}
+      {/* ICONIC 1986 arcade SOLMAR FULL-SCREEN KNOCKED OUT / ARRESTED CINEMATIC OVERLAY */}
       {(cinematicBanner?.type === 'wasted' || cinematicBanner?.type === 'busted') && (
         <div
           className="fixed inset-0 z-30 pointer-events-none flex flex-col items-center justify-center px-4 overflow-hidden"
@@ -2719,7 +2719,7 @@ export default function HUD({
             }
           `}</style>
 
-          {/* Alternating Red / Blue VCPD Police Flash Edge Vignette for BUSTED */}
+          {/* Alternating Red / Blue SPD Police Flash Edge Vignette for ARRESTED */}
           {cinematicBanner.type === 'busted' && (
             <>
               <div
@@ -2764,7 +2764,7 @@ export default function HUD({
           >
             {cinematicBanner.type === 'busted' && (
               <div className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.38em] text-[#ffd84d] vc-outline-sm">
-                VICE CITY POLICE DEPARTMENT
+                SOLMAR POLICE DEPARTMENT
               </div>
             )}
 
@@ -2777,7 +2777,7 @@ export default function HUD({
                     '0 0 24px rgba(255, 42, 133, 0.95), 0 0 56px rgba(255, 112, 166, 0.58), -3px -3px 0 #090612, 3px -3px 0 #090612, -3px 3px 0 #090612, 3px 3px 0 #090612, 0 8px 26px rgba(0, 0, 0, 0.88)',
                 }}
               >
-                {cinematicBanner.title || 'WASTED'}
+                {cinematicBanner.title || 'KNOCKED OUT'}
               </div>
             ) : (
               <div
@@ -2788,7 +2788,7 @@ export default function HUD({
                     '0 0 22px rgba(0, 240, 255, 0.95), 0 0 50px rgba(255, 216, 77, 0.58), -3px -3px 0 #090612, 3px -3px 0 #090612, -3px 3px 0 #090612, 3px 3px 0 #090612, 0 8px 26px rgba(0, 0, 0, 0.88)',
                 }}
               >
-                {cinematicBanner.title || 'BUSTED'}
+                {cinematicBanner.title || 'ARRESTED'}
               </div>
             )}
 
@@ -2822,7 +2822,7 @@ export default function HUD({
         </div>
       )}
 
-      {/* FALLBACK BUSTED / WASTED OVERLAY (if wastedState active without cinematicBanner) */}
+      {/* FALLBACK ARRESTED / KNOCKED OUT OVERLAY (if wastedState active without cinematicBanner) */}
       {wastedState.seconds > 0 && !cinematicBanner && (
         <div
           className="fixed inset-0 z-30 backdrop-blur-sm flex flex-col items-center justify-center"
@@ -2833,10 +2833,10 @@ export default function HUD({
               wastedState.busted ? 'text-[#00f0ff] neon-text-cyan' : 'text-[#ff2a85] neon-text-pink'
             }`}
           >
-            {wastedState.busted ? 'BUSTED' : 'WASTED'}
+            {wastedState.busted ? 'ARRESTED' : 'KNOCKED OUT'}
           </div>
           <div className="mt-3 px-4 py-1.5 rounded-full bg-black/60 border border-[#00f0ff]/40 font-mono text-sm text-cyan-200">
-            Respawning at Ocean Beach in {wastedState.seconds}s...
+            Respawning at Palmetto Beach in {wastedState.seconds}s...
           </div>
         </div>
       )}

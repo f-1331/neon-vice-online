@@ -13,7 +13,7 @@ import CasinoModal from './CasinoModal';
 import FeedbackModal from './FeedbackModal';
 import { getDistrictAt } from '../config/worldData';
 
-export default function GameView({ session, onExitToMenu }) {
+export default function GameView({ session, connected, onExitToMenu }) {
   const mountRef = useRef(null);
   const engineRef = useRef(null);
   const activeSocket = session.soloSocket || getSocket();
@@ -47,6 +47,7 @@ export default function GameView({ session, onExitToMenu }) {
   const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
   const [shopInitialTab, setShopInitialTab] = useState('ammu');
   const [activeDealership, setActiveDealership] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [ping, setPing] = useState(session.soloSocket ? 1 : 25);
 
   const chatOpenRef = useRef(false);
@@ -142,8 +143,13 @@ export default function GameView({ session, onExitToMenu }) {
     let hitTimer = null;
     let dialogueTimer = null;
 
-    const engine = new GameEngine({
+    setLoading(true);
+    // Yield once so the loading screen paints before the heavy world build
+    let engine = null;
+    const startTimer = setTimeout(() => {
+    engine = new GameEngine({
       container,
+      onReady: () => setLoading(false),
       selfId: session.selfId,
       initialSnapshot: session.snapshot,
       socket: activeSocket,
@@ -224,7 +230,7 @@ export default function GameView({ session, onExitToMenu }) {
           ev?.completedAll
         ) {
           const rewardAmt = Number(ev.reward ?? ev.rewardCash ?? 0);
-          const chapterTitle = ev.title || ev.chapter?.title || 'RESPECT +';
+          const chapterTitle = ev.title || ev.chapter?.title || 'SIGNAL BOOSTED';
           const isFinale =
             ev?.type === 'all_completed' ||
             ev?.type === 'campaign_completed' ||
@@ -233,9 +239,9 @@ export default function GameView({ session, onExitToMenu }) {
           showCinematicBanner(
             {
               type: 'mission_passed',
-              title: 'MISSION PASSED!',
-              subtitle: isFinale ? `${chapterTitle} • VICE CITY IS YOURS!` : chapterTitle,
-              reward: rewardAmt > 0 ? `+$${rewardAmt.toLocaleString()}` : 'RESPECT +',
+              title: 'JOB DONE!',
+              subtitle: isFinale ? `${chapterTitle} • SOLMAR IS YOURS!` : chapterTitle,
+              reward: rewardAmt > 0 ? `+$${rewardAmt.toLocaleString()}` : 'SIGNAL BOOSTED',
             },
             4200
           );
@@ -274,11 +280,13 @@ export default function GameView({ session, onExitToMenu }) {
       },
     });
     engineRef.current = engine;
+    }, 60);
 
     return () => {
+      clearTimeout(startTimer);
       clearTimeout(hitTimer);
       clearTimeout(dialogueTimer);
-      engine.destroy();
+      engine?.destroy();
       engineRef.current = null;
     };
   }, [session, activeSocket]);
@@ -334,7 +342,7 @@ export default function GameView({ session, onExitToMenu }) {
       }, 6500);
 
       if (killInfo.bountyClaimed > 0) {
-        setToastText(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Vice Bounty!`);
+        setToastText(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Solmar Bounty!`);
       }
 
       if (killInfo?.victimId === session.selfId) {
@@ -343,8 +351,8 @@ export default function GameView({ session, onExitToMenu }) {
           showCinematicBanner(
             {
               type: 'busted',
-              title: 'BUSTED',
-              subtitle: 'Released from Washington Beach VCPD • Respawning in 3s...',
+              title: 'ARRESTED',
+              subtitle: 'Released from Flamingo Row SPD • Respawning in 3s...',
               reward: null,
             },
             3100
@@ -354,7 +362,7 @@ export default function GameView({ session, onExitToMenu }) {
           showCinematicBanner(
             {
               type: 'wasted',
-              title: 'WASTED',
+              title: 'KNOCKED OUT',
               subtitle: 'Treated at Ocean View Medical Center • Respawning in 3s...',
               reward: null,
             },
@@ -637,7 +645,7 @@ export default function GameView({ session, onExitToMenu }) {
     const res = await emitRoomAck('vehicle:customize', payload);
     if (res?.ok) {
       engineRef.current?.sfx?.playMissionChime?.();
-      showToast(`🔧 Vice Customs upgrade installed! (-$${res.cost || 0})`);
+      showToast(`🔧 Solmar Customs upgrade installed! (-$${res.cost || 0})`);
     }
     return res;
   };
@@ -822,6 +830,17 @@ export default function GameView({ session, onExitToMenu }) {
         className="w-full h-full cursor-crosshair"
       />
 
+      {loading && (
+        <div role="status" className="absolute inset-0 z-50 flex items-center justify-center bg-[#090616] text-white font-display uppercase tracking-widest">
+          Loading the city…
+        </div>
+      )}
+      {!session.soloSocket && !connected && (
+        <div role="status" className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-black/80 text-white text-sm">
+          Connection lost — reconnecting…
+        </div>
+      )}
+
       <HUD
         roomMeta={roomMeta}
         selfPlayer={selfPlayer}
@@ -957,7 +976,7 @@ export default function GameView({ session, onExitToMenu }) {
 
       {feedbackTab && (
         <FeedbackModal
-          nickname={selfPlayer?.nickname || 'Tommy'}
+          nickname={selfPlayer?.nickname || 'Courier'}
           initialTab={feedbackTab}
           diagnostics={
             radarData?.self
@@ -968,7 +987,7 @@ export default function GameView({ session, onExitToMenu }) {
                   district: getDistrictAt(radarData.self.x, radarData.self.z),
                   fps: radarData.fps || 60,
                   vehicle: radarData.driving?.name || 'On Foot',
-                  version: 'Neon Vice 1986 Live',
+                  version: 'Solmar Nights 1986 Live',
                 }
               : null
           }

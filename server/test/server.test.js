@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { io as ioc } from 'socket.io-client';
+import { readFileSync } from 'node:fs';
+import { playBlackjack } from '../src/blackjack.js';
 import { createGameServer } from '../src/index.js';
 import { hashPassword, verifyPassword, clampMaxPlayers } from '../src/security.js';
 import {
@@ -42,14 +44,14 @@ test('Max players clamps strictly to 2..20', () => {
   assert.equal(clampMaxPlayers('abc'), 12);
 });
 
-test('World collision pushes player out of Ocean View Hotel (250, 148), Vercetti Estate (0, 38) & clamps Vice Bay water (115, 160) to land', () => {
+test('World collision pushes player out of Ocean View Hotel (250, 148), Marlow House (0, 38) & clamps Solmar Bay water (115, 160) to land', () => {
   const hotel = BUILDING_AABBS.find((b) => b.id === 'ei-oceanview');
   assert.ok(hotel, 'Ocean View Hotel AABB must exist');
   const hotelRes = resolveCircleWorldCollision(hotel.maxX - 0.1, (hotel.minZ + hotel.maxZ) / 2, 0.55);
   assert.ok(hotelRes.x >= hotel.maxX + 0.54, `Expected x >= ${hotel.maxX + 0.54}, got ${hotelRes.x}`);
 
   const estate = BUILDING_AABBS.find((b) => b.id === 'si-vercetti');
-  assert.ok(estate, 'Vercetti Estate AABB must exist');
+  assert.ok(estate, 'Marlow House AABB must exist');
   const estateRes = resolveCircleWorldCollision(0, 38, 0.55);
   assert.equal(isPointOnLand(estateRes.x, estateRes.z), true);
   assert.ok(
@@ -57,17 +59,17 @@ test('World collision pushes player out of Ocean View Hotel (250, 148), Vercetti
       estateRes.x >= estate.maxX + 0.5 ||
       estateRes.z <= estate.minZ - 0.5 ||
       estateRes.z >= estate.maxZ + 0.5,
-    'Vercetti Estate center must push cleanly outside mansion footprint'
+    'Marlow House center must push cleanly outside mansion footprint'
   );
 
-  // Vice Bay open water (115, 160) clamps back onto nearest land seawall
+  // Solmar Bay open water (115, 160) clamps back onto nearest land seawall
   const waterRes = resolveCircleWorldCollision(115, 160, 0.55);
   assert.equal(isPointOnLand(waterRes.x, waterRes.z), true, 'Water coordinate must clamp onto LAND_ZONES');
   assert.equal(isPointInWater(waterRes.x, waterRes.z), false, 'Clamped land point must no longer be in water');
   assert.ok(waterRes.x >= 135 || waterRes.x <= 96, `Expected seawall X clamp, got ${waterRes.x}`);
 });
 
-test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), all 37 initial vehicles (31 land/heli + 6 Squalo boats), 5 weapons, Pay n Spray (170, 185), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are valid', () => {
+test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), all 37 initial vehicles (31 land/heli + 6 Marlin boats), 5 weapons, Quick Coat (170, 185), SAFE_SPAWNS & POLICE_PATROL_SPAWNS are valid', () => {
   assert.ok(LAND_ZONES.length >= 25);
   assert.equal(BRIDGES.length, 14, 'Expected 14 causeway & skyway bridges on server');
   const namedIslands = new Set(
@@ -86,7 +88,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     'Expected server BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
   );
   const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.x < 680 && b.z > -375 && b.z < 395);
-  assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must stay open on server');
+  assert.equal(beachBlockers.length, 0, 'Central Palmetto Beach beachfront must stay open on server');
   assert.equal(getLandZone(0, 560), 'key-vice');
   assert.equal(getLandZone(865, 20), 'paradise');
   assert.equal(getLandZone(-1095, 85), 'industrial');
@@ -99,25 +101,25 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(SAFE_SPAWNS[0].x, 288);
   assert.equal(SAFE_SPAWNS[0].z, 148);
 
-  // Verify all 6 iconic Vice City weapons exist in server WEAPON_STATS (including Slot 6 PSG-1 Sniper)
+  // Verify all 6 iconic Solmar weapons exist in server WEAPON_STATS (including Slot 6 PSG-1 Sniper)
   for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']) {
     assert.ok(WEAPON_STATS[weaponId], `Server WEAPON_STATS missing ${weaponId}`);
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
   }
 
-  // Verify 6 Mavericks, 1 Fort Baxter Rhino, 2 VCPD Cruisers (31 land/heli total) & 6 Squalo boats (strictly in water)
+  // Verify 6 Mavericks, 1 Fort Calder Bulwark, 2 SPD Cruisers (31 land/heli total) & 6 Marlin boats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
   const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
   const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
   const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
-  assert.equal(mavericks.length, 6, 'Expected 6 Maverick helicopters in server INITIAL_VEHICLES');
-  assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in server INITIAL_VEHICLES');
-  assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in server INITIAL_VEHICLES');
-  assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in server INITIAL_VEHICLES');
+  assert.equal(mavericks.length, 6, 'Expected 6 Heron helicopters in server INITIAL_VEHICLES');
+  assert.equal(rhinos.length, 1, 'Expected 1 Fort Calder Bulwark tank in server INITIAL_VEHICLES');
+  assert.equal(vcpdCruisers.length, 2, 'Expected 2 SPD Cruisers in server INITIAL_VEHICLES');
+  assert.equal(squalos.length, 6, 'Expected 6 Marlin speedboats in server INITIAL_VEHICLES');
   assert.equal(landVehicles.length, 53, 'Expected 53 land/heli/plane vehicles in server INITIAL_VEHICLES');
   const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer' || v.model === 'dodo');
-  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Skimmer + Dodo) in server INITIAL_VEHICLES');
+  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Pelican + Puffin) in server INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -141,7 +143,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     assert.ok(drift < 0.05, `Boat ${boat.id} too close to land/seawall (offset ${drift})`);
   }
 
-  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
+  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Quick Coat must be on LAND_ZONES');
   const sprayResolved = resolveCircleWorldCollision(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 1.0);
   assert.ok(Math.hypot(sprayResolved.x - PAY_N_SPRAY.x, sprayResolved.z - PAY_N_SPRAY.z) < 0.05);
 
@@ -173,7 +175,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   }
 });
 
-test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD Police, Pay n Spray, Shop & Host kick', async () => {
+test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, SPD Police, Quick Coat, Shop & Host kick', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -195,7 +197,7 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
   try {
     // 1. Private room creation & password check
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
       roomName: 'Ocean Drive Cruisers',
       isPrivate: true,
@@ -281,11 +283,11 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     }
 
     const killEvent = await killPromise;
-    assert.equal(killEvent.killerName, 'TommyV');
+    assert.equal(killEvent.killerName, 'Courier');
     assert.equal(killEvent.victimName, 'LanceV');
     assert.ok(hostPlayer.wantedStars >= 1, 'Expected shooter to receive Wanted Stars');
 
-    // 4. Pay 'n' Spray at (170, 185) clears Wanted Stars
+    // 4. Quick Coat at (170, 185) clears Wanted Stars
     hostPlayer.x = 170;
     hostPlayer.z = 185;
     assert.equal(PAY_N_SPRAY.x, 170);
@@ -295,7 +297,7 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
     assert.equal(sprayRes.clearedHeat, true);
     assert.equal(hostPlayer.wantedStars, 0);
 
-    // 5. Vice Shop purchase (Armor Vest $300)
+    // 5. Solmar Shop purchase (Armor Vest $300)
     const shopRes = await emitAck(host, 'shop:buy', { itemId: 'armor' });
     assert.equal(shopRes.ok, true);
     assert.equal(hostPlayer.armor, 100);
@@ -318,7 +320,7 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, VCPD
   }
 });
 
-test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s home-spawn respawn', async () => {
+test('Vehicle HP: combat damage, Quick Coat repair, 0 HP driver ejection & 8s home-spawn respawn', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -338,7 +340,7 @@ test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s h
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
       roomName: 'Garage Wars',
       isPrivate: false,
@@ -381,7 +383,7 @@ test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s h
     assert.equal(dmgEvent.destroyed, false);
     assert.equal(car.hp, 75);
 
-    // Guest enters damaged car and uses Pay 'n' Spray -> restores vehicle.hp to 100
+    // Guest enters damaged car and uses Quick Coat -> restores vehicle.hp to 100
     guestPlayer.x = car.x + 1.5;
     guestPlayer.z = car.z;
     const enterRes = await emitAck(guest, 'vehicle:enter', { vehicleId: car.id });
@@ -444,7 +446,7 @@ test('Vehicle HP: combat damage, Pay n Spray repair, 0 HP driver ejection & 8s h
   }
 });
 
-test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to killer', async () => {
+test('Killstreak 3 assigns $500 Solmar Bounty and awards bountyClaimed bonus to killer', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -464,7 +466,7 @@ test('Killstreak 3 assigns $500 Vice Bounty and awards bountyClaimed bonus to ki
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
       roomName: 'Bounty Hunters',
       isPrivate: false,
@@ -582,9 +584,9 @@ test('Safe server-side chat commands: /help, /players, /unstuck & Host-only /cle
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
-      roomName: 'Vice Lounge',
+      roomName: 'Solmar Lounge',
       isPrivate: false,
       maxPlayers: 6,
     });
@@ -628,7 +630,7 @@ test('Safe server-side chat commands: /help, /players, /unstuck & Host-only /cle
     assert.equal(playersRes.ok, true);
     await delay(50);
     assert.equal(guestSys.length, 2);
-    assert.ok(guestSys[1].text.includes('TommyV'));
+    assert.ok(guestSys[1].text.includes('Courier'));
     assert.ok(guestSys[1].text.includes('LanceV'));
     assert.equal(hostSys.length, 0);
 
@@ -654,7 +656,7 @@ test('Safe server-side chat commands: /help, /players, /unstuck & Host-only /cle
     assert.equal(unstuckInCar.ok, false);
 
     // 4. /clear: normal chat first -> non-host rejected -> Host clears room.chatHistory & broadcasts notice
-    const msgRes = await emitAck(host, 'chat:send', { text: 'Welcome to Vice City!' });
+    const msgRes = await emitAck(host, 'chat:send', { text: 'Welcome to Solmar!' });
     assert.equal(msgRes.ok, true);
     await delay(50);
     assert.equal(room.chatHistory.length, 1);
@@ -680,7 +682,7 @@ test('Safe server-side chat commands: /help, /players, /unstuck & Host-only /cle
   }
 });
 
-test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot & chasing VCPD stays strictly land-locked', async () => {
+test('Multiplayer swimming in Solmar Bay (138, 160, y: -0.58) is allowed on foot & chasing SPD stays strictly land-locked', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -699,9 +701,9 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
-      roomName: 'Vice Bay Swimmers',
+      roomName: 'Solmar Bay Swimmers',
       isPrivate: false,
       maxPlayers: 6,
     });
@@ -710,15 +712,15 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
     const room = server.roomManager.rooms.get(roomId);
     const hostPlayer = room.players.get(host.id);
 
-    assert.equal(isPointInWater(138, 160), true, 'Vice Bay (138, 160) must be water');
-    assert.equal(isPointInWater(115, 160), true, 'Vice Bay (115, 160) must be water');
+    assert.equal(isPointInWater(138, 160), true, 'Solmar Bay (138, 160) must be water');
+    assert.equal(isPointInWater(115, 160), true, 'Solmar Bay (115, 160) must be water');
 
-    // Place player near shoreline (140, 160) before stepping into Vice Bay water (within single-tick maxStep)
+    // Place player near shoreline (140, 160) before stepping into Solmar Bay water (within single-tick maxStep)
     hostPlayer.x = 140;
     hostPlayer.z = 160;
     hostPlayer.lastUpdate = Date.now() - 1000;
 
-    // Player swims into Vice Bay water (138, 160, y: -0.58)
+    // Player swims into Solmar Bay water (138, 160, y: -0.58)
     host.emit('player:move', {
       x: 138,
       y: -0.58,
@@ -733,7 +735,7 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
     assert.equal(hostPlayer.z, 160, 'Swimming player Z must not snap back to land');
     assert.ok(hostPlayer.y < 0, `Expected negative swimming y, got ${hostPlayer.y}`);
 
-    // Make swimmer 5-star wanted in Vice Bay (115, 160) and tick VCPD pursuit forward 40 ticks
+    // Make swimmer 5-star wanted in Solmar Bay (115, 160) and tick SPD pursuit forward 40 ticks
     hostPlayer.x = 115;
     hostPlayer.z = 160;
     hostPlayer.wantedStars = 5;
@@ -748,13 +750,13 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
           assert.equal(
             isPointInWater(cop.x, cop.z, 1.5),
             true,
-            `VCPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            `SPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
           );
         } else {
           assert.equal(
             isPointOnLand(cop.x, cop.z, 0.5),
             true,
-            `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            `SPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
           );
         }
       }
@@ -765,7 +767,7 @@ test('Multiplayer swimming in Vice Bay (138, 160, y: -0.58) is allowed on foot &
   }
 });
 
-test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Ocean Beach land rejection (305, 148) & open Atlantic Ocean sailing (540, 0)', async () => {
+test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Palmetto Beach land rejection (305, 148) & open Atlantic Ocean sailing (540, 0)', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -784,9 +786,9 @@ test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Ocean Bea
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
-      roomName: 'Vice Bay Yacht Club',
+      roomName: 'Solmar Bay Yacht Club',
       isPrivate: false,
       maxPlayers: 6,
     });
@@ -795,17 +797,17 @@ test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Ocean Bea
     const room = server.roomManager.rooms.get(roomId);
     const hostPlayer = room.players.get(host.id);
     const boat = room.vehicles.get('boat-1');
-    assert.ok(boat && boat.model === 'squalo', 'boat-1 Squalo must exist');
+    assert.ok(boat && boat.model === 'squalo', 'boat-1 Marlin must exist');
     assert.equal(isPointInWater(boat.x, boat.z), true, 'boat-1 must spawn strictly in water');
 
-    // Player standing on Cortez Pier 2 (106, 256) boards boat-1 at (96, 256) -> 10m <= 11.5m!
+    // Player standing on Marina Pier 2 (106, 256) boards boat-1 at (96, 256) -> 10m <= 11.5m!
     hostPlayer.x = 106;
     hostPlayer.z = 256;
     assert.equal(isPointOnLand(hostPlayer.x, hostPlayer.z), true, 'Pier 2 boarding spot must be on land');
     const enterRes = await emitAck(host, 'vehicle:enter', { vehicleId: 'boat-1' });
-    assert.equal(enterRes.ok, true, 'Player on Pier 2 must board Squalo boat within 11.5m');
+    assert.equal(enterRes.ok, true, 'Player on Pier 2 must board Marlin boat within 11.5m');
 
-    // Steering boat-1 onto Ocean Beach land (305, 148) pushes it cleanly OFF land into water
+    // Steering boat-1 onto Palmetto Beach land (305, 148) pushes it cleanly OFF land into water
     boat.x = 300;
     boat.z = 148;
     boat.lastUpdate = Date.now() - 1000;
@@ -840,21 +842,21 @@ test('Strict water-only boats in multiplayer: Pier 2 boarding (11.5m), Ocean Bea
     assert.equal(boat.z, 0, 'boat-1 must sail freely to open Atlantic Ocean z=0');
     assert.equal(isPointInWater(boat.x, boat.z), true);
 
-    // VIP Squalo delivery spawns strictly in nearest open water
+    // VIP Marlin delivery spawns strictly in nearest open water
     await emitAck(host, 'vehicle:exit', {});
     hostPlayer.x = 288;
     hostPlayer.z = 148;
     hostPlayer.cash = 10000;
     const vipRes = await emitAck(host, 'shop:buyVipVehicle', { vipId: 'vip-squalo' });
     assert.equal(vipRes.ok, true);
-    assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Squalo must spawn strictly in water');
+    assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Marlin must spawn strictly in water');
   } finally {
     host.disconnect();
     await server.close();
   }
 });
 
-test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator Police Boats AI + $350 boat kill reward', async () => {
+test('120-tick Dedicated Server SPD land-locked pursuit & water-only Barracuda Police Boats AI + $350 boat kill reward', async () => {
   const server = createGameServer({ clientUrl: 'http://localhost:5173', tickRateMs: 40 });
   await new Promise((resolve) => server.httpServer.listen(0, resolve));
   const { port } = server.httpServer.address();
@@ -873,9 +875,9 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
 
   try {
     const created = await emitAck(host, 'room:create', {
-      nickname: 'TommyV',
+      nickname: 'Courier',
       outfit: 'tommy-hawaiian',
-      roomName: 'Vice Bay Pursuit',
+      roomName: 'Solmar Bay Pursuit',
       isPrivate: false,
       maxPlayers: 6,
     });
@@ -891,7 +893,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
     assert.equal(isPointInWater(boat1.x, boat1.z, 4.5), true, 'vcpd-boat-1 must spawn strictly in water');
     assert.equal(isPointInWater(boat2.x, boat2.z, 4.5), true, 'vcpd-boat-2 must spawn strictly in water');
 
-    // Wanted player swims in Vice Bay (105, 130), moves across bay (40, 175), then crosses to Starfish & West Island
+    // Wanted player swims in Solmar Bay (105, 130), moves across bay (40, 175), then crosses to Orchid & West Island
     hostPlayer.x = 105;
     hostPlayer.y = -0.58;
     hostPlayer.z = 130;
@@ -913,7 +915,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
       } else if (tick === 60) {
         hostPlayer.x = 0;
         hostPlayer.y = 0;
-        hostPlayer.z = 62; // Starfish Island
+        hostPlayer.z = 62; // Orchid Key
       } else if (tick === 90) {
         hostPlayer.x = -216;
         hostPlayer.y = 0;
@@ -956,7 +958,7 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
     assert.equal(boat1Approached, true, 'Server vcpd-boat-1 must actively approach wanted swimmer in water');
     assert.equal(boat2Approached, true, 'Server vcpd-boat-2 must actively approach wanted swimmer in water');
 
-    // Verify destroying a VCPD Predator Boat grants +$350 and kill feed victimName 'VCPD Predator Boat'
+    // Verify destroying a SPD Barracuda Boat grants +$350 and kill feed victimName 'SPD Barracuda Boat'
     hostPlayer.ownedWeapons.add('rpg');
     hostPlayer.x = boat1.x;
     hostPlayer.z = boat1.z;
@@ -976,8 +978,8 @@ test('120-tick Dedicated Server VCPD land-locked pursuit & water-only Predator P
       policeTargetId: 'vcpd-boat-1',
     });
     assert.equal(boat1.alive, false);
-    assert.equal(hostPlayer.cash, cashBefore + 45, 'Destroying VCPD Predator Boat must award +$45');
-    assert.equal(hit2.killInfo?.victimName, 'VCPD Predator Boat');
+    assert.equal(hostPlayer.cash, cashBefore + 45, 'Destroying SPD Barracuda Boat must award +$45');
+    assert.equal(hit2.killInfo?.victimName, 'SPD Barracuda Boat');
   } finally {
     host.disconnect();
     await server.close();
@@ -1028,7 +1030,7 @@ test('Regression: Dedicated Server pays full $25,000 Ch.7 Boss reward & allows b
     await delay(60);
     assert.ok(room.vehicles.get('boat-4').z > 905, 'Server boat-4 must sail freely past 650m to z=920');
 
-    // Switch to Maverick helicopter: verify 140m skyscraper ceiling, VCN Tower rooftop landing (y=66) & rooftop exit!
+    // Switch to Heron helicopter: verify 140m skyscraper ceiling, SBN Tower rooftop landing (y=66) & rooftop exit!
     await emitAck(host, 'vehicle:exit', {});
     const h1 = room.vehicles.get('heli-1');
     p.x = h1.x;
@@ -1039,15 +1041,15 @@ test('Regression: Dedicated Server pays full $25,000 Ch.7 Boss reward & allows b
     h1.z = -230;
     h1.lastUpdate = Date.now() - 1000;
     server.roomManager.updateVehicleState(host.id, { x: -250, y: 120, z: -230, yaw: 0, speed: 20, steer: 0 });
-    assert.equal(room.vehicles.get('heli-1').y, 120, 'Dedicated Server Maverick must climb cleanly to 120m');
+    assert.equal(room.vehicles.get('heli-1').y, 120, 'Dedicated Server Heron must climb cleanly to 120m');
 
     h1.lastUpdate = Date.now() - 1000;
     server.roomManager.updateVehicleState(host.id, { x: -250, y: 66, z: -230, yaw: 0, speed: 0, steer: 0 });
-    assert.ok(Math.abs(h1.x - (-250)) < 0.2 && Math.abs(h1.z - (-230)) < 0.2, 'Server Maverick must stay centered on VCN rooftop');
+    assert.ok(Math.abs(h1.x - (-250)) < 0.2 && Math.abs(h1.z - (-230)) < 0.2, 'Server Heron must stay centered on SBN rooftop');
 
     const hExit = server.roomManager.exitVehicle(host.id);
-    assert.equal(hExit.player.y, 66, 'Server player exiting Maverick on VCN rooftop must stay at y=66');
-    assert.equal(room.vehicles.get('heli-1').y, 66, 'Server Maverick landed on VCN rooftop must stay at y=66');
+    assert.equal(hExit.player.y, 66, 'Server player exiting Heron on SBN rooftop must stay at y=66');
+    assert.equal(room.vehicles.get('heli-1').y, 66, 'Server Heron landed on SBN rooftop must stay at y=66');
   } finally {
     host.disconnect();
     await server.close();
@@ -1091,13 +1093,13 @@ test('Multiplayer Co-Op Passenger Seats, Hard Resistible Driver Hijack (2-step s
     const pHost = room.players.get(host.id);
     const pGuest = room.players.get(guest.id);
     const car = [...room.vehicles.values()].find((v) => v.model === 'vcpd');
-    assert.ok(car, 'VCPD Cruiser must exist on server');
+    assert.ok(car, 'SPD Cruiser must exist on server');
     pHost.x = car.x;
     pHost.z = car.z;
     pGuest.x = car.x + 1.5;
     pGuest.z = car.z;
 
-    // 1. Entering VCPD Cruiser grants +1 Wanted Star
+    // 1. Entering SPD Cruiser grants +1 Wanted Star
     const enterDriver = await emitAck(host, 'vehicle:enter', { vehicleId: car.id });
     assert.equal(enterDriver.ok, true);
     assert.equal(enterDriver.stolenHeat, 1);
@@ -1158,7 +1160,7 @@ test('Duplicate Nickname blocking, 30Hz vx/vz velocity snapshots, Co-Op story:sy
     const created = await emitAck(host, 'room:create', {
       nickname: 'TommyV86',
       outfit: 'tommy-hawaiian',
-      roomName: 'Vice Squad Co-Op',
+      roomName: 'Solmar Squad Co-Op',
       isPrivate: false,
       maxPlayers: 6,
       missionMode: 'coop',
@@ -1282,7 +1284,7 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     const created = await emitAck(host, 'room:create', {
       nickname: 'CasinoTommy',
       outfit: 'tommy-hawaiian',
-      roomName: 'Hardcore Vice',
+      roomName: 'Hardcore Solmar',
       isPrivate: false,
       maxPlayers: 4,
     });
@@ -1338,7 +1340,7 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     await delay(50);
     assert.equal(p.health, 10, 'Explosive selfDamage must apply full 90 HP blast damage on server');
 
-    // Vice Customs authoritative vehicle:customize & $50 hospital/bail fee on elimination
+    // Solmar Customs authoritative vehicle:customize & $50 hospital/bail fee on elimination
     p.cash = 3500;
     p.health = 100;
     p.x = car.x;
@@ -1358,7 +1360,7 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     assert.equal(car.customUnderglow, true);
     assert.equal(p.cash, 3500 - (900 + 600 + 750 + 250));
 
-    // Hospital fee deducts $50 on Wasted
+    // Hospital fee deducts $50 on Knocked Out
     const killPromise = new Promise((resolve) => host.once('combat:kill', resolve));
     const cashBeforeWasted = p.cash;
     p.health = 30;
@@ -1427,4 +1429,62 @@ test('Dedicated Server Hardcore Economy ($0/Fists), Mission Buy-In, Authoritativ
     host.disconnect();
     await server.close();
   }
+});
+
+test('A dropped connection keeps the player in the room and gets the same seat back', async () => {
+  const server = createGameServer({ clientUrl: 'http://localhost:5173' });
+  await new Promise((r) => server.httpServer.listen(0, r));
+  const socket = ioc(`http://localhost:${server.httpServer.address().port}`, {
+    transports: ['websocket'],
+    reconnectionDelay: 50,
+  });
+  try {
+    await new Promise((r) => socket.on('connect', r));
+    const states = [];
+    const gotChat = new Promise((r) => socket.once('chat:system', r));
+    const created = await new Promise((r) => socket.emit('room:create', { nickname: 'Dropper', roomName: 'Grace Room' }, r));
+    assert.equal(created.ok, true);
+    await gotChat;
+    socket.on('room:state', (s) => states.push(s));
+
+    const back = new Promise((r) => socket.once('connect', r));
+    server.io.sockets.sockets.get(created.selfId).conn.close();
+    await back;
+    assert.equal(socket.recovered, true);
+    assert.equal(socket.id, created.selfId);
+    assert.equal(server.roomManager.getRoomForSocket(socket.id)?.players.size, 1);
+
+    await new Promise((r) => setTimeout(r, 1300));
+    const sizes = states.map((s) => s.vehicles.length);
+    assert.ok(Math.max(...sizes) >= 37, 'a full state arrives at least every second');
+    assert.ok(sizes.filter((n) => n === 0).length > sizes.length / 2, 'parked vehicles are not resent every tick');
+  } finally {
+    socket.disconnect();
+    await server.close();
+  }
+});
+
+test('Blackjack is dealt and paid by the server, whatever the client claims', () => {
+  const card = (label) => ({ label, value: label === 'A' ? 11 : Number(label) || 10 });
+  const deck = (...order) => order.map(card).reverse(); // player, player, dealer, dealer, then draws
+  const player = { cash: 100 };
+  let r = playBlackjack(player, { action: 'deal', bet: 50, netDelta: 9999 }, deck('10', '6', '9', '10', '10'));
+  assert.equal(r.phase, 'playing');
+  assert.equal(player.cash, 50);
+  assert.equal(r.dealerHand.length, 1, 'the hidden card is not sent');
+  r = playBlackjack(player, { action: 'deal', bet: 50 });
+  assert.equal(player.cash, 50, 'dealing twice does not take a second bet');
+  r = playBlackjack(player, { action: 'hit', won: true });
+  assert.equal(r.won, false);
+  assert.equal(player.cash, 50);
+  assert.equal(playBlackjack(player, { action: 'stand' }).ok, false, 'a settled hand cannot be paid again');
+  assert.equal(playBlackjack(player, { action: 'deal', bet: -50 }).ok, false);
+  r = playBlackjack(player, { action: 'deal', bet: 50 }, deck('A', 'K', '9', '10'));
+  assert.equal(player.cash, 125);
+  r = playBlackjack(player, { action: 'deal', bet: 50 }, deck('5', '6', '10', '7', '10'));
+  r = playBlackjack(player, { action: 'double' });
+  assert.equal(r.netDelta, 100);
+  assert.equal(player.cash, 225);
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, '');
+  assert.equal(read('../src/blackjack.js'), read('../../client/src/net/blackjack.js'));
 });

@@ -1,5 +1,5 @@
 // Save Manager — persists player progress (Cash, Story Chapter, Kills, Deaths, Outfit, Graphics)
-// to localStorage and supports JSON Export / Import like classic Vice City Save Managers!
+// to localStorage and supports JSON Export / Import like classic Solmar Save Managers!
 
 import { STORY_CHAPTERS } from '../config/storyMissions.js';
 import {

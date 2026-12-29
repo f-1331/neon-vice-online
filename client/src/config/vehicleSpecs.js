@@ -1,4 +1,4 @@
-// 1986 Neon Vice City — Authentic Per-Vehicle Specifications, Mass Physics, Fuel Types & Dealership Catalog
+// 1986 Neon Solmar — Authentic Per-Vehicle Specifications, Mass Physics, Fuel Types & Dealership Catalog
 // Grounded, realistic top speeds (no supersonic cars!), real vehicle mass (kg), dimensions, fuel & sound profiles.
 
 export const FUEL_TYPES = {
@@ -12,7 +12,7 @@ export const FUEL_TYPES = {
 export const VEHICLE_SPECS = {
   infernus: {
     model: 'infernus',
-    name: 'Infernus V12',
+    name: 'Vulcano V12',
     category: 'supercar',
     mass: 1290,
     radius: 1.95,
@@ -33,7 +33,7 @@ export const VEHICLE_SPECS = {
   },
   cheetah: {
     model: 'cheetah',
-    name: 'Cheetah Coupe',
+    name: 'Falcata Coupe',
     category: 'supercar',
     mass: 1350,
     radius: 1.92,
@@ -54,7 +54,7 @@ export const VEHICLE_SPECS = {
   },
   banshee: {
     model: 'banshee',
-    name: 'Banshee Twin-Turbo',
+    name: 'Corsario Twin-Turbo',
     category: 'sports',
     mass: 1380,
     radius: 1.9,
@@ -75,7 +75,7 @@ export const VEHICLE_SPECS = {
   },
   comet: {
     model: 'comet',
-    name: 'Comet Targa 86',
+    name: 'Halcyon Targa 86',
     category: 'sports',
     mass: 1260,
     radius: 1.82,
@@ -96,7 +96,7 @@ export const VEHICLE_SPECS = {
   },
   deluxo: {
     model: 'deluxo',
-    name: 'Deluxo GT',
+    name: 'Argento GT',
     category: 'sports',
     mass: 1410,
     radius: 1.92,
@@ -117,7 +117,7 @@ export const VEHICLE_SPECS = {
   },
   stinger: {
     model: 'stinger',
-    name: 'Stinger Roadster',
+    name: 'Mistral Roadster',
     category: 'sports',
     mass: 1320,
     radius: 1.86,
@@ -138,7 +138,7 @@ export const VEHICLE_SPECS = {
   },
   sabre: {
     model: 'sabre',
-    name: 'Sabre Turbo V8',
+    name: 'Brawler Turbo V8',
     category: 'muscle',
     mass: 1620,
     radius: 1.98,
@@ -159,7 +159,7 @@ export const VEHICLE_SPECS = {
   },
   vcpd: {
     model: 'vcpd',
-    name: 'VCPD Interceptor',
+    name: 'SPD Interceptor',
     category: 'emergency',
     mass: 1820,
     radius: 2.02,
@@ -176,11 +176,11 @@ export const VEHICLE_SPECS = {
     price: 0,
     color: '#f8fafc',
     neon: '#22c55e',
-    desc: 'Reinforced VCPD patrol cruiser with pushbar & siren [H]',
+    desc: 'Reinforced SPD patrol cruiser with pushbar & siren [H]',
   },
   admiral: {
     model: 'admiral',
-    name: 'Admiral Executive',
+    name: 'Regent Executive',
     category: 'sedan',
     mass: 1780,
     radius: 2.0,
@@ -201,7 +201,7 @@ export const VEHICLE_SPECS = {
   },
   taxi: {
     model: 'taxi',
-    name: 'Kaufman Cab',
+    name: 'Bluebird Cab',
     category: 'sedan',
     mass: 1680,
     radius: 1.98,
@@ -222,7 +222,7 @@ export const VEHICLE_SPECS = {
   },
   oceanic: {
     model: 'oceanic',
-    name: 'Oceanic Classic',
+    name: 'Coastline Classic',
     category: 'sedan',
     mass: 1850,
     radius: 2.06,
@@ -243,7 +243,7 @@ export const VEHICLE_SPECS = {
   },
   rancher: {
     model: 'rancher',
-    name: 'Vice Rancher 4x4',
+    name: 'Solmar Prospector 4x4',
     category: 'suv',
     mass: 2650,
     radius: 2.18,
@@ -260,11 +260,11 @@ export const VEHICLE_SPECS = {
     price: 980,
     color: '#2d6a4f',
     neon: '#ffd84d',
-    desc: '2,650 kg lifted Diesel 4x4 SUV • Dominates Mt. Vice hills & heavy collisions',
+    desc: '2,650 kg lifted Diesel 4x4 SUV • Dominates Mt. Solmar hills & heavy collisions',
   },
   pcj600: {
     model: 'pcj600',
-    name: 'PCJ-600 Sportbike',
+    name: 'RZ-6 Sportbike',
     category: 'bike',
     mass: 240,
     radius: 1.15,
@@ -285,7 +285,7 @@ export const VEHICLE_SPECS = {
   },
   rhino: {
     model: 'rhino',
-    name: 'Rhino Heavy Tank',
+    name: 'Bulwark Heavy Tank',
     category: 'military',
     mass: 18000,
     radius: 2.7,
@@ -306,7 +306,7 @@ export const VEHICLE_SPECS = {
   },
   squalo: {
     model: 'squalo',
-    name: 'Squalo Offshore Boat',
+    name: 'Marlin Offshore Boat',
     category: 'boat',
     mass: 1900,
     radius: 2.6,
@@ -327,7 +327,7 @@ export const VEHICLE_SPECS = {
   },
   maverick: {
     model: 'maverick',
-    name: 'Maverick Helicopter',
+    name: 'Heron Helicopter',
     category: 'heli',
     mass: 2600,
     radius: 2.4,
@@ -348,7 +348,7 @@ export const VEHICLE_SPECS = {
   },
   hunter: {
     model: 'hunter',
-    name: 'Hunter Attack Chopper',
+    name: 'Kestrel Attack Chopper',
     category: 'heli',
     mass: 4200,
     radius: 2.75,
@@ -369,7 +369,7 @@ export const VEHICLE_SPECS = {
   },
   skimmer: {
     model: 'skimmer',
-    name: 'Skimmer Seaplane',
+    name: 'Pelican Seaplane',
     category: 'plane',
     mass: 1720,
     radius: 2.8,
@@ -390,7 +390,7 @@ export const VEHICLE_SPECS = {
   },
   dodo: {
     model: 'dodo',
-    name: 'Vice Dodo Prop Plane',
+    name: 'Solmar Puffin Prop Plane',
     category: 'plane',
     mass: 1450,
     radius: 2.7,

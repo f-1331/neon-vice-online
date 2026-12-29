@@ -100,7 +100,7 @@ export class CollisionSystem {
   }
 
   // Open-water-capable building collision for land cars & motorcycles:
-  // Allows driving straight off beaches/piers into Vice Bay & Ocean while keeping solid building walls & fences!
+  // Allows driving straight off beaches/piers into Solmar Bay & Ocean while keeping solid building walls & fences!
   resolveVehicleBuildingOnly(x, z, radius = 1.85) {
     const nx = Math.max(WORLD_BOUNDS.minX + radius, Math.min(WORLD_BOUNDS.maxX - radius, x));
     const nz = Math.max(WORLD_BOUNDS.minZ + radius, Math.min(WORLD_BOUNDS.maxZ - radius, z));

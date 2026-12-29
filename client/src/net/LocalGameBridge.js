@@ -2,6 +2,7 @@
 // so players can play immediately (full Police AI, 5 Story Chapters, Cars, Shop, Pickups)
 // even when a cloud Render server is sleeping or offline!
 
+import { playBlackjack } from './blackjack.js';
 import * as worldDataModule from '../config/worldData.js';
 import {
   BUILDING_AABBS,
@@ -50,8 +51,8 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
-  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Solmar Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
+  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Bram Okafor bodyguard for 90s', durationSec: 90 },
 };
 
 const OUTFIT_SHOP_ITEMS = Object.fromEntries(
@@ -78,7 +79,7 @@ const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
   perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
   perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
-  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Vice Hustler' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Solmar Hustler' },
 };
 
 const VALID_PERK_IDS = new Set(Object.keys(PERK_SHOP_ITEMS));
@@ -121,6 +122,7 @@ function computeRefuelCost(fuelType, missing) {
 
 function resolveCasinoBet(player, payload = {}) {
   const game = payload?.game;
+  if (game === 'blackjack') return playBlackjack(player, payload);
   const bet = Math.round(Number(payload?.bet) || 0);
   if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
     return { ok: false, error: 'Bet must be between $10 and $2,500.' };
@@ -180,29 +182,6 @@ function resolveCasinoBet(player, payload = {}) {
       payout,
       netDelta,
       outcome: { roll, number: roll, color: roll === 0 ? 'green' : isRed ? 'red' : 'black', choice },
-      cash: player.cash,
-    };
-  }
-
-  if (game === 'blackjack') {
-    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
-    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
-    if (player.cash + clampedDelta < 0) {
-      clampedDelta = -player.cash;
-    }
-    player.cash = Math.max(0, player.cash + clampedDelta);
-    const won = clampedDelta > 0;
-    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
-    return {
-      ok: true,
-      game,
-      bet,
-      won,
-      payout,
-      netDelta: clampedDelta,
-      outcome: {
-        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
-      },
       cash: player.cash,
     };
   }
@@ -471,8 +450,8 @@ function isLandMoveValid(fromX, fromZ, toX, toZ, radius) {
   return isPointOnLand(midX, midZ, radius) && isPointOnLand(toX, toZ, radius);
 }
 
-// Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
-// and enforces a strict midpoint+endpoint water guard so VCPD cruisers NEVER drive onto water!
+// Smart land-locked SPD navigation: routes cross-island pursuits via Causeway Bridges
+// and enforces a strict midpoint+endpoint water guard so SPD cruisers NEVER drive onto water!
 function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
   const radius = cop.kind === 'officer' ? 0.85 : 2.35;
 
@@ -642,7 +621,7 @@ function isWaterMoveValid(fromX, fromZ, toX, toZ) {
   return isPointInWater(midX, midZ, BOAT_WATER_MARGIN) && isPointInWater(toX, toZ, BOAT_WATER_MARGIN);
 }
 
-// Water-only VCPD Predator Police Boat navigation: NEVER touches islands, piers, or bridges!
+// Water-only SPD Barracuda Police Boat navigation: NEVER touches islands, piers, or bridges!
 function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
   if (!isPointInWater(cop.x, cop.z, 1.5)) {
     const safe = clampToNearestWater(cop.x, cop.z, 4.0);
@@ -769,7 +748,7 @@ export class LocalSoloSocket {
 
     this.roomMeta = {
       id: 'SOLO',
-      name: 'Neon Vice — Story Mode (Solo)',
+      name: 'Solmar Nights — Story Mode (Solo)',
       isPrivate: true,
       maxPlayers: 1,
       hostId: this.id,
@@ -787,7 +766,7 @@ export class LocalSoloSocket {
     ownedOutfitsSet.add(initialOutfit);
     this.player = {
       id: this.id,
-      nickname: nickname || 'TommyV',
+      nickname: nickname || 'Courier',
       outfit: initialOutfit,
       hairStyle: VALID_HAIR_STYLES.has(saved?.hairStyle) ? saved.hairStyle : 'pompadour',
       hairColor:
@@ -1138,7 +1117,7 @@ export class LocalSoloSocket {
         return ack?.({ ok: false, error: 'Invalid weapon.' });
       }
       if (!this._canUseWeapon(weaponId)) {
-        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+        return ack?.({ ok: false, error: 'Buy this weapon at Gulf Outfitters [B] first!' });
       }
       this.player.weapon = weaponId;
       ack?.({ ok: true, weapon: weaponId });
@@ -1498,7 +1477,7 @@ export class LocalSoloSocket {
         return ack?.({ ok: false, error: 'Cannot customize vehicle while downed.' });
       }
       if (!this.player.vehicleId) {
-        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Vice Customs.' });
+        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Solmar Customs.' });
       }
       const v = this.vehicles.get(this.player.vehicleId);
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
@@ -1740,7 +1719,7 @@ export class LocalSoloSocket {
       const stats = WEAPON_STATS[weaponId];
       if (!stats) return ack?.({ ok: false, error: 'Invalid weapon.' });
       if (!this._canUseWeapon(weaponId)) {
-        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+        return ack?.({ ok: false, error: 'Buy this weapon at Gulf Outfitters [B] first!' });
       }
       let hit = false;
       let killed = false;
@@ -1768,12 +1747,12 @@ export class LocalSoloSocket {
             victimId: cop.id,
             victimName:
               cop.kind === 'boat'
-                ? 'VCPD Predator Boat'
+                ? 'SPD Barracuda Boat'
                 : cop.kind === 'swat'
-                  ? 'VCPD SWAT'
+                  ? 'SPD SWAT'
                   : cop.kind === 'cruiser'
-                    ? 'VCPD Cruiser'
-                    : 'VCPD Officer',
+                    ? 'SPD Cruiser'
+                    : 'SPD Officer',
             weapon: stats.name,
             ts: now,
           });
@@ -2525,8 +2504,8 @@ export class LocalSoloSocket {
                   this._eliminatePlayer({
                     idPrefix: 'busted',
                     killerId: cop.id,
-                    killerName: 'VCPD Predator Boat',
-                    weaponName: 'Busted',
+                    killerName: 'SPD Barracuda Boat',
+                    weaponName: 'Arrested',
                     busted: true,
                   });
                 }
@@ -2616,8 +2595,8 @@ export class LocalSoloSocket {
                 this._eliminatePlayer({
                   idPrefix: 'busted',
                   killerId: cop.id,
-                  killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
-                  weaponName: 'Busted',
+                  killerName: cop.kind === 'swat' ? 'SPD SWAT' : 'SPD Patrol',
+                  weaponName: 'Arrested',
                   busted: true,
                 });
               }

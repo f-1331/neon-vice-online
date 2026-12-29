@@ -503,7 +503,7 @@ export default function FeedbackModal({
     const payload = buildCurrentPayload(kind);
     const bundle = {
       exportedAt: new Date().toISOString(),
-      app: 'Neon Vice Online',
+      app: 'Solmar Nights',
       report: {
         ...payload,
         title: payload.title || '(Draft Report)',
@@ -584,7 +584,7 @@ export default function FeedbackModal({
     setSubmitting(false);
     setNotice({
       text: syncedToServer
-        ? `${kind === 'bug' ? 'Bug report' : 'Suggestion'} submitted to Neon Vice HQ!`
+        ? `${kind === 'bug' ? 'Bug report' : 'Suggestion'} submitted to Solmar Nights HQ!`
         : `${kind === 'bug' ? 'Bug report' : 'Suggestion'} saved locally (exportable in Submitted tab).`,
       ok: true,
     });
@@ -670,7 +670,7 @@ export default function FeedbackModal({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-base font-black uppercase tracking-wider text-white truncate">
-                Vice City Feedback &amp; Bug Desk
+                Solmar Feedback &amp; Bug Desk
               </h2>
               <p className="text-[11px] text-white/70 truncate">
                 Report issues with screenshots/video clips or pitch new 1986 ideas &bull; Pilot:{' '}
@@ -863,8 +863,8 @@ export default function FeedbackModal({
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={
                     activeTab === 'bug'
-                      ? 'e.g. Cheetah clips through Ocean Beach railing at high speed'
-                      : 'e.g. Add Vice City Neon Yacht Party & Boat Races'
+                      ? 'e.g. Falcata clips through Palmetto Beach railing at high speed'
+                      : 'e.g. Add Solmar Neon Yacht Party & Boat Races'
                   }
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/55 border border-white/15 focus:border-[#00f0ff] focus:outline-none text-sm text-white placeholder-white/30"
                 />
@@ -888,7 +888,7 @@ export default function FeedbackModal({
                   placeholder={
                     activeTab === 'bug'
                       ? 'Describe what happened, where on the map it occurred, and what you expected...'
-                      : 'Describe how this feature should look, sound, and play in 1986 Vice City...'
+                      : 'Describe how this feature should look, sound, and play in 1986 Solmar...'
                   }
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/55 border border-white/15 focus:border-[#00f0ff] focus:outline-none text-sm text-white placeholder-white/30 resize-y"
                 />

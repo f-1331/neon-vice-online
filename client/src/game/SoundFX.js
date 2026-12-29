@@ -1,10 +1,10 @@
-// Zero-dependency Web Audio 80s Synth SFX + 7-Station 1986 Vice City Radio Sequencer + Rain Ambience
+// Zero-dependency Web Audio 80s Synth SFX + 7-Station 1986 Solmar Radio Sequencer + Rain Ambience
 
 export const RADIO_STATIONS = [
   { id: 'off', name: 'Radio Off', genre: 'City Ambience', color: '#94a3b8' },
   {
     id: 'flash-fm',
-    name: 'Flash FM',
+    name: 'Nightjar FM',
     trackTitle: 'Neon Midnight Drive',
     genre: '80s Pop & Synthwave',
     color: '#ff5fa2',
@@ -30,8 +30,8 @@ export const RADIO_STATIONS = [
   },
   {
     id: 'fever-105',
-    name: 'Fever 105',
-    trackTitle: 'Starfish Disco Groove',
+    name: 'Goldline 104',
+    trackTitle: 'Orchid Disco Groove',
     genre: 'Miami Disco Funk',
     color: '#ffd84d',
     bpm: 114,
@@ -56,7 +56,7 @@ export const RADIO_STATIONS = [
   },
   {
     id: 'wave-103',
-    name: 'Wave 103',
+    name: 'Tidal 101',
     trackTitle: 'Miami Synth Pulse',
     genre: 'New Wave & Synthpop',
     color: '#00f0ff',
@@ -82,7 +82,7 @@ export const RADIO_STATIONS = [
   },
   {
     id: 'v-rock',
-    name: 'V-Rock',
+    name: 'Riptide Rock',
     trackTitle: 'Sunset Overdrive',
     genre: '1986 Heavy Rock',
     color: '#ef4444',
@@ -108,7 +108,7 @@ export const RADIO_STATIONS = [
   },
   {
     id: 'emotion-983',
-    name: 'Emotion 98.3',
+    name: 'Afterglow 97',
     trackTitle: "Ocean Breeze '86",
     genre: 'Sunset Power Ballads',
     color: '#c084fc',
@@ -134,8 +134,8 @@ export const RADIO_STATIONS = [
   },
   {
     id: 'wildstyle',
-    name: 'Wildstyle',
-    trackTitle: 'Viceport Breakbeat',
+    name: 'Circuit Breaks',
+    trackTitle: 'Port Solmar Breakbeat',
     genre: '80s Electro Breakbeat',
     color: '#52e685',
     bpm: 120,
@@ -467,7 +467,7 @@ export class SoundFX {
         hat.stop(now + hDur + 0.01);
       }
 
-      // Classic Wildstyle 808 electro cowbell accent
+      // Classic Circuit Breaks 808 electro cowbell accent
       if (id === 'wildstyle' && (stepInBar === 2 || stepInBar === 7 || stepInBar === 11)) {
         const cb = ctx.createOscillator();
         const cbGain = ctx.createGain();
@@ -987,7 +987,7 @@ export class SoundFX {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Iconic 1986 Vice City synth 4-note celebratory arpeggio
+    // Iconic 1986 Solmar synth 4-note celebratory arpeggio
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
       const t = now + i * 0.075;
@@ -1237,7 +1237,7 @@ export class SoundFX {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Layer 1: Iconic GTA slow-mo deep sub-bass drop (110Hz -> 32Hz over 1.1s)
+    // Layer 1: Iconic arcade slow-mo deep sub-bass drop (110Hz -> 32Hz over 1.1s)
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
     sub.type = 'sine';
@@ -1316,7 +1316,7 @@ export class SoundFX {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Layer 1: Classic VCPD twin-tone siren blip (920Hz / 640Hz)
+    // Layer 1: Classic SPD twin-tone siren blip (920Hz / 640Hz)
     [
       { offset: 0, freq: 920, dur: 0.145 },
       { offset: 0.155, freq: 640, dur: 0.165 },
@@ -1334,7 +1334,7 @@ export class SoundFX {
       osc.stop(t + blip.dur + 0.015);
     });
 
-    // Layer 2: Short filtered VCPD police radio static squelch burst
+    // Layer 2: Short filtered SPD police radio static squelch burst
     const staticStart = now + 0.09;
     const staticDur = 0.18;
     const bufSize = Math.floor(ctx.sampleRate * staticDur);
@@ -1423,7 +1423,7 @@ export class SoundFX {
       osc2.stop(t + dur + 0.025);
     });
 
-    // Layer 2: Warm 1986 Vice City Cmaj7 synthwave pad chord over 1.5s
+    // Layer 2: Warm 1986 Solmar Cmaj7 synthwave pad chord over 1.5s
     const padStart = now + 0.05;
     const padDur = 1.5;
     const padFilter = ctx.createBiquadFilter();
@@ -1832,7 +1832,7 @@ export class SoundFX {
     if (!ctx) return;
 
     if (!this._heliNodes) {
-      // Synthesized 1986 Maverick Chopper: filtered noise chopped by an LFO ("THWOP-THWOP") + subtle turbine hum
+      // Synthesized 1986 Heron Chopper: filtered noise chopped by an LFO ("THWOP-THWOP") + subtle turbine hum
       const dur = 1.5;
       const len = Math.floor(ctx.sampleRate * dur);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -1967,7 +1967,7 @@ export class SoundFX {
     const ctx = this._ctx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Retro 1986 VCPD VHF radio squelch burst + dispatch roger beep
+    // Retro 1986 SPD VHF radio squelch burst + dispatch roger beep
     const dur = 0.14;
     const len = Math.floor(ctx.sampleRate * dur);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);

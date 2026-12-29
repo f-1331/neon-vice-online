@@ -58,7 +58,7 @@ function getPoliceGroundShadowTexture() {
   return sharedPoliceGroundShadowTex;
 }
 
-// Cached frothy white water wake foam texture for the VCPD Predator Police Boat
+// Cached frothy white water wake foam texture for the SPD Barracuda Police Boat
 let sharedBoatWakeTex = null;
 function getBoatWakeTexture() {
   if (sharedBoatWakeTex) return sharedBoatWakeTex;
@@ -113,7 +113,7 @@ function getBoatWakeTexture() {
   return sharedBoatWakeTex;
 }
 
-// Authentic 1986 VCPD "PREDATOR" Marine Patrol Hull Side Livery Texture (cached)
+// Authentic 1986 SPD "BARRACUDA" Marine Patrol Hull Side Livery Texture (cached)
 let sharedPredatorSideTex = null;
 function getPredatorSideTexture() {
   if (sharedPredatorSideTex) return sharedPredatorSideTex;
@@ -136,7 +136,7 @@ function getPredatorSideTexture() {
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, w, h);
 
-  // Signature Vice City Police Green (#1c7c54) hull stripe + bright gold pinstripe
+  // Signature Solmar Police Green (#1c7c54) hull stripe + bright gold pinstripe
   ctx.fillStyle = '#facc15';
   ctx.fillRect(0, 72, w, 5);
   ctx.fillStyle = '#1c7c54';
@@ -148,7 +148,7 @@ function getPredatorSideTexture() {
   ctx.fillStyle = '#145a3d';
   ctx.fillRect(0, 115, w, 13);
 
-  // Gold & Green VCPD 6-point Marine Patrol Shield Badge
+  // Gold & Green SPD 6-point Marine Patrol Shield Badge
   ctx.save();
   ctx.translate(64, 58);
   ctx.fillStyle = '#145a3d';
@@ -180,20 +180,20 @@ function getPredatorSideTexture() {
   ctx.font = '900 9px Arial Black, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VCPD', 0, 1);
+  ctx.fillText('SPD', 0, 1);
   ctx.restore();
 
-  // Bold "VCPD MARINE PATROL" hull lettering above the stripe
+  // Bold "SPD MARINE PATROL" hull lettering above the stripe
   ctx.fillStyle = '#145a3d';
   ctx.font = '900 34px Impact, Arial Black, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VCPD MARINE PATROL', 114, 42);
+  ctx.fillText('SPD MARINE PATROL', 114, 42);
 
-  // Crisp white "PREDATOR • UNIT 86" callout inside the green hull band
+  // Crisp white "BARRACUDA • UNIT 86" callout inside the green hull band
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 18px Inter, system-ui, sans-serif';
-  ctx.fillText('PREDATOR   •   COASTAL INTERCEPTOR 86', 116, 95);
+  ctx.fillText('BARRACUDA   •   COASTAL INTERCEPTOR 86', 116, 95);
 
   sharedPredatorSideTex = new THREE.CanvasTexture(c);
   sharedPredatorSideTex.colorSpace = THREE.SRGBColorSpace;
@@ -201,7 +201,7 @@ function getPredatorSideTexture() {
   return sharedPredatorSideTex;
 }
 
-// Sculpted 1986 VCPD "Predator" Police Boat Deep-V Fiberglass Hull (~6.4m long, 2.3m wide)
+// Sculpted 1986 SPD "Barracuda" Police Boat Deep-V Fiberglass Hull (~6.4m long, 2.3m wide)
 // Watertight manifold BufferGeometry with sharp pointed bow, deep-V deadrise, raised gunwales,
 // crowned gun foredeck & recessed open center-console cockpit well (+Z bow, +Y up).
 let sharedPredatorHullGeo = null;
@@ -298,7 +298,7 @@ function getPredatorHullGeometry() {
   return sharedPredatorHullGeo;
 }
 
-// Authentic 1986 GTA Vice City Police (Miami-Dade Mint-Green & White) Door Livery Texture
+// Authentic 1986 Solmar Police (Miami-Dade Mint-Green & White) Door Livery Texture
 let sharedVcpdGreenDoorCanvas = null;
 function createVcpdGreenDoorTexture() {
   if (!sharedVcpdGreenDoorCanvas) {
@@ -321,7 +321,7 @@ function createVcpdGreenDoorTexture() {
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, w, h);
 
-    // Signature 1986 Vice City Police Green (#1c7c54) + White/Gold Pinstripe Beltline Band
+    // Signature 1986 Solmar Police Green (#1c7c54) + White/Gold Pinstripe Beltline Band
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 126, w, 6);
     ctx.fillStyle = '#f8fafc';
@@ -335,7 +335,7 @@ function createVcpdGreenDoorTexture() {
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 188, w, 5);
 
-    // Lower rocker Vice City Police Green border strip
+    // Lower rocker Solmar Police Green border strip
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 232, w, 24);
 
@@ -343,13 +343,13 @@ function createVcpdGreenDoorTexture() {
     ctx.fillStyle = 'rgba(15, 38, 28, 0.28)';
     ctx.fillRect(w * 0.52, 0, 3, h);
 
-    // Gold & Green VCPD 6-point Shield & Star Badge on front door
+    // Gold & Green SPD 6-point Shield & Star Badge on front door
     const bx = 132;
     const by = 110;
     ctx.save();
     ctx.translate(bx, by);
 
-    // Outer Vice City Police Green seal ring
+    // Outer Solmar Police Green seal ring
     ctx.fillStyle = '#145a3d';
     ctx.beginPath();
     ctx.arc(0, 0, 50, 0, Math.PI * 2);
@@ -375,7 +375,7 @@ function createVcpdGreenDoorTexture() {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Inner green emblem disk + gold VCPD text
+    // Inner green emblem disk + gold SPD text
     ctx.fillStyle = '#1c7c54';
     ctx.beginPath();
     ctx.arc(0, 0, 18, 0, Math.PI * 2);
@@ -388,19 +388,19 @@ function createVcpdGreenDoorTexture() {
     ctx.font = '900 12px Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VCPD', 0, 1);
+    ctx.fillText('SPD', 0, 1);
     ctx.restore();
 
-    // Bold Vice City Police Green "VCPD" & "VICE CITY POLICE" door lettering
+    // Bold Solmar Police Green "SPD" & "SOLMAR POLICE" door lettering
     ctx.fillStyle = '#1c7c54';
     ctx.font = '900 44px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VCPD', 198, 56);
+    ctx.fillText('SPD', 198, 56);
 
     ctx.fillStyle = '#145a3d';
     ctx.font = '900 28px Impact, Arial Black, sans-serif';
-    ctx.fillText('VICE CITY POLICE', 198, 102);
+    ctx.fillText('SOLMAR POLICE', 198, 102);
 
     // Crisp white motto inside the green stripe
     ctx.fillStyle = '#ffffff';
@@ -420,7 +420,7 @@ function createVcpdGreenDoorTexture() {
   return tex;
 }
 
-// Crisp White Hood Center Panel with Green Pinstripe & "VICE CITY POLICE" Lettering
+// Crisp White Hood Center Panel with Green Pinstripe & "SOLMAR POLICE" Lettering
 let sharedVcpdHoodCanvas = null;
 function createVcpdHoodTexture() {
   if (!sharedVcpdHoodCanvas) {
@@ -433,7 +433,7 @@ function createVcpdHoodTexture() {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 512, 512);
 
-    // Vice City Police Green outer pinstripes framing hood edges
+    // Solmar Police Green outer pinstripes framing hood edges
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 0, 22, 512);
     ctx.fillRect(490, 0, 22, 512);
@@ -447,18 +447,18 @@ function createVcpdHoodTexture() {
     ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 438, 512, 6);
 
-    // Bold "VICE CITY POLICE" lettering near hood front (readable facing cruiser nose)
+    // Bold "SOLMAR POLICE" lettering near hood front (readable facing cruiser nose)
     ctx.save();
     ctx.translate(256, 355);
     ctx.fillStyle = '#1c7c54';
     ctx.font = '900 44px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VICE CITY POLICE', 0, 0);
+    ctx.fillText('SOLMAR POLICE', 0, 0);
 
     ctx.fillStyle = '#145a3d';
     ctx.font = '900 62px Impact, Arial Black, sans-serif';
-    ctx.fillText('VCPD', 0, -76);
+    ctx.fillText('SPD', 0, -76);
     ctx.restore();
 
     // Subtle hood center crease shadow
@@ -477,7 +477,7 @@ function createVcpdHoodTexture() {
   return tex;
 }
 
-// Vice City Police Green Rear Trunk Deck with White "VICE CITY POLICE" Lettering
+// Solmar Police Green Rear Trunk Deck with White "SOLMAR POLICE" Lettering
 let sharedVcpdTrunkCanvas = null;
 function createVcpdTrunkTexture() {
   if (!sharedVcpdTrunkCanvas) {
@@ -498,11 +498,11 @@ function createVcpdTrunkTexture() {
     ctx.font = '900 44px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VICE CITY POLICE', 256, 104);
+    ctx.fillText('SOLMAR POLICE', 256, 104);
 
     ctx.fillStyle = '#fef08a';
     ctx.font = '900 32px Impact, Arial Black, sans-serif';
-    ctx.fillText('VCPD  •  UNIT 86', 256, 168);
+    ctx.fillText('SPD  •  UNIT 86', 256, 168);
 
     sharedVcpdTrunkCanvas = c;
   }
@@ -512,7 +512,7 @@ function createVcpdTrunkTexture() {
   return tex;
 }
 
-// Procedural tactical side decal for VCPD SWAT Armored Enforcer Van
+// Procedural tactical side decal for SPD SWAT Armored Enforcer Van
 let sharedSwatSideCanvas = null;
 function createSwatSideTexture() {
   if (!sharedSwatSideCanvas) {
@@ -536,7 +536,7 @@ function createSwatSideTexture() {
       ctx.fill();
     }
 
-    // Crisp tactical white + VCPD green/gold stripe
+    // Crisp tactical white + SPD green/gold stripe
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(12, 122, 488, 6);
     ctx.fillStyle = '#1c7c54';
@@ -544,12 +544,12 @@ function createSwatSideTexture() {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(12, 144, 488, 4);
 
-    // Bold high-contrast white VCPD SWAT lettering
+    // Bold high-contrast white SPD SWAT lettering
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 58px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VCPD  SWAT', 256, 68);
+    ctx.fillText('SPD  SWAT', 256, 68);
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '900 26px Impact, Arial Black, sans-serif';
@@ -563,7 +563,7 @@ function createSwatSideTexture() {
   return tex;
 }
 
-// Rear armored door stencil for VCPD SWAT Enforcer
+// Rear armored door stencil for SPD SWAT Enforcer
 let sharedSwatRearCanvas = null;
 function createSwatRearTexture() {
   if (!sharedSwatRearCanvas) {
@@ -582,7 +582,7 @@ function createSwatRearTexture() {
     ctx.font = '900 36px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VCPD SWAT', 128, 48);
+    ctx.fillText('SPD SWAT', 128, 48);
 
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '900 22px Impact, Arial Black, sans-serif';
@@ -635,7 +635,7 @@ function createCruiserLowerBodyGeo() {
   return geo;
 }
 
-// Sculpted Armored VCPD SWAT Enforcer Van ExtrudeGeometry with wheel arches
+// Sculpted Armored SPD SWAT Enforcer Van ExtrudeGeometry with wheel arches
 function createSwatBodyGeo() {
   const s = new THREE.Shape();
   const rearX = -1.52;
@@ -672,8 +672,8 @@ function createSwatBodyGeo() {
   return geo;
 }
 
-// Procedural 3D VCPD 1986 Miami-Dade Mint-Green & White Police Cruiser, Armored SWAT Enforcer,
-// Iconic VCPD "Predator" Police Boat & Khaki Officer
+// Procedural 3D SPD 1986 Miami-Dade Mint-Green & White Police Cruiser, Armored SWAT Enforcer,
+// Iconic SPD "Barracuda" Police Boat & Khaki Officer
 export class PoliceUnitRig {
   constructor({ id, kind = 'cruiser' }) {
     this.id = id;
@@ -694,7 +694,7 @@ export class PoliceUnitRig {
 
     if (kind === 'officer') {
       this.officerRig = new CharacterRig({
-        nickname: 'VCPD Officer',
+        nickname: 'SPD Officer',
         outfitId: 'vice-white',
         isLocal: false,
         role: 'police',
@@ -717,8 +717,8 @@ export class PoliceUnitRig {
     const isSwat = kind === 'swat';
     const isBoat = kind === 'boat';
 
-    // === AUTHENTIC 1986 VCPD MATERIALS ===
-    // Cruiser: Signature Vice City Police Green (#1c7c54) + Crisp White (#f8fafc)
+    // === AUTHENTIC 1986 SPD MATERIALS ===
+    // Cruiser: Signature Solmar Police Green (#1c7c54) + Crisp White (#f8fafc)
     // SWAT: Tactical Dark-Navy / Charcoal (#141b29)
     const primaryBodyMat = track(
       new THREE.MeshPhysicalMaterial({
@@ -860,7 +860,7 @@ export class PoliceUnitRig {
 
     if (!isSwat) {
       // ================================================================
-      // 1986 AUTHENTIC VCPD MIAMI-DADE MINT-GREEN & WHITE POLICE CRUISER
+      // 1986 AUTHENTIC SPD MIAMI-DADE MINT-GREEN & WHITE POLICE CRUISER
       // (Chevrolet Caprice / Ford LTD boxy 3-box sedan)
       // ================================================================
       const hull = new THREE.Mesh(track(createCruiserLowerBodyGeo()), primaryBodyMat);
@@ -886,7 +886,7 @@ export class PoliceUnitRig {
       underPan.position.set(0, 0.36, 0);
       this.group.add(underPan);
 
-      // Crisp White Side Door Panels with Bold Green VCPD + Gold Shield Badge & "VICE CITY POLICE"
+      // Crisp White Side Door Panels with Bold Green SPD + Gold Shield Badge & "SOLMAR POLICE"
       const vcpdDoorTex = track(createVcpdGreenDoorTexture());
       const vcpdDoorMat = track(
         new THREE.MeshPhysicalMaterial({
@@ -922,7 +922,7 @@ export class PoliceUnitRig {
         this.group.add(fsF, fsR, mlF, mlR);
       }
 
-      // Crisp White Hood Center Panel with "VICE CITY POLICE" & "VCPD" Hood Lettering
+      // Crisp White Hood Center Panel with "SOLMAR POLICE" & "SPD" Hood Lettering
       const hoodTex = track(createVcpdHoodTexture());
       const hoodMat = track(
         new THREE.MeshPhysicalMaterial({
@@ -938,7 +938,7 @@ export class PoliceUnitRig {
       hoodPanel.position.set(0, 0.985, 1.56);
       this.group.add(hoodPanel);
 
-      // Vice City Police Green Trunk Deck with Crisp White "VICE CITY POLICE" Lettering
+      // Solmar Police Green Trunk Deck with Crisp White "SOLMAR POLICE" Lettering
       const trunkTex = track(createVcpdTrunkTexture());
       const trunkMat = track(
         new THREE.MeshPhysicalMaterial({
@@ -955,7 +955,7 @@ export class PoliceUnitRig {
       trunkPanel.position.set(0, 0.985, -1.72);
       this.group.add(trunkPanel);
 
-      // === INTERIOR CABIN + SEATED KHAKI-UNIFORM VCPD OFFICER ===
+      // === INTERIOR CABIN + SEATED KHAKI-UNIFORM SPD OFFICER ===
       const dashMat = track(new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.75 }));
       const seatMat = track(new THREE.MeshStandardMaterial({ color: '#2b251e', roughness: 0.72 }));
       const khakiMat = track(new THREE.MeshStandardMaterial({ color: '#ccb78a', roughness: 0.62 }));
@@ -973,7 +973,7 @@ export class PoliceUnitRig {
       steerRim.position.set(-0.44, 1.08, 0.28);
       steerRim.rotation.x = -0.32;
 
-      // Seated Khaki-Uniform VCPD Officer inside driver seat
+      // Seated Khaki-Uniform SPD Officer inside driver seat
       const copGroup = new THREE.Group();
       copGroup.position.set(-0.44, 0.98, -0.16);
 
@@ -1012,7 +1012,7 @@ export class PoliceUnitRig {
       const copBrow = new THREE.Mesh(track(new THREE.BoxGeometry(0.186, 0.008, 0.024)), goldMat);
       copBrow.position.set(0, 0.372, 0.13);
 
-      // Tan & Olive Peaked VCPD Campaign Cap on seated Officer
+      // Tan & Olive Peaked SPD Campaign Cap on seated Officer
       const capBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.122, 0.118, 0.05, 14)), oliveBrownMat);
       capBand.position.set(0, 0.425, 0.015);
       const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.146, 0.122, 0.056, 14)), khakiMat);
@@ -1048,7 +1048,7 @@ export class PoliceUnitRig {
       roof.position.set(0, 1.50, -0.14);
       this.hitMeshes.push(roof);
 
-      // Clear windshield + clear side windows + rear glass (so seated Khaki VCPD officer shows clearly!)
+      // Clear windshield + clear side windows + rear glass (so seated Khaki SPD officer shows clearly!)
       const sideWindowGeo = track(new THREE.PlaneGeometry(1.86, 0.48));
       const sideWinL = new THREE.Mesh(sideWindowGeo, clearGlassMat);
       sideWinL.rotation.y = -Math.PI / 2;
@@ -1136,13 +1136,13 @@ export class PoliceUnitRig {
       const turnR = new THREE.Mesh(turnGeo, amberMat);
       turnR.position.set(0.96, 0.73, 2.32);
 
-      // Rear Taillights, Glowing "VCPD 86" Plate & Twin Chrome Radio Whip Antennas
+      // Rear Taillights, Glowing "SPD 86" Plate & Twin Chrome Radio Whip Antennas
       const tailL = new THREE.Mesh(track(new THREE.BoxGeometry(0.58, 0.16, 0.07)), tailMat);
       tailL.position.set(-0.68, 0.74, -2.34);
       const tailR = new THREE.Mesh(track(new THREE.BoxGeometry(0.58, 0.16, 0.07)), tailMat);
       tailR.position.set(0.68, 0.74, -2.34);
 
-      const plateTex = track(createLicensePlateTexture('VCPD 86'));
+      const plateTex = track(createLicensePlateTexture('SPD 86'));
       const plateMat = track(
         new THREE.MeshStandardMaterial({
           map: plateTex,
@@ -1214,7 +1214,7 @@ export class PoliceUnitRig {
       this.group.add(barMount, speakerPod, redRotor, blueRotor, redDome, blueDome, this.redHalo, this.blueHalo);
     } else {
       // ================================================================
-      // ARMORED DARK TACTICAL VCPD SWAT ENFORCER VAN
+      // ARMORED DARK TACTICAL SPD SWAT ENFORCER VAN
       // ================================================================
       const hull = new THREE.Mesh(track(createSwatBodyGeo()), primaryBodyMat);
       hull.castShadow = true;
@@ -1236,7 +1236,7 @@ export class PoliceUnitRig {
         this.group.add(liner);
       }
 
-      // Tactical VCPD SWAT / ENFORCER side decal plates (bold white markings on both sides!)
+      // Tactical SPD SWAT / ENFORCER side decal plates (bold white markings on both sides!)
       const swatTex = track(createSwatSideTexture());
       const swatDecalMat = track(
         new THREE.MeshStandardMaterial({ map: swatTex, roughness: 0.46, metalness: 0.28 })
@@ -1482,7 +1482,7 @@ export class PoliceUnitRig {
   }
 
   // =========================================================================
-  // ICONIC 1986 GTA VICE CITY VCPD "PREDATOR" POLICE BOAT (kind === 'boat')
+  // ICONIC 1986 arcade SOLMAR SPD "BARRACUDA" POLICE BOAT (kind === 'boat')
   // =========================================================================
   _buildPredatorBoat({
     track,
@@ -1546,7 +1546,7 @@ export class PoliceUnitRig {
     this.boatBody.add(hull);
     this.hitMeshes.push(hull);
 
-    // Signature Vice City Police Green (#1c7c54) + Gold Pinstripe Hull Graphics & "VCPD MARINE PATROL"
+    // Signature Solmar Police Green (#1c7c54) + Gold Pinstripe Hull Graphics & "SPD MARINE PATROL"
     const sideMat = track(
       new THREE.MeshPhysicalMaterial({
         map: getPredatorSideTexture(),
@@ -1563,7 +1563,7 @@ export class PoliceUnitRig {
       sideDecal.position.set(side * 1.158, 0.68, -0.62);
       this.boatBody.add(sideDecal);
 
-      // Sweeping Vice City Police Green + Gold bow stripe hugging the flared forward sheer
+      // Sweeping Solmar Police Green + Gold bow stripe hugging the flared forward sheer
       const greenBowCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(side * 1.14, 0.64, 0.85),
         new THREE.Vector3(side * 1.01, 0.70, 1.48),
@@ -1610,7 +1610,7 @@ export class PoliceUnitRig {
       this.boatBody.add(greenBowStripe, goldPin, rubRail, bowRail);
     }
 
-    // Foredeck VCPD Green Chevron Accent + Bow Cleat & Navigation Lamps
+    // Foredeck SPD Green Chevron Accent + Bow Cleat & Navigation Lamps
     const chevronShape = new THREE.Shape();
     chevronShape.moveTo(-0.46, 0);
     chevronShape.lineTo(0.46, 0);
@@ -1892,7 +1892,7 @@ export class PoliceUnitRig {
       this.boatBody.add(mg);
     }
 
-    // 6. Stylized VCPD Marine Officer Silhouette Standing at the Helm
+    // 6. Stylized SPD Marine Officer Silhouette Standing at the Helm
     const khakiMat = track(new THREE.MeshStandardMaterial({ color: '#ccb78a', roughness: 0.62 }));
     const oliveMat = track(new THREE.MeshStandardMaterial({ color: '#3b3528', roughness: 0.68 }));
     const skinMat = track(new THREE.MeshStandardMaterial({ color: '#e6b48c', roughness: 0.54 }));

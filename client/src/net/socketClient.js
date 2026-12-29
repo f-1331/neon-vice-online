@@ -16,8 +16,33 @@ export function getSocket() {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });
+    // A closed tab leaves at once; a dropped connection keeps its seat for the server's grace period
+    window.addEventListener('pagehide', () => socketInstance.disconnect());
+    window.addEventListener('pageshow', (e) => e.persisted && socketInstance.connect());
   }
   return socketInstance;
+}
+
+// Free hosting sleeps when idle: wait for a server that is waking up, give up at once if there is none.
+export async function waitForServer() {
+  const socket = getSocket();
+  if (socket.connected) return true;
+  try {
+    const res = await fetch(`${SERVER_URL}/health`, { signal: AbortSignal.timeout(60000) });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  if (socket.connected) return true;
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      socket.off('connect', done);
+      resolve(socket.connected);
+    };
+    const timer = setTimeout(done, 8000);
+    socket.on('connect', done);
+  });
 }
 
 export function emitWithAck(event, payload = {}) {

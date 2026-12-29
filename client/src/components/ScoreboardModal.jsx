@@ -12,7 +12,7 @@ export default function ScoreboardModal({ roomMeta, players, selfId, onKickPlaye
         <div className="px-5 py-4 bg-gradient-to-r from-[#ff2a85]/25 via-[#7c2ae8]/20 to-[#00f0ff]/20 border-b border-white/10 flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-extrabold tracking-wider uppercase text-white">
-              {roomMeta?.name || 'Neon Vice Server'}
+              {roomMeta?.name || 'Solmar Nights Server'}
             </h2>
             <p className="text-xs text-cyan-200/75">
               {players.length} / {roomMeta?.maxPlayers ?? 12} Players Connected

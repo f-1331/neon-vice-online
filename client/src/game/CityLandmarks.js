@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
-// 100% original procedural 1986 GTA Vice City animated landmarks aligned 1:1 with 1km worldData.js:
-// 1. Authentic 1986 VCPD Green & White (#1c7c54 + #f8fafc) Patrol Helicopter ("VCPD AIR 1")
-// 2. Malibu Club Outdoor Synthwave Neon Dancefloor Patio & Skyward Lasers (at ei-malibu: x=276, z=-102)
-// 3. Giant Animated Downtown & Ocean Beach Rooftop Neon Billboards (wi-banco, wi-vcn, ei-washmall)
-// 4. Hyman Memorial Stadium Sweeping Skyward Searchlights ((-322, -372) & (-322, -338))
-// 5. Ocean Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats (near x=142, z=290..312)
-// 6. Circling Coastal Seagulls over Vice Beach & Vice Bay
-// 7. 1986 Neon Vice City Sky-Blimp orbiting Ocean Beach & Vice Bay
-// 8. Iconic Ocean Beach South Point Lighthouse & 360° Rotating Searchlight Beacon (x=415, z=650)
+// 100% original procedural 1986 Solmar animated landmarks aligned 1:1 with 1km worldData.js:
+// 1. Authentic 1986 SPD Green & White (#1c7c54 + #f8fafc) Patrol Helicopter ("SPD AIR 1")
+// 2. Club Meridian Outdoor Synthwave Neon Dancefloor Patio & Skyward Lasers (at ei-malibu: x=276, z=-102)
+// 3. Giant Animated Downtown & Palmetto Beach Rooftop Neon Billboards (wi-banco, wi-vcn, ei-washmall)
+// 4. Gulfstream Memorial Stadium Sweeping Skyward Searchlights ((-322, -372) & (-322, -338))
+// 5. Palmetto Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats (near x=142, z=290..312)
+// 6. Circling Coastal Seagulls over Solmar Beach & Solmar Bay
+// 7. 1986 Neon Solmar Sky-Blimp orbiting Palmetto Beach & Solmar Bay
+// 8. Iconic Palmetto Beach South Point Lighthouse & 360° Rotating Searchlight Beacon (x=415, z=650)
 
 const ROOFTOP_BILLBOARDS = [
   {
@@ -18,7 +18,7 @@ const ROOFTOP_BILLBOARDS = [
     w: 42,
     d: 38,
     h: 56,
-    title: 'VICE BEACH 86',
+    title: 'SOLMAR BEACH 86',
     subtitle: 'WELCOME TO NEON PARADISE',
     accent: '#ff2a85',
     secondary: '#00f0ff',
@@ -44,7 +44,7 @@ const ROOFTOP_BILLBOARDS = [
     w: 44,
     d: 36,
     h: 26,
-    title: 'VICE FM 98.6',
+    title: 'SOLMAR FM 98.6',
     subtitle: '24/7 SYNTHWAVE & CLASSIC HITS',
     accent: '#00f0ff',
     secondary: '#c84bff',
@@ -235,7 +235,7 @@ export class CityLandmarks {
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
 
-    // Authentic 1986 Vice City Police Green & Crisp White patrol livery
+    // Authentic 1986 Solmar Police Green & Crisp White patrol livery
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 0, 256, 64);
     ctx.fillStyle = '#f8fafc';
@@ -252,7 +252,7 @@ export class CityLandmarks {
     ctx.fillStyle = '#f8fafc';
     ctx.shadowColor = '#0a3d27';
     ctx.shadowBlur = 6;
-    ctx.fillText('VCPD AIR 1', 128, 34);
+    ctx.fillText('SPD AIR 1', 128, 34);
 
     const tex = this._track(new THREE.CanvasTexture(canvas));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -277,7 +277,7 @@ export class CityLandmarks {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText('VCPD', 64, 65);
+    ctx.fillText('SPD', 64, 65);
 
     const tex = this._track(new THREE.CanvasTexture(canvas));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -447,14 +447,14 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 1. AUTHENTIC 1986 VCPD GREEN & WHITE PATROL HELICOPTER ("VCPD AIR 1")
-  //    Orbits East Island, Starfish Island, Vice Bay & Downtown cleanly!
+  // 1. AUTHENTIC 1986 SPD GREEN & WHITE PATROL HELICOPTER ("SPD AIR 1")
+  //    Orbits East Island, Orchid Key, Solmar Bay & Downtown cleanly!
   // =========================================================================
   _buildHelicopter() {
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
 
-    // Authentic 1986 GTA Vice City Police Department Green (#1c7c54) & Crisp White (#f8fafc)!
+    // Authentic 1986 Solmar Police Department Green (#1c7c54) & Crisp White (#f8fafc)!
     const vcpdGreenMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#1c7c54', roughness: 0.34, metalness: 0.32 })
     );
@@ -512,7 +512,7 @@ export class CityLandmarks {
     sideWindows.position.set(0, 0.32, 0.75);
     root.add(sideWindows);
 
-    // Green & White "VCPD AIR 1" Side Livery Badges
+    // Green & White "SPD AIR 1" Side Livery Badges
     const liveryTex = this._createVcpdHelicopterLiveryTexture();
     const liveryMat = this._track(
       new THREE.MeshStandardMaterial({
@@ -553,7 +553,7 @@ export class CityLandmarks {
       root.add(pipe);
     }
 
-    // VCPD Green Tail Boom + White Stabilizer + VCPD Marked Vertical Tail Fin
+    // SPD Green Tail Boom + White Stabilizer + SPD Marked Vertical Tail Fin
     const tailBoom = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.18, 0.44, 5.1, 10)), vcpdGreenMat);
     tailBoom.rotation.x = Math.PI / 2;
     tailBoom.position.set(0, 0.35, -4.1);
@@ -636,7 +636,7 @@ export class CityLandmarks {
     tailRotor.add(tb1, tb2);
     root.add(tailRotor);
 
-    // Alternating VCPD Red & Blue Patrol Strobes + Halo Sprites
+    // Alternating SPD Red & Blue Patrol Strobes + Halo Sprites
     const strobeGeo = this._track(new THREE.SphereGeometry(0.16, 8, 8));
     const redStrobeMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff1e42' }));
     const blueStrobeMat = this._track(new THREE.MeshBasicMaterial({ color: '#00a8ff' }));
@@ -722,7 +722,7 @@ export class CityLandmarks {
         this._heliHitMeshes.push(obj);
       }
     });
-    // Grand scenic 1km patrol orbit over Vice Bay, Starfish Island, Ocean Beach & Downtown (altitude 58)
+    // Grand scenic 1km patrol orbit over Solmar Bay, Orchid Key, Palmetto Beach & Downtown (altitude 58)
     this.helicopter = {
       root,
       mainRotor,
@@ -743,7 +743,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 2. MALIBU CLUB OUTDOOR NEON DANCEFLOOR PATIO (at ei-malibu: x=276, z=-102)
+  // 2. CLUB MERIDIAN OUTDOOR NEON DANCEFLOOR PATIO (at ei-malibu: x=276, z=-102)
   // =========================================================================
   _buildMalibuDancefloorPatio() {
     const patio = new THREE.Group();
@@ -811,7 +811,7 @@ export class CityLandmarks {
     tileMesh.instanceColor.needsUpdate = true;
     patio.add(tileMesh);
 
-    // Twin Retro 80s DJ Speaker Stacks at NW & SW corners (against Malibu Club east wall)
+    // Twin Retro 80s DJ Speaker Stacks at NW & SW corners (against Club Meridian east wall)
     const speakerCabMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#14111f', roughness: 0.72, metalness: 0.25 })
     );
@@ -851,7 +851,7 @@ export class CityLandmarks {
       patio.add(stack);
     }
 
-    // 4 Sweeping Skyward Pink/Cyan Malibu Club Laser Beams
+    // 4 Sweeping Skyward Pink/Cyan Club Meridian Laser Beams
     const laserHeight = 62;
     const laserBeamGeo = this._track(new THREE.CylinderGeometry(0.08, 1.45, laserHeight, 12, 1, true));
     laserBeamGeo.rotateX(Math.PI);
@@ -1014,7 +1014,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 4. HYMAN MEMORIAL STADIUM SWEEPING SKYWARD SEARCHLIGHTS
+  // 4. GULFSTREAM MEMORIAL STADIUM SWEEPING SKYWARD SEARCHLIGHTS
   // =========================================================================
   _buildStadiumSearchlights() {
     const baseMat = this._track(
@@ -1046,7 +1046,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 5. OCEAN BEACH MARINA SOUTH FINGER SLIPS & MOORED PASTEL SPEEDBOATS
+  // 5. PALMETTO BEACH MARINA SOUTH FINGER SLIPS & MOORED PASTEL SPEEDBOATS
   //    Tucked neatly off East Island west seawall (near X: 130..148, Z: 290..312)
   // =========================================================================
   _buildMarinaSouthSlipsAndBoats() {
@@ -1113,7 +1113,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 6. 16 SOARING OCEAN SEAGULLS (Ocean Beach, Marina Pier 2, Starfish & Mt. Vice Waterfall)
+  // 6. 16 SOARING OCEAN SEAGULLS (Palmetto Beach, Marina Pier 2, Orchid & Mt. Solmar Waterfall)
   // =========================================================================
   _buildSeagulls() {
     const bodyMat = this._track(
@@ -1134,25 +1134,25 @@ export class CityLandmarks {
     const innerWingGeo = this._track(new THREE.BoxGeometry(0.66, 0.04, 0.24));
     const outerWingGeo = this._track(new THREE.BoxGeometry(0.56, 0.03, 0.16));
 
-    // 16 gulls distributed across Ocean Beach (355,110), Marina Pier 2 (125,255),
-    // Starfish Island (0,65), and Mt. Vice Waterfall (-285,-1060 east cliff/lagoon) at y = 14..32m
+    // 16 gulls distributed across Palmetto Beach (355,110), Marina Pier 2 (125,255),
+    // Orchid Key (0,65), and Mt. Solmar Waterfall (-285,-1060 east cliff/lagoon) at y = 14..32m
     const flock = [
-      // Ocean Beach (355, 110)
+      // Palmetto Beach (355, 110)
       { cx: 355, cz: 110, rx: 38, rz: 54, baseY: 18.0, ampY: 2.4, fig8: 0.28, speed: 0.30, phase: 0.0, dir: 1, flapRate: 6.4, scale: 1.05 },
       { cx: 365, cz: 82, rx: 32, rz: 46, baseY: 23.0, ampY: 2.6, fig8: 0.35, speed: 0.27, phase: 1.6, dir: -1, flapRate: 5.9, scale: 0.96 },
       { cx: 348, cz: 138, rx: 42, rz: 50, baseY: 15.6, ampY: 1.5, fig8: 0.22, speed: 0.33, phase: 3.1, dir: 1, flapRate: 6.7, scale: 1.02 },
       { cx: 358, cz: 112, rx: 48, rz: 62, baseY: 28.0, ampY: 2.8, fig8: 0.30, speed: 0.24, phase: 4.7, dir: -1, flapRate: 5.6, scale: 0.92 },
-      // Ocean Beach Marina Pier 2 (125, 255)
+      // Palmetto Beach Marina Pier 2 (125, 255)
       { cx: 125, cz: 255, rx: 28, rz: 36, baseY: 16.0, ampY: 1.8, fig8: 0.25, speed: 0.34, phase: 0.7, dir: 1, flapRate: 6.5, scale: 1.00 },
       { cx: 118, cz: 268, rx: 34, rz: 42, baseY: 21.0, ampY: 2.2, fig8: 0.32, speed: 0.29, phase: 2.2, dir: -1, flapRate: 6.0, scale: 0.94 },
       { cx: 132, cz: 242, rx: 26, rz: 34, baseY: 14.9, ampY: 0.8, fig8: 0.20, speed: 0.36, phase: 3.8, dir: 1, flapRate: 6.8, scale: 1.06 },
       { cx: 122, cz: 255, rx: 40, rz: 48, baseY: 26.5, ampY: 2.5, fig8: 0.28, speed: 0.25, phase: 5.3, dir: -1, flapRate: 5.7, scale: 0.90 },
-      // Starfish Island (0, 65)
+      // Orchid Key (0, 65)
       { cx: 0, cz: 65, rx: 52, rz: 48, baseY: 21.0, ampY: 2.4, fig8: 0.32, speed: 0.26, phase: 1.1, dir: 1, flapRate: 5.8, scale: 1.04 },
       { cx: -12, cz: 72, rx: 44, rz: 54, baseY: 26.0, ampY: 2.6, fig8: 0.26, speed: 0.24, phase: 2.7, dir: -1, flapRate: 5.5, scale: 0.98 },
       { cx: 14, cz: 58, rx: 38, rz: 44, baseY: 17.5, ampY: 2.0, fig8: 0.34, speed: 0.31, phase: 4.1, dir: 1, flapRate: 6.3, scale: 1.08 },
       { cx: 0, cz: 65, rx: 60, rz: 58, baseY: 29.5, ampY: 2.2, fig8: 0.22, speed: 0.22, phase: 5.6, dir: -1, flapRate: 5.4, scale: 0.92 },
-      // Mt. Vice Waterfall (-285, -1060) — soaring along east waterfall face & plunge lagoon
+      // Mt. Solmar Waterfall (-285, -1060) — soaring along east waterfall face & plunge lagoon
       { cx: -215, cz: -1055, rx: 20, rz: 40, baseY: 27.0, ampY: 2.2, fig8: 0.28, speed: 0.30, phase: 0.4, dir: 1, flapRate: 6.1, scale: 1.02 },
       { cx: -208, cz: -1042, rx: 22, rz: 44, baseY: 24.0, ampY: 2.0, fig8: 0.32, speed: 0.33, phase: 1.9, dir: -1, flapRate: 6.4, scale: 0.96 },
       { cx: -220, cz: -1065, rx: 18, rz: 36, baseY: 29.5, ampY: 2.0, fig8: 0.24, speed: 0.27, phase: 3.4, dir: 1, flapRate: 5.8, scale: 1.06 },
@@ -1204,7 +1204,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 6b. AMBIENT 1986 VICE BAY SCENIC CRUISERS & SAILBOATS WITH V-WAKE FOAM
+  // 6b. AMBIENT 1986 SOLMAR BAY SCENIC CRUISERS & SAILBOATS WITH V-WAKE FOAM
   // =========================================================================
   _createBoatWakeTexture() {
     const canvas = document.createElement('canvas');
@@ -1414,7 +1414,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 6c. 6 SURFACING OCEAN DOLPHINS IN VICE BAY & OCEAN BEACH OFFSHORE WATERS
+  // 6c. 6 SURFACING OCEAN DOLPHINS IN SOLMAR BAY & PALMETTO BEACH OFFSHORE WATERS
   // =========================================================================
   _buildOceanDolphins() {
     const bodyMat = this._track(
@@ -1444,7 +1444,7 @@ export class CityLandmarks {
     const pecGeo = this._track(new THREE.BoxGeometry(0.42, 0.04, 0.2));
 
     // 3 pods x 2 dolphins = 6 dolphins strictly in open water:
-    // Ocean Beach offshore (555, 130), East Atlantic north channel (560, -215), Vice Bay (96, -50)
+    // Palmetto Beach offshore (555, 130), East Atlantic north channel (560, -215), Solmar Bay (96, -50)
     const podConfigs = [
       { cx: 555, cz: 130, rx: 14, rz: 16, speed: 0.24, phase: 0.0, leapOffset: 0.0 },
       { cx: 555, cz: 130, rx: 16, rz: 14, speed: 0.24, phase: 0.35, leapOffset: 0.9 },
@@ -1496,7 +1496,7 @@ export class CityLandmarks {
     this._frameCounter = (this._frameCounter + 1) | 0;
     const hasPlayer = Number.isFinite(playerX) && Number.isFinite(playerZ);
 
-    // 1. VCPD Green & White Helicopter (Routine patrol OR 3★+ Hostile Pursuit!)
+    // 1. SPD Green & White Helicopter (Routine patrol OR 3★+ Hostile Pursuit!)
     if (this.helicopter) {
       const h = this.helicopter;
       if (this.heliHp <= 0) {
@@ -1574,7 +1574,7 @@ export class CityLandmarks {
         }
 
         if (hostile) {
-          // Lock searchlight directly onto Tommy!
+          // Lock searchlight directly onto Courier!
           const toDist = Math.hypot(playerX - hx, playerZ - hz);
           const aimPitch = Math.atan2(toDist, Math.max(8, hy - 1));
           h.searchlightPivot.rotation.set(Math.min(1.05, aimPitch), 0, 0);
@@ -1613,7 +1613,7 @@ export class CityLandmarks {
       }
     }
 
-    // 2. Malibu Club Outdoor Neon Dancefloor pulsing checkerboard + skyward lasers
+    // 2. Club Meridian Outdoor Neon Dancefloor pulsing checkerboard + skyward lasers
     if (this.malibu) {
       const m = this.malibu;
       let malibuNear = true;
@@ -1648,7 +1648,7 @@ export class CityLandmarks {
         }
       }
 
-      // Always keep iconic Malibu Club skyward lasers sweeping smoothly
+      // Always keep iconic Club Meridian skyward lasers sweeping smoothly
       for (let i = 0; i < m.lasers.length; i++) {
         const ls = m.lasers[i];
         ls.pivot.rotation.z = (0.16 + Math.sin(elapsedSec * 0.95 + ls.phase) * 0.22) * ls.dirX;
@@ -1682,14 +1682,14 @@ export class CityLandmarks {
       }
     }
 
-    // 4. Hyman Memorial Stadium Sweeping Searchlights
+    // 4. Gulfstream Memorial Stadium Sweeping Searchlights
     for (let i = 0; i < this.stadiumSearchlights.length; i++) {
       const sl = this.stadiumSearchlights[i];
       sl.pivot.rotation.z = Math.sin(elapsedSec * 0.65 + sl.phase) * 0.35;
       sl.pivot.rotation.x = Math.cos(elapsedSec * 0.52 + sl.phase) * 0.3;
     }
 
-    // 5. Bobbing Ocean Beach Marina Speedboats (skip when far or alternate frames)
+    // 5. Bobbing Palmetto Beach Marina Speedboats (skip when far or alternate frames)
     const updateBoats = hasPlayer
       ? (136 - playerX) * (136 - playerX) + (300 - playerZ) * (300 - playerZ) <= 260 * 260
       : (this._frameCounter & 1) === 0;
@@ -1761,7 +1761,7 @@ export class CityLandmarks {
       sg.tipPivotR.rotation.z = outerAngle;
     }
 
-    // 6b. Ambient Vice Bay Scenic Cruisers & Sailboats (wave bob, roll & V-wake)
+    // 6b. Ambient Solmar Bay Scenic Cruisers & Sailboats (wave bob, roll & V-wake)
     for (let i = 0; i < this.bayBoats.length; i++) {
       const b = this.bayBoats[i];
       if (hasPlayer) {
@@ -1832,7 +1832,7 @@ export class CityLandmarks {
       d.root.rotation.z = Math.sin(u * Math.PI * 2) * 0.14;
     }
 
-    // 7. 1986 Neon Vice City Sky-Blimp orbiting Ocean Beach & Vice Bay
+    // 7. 1986 Neon Solmar Sky-Blimp orbiting Palmetto Beach & Solmar Bay
     if (this.skyBlimp) {
       const sb = this.skyBlimp;
       const angle = elapsedSec * sb.omega;
@@ -1855,7 +1855,7 @@ export class CityLandmarks {
       sb.cyanTrimMat.emissiveIntensity = 1.55 + Math.cos(elapsedSec * 3.1) * 0.35;
     }
 
-    // 8. Ocean Beach South Point Lighthouse 360° Rotating Searchlight Beacon
+    // 8. Palmetto Beach South Point Lighthouse 360° Rotating Searchlight Beacon
     if (this.lighthouseBeacon) {
       this.lighthouseBeacon.rotation.y += dt * 0.72;
     }
@@ -1864,7 +1864,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 7. 1986 NEON VICE CITY SKY-BLIMP OVER OCEAN BEACH & VICE BAY
+  // 7. 1986 NEON SOLMAR SKY-BLIMP OVER PALMETTO BEACH & SOLMAR BAY
   // =========================================================================
   _createBlimpHullTexture() {
     const canvas = document.createElement('canvas');
@@ -1980,19 +1980,19 @@ export class CityLandmarks {
     ctx.shadowColor = '#ff2a85';
     ctx.shadowBlur = 22;
     ctx.fillStyle = '#ff5ca8';
-    ctx.fillText('VICE CITY 1986 • OCEAN BEACH', 512, 108);
+    ctx.fillText('SOLMAR 1986 • PALMETTO BEACH', 512, 108);
 
     ctx.shadowColor = '#00f0ff';
     ctx.shadowBlur = 10;
     ctx.fillStyle = '#f0fdff';
-    ctx.fillText('VICE CITY 1986 • OCEAN BEACH', 512, 108);
+    ctx.fillText('SOLMAR 1986 • PALMETTO BEACH', 512, 108);
 
     // Retro sub-banner
     ctx.font = '700 24px "Segoe UI", Arial, sans-serif';
     ctx.shadowColor = '#00f0ff';
     ctx.shadowBlur = 12;
     ctx.fillStyle = '#00f0ff';
-    ctx.fillText('★  SUNSET CRUISES  •  SYNTHWAVE NIGHTS  •  VICE BAY  ★', 512, 178);
+    ctx.fillText('★  SUNSET CRUISES  •  SYNTHWAVE NIGHTS  •  SOLMAR BAY  ★', 512, 178);
 
     const tex = this._track(new THREE.CanvasTexture(canvas));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -2153,7 +2153,7 @@ export class CityLandmarks {
     gondola.add(keelNeon);
     blimpRoot.add(gondola);
 
-    // 4. Twin Glowing Neon Side Billboards ("VICE CITY 1986 • OCEAN BEACH")
+    // 4. Twin Glowing Neon Side Billboards ("SOLMAR 1986 • PALMETTO BEACH")
     const billboardTex = this._createBlimpBillboardTexture();
     const billboardFaceMat = this._track(
       new THREE.MeshStandardMaterial({
@@ -2176,7 +2176,7 @@ export class CityLandmarks {
     for (const side of [-1, 1]) {
       const panel = new THREE.Group();
       panel.position.set(side * 5.36, -0.15, 0.2);
-      // Tilt slightly downward toward street level so readable from Ocean Beach
+      // Tilt slightly downward toward street level so readable from Palmetto Beach
       panel.rotation.z = side * -0.14;
 
       const backing = new THREE.Mesh(boardBackGeo, backingMat);
@@ -2227,7 +2227,7 @@ export class CityLandmarks {
   }
 
   // =========================================================================
-  // 8. OCEAN BEACH SOUTH POINT LIGHTHOUSE & 360° ROTATING SEARCHLIGHT (415, 650)
+  // 8. PALMETTO BEACH SOUTH POINT LIGHTHOUSE & 360° ROTATING SEARCHLIGHT (415, 650)
   // =========================================================================
   _createLighthouseSpiralTexture() {
     const canvas = document.createElement('canvas');
@@ -2485,7 +2485,7 @@ export class CityLandmarks {
     for (const dirY of [0, Math.PI]) {
       const arm = new THREE.Group();
       arm.rotation.y = dirY;
-      // Dip slightly downward so the 85m beam sweeps dramatically over Ocean Beach & the sea
+      // Dip slightly downward so the 85m beam sweeps dramatically over Palmetto Beach & the sea
       arm.rotation.x = 0.075;
       const outerCone = new THREE.Mesh(outerBeamGeo, outerBeamMat);
       const innerCone = new THREE.Mesh(innerBeamGeo, innerBeamMat);

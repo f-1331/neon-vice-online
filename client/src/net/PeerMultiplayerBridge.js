@@ -4,6 +4,7 @@
 //   appear live in everyone's Server Browser with 1-click Join (NO room codes required!)
 // - Also supports direct ?room= invite links seamlessly.
 
+import { playBlackjack } from './blackjack.js';
 import Peer from 'peerjs';
 import * as worldDataModule from '../config/worldData.js';
 import {
@@ -52,8 +53,8 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
-  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Lance Vance bodyguard for 90s', durationSec: 90 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Solmar Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
+  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Bram Okafor bodyguard for 90s', durationSec: 90 },
 };
 
 const OUTFIT_SHOP_ITEMS = Object.fromEntries(
@@ -82,7 +83,7 @@ const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
   perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
   perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
-  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Vice Hustler' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Solmar Hustler' },
 };
 
 const WEAPON_SHOP_ITEMS = {
@@ -123,6 +124,7 @@ function computeRefuelCost(fuelType, missing) {
 
 function resolveCasinoBet(player, payload = {}) {
   const game = payload?.game;
+  if (game === 'blackjack') return playBlackjack(player, payload);
   const bet = Math.round(Number(payload?.bet) || 0);
   if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
     return { ok: false, error: 'Bet must be between $10 and $2,500.' };
@@ -182,29 +184,6 @@ function resolveCasinoBet(player, payload = {}) {
       payout,
       netDelta,
       outcome: { roll, number: roll, color: roll === 0 ? 'green' : isRed ? 'red' : 'black', choice },
-      cash: player.cash,
-    };
-  }
-
-  if (game === 'blackjack') {
-    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
-    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
-    if (player.cash + clampedDelta < 0) {
-      clampedDelta = -player.cash;
-    }
-    player.cash = Math.max(0, player.cash + clampedDelta);
-    const won = clampedDelta > 0;
-    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
-    return {
-      ok: true,
-      game,
-      bet,
-      won,
-      payout,
-      netDelta: clampedDelta,
-      outcome: {
-        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
-      },
       cash: player.cash,
     };
   }
@@ -359,8 +338,8 @@ function isLandMoveValid(fromX, fromZ, toX, toZ, radius) {
   return isPointOnLand(midX, midZ, radius) && isPointOnLand(toX, toZ, radius);
 }
 
-// Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
-// and enforces a strict midpoint+endpoint water guard so VCPD cruisers NEVER drive onto water!
+// Smart land-locked SPD navigation: routes cross-island pursuits via Causeway Bridges
+// and enforces a strict midpoint+endpoint water guard so SPD cruisers NEVER drive onto water!
 function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
   const radius = cop.kind === 'officer' ? 0.85 : 2.35;
 
@@ -524,7 +503,7 @@ function isWaterMoveValid(fromX, fromZ, toX, toZ) {
   return isPointInWater(midX, midZ, BOAT_WATER_MARGIN) && isPointInWater(toX, toZ, BOAT_WATER_MARGIN);
 }
 
-// Water-only VCPD Predator Police Boat navigation: NEVER touches islands, piers, or bridges!
+// Water-only SPD Barracuda Police Boat navigation: NEVER touches islands, piers, or bridges!
 function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
   if (!isPointInWater(cop.x, cop.z, 1.5)) {
     const safe = clampToNearestWater(cop.x, cop.z, 4.0);
@@ -673,7 +652,7 @@ export class P2PHostSocket {
     const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
     const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
     const initialStoryIndex = Number.isFinite(rawStoryIdx)
-      ? Math.max(0, Math.min(7, Math.round(rawStoryIdx)))
+      ? Math.max(0, Math.min(8, Math.round(rawStoryIdx)))
       : 0;
 
     this.roomMeta = {
@@ -945,7 +924,12 @@ export class P2PHostSocket {
   }
 
   _makePlayer(id, nickname, outfit, { hairStyle, hairColor, accessory } = {}) {
-    const sp = SAFE_SPAWNS[this.players.size % SAFE_SPAWNS.length];
+    // Friends start next to the host, not on another island
+    const host = this.players.get(this.id);
+    const slot = this.players.size * 2.4; // golden-angle ring so joiners do not overlap
+    const sp = host
+      ? { ...resolveCircleWorldCollision(host.x + Math.cos(slot) * 3, host.z + Math.sin(slot) * 3, 0.6), y: 0, yaw: host.yaw }
+      : SAFE_SPAWNS[0];
     const now = Date.now();
     const cleanOutfit = typeof outfit === 'string' && VALID_OUTFIT_IDS.has(outfit) ? outfit : 'tommy-hawaiian';
     const cleanHairStyle = typeof hairStyle === 'string' && VALID_HAIR_STYLES.has(hairStyle) ? hairStyle : 'pompadour';
@@ -1273,7 +1257,7 @@ export class P2PHostSocket {
         return ack?.({ ok: false, error: 'Invalid weapon.' });
       }
       if (!this._canUseWeapon(player, weaponId)) {
-        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+        return ack?.({ ok: false, error: 'Buy this weapon at Gulf Outfitters [B] first!' });
       }
       player.weapon = weaponId;
       player.lastActivityAt = now;
@@ -1865,7 +1849,7 @@ export class P2PHostSocket {
     if (event === 'vehicle:customize') {
       if (!player.alive) return ack?.({ ok: false, error: 'Cannot customize vehicle while downed.' });
       if (!player.vehicleId) {
-        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Vice Customs.' });
+        return ack?.({ ok: false, error: 'Drive a vehicle to customize it at Solmar Customs.' });
       }
       const v = this.vehicles.get(player.vehicleId);
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
@@ -2113,7 +2097,7 @@ export class P2PHostSocket {
       const stats = WEAPON_STATS[weaponId];
       if (!stats || !player.alive) return ack?.({ ok: false, error: 'Cannot attack right now.' });
       if (!this._canUseWeapon(player, weaponId)) {
-        return ack?.({ ok: false, error: 'Buy this weapon at Ammu-Nation [B] first!' });
+        return ack?.({ ok: false, error: 'Buy this weapon at Gulf Outfitters [B] first!' });
       }
       player.lastActivityAt = now;
       this._broadcastAll('combat:shot', {
@@ -2150,12 +2134,12 @@ export class P2PHostSocket {
             victimId: cop.id,
             victimName:
               cop.kind === 'boat'
-                ? 'VCPD Predator Boat'
+                ? 'SPD Barracuda Boat'
                 : cop.kind === 'swat'
-                  ? 'VCPD SWAT'
+                  ? 'SPD SWAT'
                   : cop.kind === 'cruiser'
-                    ? 'VCPD Cruiser'
-                    : 'VCPD Officer',
+                    ? 'SPD Cruiser'
+                    : 'SPD Officer',
             weapon: stats.name,
             ts: now,
           });
@@ -2292,7 +2276,7 @@ export class P2PHostSocket {
       player.health = Math.max(0, player.health - rem);
       this._broadcastAll('combat:hit', { victimId: player.id, damage: rawDmg });
       if (player.health <= 0) {
-        this._eliminatePlayer(player, 'npc-hostile', String(payload?.source || 'Hostile').slice(0, 32), 'Wasted', false);
+        this._eliminatePlayer(player, 'npc-hostile', String(payload?.source || 'Hostile').slice(0, 32), 'Knocked Out', false);
       }
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true });
@@ -2364,7 +2348,7 @@ export class P2PHostSocket {
       }
       const rawIdx = Number(payload?.storyIndex);
       const clampedIdx = Number.isFinite(rawIdx)
-        ? Math.max(0, Math.min(7, Math.round(rawIdx)))
+        ? Math.max(0, Math.min(8, Math.round(rawIdx)))
         : (this.roomMeta.sharedStoryIndex || 0);
       this.roomMeta.sharedStoryIndex = Math.max(this.roomMeta.sharedStoryIndex || 0, clampedIdx);
 
@@ -3090,7 +3074,7 @@ export class P2PHostSocket {
                 });
                 this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
                 if (target.health <= 0) {
-                  this._eliminatePlayer(target, cop.id, 'VCPD Predator Boat', 'Busted', true);
+                  this._eliminatePlayer(target, cop.id, 'SPD Barracuda Boat', 'Arrested', true);
                 }
               } else {
                 this._broadcastAll('combat:shot', {
@@ -3180,7 +3164,7 @@ export class P2PHostSocket {
               });
               this._broadcastAll('combat:hit', { victimId: target.id, damage: rem });
               if (target.health <= 0) {
-                this._eliminatePlayer(target, cop.id, cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol', 'Busted', true);
+                this._eliminatePlayer(target, cop.id, cop.kind === 'swat' ? 'SPD SWAT' : 'SPD Patrol', 'Arrested', true);
               }
             } else {
               this._broadcastAll('combat:shot', {
@@ -3276,6 +3260,7 @@ export class P2PClientSocket {
 
         conn.on('data', (msg) => {
           if (!msg || typeof msg !== 'object') return;
+          this._silentChecks = 0;
           if (msg.type === 'p2p:welcome') {
             clearTimeout(timeout);
             if (!msg.ok) {
@@ -3284,6 +3269,7 @@ export class P2PClientSocket {
               return;
             }
             this.id = msg.selfId;
+            this._watchHost();
             resolve({ selfId: msg.selfId, snapshot: msg.snapshot, socket: this });
             return;
           }
@@ -3315,6 +3301,18 @@ export class P2PClientSocket {
         reject(new Error(err?.message || 'Could not reach server. It may have closed.'));
       });
     });
+  }
+
+  // A crashed or offline host never sends 'close', so five silent checks (10 s) count as gone.
+  // Counting checks instead of clock time keeps a guest whose own laptop slept in the room.
+  _watchHost() {
+    this._silentChecks = 0;
+    this._hostWatch = setInterval(() => {
+      this._silentChecks += 1;
+      if (this._silentChecks < 5) return;
+      clearInterval(this._hostWatch);
+      this._dispatch('room:kicked', { reason: 'The host lost connection, so this room has closed.' });
+    }, 2000);
   }
 
   on(event, fn) {
@@ -3349,6 +3347,7 @@ export class P2PClientSocket {
   }
 
   destroy() {
+    clearInterval(this._hostWatch);
     this.conn?.close();
     this.peer?.destroy();
     this.listeners.clear();

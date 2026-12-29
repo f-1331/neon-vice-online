@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { emitWithAck, getSocket } from './net/socketClient';
+import { emitWithAck, getSocket, waitForServer } from './net/socketClient';
 import { LocalSoloSocket } from './net/LocalGameBridge';
 import {
   P2PClientSocket,
@@ -75,6 +75,14 @@ export default function App() {
 
     const onConnect = () => {
       setConnected(true);
+      if (!socket.recovered) {
+        // The server no longer holds our seat (restart or a long outage)
+        setSession((current) => {
+          if (!current || current.soloSocket) return current;
+          setBanner('Connection to the server was lost. Join the room again.');
+          return null;
+        });
+      }
       socket.emit('rooms:get', (res) => {
         if (res?.ok && Array.isArray(res.rooms)) setSocketRooms(res.rooms);
       });
@@ -82,14 +90,6 @@ export default function App() {
     const onDisconnect = () => {
       setConnected(false);
       setSocketRooms([]);
-      setSession((current) => {
-        // Only exit if the active session is a dedicated Socket.io room (never interrupt P2P or Solo)
-        if (current && !current.soloSocket) {
-          setBanner('Disconnected from dedicated server. Returned to main menu.');
-          return null;
-        }
-        return current;
-      });
     };
     const onRoomsList = (list) => {
       if (Array.isArray(list)) setSocketRooms(list);
@@ -147,7 +147,7 @@ export default function App() {
       const cleanNick = nickname.trim();
 
       // Use dedicated Socket.io backend if live; otherwise launch WebRTC P2P + /api/rooms directory
-      if (connected) {
+      if (await waitForServer()) {
         const res = await emitWithAck('room:create', {
           nickname: cleanNick,
           outfit,
@@ -205,7 +205,7 @@ export default function App() {
         return { ok: false, error: err?.message || 'Could not start online server.' };
       }
     },
-    [connected, nickname, outfit]
+    [nickname, outfit]
   );
 
   const handleJoinRoom = useCallback(
@@ -274,6 +274,9 @@ export default function App() {
     [connected, nickname, outfit, socketRooms]
   );
 
+  const joinRef = useRef(handleJoinRoom);
+  joinRef.current = handleJoinRoom;
+
   // Seamless ?room= invite link auto-join on initial load (no raw Room Code input needed!)
   useEffect(() => {
     if (inviteHandledRef.current || session) return;
@@ -282,12 +285,15 @@ export default function App() {
     if (inviteId.length < 4 || inviteId.length > 24) return;
 
     inviteHandledRef.current = true;
-    let cancelled = false;
 
     (async () => {
-      const liveRooms = await fetchDirectoryRooms();
-      if (cancelled) return;
-      setDirectoryRooms(liveRooms);
+      const dirRooms = await fetchDirectoryRooms();
+      setDirectoryRooms(dirRooms);
+      let liveRooms = dirRooms;
+      if (!dirRooms.some((r) => r.id === inviteId) && (await waitForServer())) {
+        const res = await emitWithAck('rooms:get');
+        liveRooms = mergeRoomLists(res?.rooms || [], dirRooms);
+      }
 
       const found = liveRooms.find((r) => r.id === inviteId);
       if (found?.isPrivate) {
@@ -295,12 +301,11 @@ export default function App() {
         return;
       }
 
-      const res = await handleJoinRoom({
+      const res = await joinRef.current({
         roomId: inviteId,
         password: '',
         source: found?.source || 'p2p',
       });
-      if (cancelled) return;
 
       if (res && !res.ok) {
         if (res.code === 'BAD_PASSWORD') {
@@ -317,11 +322,7 @@ export default function App() {
         }
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [handleJoinRoom, session]);
+  }, [session]);
 
   const handleQuickJoin = useCallback(async () => {
     setBusy(true);
@@ -369,7 +370,7 @@ export default function App() {
   }, [connected, handleJoinRoom, nickname, outfit, socketRooms]);
 
   const handleStartSolo = useCallback(() => {
-    const cleanNick = nickname.trim().length >= 2 ? nickname.trim() : 'TommyV';
+    const cleanNick = nickname.trim().length >= 2 ? nickname.trim() : 'Courier';
     const soloSocket = new LocalSoloSocket({ nickname: cleanNick, outfit });
     setBanner('');
     setSession({
@@ -379,7 +380,7 @@ export default function App() {
         {
           id: 'solo-welcome',
           system: true,
-          text: 'Welcome to Neon Vice 1986! Follow the golden Story beacon or press B for the Shop.',
+          text: 'Welcome to Solmar Nights 1986! Follow the golden Story beacon or press B for the Shop.',
           ts: Date.now(),
         },
       ],
@@ -400,7 +401,7 @@ export default function App() {
   );
 
   if (session) {
-    return <GameView session={session} onExitToMenu={handleExitToMenu} />;
+    return <GameView session={session} connected={connected} onExitToMenu={handleExitToMenu} />;
   }
 
   return (

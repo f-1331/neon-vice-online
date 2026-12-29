@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { hideTinyMeshes } from './renderCost.js';
 
 // 1986 Miami Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
 const VICE_CINEMA_LUT_SHADER = {
@@ -29,7 +30,7 @@ const VICE_CINEMA_LUT_SHADER = {
       vec3 c = tex.rgb;
       // Crisp filmic S-curve contrast
       c = clamp((c - 0.5) * 1.07 + 0.5, 0.0, 2.0);
-      // Warm golden-amber highlights + deep teal-indigo shadows (1986 Vice City cinema palette)
+      // Warm golden-amber highlights + deep teal-indigo shadows (1986 Solmar cinema palette)
       float luma = dot(c, vec3(0.299, 0.587, 0.114));
       vec3 shadowTint = mix(vec3(0.94, 0.99, 1.06), vec3(0.86, 0.96, 1.12), uNight);
       vec3 hiTint = mix(vec3(1.06, 1.01, 0.95), vec3(1.08, 0.95, 1.06), uNight);
@@ -96,18 +97,18 @@ const STREET_RACES = SideActivities.STREET_RACES || [];
 const OWNED_PROPS_FALLBACK_KEY = 'neon_vice_owned_props_v1';
 
 const CLASSIC_CHEAT_CODES = [
-  'PANZER',
-  'SEAWAYS',
-  'ASPIRINE',
-  'PRECIOUSPROTECTION',
-  'LEAVEMEALONE',
-  'BIGBANG',
-  'COMEFLYWITHME',
-  'NUTTERTOOLS',
+  'IRONTIDE',
+  'DRYWHEELS',
+  'PATCHMEUP',
+  'THICKSKIN',
+  'COOLDOWN',
+  'FIREWORKS',
+  'SKYTRAFFIC',
+  'FULLCLIP',
 ];
 
 const WALK_SPEED = 7.2;
-const SPRINT_SPEED = 17.5; // Classic Vice City fast sprint (~63 km/h)
+const SPRINT_SPEED = 17.5; // Classic Solmar fast sprint (~63 km/h)
 const SUPER_SPRINT_SPEED = 24.0; // Tap-Shift burst faster than city traffic (~86 km/h!)
 const EXHAUSTED_SPEED = 5.0; // Winded / zadihatsa slow jog
 const JUMP_VELOCITY = 8.4;
@@ -126,13 +127,13 @@ const INTRO_DURATION = 5.5;
 
 const TAXI_DESTINATIONS = [
   { name: 'Ocean View Hotel', x: 288, z: 148 },
-  { name: 'Malibu Club', x: 286, z: -102 },
-  { name: 'North Point Mall', x: 286, z: -355 },
-  { name: 'Vercetti Estate', x: 0, z: 68 },
-  { name: "Cortez's Yacht Pier", x: 128, z: 256 },
-  { name: 'Hyman Stadium', x: -322, z: -355 },
-  { name: 'Sunshine Autos', x: -322, z: 148 },
-  { name: "Escobar Int'l Airport", x: -340, z: 332 },
+  { name: 'Club Meridian', x: 286, z: -102 },
+  { name: 'Northgate Mall', x: 286, z: -355 },
+  { name: 'Marlow House', x: 0, z: 68 },
+  { name: "Marina Yacht Pier", x: 128, z: 256 },
+  { name: 'Gulfstream Stadium', x: -322, z: -355 },
+  { name: 'Gulfside Motors', x: -322, z: 148 },
+  { name: "Halloran Int'l Airport", x: -340, z: 332 },
 ];
 
 const VIGILANTE_ROADS = [
@@ -150,7 +151,7 @@ const VIGILANTE_ROADS = [
   { x: 195, z: 78 },
   { x: 195, z: 222 },
   { x: 195, z: 330 },
-  // 4 Vice Bay Causeway Bridges (z = -295, -165, 78, 222)
+  // 4 Solmar Bay Causeway Bridges (z = -295, -165, 78, 222)
   { x: 0, z: -295 },
   { x: 0, z: -165 },
   { x: 0, z: 78 },
@@ -194,6 +195,7 @@ export class GameEngine {
     onToast,
     onOpenShop,
     onOpenCasino,
+    onReady,
   }) {
     this.container = container;
     this.selfId = selfId;
@@ -334,7 +336,7 @@ export class GameEngine {
     this.swimOxygen = 100;
     this._drownDmgTimer = 0;
     this.colaBuffSec = 0;
-    this.bodyguard = null; // Live 3D hired Lance Vance AI Bodyguard!
+    this.bodyguard = null; // Live 3D hired Bram Okafor AI Bodyguard!
     this.challengeIndex = 0;
     this.challengeProgress = 0;
     this.heliHeat = 0;
@@ -475,6 +477,8 @@ export class GameEngine {
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
+    // Reading shader logs forces a synchronous compile of every program (froze the tab for ~30s)
+    this.renderer.debug.checkShaderErrors = false;
     this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -567,11 +571,21 @@ export class GameEngine {
     this.lastSendTime = 0;
     this.lastHudEmit = 0;
     this.world.setTimeOfDay?.(this.timeOfDay);
-    // Render first frame immediately so there is zero black startup flash
     this._updateCamera(0.016);
     this._emitHudSnapshot(performance.now() + 100);
-    this.renderer.render(this.scene, this.camera);
-    this.rafId = requestAnimationFrame(this._loop);
+    // Compile shaders in parallel off the main thread so the tab keeps answering the server while loading
+    // The composer draws into its own target, which needs different shader variants than the screen
+    if (this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
+    const compiled = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    compiled
+      .catch((err) => console.warn('Shader precompile failed, compiling on first frame', err))
+      .then(() => {
+        if (this.destroyed) return;
+        this.clock.getDelta();
+        this._loop();
+        onReady?.();
+      });
   }
 
   _bindEvents() {
@@ -606,7 +620,7 @@ export class GameEngine {
       this.keys.add(e.code);
       if (e.repeat) return;
 
-      // Classic GTA Vice City rapid-tap [Shift] Super-Sprint burst (outruns street cars, drains stamina fast!)
+      // Classic Solmar rapid-tap [Shift] Super-Sprint burst (outruns street cars, drains stamina fast!)
       if (
         (e.code === 'ShiftLeft' || e.code === 'ShiftRight') &&
         !this.localState.vehicleId &&
@@ -620,7 +634,7 @@ export class GameEngine {
         this._lastShiftTapAt = nowTap;
       }
 
-      // Classic GTA Vice City typed PC cheat code detector (last 24 uppercase A-Z letters)
+      // Classic Solmar typed PC cheat code detector (last 24 uppercase A-Z letters)
       if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
         this._cheatBuffer = (this._cheatBuffer + e.key.toUpperCase()).slice(-24);
         for (let i = 0; i < CLASSIC_CHEAT_CODES.length; i++) {
@@ -701,10 +715,10 @@ export class GameEngine {
           model === 'police' ||
           model === 'rhino' ||
           model === 'enforcer' ||
-          vName.includes('vcpd') ||
+          vName.includes('spd') ||
           vName.includes('cruiser') ||
           vName.includes('police') ||
-          vName.includes('rhino');
+          vName.includes('bulwark');
         if (isEmergencyVehicle) {
           this.playerSirenOn = !this.playerSirenOn;
           this._playerSirenTimer = 0;
@@ -716,7 +730,7 @@ export class GameEngine {
             }
             this._playerSirenTimer = 1.15;
           }
-          this.onToast?.(this.playerSirenOn ? '🚨 VCPD Siren: ON [H]' : '🔇 VCPD Siren: OFF');
+          this.onToast?.(this.playerSirenOn ? '🚨 SPD Siren: ON [H]' : '🔇 SPD Siren: OFF');
           this.lastHudEmit = 0;
         } else {
           this.sfx.playHorn();
@@ -933,13 +947,13 @@ export class GameEngine {
     if (this.introActive) return;
     this._cleanupCutsceneActor();
 
-    // Spawn a live 3D Mission Giver NPC right in front of Tommy talking & gesturing!
+    // Spawn a live 3D Mission Giver NPC right in front of Courier talking & gesturing!
     const spLower = String(speaker || '').toLowerCase();
-    const giverOutfit = spLower.includes('lance')
+    const giverOutfit = spLower.includes('bram')
       ? 'vice-white'
-      : spLower.includes('sonny') || spLower.includes('diaz')
+      : spLower.includes('thorne')
         ? 'midnight-purple'
-        : spLower.includes('cortez')
+        : spLower.includes('juno')
           ? 'miami-cyan'
           : 'sunset-gold';
     const fwdX = Math.sin(this.localState.yaw);
@@ -961,12 +975,12 @@ export class GameEngine {
     const cleanText = String(text || '');
     const sentences = cleanText.split(/(?<=[.!?])\s+/).filter(Boolean);
     const beat1 = sentences[0] || cleanText;
-    const beat2 = sentences[1] || `Head to the target zone in ${title}. Stay sharp — Vice City never sleeps.`;
-    const beat3 = sentences.slice(2).join(' ') || `Tommy Vercetti: "Consider it done. Nobody messes with our money in 1986."`;
+    const beat2 = sentences[1] || `Head to the target zone in ${title}. Stay sharp — Solmar never sleeps.`;
+    const beat3 = sentences.slice(2).join(' ') || `Night Courier: "On my way. Keep the signal warm."`;
 
     this.activeCutscene = {
-      title: title || 'VICE CITY 1986',
-      speaker: speaker || 'TOMMY VERCETTI',
+      title: title || 'SOLMAR 1986',
+      speaker: speaker || 'NIGHT COURIER',
       speakerColor,
       text: beat1,
       beats: [beat1, beat2, beat3],
@@ -1151,12 +1165,12 @@ export class GameEngine {
       });
     }
 
-    if (point.label && String(point.label).toLowerCase().includes('vercetti')) {
+    if (point.label && String(point.label).toLowerCase().includes('marlow house')) {
       this.localState.yaw = Math.PI;
       this.camYaw = 0;
       if (isDriving) this.carState.yaw = Math.PI;
-    } else if (point.label && String(point.label).toLowerCase().includes('baxter')) {
-      // Face South from just outside z=324 straight through the "FORT BAXTER AIR BASE" entrance gate arch (z=341)!
+    } else if (point.label && String(point.label).toLowerCase().includes('calder')) {
+      // Face South from just outside z=324 straight through the "FORT CALDER AIR BASE" entrance gate arch (z=341)!
       this.localState.yaw = 0;
       this.camYaw = Math.PI;
       if (isDriving) this.carState.yaw = 0;
@@ -1284,10 +1298,9 @@ export class GameEngine {
     let fogDensity = 0.00145;
 
     if (safeQuality === 'low') {
-      pixelRatio = Math.min(dpr, 0.85);
+      pixelRatio = Math.min(dpr, 0.75);
       shadows = false;
       camFar = 520;
-      useEnv = false;
       fogNear = 180;
       fogFar = 500;
       fogDensity = 0.0020;
@@ -1318,8 +1331,10 @@ export class GameEngine {
       }
     }
 
-    if (safeQuality === 'high' || safeQuality === 'balanced') {
+    // All presets share the composer and environment map: changing either would recompile every shader mid-game
+    {
       this._ensureComposer();
+      if (this.bloomPass) this.bloomPass.enabled = safeQuality !== 'low';
       if (this.composer && this.container) {
         const w = Math.max(1, this.container.clientWidth);
         const h = Math.max(1, this.container.clientHeight);
@@ -1952,7 +1967,7 @@ export class GameEngine {
     let nz = Math.max(minZ, Math.min(maxZ, z));
     let collided = nx !== x || nz !== z;
 
-    // While airborne (y > 0.6), bypass clampToNearestLand so helicopters soar over Vice Bay & oceans!
+    // While airborne (y > 0.6), bypass clampToNearestLand so helicopters soar over Solmar Bay & oceans!
     if (y <= 0.6) {
       const landed = clampToNearestLand(nx, nz, radius);
       if (landed.x !== nx || landed.z !== nz) {
@@ -2068,7 +2083,7 @@ export class GameEngine {
         prevKind === 'taxi'
           ? '🚕 Taxi Driver Mission cancelled.'
           : prevKind === 'hit'
-            ? '☎ Mr. Black Contract cancelled.'
+            ? '☎ The Operator Contract cancelled.'
             : '🚔 Vigilante Mission cancelled.'
       );
     }
@@ -2095,7 +2110,7 @@ export class GameEngine {
       model === 'police' ||
       model === 'vcpd' ||
       model === 'enforcer' ||
-      vName.includes('vcpd') ||
+      vName.includes('spd') ||
       vName.includes('police')
     ) {
       this._startVigilanteJob(1);
@@ -2280,7 +2295,7 @@ export class GameEngine {
     };
     this._setSideJobMarkerStyle(0x00f0ff, safe.x, safe.z);
     this.sfx.playMissionChime();
-    this.onToast?.(`☎ MR. BLACK ("${picked.codename}"): Eliminate ${picked.name} for +$650! (${booth?.name || 'Payphone'})`);
+    this.onToast?.(`☎ THE OPERATOR ("${picked.codename}"): Eliminate ${picked.name} for +$650! (${booth?.name || 'Payphone'})`);
     this.lastHudEmit = 0;
   }
 
@@ -2387,7 +2402,7 @@ export class GameEngine {
     }
     this.nearHealKiosk = closestKiosk && bestKD <= 3.6 ? closestKiosk : null;
 
-    // Check 3D Ammu-Nation Weapon Storefront proximity
+    // Check 3D Gulf Outfitters Weapon Storefront proximity
     let closestAmmu = null;
     let bestAD = Infinity;
     const ammus = this.world.getAmmuNationShops?.() || [];
@@ -2415,7 +2430,7 @@ export class GameEngine {
     }
     this.nearCasino = closestCasino && bestCD <= 8.5 ? closestCasino : null;
 
-    // Malibu Club 3D VIP Penthouse Lounge proximity (street entrance & interior stations)
+    // Club Meridian 3D VIP Penthouse Lounge proximity (street entrance & interior stations)
     const vipBounds = MALIBU_VIP_CONFIG.bounds;
     const isInsideVip =
       !this.localState.vehicleId &&
@@ -2446,7 +2461,7 @@ export class GameEngine {
       const dEnt = Math.hypot(ent.x - this.localState.x, ent.z - this.localState.z);
       this.nearVipAction =
         dEnt <= ent.radius && (this.localState.y || 0) < 4
-          ? { id: 'enter', label: 'Enter Malibu Club VIP Lounge' }
+          ? { id: 'enter', label: 'Enter Club Meridian VIP Lounge' }
           : null;
     }
 
@@ -2480,7 +2495,7 @@ export class GameEngine {
         ? this.vehicles.get(gs.vehicleId)
         : this._findNearestEnterableVehicle?.();
     if (!targetEntry) {
-      this.onToast?.('⛽ Drive or bring a vehicle under the Vice Petrol canopy to refuel!');
+      this.onToast?.('⛽ Drive or bring a vehicle under the Solmar Petrol canopy to refuel!');
       return;
     }
     const curFuel = Number.isFinite(targetEntry.meta.fuel) ? targetEntry.meta.fuel : 100;
@@ -2824,7 +2839,7 @@ export class GameEngine {
         this._damageMissionTarget(tVeh, 120, tVeh.x, 1.0, tVeh.z);
       }
     }
-    // Blast active Vigilante or Mr. Black target
+    // Blast active Vigilante or The Operator target
     if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
       const vt = this.sideJob.target;
       if (Math.hypot(vt.x - bx, vt.z - bz) <= 11) {
@@ -2874,22 +2889,22 @@ export class GameEngine {
           : `sidejob-vigilante-${Date.now().toString(36)}-${level}`,
         rewardCash: reward,
       });
-      this._registerCombo?.(isHit ? 'Mr. Black Hit' : 'Vigilante Takedown');
+      this._registerCombo?.(isHit ? 'The Operator Hit' : 'Vigilante Takedown');
       this.effects?.spawnFloatingText?.(
         t.x,
         2.5,
         t.z,
-        isHit ? `+$${reward} MR. BLACK!` : `+$${reward} VIGILANTE!`,
+        isHit ? `+$${reward} THE OPERATOR!` : `+$${reward} VIGILANTE!`,
         '#22c55e'
       );
       if (isHit) {
         this.onCinematicBanner?.({
           type: 'mission_passed',
           title: 'CONTRACT COMPLETE!',
-          subtitle: `MR. BLACK — ${codename.toUpperCase()}`,
+          subtitle: `THE OPERATOR — ${codename.toUpperCase()}`,
           reward: `+$${reward.toLocaleString()}`,
         });
-        this.onToast?.(`☎ MR. BLACK CONTRACT "${codename}" PASSED! +$${reward.toLocaleString()}`);
+        this.onToast?.(`☎ THE OPERATOR CONTRACT "${codename}" PASSED! +$${reward.toLocaleString()}`);
         this._cancelSideJob(false);
       } else {
         this.onToast?.(`🚔 VIGILANTE LEVEL ${level} COMPLETE! +$${reward} — Next suspect spotted!`);
@@ -2912,7 +2927,7 @@ export class GameEngine {
         this.sideJob.kind === 'taxi'
           ? '🚕 Taxi Fare time expired! Mission ended.'
           : this.sideJob.kind === 'hit'
-            ? '☎ Target slipped away! Mr. Black contract expired.'
+            ? '☎ Target slipped away! The Operator contract expired.'
             : '🚔 Suspect escaped! Vigilante Mission ended.';
       this._cancelSideJob(false);
       this.onToast?.(msg);
@@ -3151,7 +3166,7 @@ export class GameEngine {
     const meta = {
       id: spec.id,
       model: spec.model || 'oceanic',
-      name: spec.name || 'Vice Cruiser',
+      name: spec.name || 'Solmar Cruiser',
       color: spec.color || '#22c1c3',
       neon: spec.neon || '#00f0ff',
       x: spec.x,
@@ -3218,9 +3233,9 @@ export class GameEngine {
     this.camYaw = entry.current.yaw + Math.PI;
     this.sfx.playCarDoor();
     if (entry.meta.model === 'rhino') {
-      this.onToast?.('🪖 Bulletproof Rhino Tank: [LMB] Cannon · [G] Start Vigilante Mission!');
+      this.onToast?.('🪖 Bulletproof Bulwark Tank: [LMB] Cannon · [G] Start Vigilante Mission!');
     } else if (entry.meta.model === 'taxi') {
-      this.onToast?.('🚕 Kaufman Cab: Press [G] anytime to start Taxi Driver Fares!');
+      this.onToast?.('🚕 Bluebird Cab: Press [G] anytime to start Taxi Driver Fares!');
     }
     this.lastHudEmit = 0;
   }
@@ -3229,7 +3244,7 @@ export class GameEngine {
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) return false;
 
-    if (code === 'PANZER') {
+    if (code === 'IRONTIDE') {
       const yaw = this.localState.vehicleId ? this.carState.yaw : this.localState.yaw;
       const rawX = this.localState.x + Math.sin(yaw) * 6.0;
       const rawZ = this.localState.z + Math.cos(yaw) * 6.0;
@@ -3241,7 +3256,7 @@ export class GameEngine {
         {
           id,
           model: 'rhino',
-          name: 'Rhino Tank',
+          name: 'Bulwark Tank',
           color: '#4b5b3c',
           neon: '#ffb347',
           x: pos.x,
@@ -3255,24 +3270,24 @@ export class GameEngine {
       this.sfx.playCheatChime();
       this.cameraDirector?.addShake(0.28);
       this.effects?.spawnDriftPuff?.(pos.x, pos.z, '#ffb347');
-      this.onToast?.('🪖 CHEAT ACTIVATED: PANZER — Rhino Tank Spawned!');
+      this.onToast?.('🪖 CHEAT ACTIVATED: IRONTIDE — Bulwark Tank Spawned!');
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'SEAWAYS') {
+    if (code === 'DRYWHEELS') {
       this.cheats.seaways = !this.cheats.seaways;
       this.sfx.playCheatChime();
       this.onToast?.(
         this.cheats.seaways
-          ? '🌊 CHEAT ACTIVATED: SEAWAYS — Cars Drive On Water!'
-          : '🌊 SEAWAYS Disabled'
+          ? '🌊 CHEAT ACTIVATED: DRYWHEELS — Cars Drive On Water!'
+          : '🌊 DRYWHEELS Disabled'
       );
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'ASPIRINE') {
+    if (code === 'PATCHMEUP') {
       if (this.socket?.isSolo && this.socket.player) {
         this.socket.player.health = 100;
         if (this.localState.vehicleId && this.socket.vehicles?.has(this.localState.vehicleId)) {
@@ -3292,12 +3307,12 @@ export class GameEngine {
         }
       }
       this.sfx.playCheatChime();
-      this.onToast?.('💊 CHEAT ACTIVATED: ASPIRINE — Full Health & Vehicle Repaired!');
+      this.onToast?.('💊 CHEAT ACTIVATED: PATCHMEUP — Full Health & Vehicle Repaired!');
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'PRECIOUSPROTECTION') {
+    if (code === 'THICKSKIN') {
       if (this.socket?.isSolo && this.socket.player) {
         this.socket.player.armor = 100;
         this.socket._dispatch?.('room:state', this.socket.getSnapshot());
@@ -3305,12 +3320,12 @@ export class GameEngine {
         this.socket.emit('shop:buy', { itemId: 'armor' }, () => {});
       }
       this.sfx.playCheatChime();
-      this.onToast?.('🛡️ CHEAT ACTIVATED: PRECIOUSPROTECTION — 100% Body Armor!');
+      this.onToast?.('🛡️ CHEAT ACTIVATED: THICKSKIN — 100% Body Armor!');
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'LEAVEMEALONE') {
+    if (code === 'COOLDOWN') {
       this.localWantedStars = 0;
       if (this.socket?.isSolo && this.socket.player) {
         this.socket.player.wantedStars = 0;
@@ -3320,12 +3335,12 @@ export class GameEngine {
         this.socket.emit('world:payNSpray', {}, () => {});
       }
       this.sfx.playCheatChime();
-      this.onToast?.('⭐ CHEAT ACTIVATED: LEAVEMEALONE — Wanted Level Cleared!');
+      this.onToast?.('⭐ CHEAT ACTIVATED: COOLDOWN — Wanted Level Cleared!');
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'BIGBANG') {
+    if (code === 'FIREWORKS') {
       const res = this.traffic?.triggerBigBang?.(this.localState.x, this.localState.z, 95);
       const blastList = Array.isArray(res) ? res : Array.isArray(res?.exploded) ? res.exploded : [];
       for (let i = 0; i < blastList.length; i++) {
@@ -3348,26 +3363,26 @@ export class GameEngine {
       this.cameraDirector?.addShake(0.75);
       this.onToast?.(
         blastList.length > 0
-          ? `💥 CHEAT ACTIVATED: BIGBANG — ${blastList.length} Cars Detonated!`
-          : '💥 CHEAT ACTIVATED: BIGBANG!'
+          ? `💥 CHEAT ACTIVATED: FIREWORKS — ${blastList.length} Cars Detonated!`
+          : '💥 CHEAT ACTIVATED: FIREWORKS!'
       );
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'COMEFLYWITHME') {
+    if (code === 'SKYTRAFFIC') {
       this.cheats.flyingCars = !this.cheats.flyingCars;
       this.sfx.playCheatChime();
       this.onToast?.(
         this.cheats.flyingCars
-          ? '✈️ CHEAT ACTIVATED: COMEFLYWITHME — Flying Cars Enabled!'
-          : '✈️ COMEFLYWITHME Disabled'
+          ? '✈️ CHEAT ACTIVATED: SKYTRAFFIC — Flying Cars Enabled!'
+          : '✈️ SKYTRAFFIC Disabled'
       );
       this.lastHudEmit = 0;
       return true;
     }
 
-    if (code === 'NUTTERTOOLS') {
+    if (code === 'FULLCLIP') {
       this.cheats.nutterTools = true;
       this.ammo.pistol = WEAPON_STATS.pistol.magSize;
       this.ammo.smg = WEAPON_STATS.smg.magSize;
@@ -3376,7 +3391,7 @@ export class GameEngine {
       this.ammo.sniper = WEAPON_STATS.sniper.magSize;
       this.reloadingUntil = 0;
       this.sfx.playCheatChime();
-      this.onToast?.('🔫 CHEAT ACTIVATED: NUTTERTOOLS — Infinite Ammo & 1.6x Fire Rate!');
+      this.onToast?.('🔫 CHEAT ACTIVATED: FULLCLIP — Infinite Ammo & 1.6x Fire Rate!');
       this.lastHudEmit = 0;
       return true;
     }
@@ -3886,6 +3901,8 @@ export class GameEngine {
   }
 
   _completeCurrentChapter() {
+    // Standing in Quick Coat re-fires its stage every 5 s; without this the 5.2 s next-chapter timer never ends
+    if (this._chapterNextTimer) return;
     const chapter = STORY_CHAPTERS[this.storyIndex];
     if (!chapter) return;
 
@@ -4080,12 +4097,12 @@ export class GameEngine {
         let moveSpeed = 0;
 
         if (dist > 16) {
-          // Close distance aggressively toward Tommy
+          // Close distance aggressively toward Courier
           moveX = dirX;
           moveZ = dirZ;
           moveSpeed = g.isBoss ? 5.6 : 4.7;
         } else if (dist > 6.5) {
-          // Tactical combat strafe around Tommy
+          // Tactical combat strafe around Courier
           const perpX = -dirZ * g.strafeDir;
           const perpZ = dirX * g.strafeDir;
           moveX = perpX * 0.85 + dirX * 0.2;
@@ -4129,7 +4146,7 @@ export class GameEngine {
           const wallDist = this.collision.raycastBuildings(origin, dir, aimDist);
           if (wallDist >= aimDist - 1.2) {
             g.rig.triggerAttack?.();
-            // Realistic accuracy: harder to hit Tommy when driving fast or sprinting
+            // Realistic accuracy: harder to hit Courier when driving fast or sprinting
             const baseAcc = g.isBoss ? 0.68 : g.weapon === 'shotgun' ? 0.62 : 0.52;
             const speedPenalty = Math.min(0.32, playerSpeed * 0.011);
             const distPenalty = Math.min(0.24, (dist / fireRange) * 0.24);
@@ -4240,7 +4257,7 @@ export class GameEngine {
           dt,
         });
 
-        // Convoy escort fires drive-by bursts back at Tommy when pursuing closely!
+        // Convoy escort fires drive-by bursts back at Courier when pursuing closely!
         const pDist = Math.hypot(px - t.x, pz - t.z);
         t.fireCooldown -= dt;
         if (this.localState.alive && pDist <= 38 && t.fireCooldown <= 0) {
@@ -4417,14 +4434,14 @@ export class GameEngine {
 
     this.activeRampage = {
       id: rm.id,
-      name: rm.name || 'Vice City Rampage',
+      name: rm.name || 'Solmar Rampage',
       weapon: weaponId,
       targetKills,
       kills: 0,
       timeLimitSec: Number(rm.timeLimitSec) || 90,
       timeLeft: Number(rm.timeLimitSec) || 90,
       reward: Number(rm.reward) || 2000,
-      area: rm.area || 'Vice City',
+      area: rm.area || 'Solmar',
       x: rm.x,
       z: rm.z,
     };
@@ -4482,13 +4499,13 @@ export class GameEngine {
         giver: 'RAMPAGE FRENZY',
         giverRole: rm.area,
         giverColor: '#ff2a85',
-        portrait: 'tommy',
+        portrait: 'courier',
         rewardCash: totalReward,
       },
       speaker: 'RAMPAGE FRENZY',
       speakerColor: '#ff2a85',
       giverRole: rm.area,
-      portrait: 'tommy',
+      portrait: 'courier',
       text: `RAMPAGE PASSED! All ${rm.targetKills} gangsters eliminated — +$${totalReward}!`,
       rewardCash: totalReward,
     });
@@ -4532,7 +4549,7 @@ export class GameEngine {
     const gYaw = Number.isFinite(sr.gridYaw) ? sr.gridYaw : sr.startYaw || 0;
     const gy = this._getTerrainY(gx, gz);
 
-    // Teleport player (+ their land car, or provide a Race Cheetah if on foot!) cleanly onto the separate Starting Grid!
+    // Teleport player (+ their land car, or provide a Race Falcata if on foot!) cleanly onto the separate Starting Grid!
     const curVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const curModel = curVeh?.meta?.model || '';
     const isLandCar = Boolean(curVeh && curModel !== 'squalo' && !isAircraftModel(curModel));
@@ -4573,7 +4590,7 @@ export class GameEngine {
         nitro: false,
       });
     } else {
-      // Spawn a dedicated 1986 Race Cheetah supercar on the starting grid & seat the player in it!
+      // Spawn a dedicated 1986 Race Falcata supercar on the starting grid & seat the player in it!
       if (this.localState.vehicleId) {
         this.socket.emit('vehicle:exit', {}, () => {});
         this.localState.vehicleId = null;
@@ -4582,7 +4599,7 @@ export class GameEngine {
       const spec = {
         id: raceCarId,
         model: 'cheetah',
-        name: 'Vice GP Cheetah',
+        name: 'Solmar GP Falcata',
         color: '#ff2a85',
         neon: '#00f0ff',
         x: gx,
@@ -4634,15 +4651,15 @@ export class GameEngine {
     }
 
     const rivalsSpec = [
-      { name: 'Neon Infernus', model: 'infernus', color: '#00f0ff', neon: '#00f0ff', speed: 27.5 },
-      { name: 'Vice Cheetah', model: 'cheetah', color: '#ff2a85', neon: '#ff2a85', speed: 25.8 },
-      { name: 'Gold Stinger', model: 'stinger', color: '#facc15', neon: '#ffb347', speed: 24.4 },
+      { name: 'Neon Vulcano', model: 'infernus', color: '#00f0ff', neon: '#00f0ff', speed: 27.5 },
+      { name: 'Solmar Falcata', model: 'cheetah', color: '#ff2a85', neon: '#ff2a85', speed: 25.8 },
+      { name: 'Gold Mistral', model: 'stinger', color: '#facc15', neon: '#ffb347', speed: 24.4 },
     ];
     this._spawnRaceRivals(rivalsSpec, sr.checkpoints, gx, gz, gYaw, true);
 
     this.activeStreetRace = {
       id: sr.id,
-      name: sr.name || 'Vice City Street Race',
+      name: sr.name || 'Solmar Street Race',
       reward: Number(sr.reward) || 3500,
       checkpoints: sr.checkpoints,
       cpIdx: 0,
@@ -4686,15 +4703,15 @@ export class GameEngine {
           number: '🏁',
           title: sr.name,
           giver: 'STREET RACING',
-          giverRole: 'Vice City Underground',
+          giverRole: 'Solmar Underground',
           giverColor: '#00f0ff',
-          portrait: 'tommy',
+          portrait: 'courier',
           rewardCash: totalReward,
         },
         speaker: 'STREET RACING',
         speakerColor: '#00f0ff',
         giverRole: '1ST PLACE VICTORY',
-        portrait: 'tommy',
+        portrait: 'courier',
         text: `1ST PLACE IN ${sr.name.toUpperCase()}! You crushed the rival supercars for +$${totalReward}!`,
         rewardCash: totalReward,
       });
@@ -4912,7 +4929,7 @@ export class GameEngine {
       return;
     }
 
-    // Stage kind: Pay 'n' Spray heat escape handled directly in _checkPayNSpray
+    // Stage kind: Quick Coat heat escape handled directly in _checkPayNSpray
     if (kind === 'heat_escape' || kind === 'pay_n_spray') return;
 
     // Stage kind: Race with live AI rivals OR Goto / Collect
@@ -4991,8 +5008,8 @@ export class GameEngine {
           this.sfx.playMissionChime();
           this.onToast?.(
             res.clearedHeat
-              ? "Pay 'n' Spray: Wanted Stars cleared & fresh neon paint!"
-              : "Pay 'n' Spray: Fresh neon paint & +35 HP!"
+              ? "Quick Coat: Wanted Stars cleared & fresh neon paint!"
+              : "Quick Coat: Fresh neon paint & +35 HP!"
           );
           const chapter = STORY_CHAPTERS[this.storyIndex];
           const stage = this._getCurrentStoryStage(chapter);
@@ -5011,7 +5028,7 @@ export class GameEngine {
       const shopItem = (Economy.WEAPON_SHOP_ITEMS || []).find((w) => w.weaponId === weaponId);
       const priceStr = shopItem ? ` ($${shopItem.cost.toLocaleString()})` : '';
       this.sfx.playSwitchClick?.();
-      this.onToast?.(`🔒 ${WEAPON_STATS[weaponId].name} locked! Buy at AMMU-NATION [B]${priceStr}.`);
+      this.onToast?.(`🔒 ${WEAPON_STATS[weaponId].name} locked! Buy at GULF OUTFITTERS [B]${priceStr}.`);
       return;
     }
     if (this.localState.weapon === weaponId) return;
@@ -5030,7 +5047,7 @@ export class GameEngine {
     if (now < this.reloadingUntil) return;
     if (this.ammo[stats.id] >= stats.magSize) return;
     if (!this.cheats.nutterTools && (this.reserveAmmo[stats.id] || 0) <= 0) {
-      this.onToast?.(`🔫 ${stats.name}: Out of reserve ammo! Buy Ammo Pack at AMMU-NATION [B].`);
+      this.onToast?.(`🔫 ${stats.name}: Out of reserve ammo! Buy Ammo Pack at GULF OUTFITTERS [B].`);
       return;
     }
     const reloadMult = this.ownedPerks?.has('perk_gunsmith') ? 0.65 : 1.0;
@@ -5161,7 +5178,7 @@ export class GameEngine {
       });
       this.sfx.playMissionChime?.();
       this.effects?.spawnSparks?.(sp.x, sp.y + 1.1, sp.z, 14);
-      this.onToast?.('✨ Welcome to Malibu Club VIP Lounge! Bar • Velvet Sofa • DJ Deck • Wardrobe Mirror');
+      this.onToast?.('✨ Welcome to Club Meridian VIP Lounge! Bar • Velvet Sofa • DJ Deck • Wardrobe Mirror');
       this.lastHudEmit = 0;
       return;
     }
@@ -5186,7 +5203,7 @@ export class GameEngine {
         weapon: this.localState.weapon,
       });
       this.sfx.playPackagePickup?.();
-      this.onToast?.('🚪 Exited Malibu VIP Lounge — Ocean Drive');
+      this.onToast?.('🚪 Exited Meridian VIP Lounge — Ocean Drive');
       this.lastHudEmit = 0;
       return;
     }
@@ -5198,7 +5215,7 @@ export class GameEngine {
           this.sfx.playMissionChime?.();
           this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.2, this.localState.z, 10);
           const costTag = res.cost > 0 ? ` (-$${res.cost})` : ' (VIP Owner Free)';
-          this.onToast?.(`🍸 Vice Sunset Mocktail! Full 100 HP + 25s Speed Boost${costTag}`);
+          this.onToast?.(`🍸 Solmar Sunset Mocktail! Full 100 HP + 25s Speed Boost${costTag}`);
           this.lastHudEmit = 0;
         } else {
           this.onToast?.(res?.error || 'Need $25 for a VIP Tropical Mocktail.');
@@ -5212,7 +5229,7 @@ export class GameEngine {
         if (res?.ok) {
           this.sfx.playMissionChime?.();
           this.effects?.spawnSparks?.(this.localState.x, this.localState.y + 1.1, this.localState.z, 12);
-          this.onToast?.('🛋️ Relaxed in the Malibu VIP Booth — 100 HP & 50+ Armor Restored!');
+          this.onToast?.('🛋️ Relaxed in the Meridian VIP Booth — 100 HP & 50+ Armor Restored!');
           this.lastHudEmit = 0;
         }
       });
@@ -5223,7 +5240,7 @@ export class GameEngine {
       this._cycleRadioStation?.();
       this.malibuVip?.triggerStrobeBoost?.(5.0);
       this.sfx.playPackagePickup?.();
-      this.onToast?.('🎧 Malibu DJ Synthwave Deck — Track Switched & Disco Strobe Boost!');
+      this.onToast?.('🎧 Meridian DJ Synthwave Deck — Track Switched & Disco Strobe Boost!');
       return;
     }
 
@@ -5247,13 +5264,13 @@ export class GameEngine {
       return;
     }
 
-    // Answer ringing Mr. Black Payphone when standing beside a booth on foot!
+    // Answer ringing The Operator Payphone when standing beside a booth on foot!
     if (!this.localState.vehicleId && this.nearPayphone) {
       this._startPayphoneContract(this.nearPayphone);
       return;
     }
 
-    // Enter 3D Ammu-Nation Weapon Storefront when standing beside one on foot!
+    // Enter 3D Gulf Outfitters Weapon Storefront when standing beside one on foot!
     if (!this.localState.vehicleId && this.nearAmmuNation && !this.nearPayphone) {
       this.exitPointerLock();
       this.onOpenShop?.();
@@ -5261,7 +5278,7 @@ export class GameEngine {
       return;
     }
 
-    // Enter or interact inside the 3D Malibu Club VIP Penthouse Lounge!
+    // Enter or interact inside the 3D Club Meridian VIP Penthouse Lounge!
     if (!this.localState.vehicleId && this.nearVipAction && !this.nearPayphone) {
       this._handleMalibuVipAction(this.nearVipAction);
       return;
@@ -5274,7 +5291,7 @@ export class GameEngine {
       return;
     }
 
-    // Grab a quick meal & Full HP refill at Well Stacked Pizza / Ocean Beach Snack Bar!
+    // Grab a quick meal & Full HP refill at Well Stacked Pizza / Palmetto Beach Snack Bar!
     if (!this.localState.vehicleId && this.nearHealKiosk) {
       const kiosk = this.nearHealKiosk;
       this.socket.emit('shop:buy', { itemId: 'medkit' }, (res) => {
@@ -5309,7 +5326,7 @@ export class GameEngine {
         const agl = Math.max(0, this.carState.y - rooftopY);
         const onSafeSurface = rooftopY > 0 || isPointOnLand(this.carState.x, this.carState.z, 0.5);
         if (agl > 2.8) {
-          // Mid-air Maverick Bailout -> Deploy 3D 1986 Neon Parachute!
+          // Mid-air Heron Bailout -> Deploy 3D 1986 Neon Parachute!
           heliParachuteBail = true;
           heliLandY = this.carState.y;
         } else if (!onSafeSurface) {
@@ -5527,26 +5544,26 @@ export class GameEngine {
             this.onToast?.(
               res.stolenHeat >= 2
                 ? `🚨 MILITARY VEHICLE STOLEN (${res.vehicle.name})! +${res.stolenHeat} Wanted Stars!`
-                : `🚨 VCPD VEHICLE STOLEN (${res.vehicle.name})! +1 Wanted Star!`
+                : `🚨 SPD VEHICLE STOLEN (${res.vehicle.name})! +1 Wanted Star!`
             );
           } else if (isPlaneEnter) {
             this.onToast?.(
               res.vehicle.model === 'dodo'
-                ? '✈️ VICE DODO PROP PLANE: Build 94+ KM/H on runway [W], then [Space] Pitch Up! Land runway only!'
-                : '✈️ SKIMMER SEAPLANE: Build 80+ KM/H on runway [W], then [Space] Pitch Up! Watch for STALL!'
+                ? '✈️ SOLMAR PUFFIN PROP PLANE: Build 94+ KM/H on runway [W], then [Space] Pitch Up! Land runway only!'
+                : '✈️ PELICAN SEAPLANE: Build 80+ KM/H on runway [W], then [Space] Pitch Up! Watch for STALL!'
             );
           } else if (isHeliEnter) {
             this.heliRotorSpin = 0.25;
             this._setParachuteActive(false);
             this.onToast?.(
               res.vehicle.model === 'hunter'
-                ? '🚁 HUNTER GUNSHIP: Rockets & 30mm cannon [Click]! [Space] Climb · [Shift] Land · [F] Parachute'
-                : '🚁 Maverick (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute'
+                ? '🚁 KESTREL GUNSHIP: Rockets & 30mm cannon [Click]! [Space] Climb · [Shift] Land · [F] Parachute'
+                : '🚁 Heron (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute'
             );
           } else if (isBoatEnter) {
-            this.onToast?.('🚤 Squalo Speedboat: Cruise freely across Vice Bay & Atlantic Ocean!');
+            this.onToast?.('🚤 Marlin Speedboat: Cruise freely across Solmar Bay & Atlantic Ocean!');
           } else if (res.vehicle.model === 'taxi') {
-            this.onToast?.('🚕 Kaufman Cab: Press [G] anytime to start Taxi Driver Fares!');
+            this.onToast?.('🚕 Bluebird Cab: Press [G] anytime to start Taxi Driver Fares!');
           }
         }
       });
@@ -5761,7 +5778,7 @@ export class GameEngine {
         }
       }
 
-      // Splash damage active Vigilante or Mr. Black Contract target within 12m (never self-damages tank!)
+      // Splash damage active Vigilante or The Operator Contract target within 12m (never self-damages tank!)
       if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
         const vt = this.sideJob.target;
         if (Math.hypot(vt.x - hitPoint.x, vt.z - hitPoint.z) <= 12) {
@@ -5769,7 +5786,7 @@ export class GameEngine {
         }
       }
 
-      // Splash damage nearest VCPD unit within 12m (use RPG splash so tank cannon is devastating!)
+      // Splash damage nearest SPD unit within 12m (use RPG splash so tank cannon is devastating!)
       const splashPoliceIds = [];
       for (const [copId, cop] of this.policeUnits.entries()) {
         if (!cop.meta.alive) continue;
@@ -5808,7 +5825,7 @@ export class GameEngine {
       if (now - this._lastDriveByNoGunAt > 2600) {
         this._lastDriveByNoGunAt = now;
         this.sfx.playSwitchClick?.();
-        this.onToast?.('🔒 Buy Colt .45 or MAC-10 SMG at AMMU-NATION [B] to shoot from vehicles!');
+        this.onToast?.('🔒 Buy Colt .45 or MAC-10 SMG at GULF OUTFITTERS [B] to shoot from vehicles!');
       }
       return;
     }
@@ -5849,7 +5866,7 @@ export class GameEngine {
         } else if (now - this._lastDriveByNoGunAt > 2600) {
           this._lastDriveByNoGunAt = now;
           this.sfx.playSwitchClick?.();
-          this.onToast?.(`🔫 Out of ${stats.name} ammo! Buy ammo at AMMU-NATION [B].`);
+          this.onToast?.(`🔫 Out of ${stats.name} ammo! Buy ammo at GULF OUTFITTERS [B].`);
         }
         return;
       }
@@ -5973,7 +5990,7 @@ export class GameEngine {
     const moonRes = this.world?.hitSkyMoon?.(camPos, aimDir);
     if (moonRes?.hit) {
       this.sfx.playHitmarker();
-      this.onToast?.(`🥚 CLASSIC GTA SECRET: Moon Size x${moonRes.scale}!`);
+      this.onToast?.(`🥚 CLASSIC arcade SECRET: Moon Size x${moonRes.scale}!`);
       this._unlockEasterEgg('egg-shoot-moon');
     }
 
@@ -6002,8 +6019,8 @@ export class GameEngine {
         this.cameraDirector?.addShake(0.55);
         this._reportCrime(2);
         if (tcShot.isSecuricar || ex.isSecuricar) {
-          this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
-          this._registerCombo('Securicar Heist');
+          this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+          this._registerCombo('Vaultline Heist');
         }
       }
     }
@@ -6069,7 +6086,7 @@ export class GameEngine {
           if ((this.reserveAmmo[stats.id] || 0) > 0) {
             this._startReload();
           } else {
-            this.onToast?.(`🔫 ${stats.name}: Empty! Restock at AMMU-NATION [B] or switch weapons.`);
+            this.onToast?.(`🔫 ${stats.name}: Empty! Restock at GULF OUTFITTERS [B] or switch weapons.`);
           }
           return;
         }
@@ -6138,7 +6155,7 @@ export class GameEngine {
       }
     }
 
-    // 2. Check VCPD Police Units
+    // 2. Check SPD Police Units
     for (const [id, cop] of this.policeUnits.entries()) {
       if (!cop.meta.alive) continue;
       const isOfficer = cop.meta.kind === 'officer';
@@ -6174,7 +6191,7 @@ export class GameEngine {
       }
     }
 
-    // 3b. Check Active Vigilante or Mr. Black Contract Target
+    // 3b. Check Active Vigilante or The Operator Contract Target
     if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
       const vt = this.sideJob.target;
       const t = checkRayHit(vt.x, 1.05, vt.z, 0.95 + hitRadiusBoost, 1.2 + hitRadiusBoost * 0.4);
@@ -6295,7 +6312,7 @@ export class GameEngine {
       const moonRes = this.world?.hitSkyMoon?.(camPos, aimDir);
       if (moonRes?.hit) {
         this.sfx.playHitmarker();
-        this.onToast?.(`🥚 CLASSIC GTA SECRET: Moon Size x${moonRes.scale}!`);
+        this.onToast?.(`🥚 CLASSIC arcade SECRET: Moon Size x${moonRes.scale}!`);
         this._unlockEasterEgg('egg-shoot-moon');
       }
 
@@ -6444,7 +6461,7 @@ export class GameEngine {
         }
       }
 
-      // Splash damage (95) to active Vigilante or Mr. Black target within 13m
+      // Splash damage (95) to active Vigilante or The Operator target within 13m
       if ((this.sideJob?.kind === 'vigilante' || this.sideJob?.kind === 'hit') && this.sideJob.target?.alive) {
         const vt = this.sideJob.target;
         if (Math.hypot(vt.x - hx, vt.z - hz) <= 13) {
@@ -6452,7 +6469,7 @@ export class GameEngine {
         }
       }
 
-      // Splash damage (140) to hostile VCPD Helicopter within 20m of RPG blast
+      // Splash damage (140) to hostile SPD Helicopter within 20m of RPG blast
       if (this.lastHelicopter?.alive) {
         const hDist = Math.hypot(
           this.lastHelicopter.x - hx,
@@ -6464,7 +6481,7 @@ export class GameEngine {
         }
       }
 
-      // Splash damage (95) to nearby VCPD Police units within 13m
+      // Splash damage (95) to nearby SPD Police units within 13m
       const splashPoliceIds = [];
       for (const [copId, cop] of this.policeUnits.entries()) {
         if (!cop.meta.alive) continue;
@@ -6521,7 +6538,7 @@ export class GameEngine {
     this.effects.spawnTracer(muzzleOrigin, hitPoint, stats.id);
     this.sfx.playShot(stats.id);
     if (stats.id === 'fists') {
-      // Dedicated close-quarters 1986 Vice City street-brawl fist hit detection on ALL nearby pedestrians & drivers!
+      // Dedicated close-quarters 1986 Solmar street-brawl fist hit detection on ALL nearby pedestrians & drivers!
       const meleeHit = this.traffic?.hitPedestriansByMelee?.(
         this.localState.x,
         this.localState.y,
@@ -6568,15 +6585,15 @@ export class GameEngine {
         1.02
       );
 
-      // 1. Classic GTA Vice City Moon Size Easter Egg!
+      // 1. Classic Solmar Moon Size Easter Egg!
       const moonRes = this.world?.hitSkyMoon?.(camPos, aimDir);
       if (moonRes?.hit) {
         this.sfx.playHitmarker();
-        this.onToast?.(`🥚 CLASSIC GTA SECRET: Moon Size x${moonRes.scale}!`);
+        this.onToast?.(`🥚 CLASSIC arcade SECRET: Moon Size x${moonRes.scale}!`);
         this._unlockEasterEgg('egg-shoot-moon');
       }
 
-      // 2. Shootable Sidewalk Pedestrians (cash drop + panic + VCPD heat)
+      // 2. Shootable Sidewalk Pedestrians (cash drop + panic + SPD heat)
       const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, aimDir, stats.range, stats.damage);
       if (pedShot?.hit) {
         this.sfx.playPedHit();
@@ -6612,8 +6629,8 @@ export class GameEngine {
           this.cameraDirector.addShake(0.55);
           this._reportCrime(2);
           if (tcShot.isSecuricar || ex.isSecuricar) {
-            this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
-            this._registerCombo('Securicar Heist');
+            this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+            this._registerCombo('Vaultline Heist');
           }
         }
       }
@@ -6756,7 +6773,7 @@ export class GameEngine {
   }
 
   handleLocalHurt() {
-    // Bulletproof Rhino Panzer Tank completely ignores small-arms gunfire!
+    // Bulletproof Bulwark Bulwark Tank completely ignores small-arms gunfire!
     if (this._isDrivingRhino()) return;
     this.sfx.playHurt();
     this.cameraDirector?.addShake(0.32);
@@ -7147,7 +7164,7 @@ export class GameEngine {
       }
     }
 
-    // 3. VCPD Police Units
+    // 3. SPD Police Units
     for (const cop of snapshot.police || []) {
       const copY = cop.kind === 'boat' ? -0.52 : 0;
       let entry = this.policeUnits.get(cop.id);
@@ -7217,7 +7234,7 @@ export class GameEngine {
     const hasCola = (this.colaBuffSec || 0) > 0;
     const drainMult = hasCola ? 0 : hasCardio ? 0.65 : 1.0;
 
-    // Classic GTA Vice City Super-Sprint (outruns street cars!) + Stamina Exhaustion (zadihatsa!)
+    // Classic Solmar Super-Sprint (outruns street cars!) + Stamina Exhaustion (zadihatsa!)
     const canSprint = wantSprint && !this.staminaExhausted;
     const isSuperSprint = canSprint && this._shiftTapBoostSec > 0;
     const sprinting = canSprint;
@@ -7311,7 +7328,7 @@ export class GameEngine {
       this.localState.yaw = lerpAngle(this.localState.yaw, targetYaw, Math.min(1, dt * 14));
     }
 
-    // Vice Beach Keepy-Uppy Beach Ball challenge!
+    // Solmar Beach Keepy-Uppy Beach Ball challenge!
     const bb = this.world?.kickBeachBall?.(this.localState.x, this.localState.z, footVx, footVz);
     if (bb && (bb.bounced || bb.kicked || bb.hit)) {
       this.sfx.playHitmarker();
@@ -7349,7 +7366,7 @@ export class GameEngine {
         this.localState.vy = 0;
         this.localState.onGround = true;
         this._setParachuteActive(false);
-        this.onToast?.(onLand ? '🪂 Safe Parachute Landing!' : '🌊 Splashed down safely in Vice Bay!');
+        this.onToast?.(onLand ? '🪂 Safe Parachute Landing!' : '🌊 Splashed down safely in Solmar Bay!');
       }
       this.localState.anim = 'jump';
     } else if (!onLand && this.localState.y <= 0.35) {
@@ -7432,7 +7449,7 @@ export class GameEngine {
       this.swimOxygen = Math.min(100, (this.swimOxygen ?? 100) + dt * 50);
       this._drownDmgTimer = 0;
       if (onLand && this.localState.y < floorY) {
-        // Effortlessly climb onto Vice Beach, seawalls, or Mt. Vice Highland slopes!
+        // Effortlessly climb onto Solmar Beach, seawalls, or Mt. Solmar Highland slopes!
         this.localState.y = THREE.MathUtils.lerp(
           this.localState.y,
           floorY,
@@ -7453,7 +7470,7 @@ export class GameEngine {
       if (!this.localState.onGround || this.localState.y > floorY) {
         this.localState.vy -= GRAVITY * dt;
         this.localState.y += this.localState.vy * dt;
-        // Auto-deploy neon parachute if leaping off a tall Vice City skyscraper!
+        // Auto-deploy neon parachute if leaping off a tall Solmar skyscraper!
         if (this.localState.y - floorY > 8.0 && this.localState.vy < -7.5) {
           this._setParachuteActive(true, true);
           this.onToast?.('🪂 Skyscraper Base Jump — Parachute Auto-Deployed!');
@@ -7533,7 +7550,7 @@ export class GameEngine {
     const curAgl = Math.max(0, this.carState.y - curFloorY);
     const isGrounded = curAgl <= 0.35;
 
-    // Hardcore Maverick Rotor Heat & Overheat Management (prevents infinite effortless sky-camping!)
+    // Hardcore Heron Rotor Heat & Overheat Management (prevents infinite effortless sky-camping!)
     const hardLoad = (ascend ? 21 : 0) + (Math.abs(throttle) > 0 && !isGrounded ? 8 : 0) - (isGrounded ? 26 : 12);
     this.heliHeat = THREE.MathUtils.clamp((this.heliHeat || 0) + hardLoad * dt, 0, 100);
     if (this.heliHeat >= 98 && !this._heliOverheated) {
@@ -7572,7 +7589,7 @@ export class GameEngine {
       else this.carState.speed -= Math.sign(this.carState.speed) * airDrag;
     }
 
-    // Hardcore Maverick flight physics: strong tail-rotor torque pull + gusting crosswinds + heavy cyclic drift!
+    // Hardcore Heron flight physics: strong tail-rotor torque pull + gusting crosswinds + heavy cyclic drift!
     const torqueDrift = isGrounded
       ? 0
       : (ascend ? -0.34 : -0.14) + Math.sin(this.elapsedSec * 1.35) * 0.14;
@@ -7992,7 +8009,7 @@ export class GameEngine {
     if (!isBoat && this.carState.y < 1.35) {
       const nowBump = performance.now();
 
-      // 1. Pedestrian run-over physics + VCPD crime trigger
+      // 1. Pedestrian run-over physics + SPD crime trigger
       if (Math.abs(this.carState.speed) > 1.8) {
         const pedRes = this.traffic?.hitPedestriansByVehicle?.(
           nextX,
@@ -8067,8 +8084,8 @@ export class GameEngine {
               else this.effects?.spawnWallSparks?.(ex.x, 0.8, ex.z);
               this._applyExplosionDamageToPlayer(ex.x, 0.8, ex.z, 10.5, 82, 'Vehicle Explosion');
               if (ex.isSecuricar) {
-                this.onToast?.('💰 VICE SECURICAR BREACHED! Grab the $2,000 cash bundles on the road!');
-                this._registerCombo('Securicar Heist');
+                this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+                this._registerCombo('Vaultline Heist');
               }
             }
             this.sfx.playExplosion();
@@ -8172,7 +8189,7 @@ export class GameEngine {
         }
       }
 
-      // Physical collision with VCPD police cruisers & SWAT vans
+      // Physical collision with SPD police cruisers & SWAT vans
       for (const cop of this.policeUnits.values()) {
         if (!cop.meta.alive || cop.meta.kind === 'officer') continue;
         const dx = nextX - cop.current.x;
@@ -8201,7 +8218,7 @@ export class GameEngine {
         }
       }
 
-      // 4. Run over Mission Guards, Boss Sonny, SWAT & Rampage Gangsters with cars!
+      // 4. Run over Mission Guards, Boss Thorne, SWAT & Rampage Gangsters with cars!
       const curSpdAbs = Math.abs(this.carState.speed);
       if (this.missionGuards.size > 0 && curSpdAbs > (isTank ? 2.0 : 9.0)) {
         const hitRadius = isTank ? 3.2 : 2.4;
@@ -8293,14 +8310,14 @@ export class GameEngine {
     this._wasThrottlingFast = throttlingFastNow;
     this.wasNitroActive = wantNitro;
 
-    // Neon Stunt Ramp + Mt. Vice Highlands Terrain Elevation + Water Immersion & Sinking Physics!
+    // Neon Stunt Ramp + Mt. Solmar Highlands Terrain Elevation + Water Immersion & Sinking Physics!
     const rampInfo = isBoat
       ? { onRamp: false, height: 0, launchVzBoost: 0, rampName: null }
       : this.stunts.sampleRampHeight(nextX, nextZ);
     const terrainFloorY = isBoat ? 0 : this._getTerrainY(nextX, nextZ);
     const inOpenWater = !isBoat && !this.cheats.seaways && terrainFloorY <= 0.02 && isPointInWater(nextX, nextZ, 0.2);
     const speedAbs = Math.abs(this.carState.speed);
-    // COMEFLYWITHME cheat: low-gravity flying car lift & glide above 14 speed (cars only)
+    // SKYTRAFFIC cheat: low-gravity flying car lift & glide above 14 speed (cars only)
     if (!isBoat && this.cheats.flyingCars && speedAbs > 14 && throttle > 0 && this.carState.y < 32) {
       this.carState.vy = Math.min(11.5, this.carState.vy + 16.5 * dt);
     }
@@ -8384,13 +8401,13 @@ export class GameEngine {
           this.carState.lastRampName = null;
         }
       } else {
-        // Smoothly hug rising/falling Mt. Vice Highland mountain road elevation!
+        // Smoothly hug rising/falling Mt. Solmar Highland mountain road elevation!
         this.carState.y = THREE.MathUtils.lerp(this.carState.y, terrainFloorY, Math.min(1, dt * 14));
         if (Math.abs(this.carState.y - terrainFloorY) < 0.02) this.carState.y = terrainFloorY;
       }
     }
 
-    // PCJ-600 Wheelie pitch (nose up when popping nitro or hard throttle!)
+    // RZ-6 Wheelie pitch (nose up when popping nitro or hard throttle!)
     const wheelieTarget =
       isBike &&
       !drifting &&
@@ -8412,7 +8429,7 @@ export class GameEngine {
     this.localState.z = nextZ;
     this.localState.yaw = this.carState.yaw;
 
-    // Mt. Vice Highlands terrain slope pitch/roll + realistic uphill gravity resistance & downhill coast!
+    // Mt. Solmar Highlands terrain slope pitch/roll + realistic uphill gravity resistance & downhill coast!
     let slopePitch = 0;
     let slopeRoll = 0;
     if (!isBoat && !inOpenWater && terrainFloorY > 0.05 && this.carState.y <= terrainFloorY + 0.35) {
@@ -8475,7 +8492,7 @@ export class GameEngine {
       this.camYaw = lerpAngle(this.camYaw, targetCamYaw, Math.min(1, dt * 2.1));
     }
 
-    // Squalo Speedboat & SEAWAYS churning cyan/white water wake sprites across Vice Bay & Atlantic Ocean!
+    // Marlin Speedboat & DRYWHEELS churning cyan/white water wake sprites across Solmar Bay & Atlantic Ocean!
     this.waterWakeTimer -= dt;
     if (
       (isBoat || (this.cheats.seaways && !isPointOnLand(nextX, nextZ, 0))) &&
@@ -8812,7 +8829,7 @@ export class GameEngine {
       }
     }
 
-    // 6. Iconic Pink GTA Vice City Street-Level Mission Start Markers (ON FOOT ONLY, ground-only, skips completed!)
+    // 6. Iconic Pink Solmar Street-Level Mission Start Markers (ON FOOT ONLY, ground-only, skips completed!)
     if (!this.introActive && now - this.lastMissionMarkerAt > 8000 && this._isGroundedForTrigger(px, pz, 2.8)) {
       for (let i = 0; i < MISSION_START_MARKERS.length; i++) {
         const mk = MISSION_START_MARKERS[i];
@@ -8842,7 +8859,7 @@ export class GameEngine {
       }
     }
 
-    // 7. 60-Second Vice City Property Empire Passive Income Timer (tight gritty economy)
+    // 7. 60-Second Solmar Property Empire Passive Income Timer (tight gritty economy)
     if (this.ownedProperties.size > 0) {
       this.empireIncomeTimer -= dt;
       if (this.empireIncomeTimer <= 0) {
@@ -8866,14 +8883,14 @@ export class GameEngine {
             `+$${totalIncome} EMPIRE`,
             '#ffd84d'
           );
-          this.onToast?.(`🏢 Vice Empire Payout: +$${totalIncome}!`);
+          this.onToast?.(`🏢 Solmar Empire Payout: +$${totalIncome}!`);
         }
       }
     }
   }
 
   _updateCamera(dt) {
-    // Classic GTA Vice City dramatic slow-mo Wasted / Busted orbit camera
+    // Classic Solmar dramatic slow-mo Knocked Out / Arrested orbit camera
     if (!this.localState.alive && !this.introActive) {
       this.camYaw += dt * 0.45;
       const px = this.localState.x;
@@ -8942,7 +8959,7 @@ export class GameEngine {
         this.lastHudEmit = 0;
       }
 
-      // Animate spawned 3D Mission Giver NPC & Tommy during the cutscene
+      // Animate spawned 3D Mission Giver NPC & Courier during the cutscene
       if (this._cutsceneActorRig) {
         this._cutsceneActorRig.updateAnimation(shotIdx === 0 ? 'idle' : 'idle', dt, 0);
         this._cutsceneActorRig.headGroup.rotation.y = Math.sin(cs.elapsed * 3.2) * 0.14;
@@ -8950,7 +8967,7 @@ export class GameEngine {
 
       const py = this.localState.y || 0;
       if (shotIdx === 0) {
-        // Shot 1: Dramatic over-the-shoulder close-up of Tommy & 3D Mission Giver talking
+        // Shot 1: Dramatic over-the-shoulder close-up of Courier & 3D Mission Giver talking
         const midX = (this.localState.x + cs.actorX) * 0.5;
         const midZ = (this.localState.z + cs.actorZ) * 0.5;
         const sideYaw = this.localState.yaw + 1.15 + p * 0.55;
@@ -8967,7 +8984,7 @@ export class GameEngine {
         this.camera.position.set(camX, 24 + Math.sin(s2 * Math.PI) * 5, camZ);
         this.camera.lookAt(cs.focusX, 5.5, cs.focusZ);
       } else {
-        // Shot 3: Low-angle 1986 hero push-in on Tommy ready for action
+        // Shot 3: Low-angle 1986 hero push-in on Courier ready for action
         const s3 = (p - 0.74) / 0.26;
         const heroYaw = this.localState.yaw + 0.35 - s3 * 0.55;
         const dist = THREE.MathUtils.lerp(4.4, 2.9, s3);
@@ -8992,7 +9009,7 @@ export class GameEngine {
       return;
     }
 
-    // Capture Tommy's exact third-person follow camera pose to blend cleanly into it
+    // Capture Courier's exact third-person follow camera pose to blend cleanly into it
     const followFov = this.camera.fov;
     this._introFollowPos.copy(this.camera.position);
     this._introFollowLook.set(
@@ -9005,7 +9022,7 @@ export class GameEngine {
     const sweepT = smoothstep(0.0, 0.85, u);
     const inv = 1 - sweepT;
 
-    // Smooth quadratic Bezier aerial sweep over Ocean Beach & Atlantic Ocean:
+    // Smooth quadratic Bezier aerial sweep over Palmetto Beach & Atlantic Ocean:
     // P0(395, 42, 220) -> P1(338, 15, 178) -> P2(followPos)
     const p0x = 395;
     const p0y = 42;
@@ -9023,7 +9040,7 @@ export class GameEngine {
       inv * inv * p0z + 2 * inv * sweepT * p1z + sweepT * sweepT * p2z
     );
 
-    // Look target glides from Ocean View Hotel (250, 14, 148) & the parked Oceanic / Admiral / PCJ-600 down to Tommy
+    // Look target glides from Ocean View Hotel (250, 14, 148) & the parked Coastline / Regent / RZ-6 down to Courier
     const lookT = smoothstep(0.14, 0.92, u);
     this._introLook.set(
       THREE.MathUtils.lerp(250, this._introFollowLook.x, lookT),
@@ -9312,7 +9329,7 @@ export class GameEngine {
         if (g.alive) checkAimTarget(g.rig.group.position.x, 1.15, g.rig.group.position.z, 1.1, g.isBoss ? 'BOSS' : 'ENEMY');
       }
       for (const cop of this.policeUnits.values()) {
-        if (cop.meta.alive) checkAimTarget(cop.current.x, 1.1, cop.current.z, cop.meta.kind === 'officer' ? 1.1 : 2.3, 'VCPD');
+        if (cop.meta.alive) checkAimTarget(cop.current.x, 1.1, cop.current.z, cop.meta.kind === 'officer' ? 1.1 : 2.3, 'SPD');
       }
       for (const v of this.vehicles.values()) {
         if ((v.meta.hp ?? 100) > 0) checkAimTarget(v.current.x, (v.current.y || 0) + 1.0, v.current.z, 2.2, 'VEHICLE');
@@ -9580,7 +9597,7 @@ export class GameEngine {
 
     const dt = Math.min(0.05, this.clock.getDelta());
     if (this.simPaused) {
-      if (this.graphicsQuality === 'high' && this.composer) {
+      if (this.composer) {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);
@@ -9622,7 +9639,7 @@ export class GameEngine {
 
     this._pollGamepad(dt);
 
-    // Classic 1986 GTA Vice City Unique Stunt Slow-Motion (0.55x) when launching airborne off stunt ramps!
+    // Classic 1986 Solmar Unique Stunt Slow-Motion (0.55x) when launching airborne off stunt ramps!
     const stuntSlowMo = Boolean(
       this.localState.vehicleId &&
       this.carState.stuntActive &&
@@ -9737,12 +9754,12 @@ export class GameEngine {
     this._updateGpsArrow(dt);
     this.malibuVip?.update?.(simDt, this.elapsedSec, this.localState.x, this.localState.z, this.inMalibuVip);
     this._updateCamera(dt);
-    // 1986 VCPD VHF Police Dispatch audio whenever Wanted Stars escalate
+    // 1986 SPD VHF Police Dispatch audio whenever Wanted Stars escalate
     if (this.localWantedStars > this._prevWantedStars) {
       this.sfx.playPoliceDispatch?.();
     }
     this._prevWantedStars = this.localWantedStars;
-    // Continuous Playable VCPD Siren loop when toggled ON via [H]
+    // Continuous Playable SPD Siren loop when toggled ON via [H]
     if (this.playerSirenOn && this.localState.vehicleId) {
       this._playerSirenTimer -= dt;
       if (this._playerSirenTimer <= 0) {
@@ -9785,7 +9802,7 @@ export class GameEngine {
           const hoodX = v.current.x + Math.sin(v.current.yaw) * 1.45;
           const hoodZ = v.current.z + Math.cos(v.current.yaw) * 1.45;
           const baseY = v.current.y || 0;
-          // Progressive GTA Vice City smoke -> thick black smoke -> roaring engine fire!
+          // Progressive Solmar smoke -> thick black smoke -> roaring engine fire!
           this.effects?.spawnFireSmoke?.(hoodX, baseY + 1.05, hoodZ, hp >= 35);
           if (hp < 22) {
             this.effects?.spawnFirePuff?.(hoodX, baseY + 0.98, hoodZ);
@@ -9811,8 +9828,12 @@ export class GameEngine {
     this.effects.update(dt);
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
+    if (now >= (this._nextTinyCullAt || 0)) {
+      this._nextTinyCullAt = now + 400;
+      hideTinyMeshes(this.scene, this.camera);
+    }
 
-    if ((this.graphicsQuality === 'high' || this.graphicsQuality === 'balanced') && this.composer) {
+    if (this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -9840,7 +9861,7 @@ export class GameEngine {
       return r;
     };
 
-    // Center metal VCPD Spike Strip bar + 10 gleaming steel tire spikes
+    // Center metal SPD Spike Strip bar + 10 gleaming steel tire spikes
     const baseMat = track(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.8 }));
     const spikeMat = track(new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffd84d', emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.95 }));
     const stripBase = new THREE.Mesh(track(new THREE.BoxGeometry(6.2, 0.08, 0.55)), baseMat);
@@ -9853,7 +9874,7 @@ export class GameEngine {
       g.add(sp);
     }
 
-    // Twin iconic 1986 Red/White VCPD Roadblock Sawhorses flanking the spike strip
+    // Twin iconic 1986 Red/White SPD Roadblock Sawhorses flanking the spike strip
     const redBarMat = track(new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 0.55, roughness: 0.45 }));
     const whiteBarMat = track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 }));
     const beaconMat = track(new THREE.MeshBasicMaterial({ color: '#ff2a4d' }));
@@ -9903,7 +9924,7 @@ export class GameEngine {
       }
     }
 
-    // Spawn a 3+ Star VCPD Roadblock & Spike Strip ahead of fast-driving wanted players
+    // Spawn a 3+ Star SPD Roadblock & Spike Strip ahead of fast-driving wanted players
     if (
       this.localWantedStars >= 3 &&
       this.localState.vehicleId &&
@@ -9921,7 +9942,7 @@ export class GameEngine {
           this._spawnVcpdSpikeStrip(aheadX, aheadZ, this.carState.yaw);
           this._nextRoadblockAt = now + 15000;
           this.sfx.playPoliceDispatch?.();
-          this.onToast?.('🚧 VCPD ROADBLOCK & SPIKE STRIP AHEAD!');
+          this.onToast?.('🚧 SPD ROADBLOCK & SPIKE STRIP AHEAD!');
         }
       }
     }
@@ -9955,14 +9976,14 @@ export class GameEngine {
               this.sfx.playCrash?.(0.75);
               this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
               this.cameraDirector.addShake(0.22);
-              this.onToast?.('🛡️ BULLETPROOF KEVLAR TIRES shredded the VCPD Spike Strip!');
+              this.onToast?.('🛡️ BULLETPROOF KEVLAR TIRES shredded the SPD Spike Strip!');
               this._registerCombo('Kevlar Breach');
             } else {
               this.flatTireTimer = 6.5;
               this.sfx.playTireBlowout?.();
               this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
               this.cameraDirector.addShake(0.45);
-              this.onToast?.("🚨 VCPD SPIKE STRIP! TIRES BLOWN — Hit Pay 'n' Spray or wait 6s!");
+              this.onToast?.("🚨 SPD SPIKE STRIP! TIRES BLOWN — Hit Quick Coat or wait 6s!");
               this.lastHudEmit = 0;
             }
           } else {
@@ -9989,7 +10010,7 @@ export class GameEngine {
         chapterId: `combo-${this.comboCount}-${Date.now()}`,
         rewardCash: bonus,
       });
-      this.onToast?.(`🔥 ${this.comboCount}x VICE COMBO (${label})! +$${bonus}`);
+      this.onToast?.(`🔥 ${this.comboCount}x SOLMAR COMBO (${label})! +$${bonus}`);
     }
   }
 
@@ -10007,8 +10028,8 @@ export class GameEngine {
         chapterId: `vcpd-air1-${Date.now()}`,
         rewardCash: 1000,
       });
-      this.onToast?.('🚁 VCPD AIR 1 SHOT DOWN! +$1,000!');
-      this._registerCombo('VCPD Air 1');
+      this.onToast?.('🚁 SPD AIR 1 SHOT DOWN! +$1,000!');
+      this._registerCombo('SPD Air 1');
     }
     return true;
   }
@@ -10137,7 +10158,7 @@ export class GameEngine {
       this.carState.speed *= Math.max(0, 1 - 2.8 * dt);
       nextY = THREE.MathUtils.lerp(nextY, -1.8, Math.min(1, dt * 1.4));
       if (nextY < -0.65) {
-        this.onToast?.('🌊 Vice Dodo is a runway plane — it flooded in Vice Bay!');
+        this.onToast?.('🌊 Solmar Puffin is a runway plane — it flooded in Solmar Bay!');
         this._toggleVehicle();
         return;
       }
@@ -10211,7 +10232,7 @@ export class GameEngine {
         return this._applyHelicopterDamage(damage);
       }
     }
-    // Generous analytical ray-to-sphere check against VCPD Air 1 fuselage/rotors so looking up reliably hits!
+    // Generous analytical ray-to-sphere check against SPD Air 1 fuselage/rotors so looking up reliably hits!
     const toH = new THREE.Vector3(h.x - origin.x, (h.y || 40) - origin.y, h.z - origin.z);
     const proj = toH.dot(dir);
     if (proj > 2 && proj <= maxR) {
@@ -10228,7 +10249,7 @@ export class GameEngine {
     this.stamina = 100;
     this.staminaExhausted = false;
     this.sfx.playHeal?.();
-    this.onToast?.('⚡ 1986 VICE COLA TURBO! Full Stamina + Infinite Sprint for 30s!');
+    this.onToast?.('⚡ 1986 SOLMAR COLA TURBO! Full Stamina + Infinite Sprint for 30s!');
     this.lastHudEmit = 0;
   }
 
@@ -10245,7 +10266,7 @@ export class GameEngine {
   summonBodyguard(durationSec = 90) {
     this._dismissBodyguard();
     const rig = new CharacterRig({
-      nickname: 'Lance Vance (Bodyguard)',
+      nickname: 'Bram Okafor (Bodyguard)',
       outfitId: 'vice-white',
       isLocal: false,
       isHost: false,
@@ -10266,7 +10287,7 @@ export class GameEngine {
       fireCooldown: 0.4,
     };
     this.sfx.playMissionChime?.();
-    this.onToast?.('🕶️ LANCE VANCE BODYGUARD ON DUTY! Armed with MAC-10 SMG for 90s!');
+    this.onToast?.('🕶️ BRAM OKAFOR BODYGUARD ON DUTY! Armed with MAC-10 SMG for 90s!');
     this.lastHudEmit = 0;
   }
 
@@ -10282,7 +10303,7 @@ export class GameEngine {
       Economy.VICE_CHALLENGES || [
         { id: 'ch-drift', title: 'Miami Drift King', kind: 'drift', goal: 300, unit: 'm', reward: 120 },
         { id: 'ch-speed', title: 'Ocean Drive 150 KM/H', kind: 'speed', goal: 150, unit: 'km/h', reward: 95 },
-        { id: 'ch-summit', title: 'Climb Mt. Vice Highlands', kind: 'altitude', goal: 35, unit: 'm', reward: 140 },
+        { id: 'ch-summit', title: 'Climb Mt. Solmar Highlands', kind: 'altitude', goal: 35, unit: 'm', reward: 140 },
         { id: 'ch-casino', title: 'High Roller Casino Win', kind: 'casino', goal: 1, unit: 'win', reward: 110 },
         { id: 'ch-brawl', title: 'Street Brawl Knockouts', kind: 'ko', goal: 3, unit: 'KOs', reward: 130 },
       ]
@@ -10335,7 +10356,7 @@ export class GameEngine {
       this.colaBuffSec = Math.max(0, this.colaBuffSec - dt);
     }
 
-    // Track live addictive Vice Challenges!
+    // Track live addictive Solmar Challenges!
     if (this.localState.vehicleId) {
       const kmh = Math.abs(this.carState.speed) * 3.6;
       if (this.carState.drifting && Math.abs(this.carState.speed) > 6) {
@@ -10350,13 +10371,13 @@ export class GameEngine {
       this._advanceChallenge('altitude', curY, true);
     }
 
-    // Update Hired 3D AI Bodyguard (Lance Vance)
+    // Update Hired 3D AI Bodyguard (Bram Okafor)
     if (this.bodyguard) {
       const bg = this.bodyguard;
       bg.timeLeft -= dt;
       if (bg.timeLeft <= 0 || !this.localState.alive) {
         this._dismissBodyguard();
-        this.onToast?.('🕶️ Lance Vance Bodyguard shift ended. Call again in Shop [B]!');
+        this.onToast?.('🕶️ Bram Okafor Bodyguard shift ended. Call again in Shop [B]!');
         return;
       }
 
@@ -10383,7 +10404,7 @@ export class GameEngine {
       bg.rig.group.rotation.y = bg.yaw;
       bg.rig.updateAnimation(anim, dt);
 
-      // Engage nearest hostile mission guard or chasing VCPD officer within 38m!
+      // Engage nearest hostile mission guard or chasing SPD officer within 38m!
       bg.fireCooldown -= dt;
       if (!this.localState.vehicleId && bg.fireCooldown <= 0) {
         let targetGuard = null;
@@ -10409,7 +10430,7 @@ export class GameEngine {
             'smg'
           );
           this.sfx.playShot?.('smg');
-          this._damageMissionGuard(targetGuard, 22, gp.x, (gp.y || 0) + 1.2, gp.z, 'LANCE HIT!');
+          this._damageMissionGuard(targetGuard, 22, gp.x, (gp.y || 0) + 1.2, gp.z, 'BRAM HIT!');
         } else if (this.localWantedStars >= 1) {
           for (const cop of this.policeUnits.values()) {
             if (!cop.meta.alive) continue;
@@ -10456,8 +10477,8 @@ export class GameEngine {
       this.bustProgress = Math.min(1, (this.bustProgress || 0) + dt / 1.95);
       if (this.bustProgress >= 1) {
         this.bustProgress = 0;
-        this.onToast?.('🚨 BUSTED BY VCPD! Released at Washington Beach Precinct.');
-        this.socket.emit('combat:selfDamage', { damage: 100, source: 'VCPD Arrest (Busted)', explosive: true });
+        this.onToast?.('🚨 ARRESTED BY SPD! Released at Flamingo Row Precinct.');
+        this.socket.emit('combat:selfDamage', { damage: 100, source: 'SPD Arrest (Arrested)', explosive: true });
       }
     } else {
       this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 1.6);
@@ -10465,7 +10486,7 @@ export class GameEngine {
   }
 
   _updateHostileHelicopterFire(dt) {
-    // Balance nerf for flying helicopters/planes: 2+ Star VCPD Anti-Air flak & lock-on tracers hammer sky-campers!
+    // Balance nerf for flying helicopters/planes: 2+ Star SPD Anti-Air flak & lock-on tracers hammer sky-campers!
     const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const flyingAircraft =
       activeVeh && isAircraftModel(activeVeh.meta.model) && this.carState.y > 4.5;
@@ -10480,7 +10501,7 @@ export class GameEngine {
           this.effects?.spawnSparks?.(this.carState.x, this.carState.y, this.carState.z, 8);
           this.cameraDirector.addShake(0.42);
           this._applyVehicleSelfDamage(activeVeh, aaDmg, 'hood');
-          this.onToast?.(`🚨 VCPD ANTI-AIR HIT! (-${aaDmg} Aircraft HP — Evade or Bail [F]!)`);
+          this.onToast?.(`🚨 SPD ANTI-AIR HIT! (-${aaDmg} Aircraft HP — Evade or Bail [F]!)`);
         }
       }
     }
@@ -10515,7 +10536,7 @@ export class GameEngine {
     if (landedHit && !inRhino && this.localState.alive) {
       this.handleLocalHurt();
       this.effects?.spawnFloatingText?.(tx, ty + 2.25, tz, '-5 HP', '#ff2a4d');
-      this.socket.emit('combat:selfDamage', { damage: 5, source: 'VCPD Air 1' });
+      this.socket.emit('combat:selfDamage', { damage: 5, source: 'SPD Air 1' });
     }
   }
 

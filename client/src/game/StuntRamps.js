@@ -180,10 +180,10 @@ function createPortalBannerTexture() {
   ctx.shadowColor = '#ff2a85';
   ctx.shadowBlur = 24;
   ctx.fillStyle = '#ff5fa2';
-  ctx.fillText('VICE STUNT PARK', 512, 108);
+  ctx.fillText('SOLMAR STUNT PARK', 512, 108);
   ctx.shadowBlur = 8;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('VICE STUNT PARK', 512, 108);
+  ctx.fillText('SOLMAR STUNT PARK', 512, 108);
   ctx.restore();
 
   ctx.save();
@@ -347,7 +347,7 @@ export class StuntSystem {
       arenaGroup.add(post, cap);
     }
 
-    // 3. Retro "VICE STUNT PARK" Overhead Neon Portal Arch at (30, 0, -1124) facing West toward Royal Casino Blvd
+    // 3. Retro "SOLMAR STUNT PARK" Overhead Neon Portal Arch at (30, 0, -1124) facing West toward Royal Casino Blvd
     const archGroup = new THREE.Group();
     archGroup.name = 'ViceStuntParkArch';
     archGroup.position.set(minX, 0, centerZ);
@@ -374,7 +374,7 @@ export class StuntSystem {
       archGroup.add(outerTube, innerTube);
     }
 
-    // Overhead portal beam + double-sided glowing retro "VICE STUNT PARK" sign
+    // Overhead portal beam + double-sided glowing retro "SOLMAR STUNT PARK" sign
     const beamSpan = gateHalfSpan * 2 + 1.6;
     const beamGeo = this._track(new THREE.BoxGeometry(1.1, 2.4, beamSpan));
     const beam = new THREE.Mesh(beamGeo, curbBaseMat);

@@ -48,7 +48,7 @@ export default function CharacterPreview3D({ outfitId }) {
     camera.position.set(0, 1.06, 3.65);
     camera.lookAt(0, 0.96, 0);
 
-    // 1986 Miami Vice studio lighting: warm key + hot pink & electric cyan rim lights
+    // 1986 80s studio lighting: warm key + hot pink & electric cyan rim lights
     const hemi = new THREE.HemisphereLight('#ffe0f5', '#1b0b36', 1.15);
     scene.add(hemi);
 

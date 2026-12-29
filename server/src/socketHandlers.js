@@ -1,5 +1,7 @@
 import { sanitizeText } from './security.js';
 
+export const RECONNECT_GRACE_MS = 25_000;
+
 export function registerSocketHandlers(io, roomManager, rateLimiter) {
   const broadcastRoomList = () => {
     io.to('lobby').emit('rooms:list', roomManager.getPublicRoomList());
@@ -46,8 +48,12 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
     broadcastRoomList();
   };
 
+  const pendingLeaves = new Map(); // socketId -> timer, for players whose connection dropped
+
   io.on('connection', (socket) => {
-    socket.join('lobby');
+    clearTimeout(pendingLeaves.get(socket.id));
+    pendingLeaves.delete(socket.id);
+    if (!roomManager.getRoomForSocket(socket.id)) socket.join('lobby');
     socket.emit('rooms:list', roomManager.getPublicRoomList());
 
     socket.on('rooms:get', (ack) => {
@@ -580,7 +586,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       });
     });
 
-    // === PAY 'N' SPRAY, STORY REWARDS & VICE SHOP ===
+    // === QUICK COAT, STORY REWARDS & SOLMAR SHOP ===
     socket.on('world:payNSpray', (_payload, ack) => {
       if (!rateLimiter.allow(socket.id, 'world:spray', 5, 10_000)) {
         return ack?.({ ok: false, error: 'Too fast.' });
@@ -861,9 +867,18 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
       ack?.(sentAt);
     });
 
-    socket.on('disconnect', () => {
-      handleLeave();
+    socket.on('disconnect', (reason) => {
       rateLimiter.clearSocket(socket.id);
+      if (reason === 'client namespace disconnect' || reason === 'server namespace disconnect') {
+        handleLeave();
+        return;
+      }
+      const timer = setTimeout(() => {
+        pendingLeaves.delete(socket.id);
+        handleLeave();
+      }, RECONNECT_GRACE_MS);
+      timer.unref();
+      pendingLeaves.set(socket.id, timer);
     });
   });
 }

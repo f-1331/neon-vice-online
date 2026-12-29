@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Generates rich procedural Canvas PBR textures & a Sunset PMREM reflection environment map
-// (100% original procedural canvas art — zero external downloads, instant load, crisp 1986 Vice City look!)
+// (100% original procedural canvas art — zero external downloads, instant load, crisp 1986 Solmar look!)
 
 const canvasCache = new Map();
 
@@ -581,115 +581,27 @@ export function createPalmFrondTexture() {
   });
 }
 
-// Enhanced 1986 outfit fabric: iconic Tommy Vercetti teal-cyan Hawaiian palm + hibiscus print OR tailored suit linen
-export function createOutfitFabricTexture(baseHex, patternHex, isHawaiian) {
-  const key = `outfit:${baseHex}:${patternHex}:${isHawaiian ? 1 : 0}`;
+// Outfit fabric: night courier jacket or tailored suit linen
+export function createOutfitFabricTexture(baseHex, patternHex, isCourier) {
+  const key = `outfit:${baseHex}:${patternHex}:${isCourier ? 1 : 0}`;
   const c = getCachedCanvas(key, 256, 256, (ctx, w, h) => {
-    if (isHawaiian) {
-      // Unmistakable 1986 Tommy Vercetti bright teal-cyan base with subtle tropical cotton weave
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#00b8dc');
-      grad.addColorStop(0.5, baseHex || '#00b4d8');
-      grad.addColorStop(1, '#009ec2');
-      ctx.fillStyle = grad;
+    if (isCourier) {
+      // Night courier jacket: charcoal shell, amber dispatch sash, violet reflective piping
+      ctx.fillStyle = '#2b2f3a';
       ctx.fillRect(0, 0, w, h);
-
-      // Soft woven cotton micro-texture
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
       for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
-      ctx.fillStyle = 'rgba(0, 35, 55, 0.05)';
-      for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
-
-      // Helper to draw crisp serrated tropical palm frond silhouettes (wrapping edges seamlessly)
-      const drawMiniFrond = (cx, cy, rot, scale, color) => {
-        for (const ox of [-w, 0, w]) {
-          for (const oy of [-h, 0, h]) {
-            const px = cx + ox;
-            const py = cy + oy;
-            if (px < -70 || px > w + 70 || py < -70 || py > h + 70) continue;
-            ctx.save();
-            ctx.translate(px, py);
-            ctx.rotate(rot);
-            ctx.scale(scale, scale);
-
-            // Curved stem
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(0, 22);
-            ctx.quadraticCurveTo(4, 0, 0, -26);
-            ctx.stroke();
-
-            // Pointed palm leaflets along both sides
-            ctx.fillStyle = color;
-            for (let k = -4; k <= 4; k++) {
-              const ly = k * 4.8;
-              const len = 18 - Math.abs(k) * 2.2;
-              for (const side of [-1, 1]) {
-                ctx.beginPath();
-                ctx.moveTo(0, ly);
-                ctx.quadraticCurveTo(side * len * 0.6, ly - 4, side * len, ly - 7);
-                ctx.quadraticCurveTo(side * len * 0.5, ly + 1.5, 0, ly + 2.5);
-                ctx.closePath();
-                ctx.fill();
-              }
-            }
-            ctx.restore();
-          }
-        }
-      };
-
-      // Helper to draw crisp 5-petal tropical hibiscus flower
-      const drawHibiscus = (cx, cy, radius, petalColor, coreColor) => {
-        for (const ox of [-w, 0, w]) {
-          for (const oy of [-h, 0, h]) {
-            const px = cx + ox;
-            const py = cy + oy;
-            if (px < -40 || px > w + 40 || py < -40 || py > h + 40) continue;
-            ctx.save();
-            ctx.translate(px, py);
-            for (let p = 0; p < 5; p++) {
-              ctx.save();
-              ctx.rotate((p * Math.PI * 2) / 5);
-              ctx.fillStyle = petalColor;
-              ctx.beginPath();
-              ctx.ellipse(radius * 0.62, 0, radius * 0.62, radius * 0.42, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            }
-            // Inner flower center + sunny stamen
-            ctx.fillStyle = coreColor;
-            ctx.beginPath();
-            ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fef08a';
-            ctx.beginPath();
-            ctx.arc(1.5, -1.5, radius * 0.13, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-      };
-
-      // Deep teal shadow fronds underneath for lush layered print
-      drawMiniFrond(42, 54, 0.55, 1.05, 'rgba(0, 74, 102, 0.52)');
-      drawMiniFrond(172, 118, -0.75, 1.15, 'rgba(0, 74, 102, 0.52)');
-      drawMiniFrond(98, 212, 0.9, 1.0, 'rgba(0, 74, 102, 0.52)');
-      drawMiniFrond(224, 28, -0.35, 0.95, 'rgba(0, 74, 102, 0.52)');
-
-      // Crisp white tropical palm fronds (signature Tommy Vercetti contrast!)
-      drawMiniFrond(68, 66, 0.45, 1.08, '#f8fafc');
-      drawMiniFrond(194, 162, -0.62, 1.12, '#f8fafc');
-      drawMiniFrond(36, 198, 1.15, 0.92, '#e0f7ff');
-      drawMiniFrond(152, 42, -1.05, 0.96, '#f8fafc');
-
-      // Coral-pink & warm hibiscus blossoms popping against the teal
-      const coral = patternHex || '#ff4d94';
-      drawHibiscus(118, 96, 14, coral, '#9d174d');
-      drawHibiscus(228, 214, 13, '#ff6b8b', '#9d174d');
-      drawHibiscus(28, 126, 11, '#fff5f7', coral);
-      drawHibiscus(186, 84, 10, '#fff5f7', coral);
-      drawHibiscus(92, 238, 12, coral, '#be185d');
+      ctx.lineCap = 'butt';
+      for (const [width, color] of [[0.2, '#8b7bff'], [0.16, '#ffb020']]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = h * width;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.1, h * 0.2);
+        ctx.lineTo(w * 1.1, h * 0.8);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#d9d4ff';
+      ctx.fillRect(0, h * 0.9, w, h * 0.025);
     } else {
       // Crisp 1980s tailored linen / blazer suit fabric with sharp weave & subtle sheen
       ctx.fillStyle = baseHex;
@@ -795,8 +707,8 @@ export function createDenimTexture(baseHex = '#1d4ed8') {
   });
 }
 
-// Glowing 1986 Florida pastel/neon "VICE 86" license plate texture
-export function createLicensePlateTexture(text = 'VICE 86') {
+// Glowing 1986 Florida pastel/neon "SOLMAR 86" license plate texture
+export function createLicensePlateTexture(text = 'SOLMAR 86') {
   const key = `plate:${text}`;
   const c = getCachedCanvas(key, 256, 128, (ctx, w, h) => {
     // Crisp white/ivory base with subtle pastel sunset glow
@@ -852,7 +764,7 @@ export function createLicensePlateTexture(text = 'VICE 86') {
     ctx.fillText('FLORIDA', w * 0.5, 24);
 
     // Bold stamped plate characters with crisp shadow bevel
-    const label = String(text || 'VICE 86').toUpperCase().slice(0, 8);
+    const label = String(text || 'SOLMAR 86').toUpperCase().slice(0, 8);
     ctx.font = '900 46px Impact, Arial Black, sans-serif';
     ctx.fillStyle = 'rgba(0, 240, 255, 0.55)';
     ctx.fillText(label, w * 0.5 + 2, 69);
@@ -871,7 +783,7 @@ export function createLicensePlateTexture(text = 'VICE 86') {
   });
 }
 
-// Crisp white VCPD cruiser door panel with navy stripe, gold star badge & "VICE CITY POLICE" text
+// Crisp white SPD cruiser door panel with navy stripe, gold star badge & "SOLMAR POLICE" text
 export function createVcpdDoorTexture() {
   const c = getCachedCanvas('vcpd-door-v1', 512, 256, (ctx, w, h) => {
     // Crisp gloss white door paint
@@ -886,7 +798,7 @@ export function createVcpdDoorTexture() {
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, w, h);
 
-    // Classic 1986 VCPD bold deep-navy beltline stripe + twin gold pinstripes
+    // Classic 1986 SPD bold deep-navy beltline stripe + twin gold pinstripes
     ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 128, w, 5);
     ctx.fillStyle = '#172554';
@@ -900,7 +812,7 @@ export function createVcpdDoorTexture() {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
     ctx.fillRect(w * 0.52, 0, 3, h);
 
-    // Gold VCPD 6-point Shield & Star Badge on front door (centered around x = 148)
+    // Gold SPD 6-point Shield & Star Badge on front door (centered around x = 148)
     const bx = 136;
     const by = 114;
     ctx.save();
@@ -932,7 +844,7 @@ export function createVcpdDoorTexture() {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Inner gold emblem disk + VCPD text
+    // Inner gold emblem disk + SPD text
     ctx.fillStyle = '#172554';
     ctx.beginPath();
     ctx.arc(0, 0, 17, 0, Math.PI * 2);
@@ -945,15 +857,15 @@ export function createVcpdDoorTexture() {
     ctx.font = '900 11px Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VCPD', 0, 1);
+    ctx.fillText('SPD', 0, 1);
     ctx.restore();
 
-    // Crisp bold "VICE CITY POLICE" header on upper door
+    // Crisp bold "SOLMAR POLICE" header on upper door
     ctx.fillStyle = '#0f172a';
     ctx.font = '900 32px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VICE CITY', 202, 74);
+    ctx.fillText('SOLMAR', 202, 74);
 
     ctx.fillStyle = '#1d4ed8';
     ctx.font = '900 34px Impact, Arial Black, sans-serif';

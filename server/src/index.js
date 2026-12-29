@@ -8,7 +8,7 @@ import rateLimit from 'express-rate-limit';
 import { Server } from 'socket.io';
 import { RoomManager } from './RoomManager.js';
 import { SocketRateLimiter } from './security.js';
-import { registerSocketHandlers } from './socketHandlers.js';
+import { RECONNECT_GRACE_MS, registerSocketHandlers } from './socketHandlers.js';
 
 export function parseAllowedOrigins(raw) {
   const defaults = ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -73,6 +73,8 @@ export function createGameServer({ clientUrl = process.env.CLIENT_URL, tickRateM
     },
     transports: ['websocket', 'polling'],
     maxHttpBufferSize: 16 * 1024,
+    pingTimeout: 60_000, // slow laptops can stall while the city loads
+    connectionStateRecovery: { maxDisconnectionDuration: RECONNECT_GRACE_MS },
   });
 
   registerSocketHandlers(io, roomManager, rateLimiter);
@@ -116,7 +118,8 @@ export function createGameServer({ clientUrl = process.env.CLIENT_URL, tickRateM
 
     for (const room of roomManager.rooms.values()) {
       if (room.players.size === 0) continue;
-      io.to(`room:${room.id}`).emit('room:state', roomManager.serializeRoomSnapshot(room));
+      // Volatile: a slow player skips stale states instead of falling further behind
+      io.to(`room:${room.id}`).volatile.emit('room:state', roomManager.serializeRoomDelta(room));
     }
   }, tickRateMs);
 
@@ -137,7 +140,7 @@ if (isMain) {
   const PORT = Number(process.env.PORT) || 3001;
   const { httpServer } = createGameServer();
   httpServer.listen(PORT, () => {
-    console.log(`[Neon Vice Online] Server listening on port ${PORT}`);
-    console.log(`[Neon Vice Online] Allowed origins: ${parseAllowedOrigins(process.env.CLIENT_URL).join(', ')}`);
+    console.log(`[Solmar Nights] Server listening on port ${PORT}`);
+    console.log(`[Solmar Nights] Allowed origins: ${parseAllowedOrigins(process.env.CLIENT_URL).join(', ')}`);
   });
 }

@@ -1,4 +1,4 @@
-// 1986 GTA Vice City Side Activities (3.2km 10-Island Mega-Archipelago):
+// 1986 Solmar Side Activities (3.2km 10-Island Mega-Archipelago):
 // 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 5 AI Supercar Street Races
 
 export const STUNT_REWARD = 35;
@@ -13,7 +13,7 @@ export const STUNT_RAMPS = [
   { id: 'ramp-arena-5', name: 'Stunt Park Entry Kicker', x: 44, z: -1056, yaw: Math.PI, width: 5.6, length: 10.0, height: 2.7, color: '#c84bff' },
   { id: 'ramp-arena-6', name: 'Turbo Spine North', x: 68, z: -1192, yaw: 0, width: 6.0, length: 11.0, height: 3.1, color: '#00f0ff' },
   { id: 'ramp-arena-7', name: 'Skyline Spine Jump', x: 68, z: -1158, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.2, color: '#ff2a85' },
-  { id: 'ramp-arena-8', name: 'Vice Mega-Ramp Center', x: 68, z: -1124, yaw: 0, width: 6.8, length: 12.5, height: 3.7, color: '#ffd84d' },
+  { id: 'ramp-arena-8', name: 'Solmar Mega-Ramp Center', x: 68, z: -1124, yaw: 0, width: 6.8, length: 12.5, height: 3.7, color: '#ffd84d' },
   { id: 'ramp-arena-9', name: 'Neon Gap South', x: 68, z: -1090, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.1, color: '#38bdf8' },
   { id: 'ramp-arena-10', name: 'High-Flyer South', x: 68, z: -1056, yaw: Math.PI, width: 6.0, length: 11.0, height: 3.2, color: '#52e685' },
   { id: 'ramp-arena-11', name: 'East Ridge Westbound', x: 92, z: -1192, yaw: -Math.PI / 2, width: 5.8, length: 10.5, height: 3.0, color: '#f472b6' },
@@ -21,45 +21,45 @@ export const STUNT_RAMPS = [
 ];
 
 export const HIDDEN_PACKAGES = [
-  { id: 'pkg-01', x: 332, z: 396, area: 'Ocean Beach Lighthouse Cape', reward: 20 },
-  { id: 'pkg-02', x: 366, z: -315, area: 'North Vice Beach Sand', reward: 20 },
-  { id: 'pkg-03', x: 374, z: -102, area: 'Vice Point Lifeguard Tower', reward: 20 },
-  { id: 'pkg-04', x: 372, z: 148, area: 'Ocean Beach Palms', reward: 20 },
-  { id: 'pkg-05', x: 360, z: 280, area: 'South Ocean Beach', reward: 20 },
-  { id: 'pkg-06', x: 114, z: 256, area: "Colonel Cortez's Yacht Pier 2", reward: 20 },
-  { id: 'pkg-07', x: 286, z: -355, area: 'North Point Mall Entrance', reward: 20 },
-  { id: 'pkg-08', x: 284, z: -102, area: 'Malibu Club Sidewalk', reward: 20 },
+  { id: 'pkg-01', x: 332, z: 396, area: 'Palmetto Beach Lighthouse Cape', reward: 20 },
+  { id: 'pkg-02', x: 366, z: -315, area: 'North Solmar Beach Sand', reward: 20 },
+  { id: 'pkg-03', x: 374, z: -102, area: 'Lantern Point Lifeguard Tower', reward: 20 },
+  { id: 'pkg-04', x: 372, z: 148, area: 'Palmetto Beach Palms', reward: 20 },
+  { id: 'pkg-05', x: 360, z: 280, area: 'South Palmetto Beach', reward: 20 },
+  { id: 'pkg-06', x: 114, z: 256, area: "Marina Yacht Pier 2", reward: 20 },
+  { id: 'pkg-07', x: 286, z: -355, area: 'Northgate Mall Entrance', reward: 20 },
+  { id: 'pkg-08', x: 284, z: -102, area: 'Club Meridian Sidewalk', reward: 20 },
   { id: 'pkg-09', x: 284, z: 180, area: 'Ocean View South Alley', reward: 20 },
-  { id: 'pkg-10', x: 278, z: 356, area: 'Ammu-Nation Ocean Beach', reward: 20 },
-  { id: 'pkg-11', x: 0, z: 62, area: 'Vercetti Estate Fountain', reward: 20 },
-  { id: 'pkg-12', x: 0, z: 132, area: 'Starfish Island South Point', reward: 20 },
-  { id: 'pkg-13', x: 28, z: -85, area: 'Leaf Links Putting Green', reward: 20 },
-  { id: 'pkg-14', x: 0, z: -338, area: 'Prawn Island North Dock', reward: 20 },
-  { id: 'pkg-15', x: -322, z: -355, area: 'Hyman Memorial Stadium Plaza', reward: 20 },
-  { id: 'pkg-16', x: -216, z: -355, area: 'VCPD Downtown HQ Steps', reward: 20 },
-  { id: 'pkg-17', x: -216, z: -102, area: 'El Banco Corrupto Grande', reward: 20 },
-  { id: 'pkg-18', x: -324, z: -102, area: 'Kaufman Cabs Yard', reward: 20 },
-  { id: 'pkg-19', x: -324, z: 148, area: 'Sunshine Autos Lot', reward: 20 },
-  { id: 'pkg-20', x: -395, z: 392, area: "Escobar Int'l Runway End", reward: 20 },
-  // 10 NEW Expansion Island Hidden Packages across Paradise, West Industrial, North Bay Keys & South Vice Keys!
-  { id: 'pkg-21', x: 936, z: -275, area: 'Vice Grand Casino Steps', reward: 20 },
+  { id: 'pkg-10', x: 278, z: 356, area: 'Gulf Outfitters Palmetto Beach', reward: 20 },
+  { id: 'pkg-11', x: 0, z: 62, area: 'Marlow House Fountain', reward: 20 },
+  { id: 'pkg-12', x: 0, z: 132, area: 'Orchid Key South Point', reward: 20 },
+  { id: 'pkg-13', x: 28, z: -85, area: 'Fairway Cay Putting Green', reward: 20 },
+  { id: 'pkg-14', x: 0, z: -338, area: 'Studio Cay North Dock', reward: 20 },
+  { id: 'pkg-15', x: -322, z: -355, area: 'Gulfstream Memorial Stadium Plaza', reward: 20 },
+  { id: 'pkg-16', x: -216, z: -355, area: 'SPD Downtown HQ Steps', reward: 20 },
+  { id: 'pkg-17', x: -216, z: -102, area: 'Banco Marisol', reward: 20 },
+  { id: 'pkg-18', x: -324, z: -102, area: 'Bluebird Cabs Yard', reward: 20 },
+  { id: 'pkg-19', x: -324, z: 148, area: 'Gulfside Motors Lot', reward: 20 },
+  { id: 'pkg-20', x: -395, z: 392, area: "Halloran Int'l Runway End", reward: 20 },
+  // 10 NEW Expansion Island Hidden Packages across Paradise, West Industrial, North Bay Keys & South Solmar Keys!
+  { id: 'pkg-21', x: 936, z: -275, area: 'Solmar Grand Casino Steps', reward: 20 },
   { id: 'pkg-22', x: 1148, z: 0, area: 'Paradise Beach Palms', reward: 20 },
   { id: 'pkg-23', x: 798, z: 300, area: 'Dolphin Beach Club Pier', reward: 20 },
   { id: 'pkg-24', x: -1194, z: 85, area: 'Sunshine Speedway Grandstand', reward: 20 },
-  { id: 'pkg-25', x: -996, z: -390, area: 'Westside VCPD Courtyard', reward: 20 },
+  { id: 'pkg-25', x: -996, z: -390, area: 'Westside SPD Courtyard', reward: 20 },
   { id: 'pkg-26', x: -996, z: 350, area: 'Westside Megaport Wharf', reward: 20 },
   { id: 'pkg-27', x: 305, z: -1115, area: 'North Bay Marina Boardwalk', reward: 20 },
   { id: 'pkg-28', x: -290, z: -1115, area: 'Sunset Arena Plaza', reward: 20 },
   { id: 'pkg-29', x: 305, z: 1120, area: 'Tropicana Palms Patio', reward: 20 },
-  { id: 'pkg-30', x: -290, z: 1120, area: 'Vice Keys Naval Atoll', reward: 20 },
+  { id: 'pkg-30', x: -290, z: 1120, area: 'Solmar Keys Naval Atoll', reward: 20 },
 ];
 
 export const RAMPAGE_MISSIONS = [
-  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 70, area: 'Washington Beach' },
+  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 70, area: 'Flamingo Row' },
   { id: 'rampage-downtown', name: 'Downtown RPG Chaos', x: -216, z: -490, weapon: 'rpg', targetKills: 6, timeLimitSec: 50, reward: 110, area: 'Financial District' },
-  { id: 'rampage-north', name: 'North Point SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 85, area: 'North Vice Point' },
+  { id: 'rampage-north', name: 'Northgate SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 85, area: 'North Lantern Point' },
   { id: 'rampage-royal-casino', name: 'Royal Casino Shootout', x: 292, z: -1010, weapon: 'smg', targetKills: 8, timeLimitSec: 50, reward: 120, area: 'North Bay Resort Keys' },
-  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 135, area: 'South Vice Keys' },
+  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 135, area: 'South Solmar Keys' },
 ];
 
 export const STREET_RACES = [
@@ -89,8 +89,8 @@ export const STREET_RACES = [
   },
   {
     id: 'race-south-key',
-    name: 'Key Vice Coastal Sprint',
-    // Roadside registration kiosk strictly OFF Ocean Drive on Ocean Beach South plaza (x=326)
+    name: 'Key Solmar Coastal Sprint',
+    // Roadside registration kiosk strictly OFF Ocean Drive on Palmetto Beach South plaza (x=326)
     startX: 326,
     startZ: 315,
     startYaw: -Math.PI / 2,
@@ -160,16 +160,16 @@ export const STREET_RACES = [
   },
   {
     id: 'race-mt-vice-hillclimb',
-    name: 'Mt. Vice Summit Hillclimb',
-    // Roadside rally staging pad east of Mt. Vice trailhead (x=-450 -> pad at x=-418, z=-772)
+    name: 'Mt. Solmar Summit Hillclimb',
+    // Roadside rally staging pad east of Mt. Solmar trailhead (x=-450 -> pad at x=-418, z=-772)
     startX: -418,
     startZ: -772,
     startYaw: -Math.PI / 2,
-    // Separate teleport starting grid aligned at the base of the Mt. Vice switchback climb!
+    // Separate teleport starting grid aligned at the base of the Mt. Solmar switchback climb!
     gridX: -450,
     gridZ: -792,
     gridYaw: Math.PI,
-    gridLabel: 'Mt. Vice Foothills Rally Grid',
+    gridLabel: 'Mt. Solmar Foothills Rally Grid',
     reward: 95,
     entryFee: 30,
     checkpoints: [

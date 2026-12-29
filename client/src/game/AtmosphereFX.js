@@ -34,7 +34,7 @@ function createGlowSpriteTexture() {
   return tex;
 }
 
-// GPU-light atmospheric VFX: Vice Beach sunset seagulls, Ocean Drive twilight motes,
+// GPU-light atmospheric VFX: Solmar Beach sunset seagulls, Ocean Drive twilight motes,
 // and toggleable tropical Miami neon rain centered smoothly around the player.
 export class AtmosphereFX {
   constructor(scene) {
@@ -108,7 +108,7 @@ export class AtmosphereFX {
       new THREE.MeshLambertMaterial({ color: 0xff944d, emissive: 0x441a05, emissiveIntensity: 0.25 })
     );
 
-    // 7 varied coastal orbits strictly over Vice Beach (x: 68..130, y: 12..26)
+    // 7 varied coastal orbits strictly over Solmar Beach (x: 68..130, y: 12..26)
     const configs = [
       { cx: 96, cz: -72, rx: 24, rz: 30, baseY: 16.5, ampY: 2.2, speed: 0.24, phase: 0.0, dir: 1, scale: 1.05, flapRate: 6.2 },
       { cx: 102, cz: -38, rx: 22, rz: 26, baseY: 20.0, ampY: 2.6, speed: 0.21, phase: 1.3, dir: -1, scale: 0.95, flapRate: 5.8 },
@@ -200,7 +200,7 @@ export class AtmosphereFX {
       new THREE.Color(0xffd27a), // Golden hour sun gold
       new THREE.Color(0xffb478), // Soft coastal peach
       new THREE.Color(0xff9a8b), // Warm coral dusk
-      new THREE.Color(0xff4da6), // Vice neon pink firefly
+      new THREE.Color(0xff4da6), // Solmar neon pink firefly
       new THREE.Color(0xff7eb6), // Twilight rose shimmer
     ];
 
@@ -768,7 +768,7 @@ export class AtmosphereFX {
     const fz = Number.isFinite(focusZ) ? focusZ : 0;
     this._frameCounter = (this._frameCounter + 1) | 0;
 
-    // Distance-cull & skip CPU updates for distant Vice Beach seagulls (x: 68..130, z: -102..94)
+    // Distance-cull & skip CPU updates for distant Solmar Beach seagulls (x: 68..130, z: -102..94)
     const sgDx = fx - 99;
     const sgDistSq = sgDx * sgDx + fz * fz;
     if (sgDistSq <= 340 * 340) {

@@ -4,8 +4,8 @@ import { CharacterRig } from './CharacterMesh.js';
 import { BUILDING_AABBS, clampToNearestLand } from '../config/worldData.js';
 import { getVehicleSpec } from '../config/vehicleSpecs.js';
 
-// Authentic 1986 GTA Vice City AI Traffic & Sidewalk Pedestrians across East Island,
-// Starfish Island, Leaf Links, Causeway Bridges & West Island Downtown.
+// Authentic 1986 Solmar AI Traffic & Sidewalk Pedestrians across East Island,
+// Orchid Key, Fairway Cay, Causeway Bridges & West Island Downtown.
 // Every lane & pedestrian path stays strictly on LAND_ZONES and clear of BUILDING_AABBS.
 
 const RAGDOLL_GRAVITY = 20.5;
@@ -64,91 +64,91 @@ function getNeighborhoodTurfGang(x, z) {
 
 export const TRAFFIC_ROUTES = [
   // East Island — Ocean Drive (x = 305) — lively traffic right past Ocean View Hotel across 1.8km!
-  { id: 'ai-1', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: 132, dir: 1, speed: 13.4, model: 'oceanic', name: 'Oceanic', color: '#22c1c3', neon: '#ff2a85' },
-  { id: 'ai-2', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 210, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#ff5f8d', neon: '#00f0ff' },
+  { id: 'ai-1', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: 132, dir: 1, speed: 13.4, model: 'oceanic', name: 'Coastline', color: '#22c1c3', neon: '#ff2a85' },
+  { id: 'ai-2', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 210, dir: -1, speed: 14.2, model: 'cheetah', name: 'Falcata', color: '#ff5f8d', neon: '#00f0ff' },
   // East Island — Washington Ave (x = 195)
-  { id: 'ai-3', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: -120, dir: 1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
-  { id: 'ai-4', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: 165, dir: -1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
-  // West Island — Bayshore Blvd (x = -195) (stops cleanly at z = 260 north of Viceport Warehouse)
-  { id: 'ai-5', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: -140, dir: 1, speed: 13.2, model: 'stinger', name: 'Stinger', color: '#38bdf8', neon: '#ff2a85' },
-  { id: 'ai-6', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: 140, dir: -1, speed: 12.4, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#facc15' },
+  { id: 'ai-3', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: -120, dir: 1, speed: 12.6, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-4', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: 165, dir: -1, speed: 13.0, model: 'admiral', name: 'Regent', color: '#f8fafc', neon: '#00f0ff' },
+  // West Island — Bayshore Blvd (x = -195) (stops cleanly at z = 260 north of Port Solmar Warehouse)
+  { id: 'ai-5', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: -140, dir: 1, speed: 13.2, model: 'stinger', name: 'Mistral', color: '#38bdf8', neon: '#ff2a85' },
+  { id: 'ai-6', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: 140, dir: -1, speed: 12.4, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#facc15' },
   // West Island — Mainland Ave (x = -305)
-  { id: 'ai-7', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: -80, dir: 1, speed: 13.0, model: 'admiral', name: 'Admiral', color: '#fb923c', neon: '#00f0ff' },
-  { id: 'ai-8', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: 190, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#a855f7', neon: '#ff2a85' },
+  { id: 'ai-7', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: -80, dir: 1, speed: 13.0, model: 'admiral', name: 'Regent', color: '#fb923c', neon: '#00f0ff' },
+  { id: 'ai-8', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: 190, dir: -1, speed: 14.0, model: 'infernus', name: 'Vulcano', color: '#a855f7', neon: '#ff2a85' },
   // North Prawn Causeway (z = -295) — East <-> West Causeway
-  { id: 'ai-9', axis: 'x', laneZ: -292.5, min: -620, max: 405, pos: -60, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#2dd4bf', neon: '#ff2a85' },
-  // Leaf Links Bridge (z = -165) — East <-> West Causeway
-  { id: 'ai-10', axis: 'x', laneZ: -162.5, min: -620, max: 405, pos: 75, dir: -1, speed: 12.8, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
-  // Starfish Island Bridge (z = 78) — East <-> West Causeway
-  { id: 'ai-11', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: -85, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#f43f5e', neon: '#00f0ff' },
-  // Viceport Ocean Bridge (z = 222) — East <-> West Causeway
-  { id: 'ai-12', axis: 'x', laneZ: 224.5, min: -620, max: 405, pos: 90, dir: -1, speed: 12.6, model: 'admiral', name: 'Admiral', color: '#34d399', neon: '#ffb347' },
+  { id: 'ai-9', axis: 'x', laneZ: -292.5, min: -620, max: 405, pos: -60, dir: 1, speed: 13.2, model: 'oceanic', name: 'Coastline', color: '#2dd4bf', neon: '#ff2a85' },
+  // Fairway Cay Bridge (z = -165) — East <-> West Causeway
+  { id: 'ai-10', axis: 'x', laneZ: -162.5, min: -620, max: 405, pos: 75, dir: -1, speed: 12.8, model: 'stinger', name: 'Mistral', color: '#c084fc', neon: '#00f0ff' },
+  // Orchid Key Bridge (z = 78) — East <-> West Causeway
+  { id: 'ai-11', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: -85, dir: 1, speed: 13.8, model: 'cheetah', name: 'Falcata', color: '#f43f5e', neon: '#00f0ff' },
+  // Port Solmar Ocean Bridge (z = 222) — East <-> West Causeway
+  { id: 'ai-12', axis: 'x', laneZ: 224.5, min: -620, max: 405, pos: 90, dir: -1, speed: 12.6, model: 'admiral', name: 'Regent', color: '#34d399', neon: '#ffb347' },
   // === 6 NEW MEGA-ARCHIPELAGO TRAFFIC ROUTES (250m distance-culled for zero extra GPU cost!) ===
   // Collins Beach Blvd (x = 415) — East Island Atlantic Coastline
-  { id: 'ai-13', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: -220, dir: 1, speed: 13.6, model: 'stinger', name: 'Stinger', color: '#ff2a85', neon: '#00f0ff' },
-  // Westside Ave (x = -460) — Financial District, Little Haiti & Airport West
-  { id: 'ai-14', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: -260, dir: 1, speed: 13.2, model: 'oceanic', name: 'Oceanic', color: '#38bdf8', neon: '#ffb347' },
-  // Fort Baxter Hwy (x = -620) — Far West Mainland & Fort Baxter Air Base
-  { id: 'ai-15', axis: 'z', laneX: -617.5, min: -660, max: 600, pos: 380, dir: -1, speed: 12.8, model: 'admiral', name: 'Admiral', color: '#a3e635', neon: '#facc15' },
+  { id: 'ai-13', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: -220, dir: 1, speed: 13.6, model: 'stinger', name: 'Mistral', color: '#ff2a85', neon: '#00f0ff' },
+  // Westside Ave (x = -460) — Financial District, Saffron Quarter & Airport West
+  { id: 'ai-14', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: -260, dir: 1, speed: 13.2, model: 'oceanic', name: 'Coastline', color: '#38bdf8', neon: '#ffb347' },
+  // Fort Calder Hwy (x = -620) — Far West Mainland & Fort Calder Air Base
+  { id: 'ai-15', axis: 'z', laneX: -617.5, min: -660, max: 600, pos: 380, dir: -1, speed: 12.8, model: 'admiral', name: 'Regent', color: '#a3e635', neon: '#facc15' },
   // North Bay Expressway (z = -560) — Far North East <-> West Causeway
-  { id: 'ai-16', axis: 'x', laneZ: -557.5, min: -620, max: 405, pos: -80, dir: 1, speed: 14.4, model: 'infernus', name: 'Infernus', color: '#fde047', neon: '#ff2a85' },
-  // Key Vice Causeway (z = 560) — Far South Key Vice Island Causeway
-  { id: 'ai-17', axis: 'x', laneZ: 562.5, min: -620, max: 405, pos: 60, dir: -1, speed: 13.5, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
-  // North Ocean Drive (x = 305, z = -580) — North Vice Point Cruiser
-  { id: 'ai-18', axis: 'z', laneX: 302.5, min: -700, max: -240, pos: -580, dir: 1, speed: 13.8, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
+  { id: 'ai-16', axis: 'x', laneZ: -557.5, min: -620, max: 405, pos: -80, dir: 1, speed: 14.4, model: 'infernus', name: 'Vulcano', color: '#fde047', neon: '#ff2a85' },
+  // Key Solmar Causeway (z = 560) — Far South Key Solmar Island Causeway
+  { id: 'ai-17', axis: 'x', laneZ: 562.5, min: -620, max: 405, pos: 60, dir: -1, speed: 13.5, model: 'cheetah', name: 'Falcata', color: '#00e5ff', neon: '#ff2a85' },
+  // North Ocean Drive (x = 305, z = -580) — North Lantern Point Cruiser
+  { id: 'ai-18', axis: 'z', laneX: 302.5, min: -700, max: -240, pos: -580, dir: 1, speed: 13.8, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#00f0ff' },
   // === 8 NEW 3.2KM EXPANSION ISLAND TRAFFIC ROUTES (250m distance-culled -> 0 extra FPS cost!) ===
   // Paradise Island — Paradise Lagoon Blvd (x = 785) & Casino Strip Ave (x = 950)
-  { id: 'ai-19', axis: 'z', laneX: 782.5, min: -380, max: 380, pos: -120, dir: 1, speed: 14.2, model: 'infernus', name: 'Infernus', color: '#ff2a85', neon: '#00f0ff' },
-  { id: 'ai-20', axis: 'z', laneX: 952.5, min: -380, max: 380, pos: 140, dir: -1, speed: 14.6, model: 'cheetah', name: 'Cheetah', color: '#00f0ff', neon: '#ff2a85' },
-  // Grand Trans-Vice Mega-Causeway (z = 222) — East <-> Paradise Island Connector
-  { id: 'ai-21', axis: 'x', laneZ: 219.5, min: 305, max: 1110, pos: 640, dir: 1, speed: 14.8, model: 'stinger', name: 'Stinger', color: '#ffd84d', neon: '#ff2a85' },
+  { id: 'ai-19', axis: 'z', laneX: 782.5, min: -380, max: 380, pos: -120, dir: 1, speed: 14.2, model: 'infernus', name: 'Vulcano', color: '#ff2a85', neon: '#00f0ff' },
+  { id: 'ai-20', axis: 'z', laneX: 952.5, min: -380, max: 380, pos: 140, dir: -1, speed: 14.6, model: 'cheetah', name: 'Falcata', color: '#00f0ff', neon: '#ff2a85' },
+  // Grand Trans-Solmar Mega-Causeway (z = 222) — East <-> Paradise Island Connector
+  { id: 'ai-21', axis: 'x', laneZ: 219.5, min: 305, max: 1110, pos: 640, dir: 1, speed: 14.8, model: 'stinger', name: 'Mistral', color: '#ffd84d', neon: '#ff2a85' },
   // West Industrial Peninsula — Industrial Wharf Rd (x = -980) & Sunshine Motorway (x = -1210)
-  { id: 'ai-22', axis: 'z', laneX: -982.5, min: -460, max: 460, pos: -180, dir: 1, speed: 13.4, model: 'admiral', name: 'Admiral', color: '#94a3b8', neon: '#facc15' },
-  { id: 'ai-23', axis: 'z', laneX: -1207.5, min: -460, max: 460, pos: 160, dir: -1, speed: 15.2, model: 'cheetah', name: 'Cheetah', color: '#facc15', neon: '#ff2a85' },
+  { id: 'ai-22', axis: 'z', laneX: -982.5, min: -460, max: 460, pos: -180, dir: 1, speed: 13.4, model: 'admiral', name: 'Regent', color: '#94a3b8', neon: '#facc15' },
+  { id: 'ai-23', axis: 'z', laneX: -1207.5, min: -460, max: 460, pos: 160, dir: -1, speed: 15.2, model: 'cheetah', name: 'Falcata', color: '#facc15', neon: '#ff2a85' },
   // North Bay Resort Keys — North Bay Promenade (z = -1010) & Ocean Drive Skyway
-  { id: 'ai-24', axis: 'x', laneZ: -1007.5, min: -400, max: 400, pos: -120, dir: 1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#ffd84d' },
-  { id: 'ai-25', axis: 'z', laneX: 307.5, min: -1200, max: -560, pos: -880, dir: -1, speed: 14.5, model: 'oceanic', name: 'Oceanic', color: '#c084fc', neon: '#00f0ff' },
-  // South Vice Keys — Overseas Keys Promenade (z = 1020)
-  { id: 'ai-26', axis: 'x', laneZ: 1022.5, min: -390, max: 390, pos: 110, dir: -1, speed: 13.8, model: 'stinger', name: 'Stinger', color: '#22d3ee', neon: '#ff2a85' },
-  // Armored Vice Securicar Cash Van — shoot or ram to breach for $2,800 in road cash bundles!
-  { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Vice Securicar', color: '#1e293b', neon: '#facc15', customHp: 140 },
+  { id: 'ai-24', axis: 'x', laneZ: -1007.5, min: -400, max: 400, pos: -120, dir: 1, speed: 14.0, model: 'infernus', name: 'Vulcano', color: '#f8fafc', neon: '#ffd84d' },
+  { id: 'ai-25', axis: 'z', laneX: 307.5, min: -1200, max: -560, pos: -880, dir: -1, speed: 14.5, model: 'oceanic', name: 'Coastline', color: '#c084fc', neon: '#00f0ff' },
+  // South Solmar Keys — Overseas Keys Promenade (z = 1020)
+  { id: 'ai-26', axis: 'x', laneZ: 1022.5, min: -390, max: 390, pos: 110, dir: -1, speed: 13.8, model: 'stinger', name: 'Mistral', color: '#22d3ee', neon: '#ff2a85' },
+  // Armored Solmar Vaultline Cash Van — shoot or ram to breach for $2,800 in road cash bundles!
+  { id: 'securicar-1', isSecuricar: true, axis: 'z', laneX: 302.5, min: -460, max: 460, pos: 60, dir: -1, speed: 10.6, model: 'admiral', name: 'Solmar Vaultline', color: '#1e293b', neon: '#facc15', customHp: 140 },
   // === +40% LIVING TRAFFIC DENSITY BOOST (11 EXTRA RETRO CRUISERS, 250m DISTANCE-CULLED -> 60 FPS!) ===
-  { id: 'ai-27', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -280, dir: 1, speed: 13.8, model: 'cheetah', name: 'Cheetah', color: '#00f0ff', neon: '#ff2a85' },
-  { id: 'ai-28', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: -140, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#f8fafc', neon: '#00f0ff' },
-  { id: 'ai-29', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 290, dir: 1, speed: 12.8, model: 'oceanic', name: 'Oceanic', color: '#ff5fa2', neon: '#ffd84d' },
-  { id: 'ai-30', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: 180, dir: -1, speed: 14.4, model: 'stinger', name: 'Stinger', color: '#fde047', neon: '#00f0ff' },
-  { id: 'ai-31', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: 110, dir: 1, speed: 13.5, model: 'admiral', name: 'Admiral', color: '#e2e8f0', neon: '#ff2a85' },
-  { id: 'ai-32', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -290, dir: -1, speed: 13.2, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
-  { id: 'ai-33', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: 160, dir: -1, speed: 13.6, model: 'cheetah', name: 'Cheetah', color: '#dc2626', neon: '#ffb347' },
-  { id: 'ai-34', axis: 'x', laneZ: 75.5, min: -620, max: 405, pos: 120, dir: -1, speed: 14.0, model: 'infernus', name: 'Infernus', color: '#ff2a85', neon: '#00f0ff' },
-  { id: 'ai-35', axis: 'x', laneZ: -167.5, min: -620, max: 405, pos: -160, dir: 1, speed: 13.0, model: 'oceanic', name: 'Oceanic', color: '#38bdf8', neon: '#ffd84d' },
-  { id: 'ai-36', axis: 'z', laneX: 947.5, min: -380, max: 380, pos: -210, dir: 1, speed: 14.5, model: 'stinger', name: 'Stinger', color: '#c084fc', neon: '#00f0ff' },
-  { id: 'ai-37', axis: 'x', laneZ: 224.5, min: 305, max: 1110, pos: 840, dir: -1, speed: 14.2, model: 'cheetah', name: 'Cheetah', color: '#00e5ff', neon: '#ff2a85' },
+  { id: 'ai-27', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -280, dir: 1, speed: 13.8, model: 'cheetah', name: 'Falcata', color: '#00f0ff', neon: '#ff2a85' },
+  { id: 'ai-28', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: -140, dir: -1, speed: 14.0, model: 'infernus', name: 'Vulcano', color: '#f8fafc', neon: '#00f0ff' },
+  { id: 'ai-29', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 290, dir: 1, speed: 12.8, model: 'oceanic', name: 'Coastline', color: '#ff5fa2', neon: '#ffd84d' },
+  { id: 'ai-30', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: 180, dir: -1, speed: 14.4, model: 'stinger', name: 'Mistral', color: '#fde047', neon: '#00f0ff' },
+  { id: 'ai-31', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: 110, dir: 1, speed: 13.5, model: 'admiral', name: 'Regent', color: '#e2e8f0', neon: '#ff2a85' },
+  { id: 'ai-32', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -290, dir: -1, speed: 13.2, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-33', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: 160, dir: -1, speed: 13.6, model: 'cheetah', name: 'Falcata', color: '#dc2626', neon: '#ffb347' },
+  { id: 'ai-34', axis: 'x', laneZ: 75.5, min: -620, max: 405, pos: 120, dir: -1, speed: 14.0, model: 'infernus', name: 'Vulcano', color: '#ff2a85', neon: '#00f0ff' },
+  { id: 'ai-35', axis: 'x', laneZ: -167.5, min: -620, max: 405, pos: -160, dir: 1, speed: 13.0, model: 'oceanic', name: 'Coastline', color: '#38bdf8', neon: '#ffd84d' },
+  { id: 'ai-36', axis: 'z', laneX: 947.5, min: -380, max: 380, pos: -210, dir: 1, speed: 14.5, model: 'stinger', name: 'Mistral', color: '#c084fc', neon: '#00f0ff' },
+  { id: 'ai-37', axis: 'x', laneZ: 224.5, min: 305, max: 1110, pos: 840, dir: -1, speed: 14.2, model: 'cheetah', name: 'Falcata', color: '#00e5ff', neon: '#ff2a85' },
   // === 24 EXTRA CRUISERS -> 62 TOTAL LIVING VEHICLES (260m DISTANCE-CULLED -> 60 FPS!) ===
-  { id: 'ai-38', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -440, dir: 1, speed: 13.6, model: 'sabre', name: 'Sabre Turbo', color: '#dc2626', neon: '#ffd84d' },
-  { id: 'ai-39', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 420, dir: -1, speed: 14.2, model: 'comet', name: 'Comet Targa', color: '#facc15', neon: '#00f0ff' },
-  { id: 'ai-40', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: -380, dir: -1, speed: 12.2, model: 'rancher', name: 'Vice Rancher', color: '#2d6a4f', neon: '#ffd84d' },
-  { id: 'ai-41', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 470, dir: 1, speed: 13.8, model: 'deluxo', name: 'Deluxo GT', color: '#cbd5e1', neon: '#ff2a85' },
-  { id: 'ai-42', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: 410, dir: 1, speed: 14.4, model: 'banshee', name: 'Banshee', color: '#00d9ff', neon: '#ff2a85' },
-  { id: 'ai-43', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: -490, dir: -1, speed: 14.0, model: 'comet', name: 'Comet Targa', color: '#fb7185', neon: '#00f0ff' },
-  { id: 'ai-44', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: -430, dir: -1, speed: 13.4, model: 'sabre', name: 'Sabre Turbo', color: '#f97316', neon: '#ffb347' },
-  { id: 'ai-45', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: 420, dir: 1, speed: 12.4, model: 'rancher', name: 'Vice Rancher', color: '#475569', neon: '#00f0ff' },
-  { id: 'ai-46', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -520, dir: -1, speed: 14.2, model: 'banshee', name: 'Banshee', color: '#38bdf8', neon: '#ff2a85' },
-  { id: 'ai-47', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: 440, dir: 1, speed: 13.6, model: 'sabre', name: 'Sabre Turbo', color: '#b91c1c', neon: '#ffd84d' },
-  { id: 'ai-48', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: -490, dir: -1, speed: 12.6, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#ffb347' },
-  { id: 'ai-49', axis: 'z', laneX: -622.5, min: -660, max: 600, pos: -220, dir: 1, speed: 12.2, model: 'rancher', name: 'Vice Rancher', color: '#3f6212', neon: '#facc15' },
-  { id: 'ai-50', axis: 'x', laneZ: -35.5, min: -640, max: -200, pos: -380, dir: 1, speed: 12.8, model: 'admiral', name: 'Admiral', color: '#f8fafc', neon: '#00f0ff' },
-  { id: 'ai-51', axis: 'x', laneZ: 452.5, min: -640, max: -200, pos: -420, dir: -1, speed: 12.5, model: 'taxi', name: 'Kaufman Cab', color: '#facc15', neon: '#00f0ff' },
-  { id: 'ai-52', axis: 'x', laneZ: -297.5, min: -620, max: 405, pos: 190, dir: -1, speed: 13.8, model: 'deluxo', name: 'Deluxo GT', color: '#94a3b8', neon: '#ff2a85' },
-  { id: 'ai-53', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: 240, dir: 1, speed: 14.0, model: 'comet', name: 'Comet Targa', color: '#fde047', neon: '#00f0ff' },
-  { id: 'ai-54', axis: 'x', laneZ: 557.5, min: -620, max: 405, pos: -260, dir: 1, speed: 13.4, model: 'sabre', name: 'Sabre Turbo', color: '#ef4444', neon: '#ffd84d' },
-  { id: 'ai-55', axis: 'z', laneX: 787.5, min: -380, max: 380, pos: 220, dir: -1, speed: 14.4, model: 'comet', name: 'Comet Targa', color: '#facc15', neon: '#ff2a85' },
-  { id: 'ai-56', axis: 'z', laneX: 1107.5, min: -360, max: 360, pos: -90, dir: 1, speed: 14.6, model: 'banshee', name: 'Banshee', color: '#22d3ee', neon: '#ff2a85' },
-  { id: 'ai-57', axis: 'x', laneZ: -162.5, min: 310, max: 1110, pos: 720, dir: -1, speed: 14.0, model: 'deluxo', name: 'Deluxo GT', color: '#cbd5e1', neon: '#00f0ff' },
-  { id: 'ai-58', axis: 'z', laneX: -977.5, min: -460, max: 460, pos: 240, dir: -1, speed: 12.6, model: 'rancher', name: 'Vice Rancher', color: '#4d7c0f', neon: '#ffd84d' },
-  { id: 'ai-59', axis: 'z', laneX: -1212.5, min: -460, max: 460, pos: -240, dir: 1, speed: 14.2, model: 'sabre', name: 'Sabre Turbo', color: '#dc2626', neon: '#00f0ff' },
-  { id: 'ai-60', axis: 'z', laneX: 2.5, min: -1220, max: -980, pos: -1100, dir: -1, speed: 13.8, model: 'comet', name: 'Comet Targa', color: '#ff5fa2', neon: '#00f0ff' },
-  { id: 'ai-61', axis: 'x', laneZ: 1017.5, min: -390, max: 390, pos: -140, dir: 1, speed: 12.6, model: 'rancher', name: 'Vice Rancher', color: '#15803d', neon: '#ffd84d' },
+  { id: 'ai-38', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -440, dir: 1, speed: 13.6, model: 'sabre', name: 'Brawler Turbo', color: '#dc2626', neon: '#ffd84d' },
+  { id: 'ai-39', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: 420, dir: -1, speed: 14.2, model: 'comet', name: 'Halcyon Targa', color: '#facc15', neon: '#00f0ff' },
+  { id: 'ai-40', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: -380, dir: -1, speed: 12.2, model: 'rancher', name: 'Solmar Prospector', color: '#2d6a4f', neon: '#ffd84d' },
+  { id: 'ai-41', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 470, dir: 1, speed: 13.8, model: 'deluxo', name: 'Argento GT', color: '#cbd5e1', neon: '#ff2a85' },
+  { id: 'ai-42', axis: 'z', laneX: 412.5, min: -680, max: 600, pos: 410, dir: 1, speed: 14.4, model: 'banshee', name: 'Corsario', color: '#00d9ff', neon: '#ff2a85' },
+  { id: 'ai-43', axis: 'z', laneX: 417.5, min: -680, max: 600, pos: -490, dir: -1, speed: 14.0, model: 'comet', name: 'Halcyon Targa', color: '#fb7185', neon: '#00f0ff' },
+  { id: 'ai-44', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: -430, dir: -1, speed: 13.4, model: 'sabre', name: 'Brawler Turbo', color: '#f97316', neon: '#ffb347' },
+  { id: 'ai-45', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: 420, dir: 1, speed: 12.4, model: 'rancher', name: 'Solmar Prospector', color: '#475569', neon: '#00f0ff' },
+  { id: 'ai-46', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -520, dir: -1, speed: 14.2, model: 'banshee', name: 'Corsario', color: '#38bdf8', neon: '#ff2a85' },
+  { id: 'ai-47', axis: 'z', laneX: -462.5, min: -680, max: 620, pos: 440, dir: 1, speed: 13.6, model: 'sabre', name: 'Brawler Turbo', color: '#b91c1c', neon: '#ffd84d' },
+  { id: 'ai-48', axis: 'z', laneX: -457.5, min: -680, max: 620, pos: -490, dir: -1, speed: 12.6, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#ffb347' },
+  { id: 'ai-49', axis: 'z', laneX: -622.5, min: -660, max: 600, pos: -220, dir: 1, speed: 12.2, model: 'rancher', name: 'Solmar Prospector', color: '#3f6212', neon: '#facc15' },
+  { id: 'ai-50', axis: 'x', laneZ: -35.5, min: -640, max: -200, pos: -380, dir: 1, speed: 12.8, model: 'admiral', name: 'Regent', color: '#f8fafc', neon: '#00f0ff' },
+  { id: 'ai-51', axis: 'x', laneZ: 452.5, min: -640, max: -200, pos: -420, dir: -1, speed: 12.5, model: 'taxi', name: 'Bluebird Cab', color: '#facc15', neon: '#00f0ff' },
+  { id: 'ai-52', axis: 'x', laneZ: -297.5, min: -620, max: 405, pos: 190, dir: -1, speed: 13.8, model: 'deluxo', name: 'Argento GT', color: '#94a3b8', neon: '#ff2a85' },
+  { id: 'ai-53', axis: 'x', laneZ: 80.6, min: -620, max: 405, pos: 240, dir: 1, speed: 14.0, model: 'comet', name: 'Halcyon Targa', color: '#fde047', neon: '#00f0ff' },
+  { id: 'ai-54', axis: 'x', laneZ: 557.5, min: -620, max: 405, pos: -260, dir: 1, speed: 13.4, model: 'sabre', name: 'Brawler Turbo', color: '#ef4444', neon: '#ffd84d' },
+  { id: 'ai-55', axis: 'z', laneX: 787.5, min: -380, max: 380, pos: 220, dir: -1, speed: 14.4, model: 'comet', name: 'Halcyon Targa', color: '#facc15', neon: '#ff2a85' },
+  { id: 'ai-56', axis: 'z', laneX: 1107.5, min: -360, max: 360, pos: -90, dir: 1, speed: 14.6, model: 'banshee', name: 'Corsario', color: '#22d3ee', neon: '#ff2a85' },
+  { id: 'ai-57', axis: 'x', laneZ: -162.5, min: 310, max: 1110, pos: 720, dir: -1, speed: 14.0, model: 'deluxo', name: 'Argento GT', color: '#cbd5e1', neon: '#00f0ff' },
+  { id: 'ai-58', axis: 'z', laneX: -977.5, min: -460, max: 460, pos: 240, dir: -1, speed: 12.6, model: 'rancher', name: 'Solmar Prospector', color: '#4d7c0f', neon: '#ffd84d' },
+  { id: 'ai-59', axis: 'z', laneX: -1212.5, min: -460, max: 460, pos: -240, dir: 1, speed: 14.2, model: 'sabre', name: 'Brawler Turbo', color: '#dc2626', neon: '#00f0ff' },
+  { id: 'ai-60', axis: 'z', laneX: 2.5, min: -1220, max: -980, pos: -1100, dir: -1, speed: 13.8, model: 'comet', name: 'Halcyon Targa', color: '#ff5fa2', neon: '#00f0ff' },
+  { id: 'ai-61', axis: 'x', laneZ: 1017.5, min: -390, max: 390, pos: -140, dir: 1, speed: 12.6, model: 'rancher', name: 'Solmar Prospector', color: '#15803d', neon: '#ffd84d' },
 ];
 
 export const PEDESTRIAN_ROUTES = [
@@ -160,7 +160,7 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-ov-5', axis: 'z', laneX: 319.0, min: 235, max: 325, pos: 282, dir: 1, speed: 2.3, outfit: 'tommy-hawaiian' },
   { id: 'ped-ov-6', axis: 'z', laneX: 283.5, min: -135, max: -55, pos: -102, dir: -1, speed: 2.1, outfit: 'midnight-purple' },
 
-  // === 2. VICE BEACH BOARDWALK & GOLDEN SAND (x = 330..365) (6) ===
+  // === 2. SOLMAR BEACH BOARDWALK & GOLDEN SAND (x = 330..365) (6) ===
   { id: 'ped-beach-1', axis: 'z', laneX: 332.0, min: -140, max: 40, pos: -50, dir: 1, speed: 2.4, outfit: 'miami-cyan' },
   { id: 'ped-beach-2', axis: 'z', laneX: 336.0, min: 60, max: 230, pos: 148, dir: -1, speed: 2.3, outfit: 'tommy-hawaiian' },
   { id: 'ped-beach-3', axis: 'z', laneX: 348.0, min: -80, max: 140, pos: 35, dir: 1, speed: 2.5, outfit: 'vice-white' },
@@ -168,38 +168,38 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-beach-5', axis: 'z', laneX: 364.0, min: 80, max: 280, pos: 175, dir: -1, speed: 2.2, outfit: 'sunset-gold' },
   { id: 'ped-beach-6', axis: 'z', laneX: 342.0, min: -280, max: -140, pos: -210, dir: 1, speed: 2.2, outfit: 'miami-cyan' },
 
-  // === 3. WASHINGTON BEACH, VICE POINT & NORTH POINT SIDEWALKS (3) ===
+  // === 3. FLAMINGO ROW, LANTERN POINT & NORTHGATE SIDEWALKS (3) ===
   { id: 'ped-wash-1', axis: 'z', laneX: 214.0, min: -135, max: 50, pos: -40, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
   { id: 'ped-wash-2', axis: 'z', laneX: 214.5, min: 95, max: 210, pos: 150, dir: -1, speed: 2.2, outfit: 'neon-pink' },
   { id: 'ped-wash-3', axis: 'z', laneX: 286.0, min: -370, max: -200, pos: -285, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
 
-  // === 4. STARFISH ISLAND / VERCETTI ESTATE (x = -40..40, z = 62..96) (4) ===
+  // === 4. ORCHID KEY / MARLOW HOUSE (x = -40..40, z = 62..96) (4) ===
   { id: 'ped-star-1', axis: 'x', laneZ: 63.0, min: -38, max: 38, pos: -14, dir: 1, speed: 2.0, outfit: 'vice-white' },
   { id: 'ped-star-2', axis: 'x', laneZ: 66.5, min: -34, max: 34, pos: 16, dir: -1, speed: 2.1, outfit: 'sunset-gold' },
   { id: 'ped-star-3', axis: 'x', laneZ: 91.5, min: -38, max: 38, pos: 12, dir: 1, speed: 1.9, outfit: 'neon-pink' },
   { id: 'ped-star-4', axis: 'x', laneZ: 95.5, min: -36, max: 36, pos: -18, dir: -1, speed: 2.0, outfit: 'miami-cyan' },
 
-  // === 5. DOWNTOWN, LITTLE HAITI & LITTLE HAVANA SIDEWALKS (13) ===
+  // === 5. DOWNTOWN, SAFFRON QUARTER & TAMARIND HEIGHTS SIDEWALKS (13) ===
   { id: 'ped-dt-1', axis: 'z', laneX: -214.0, min: -370, max: -200, pos: -280, dir: 1, speed: 2.1, outfit: 'midnight-purple' },
   { id: 'ped-dt-2', axis: 'z', laneX: -286.0, min: -370, max: -195, pos: -260, dir: -1, speed: 2.2, outfit: 'vice-white' },
   { id: 'ped-dt-3', axis: 'z', laneX: -322.0, min: -370, max: -200, pos: -310, dir: 1, speed: 2.1, outfit: 'sunset-gold' },
   { id: 'ped-lh-1', axis: 'z', laneX: -214.0, min: -140, max: 35, pos: -40, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
   { id: 'ped-lh-2', axis: 'z', laneX: -322.0, min: 55, max: 205, pos: 115, dir: 1, speed: 2.2, outfit: 'tommy-hawaiian' },
-  // Little Havana Cuban Turf Sidewalks (x < -160, z > 40)
+  // Tamarind Heights Cuban Turf Sidewalks (x < -160, z > 40)
   { id: 'ped-havana-1', axis: 'z', laneX: -286.0, min: 65, max: 205, pos: 110, dir: 1, speed: 2.1, outfit: 'vice-white' },
   { id: 'ped-havana-2', axis: 'x', laneZ: 96.0, min: -440, max: -220, pos: -340, dir: -1, speed: 2.0, outfit: 'sunset-gold' },
   { id: 'ped-havana-3', axis: 'z', laneX: -442.0, min: 60, max: 210, pos: 130, dir: 1, speed: 2.1, outfit: 'vice-white' },
-  // Little Haiti Haitian Turf Sidewalks (x < -160, z < 40 && z > -220)
+  // Saffron Quarter Haitian Turf Sidewalks (x < -160, z < 40 && z > -220)
   { id: 'ped-haiti-1', axis: 'z', laneX: -286.0, min: -195, max: 20, pos: -45, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
   { id: 'ped-haiti-2', axis: 'z', laneX: -442.0, min: -195, max: 20, pos: -120, dir: -1, speed: 2.0, outfit: 'midnight-purple' },
   { id: 'ped-haiti-3', axis: 'x', laneZ: -145.0, min: -440, max: -220, pos: -310, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
-  // Vice Point Shark Turf Sidewalks (x > 160, z < -160)
+  // Lantern Point Shark Turf Sidewalks (x > 160, z < -160)
   { id: 'ped-vp-1', axis: 'z', laneX: 286.0, min: -420, max: -180, pos: -240, dir: 1, speed: 2.1, outfit: 'miami-cyan' },
   { id: 'ped-vp-2', axis: 'z', laneX: 322.0, min: -420, max: -180, pos: -330, dir: -1, speed: 2.2, outfit: 'tommy-hawaiian' },
   { id: 'ped-vp-3', axis: 'z', laneX: 214.0, min: -420, max: -180, pos: -290, dir: 1, speed: 2.1, outfit: 'vice-white' },
   { id: 'ped-vp-4', axis: 'z', laneX: 356.0, min: -420, max: -180, pos: -360, dir: -1, speed: 2.1, outfit: 'miami-cyan' },
 
-  // === 6. PARADISE ISLAND, WEST INDUSTRIAL, NORTH BAY KEYS & SOUTH VICE KEYS (12 — 175m culled!) ===
+  // === 6. PARADISE ISLAND, WEST INDUSTRIAL, NORTH BAY KEYS & SOUTH SOLMAR KEYS (12 — 175m culled!) ===
   { id: 'ped-par-1', axis: 'z', laneX: 934.0, min: -340, max: -195, pos: -265, dir: 1, speed: 2.1, outfit: 'neon-pink' },
   { id: 'ped-par-2', axis: 'z', laneX: 934.0, min: -60, max: 140, pos: 25, dir: -1, speed: 2.2, outfit: 'vice-white' },
   { id: 'ped-par-3', axis: 'z', laneX: 1126.0, min: -280, max: 260, pos: 10, dir: 1, speed: 2.3, outfit: 'miami-cyan' },
@@ -507,7 +507,7 @@ export class TrafficSystem {
     group.position.set(clearPos.x, 0, clearPos.z);
     this.scene.add(group);
 
-    const value = Number.isFinite(customValue) ? customValue : 15 + Math.floor(Math.random() * 31); // $15-$45 street cash or $350 Securicar
+    const value = Number.isFinite(customValue) ? customValue : 15 + Math.floor(Math.random() * 31); // $15-$45 street cash or $350 Vaultline
     this.droppedCash.push({
       group,
       stackPivot,
@@ -1127,7 +1127,7 @@ export class TrafficSystem {
       const land = clampToNearestLand(rawX, rawZ, 0.9);
       const clear = pushOutOfBuildings(land.x, land.z, 0.65);
 
-      // If blocked by a building wall or shoreline, slide laterally toward Tommy
+      // If blocked by a building wall or shoreline, slide laterally toward Courier
       if (Math.hypot(clear.x - rawX, clear.z - rawZ) > 0.06) {
         const slideX = fighter.x - dirZ * chaseSpeed * safeDt * 0.7;
         const slideZ = fighter.z + dirX * chaseSpeed * safeDt * 0.7;
@@ -1336,7 +1336,7 @@ export class TrafficSystem {
       const jx = impulse * nx;
       const jz = impulse * nz;
 
-      // Traffic car receives dv2 = +J / m2 (heavy Rancher/Admiral resists light bikes/cars!)
+      // Traffic car receives dv2 = +J / m2 (heavy Prospector/Regent resists light bikes/cars!)
       const dv2x = jx * invM2;
       const dv2z = jz * invM2;
       c.knockVx = tvx * 0.45 + dv2x + (isTank ? nx * 10.0 : 0);
@@ -1675,7 +1675,7 @@ export class TrafficSystem {
         }
       }
 
-      // Animate Armored Securicar flashing amber roof beacon
+      // Animate Armored Vaultline flashing amber roof beacon
       if (c.securicarBeaconMat && c.wreckedTimer <= 0) {
         const pulse = Math.sin(elapsedSec * 9.5) > 0;
         c.securicarBeaconMat.color.setHex(pulse ? 0xfde047 : 0x78350f);

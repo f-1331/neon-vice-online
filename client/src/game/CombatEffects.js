@@ -121,7 +121,7 @@ function createImpactStarTexture() {
   return tex;
 }
 
-// Fully pooled GPU-light 60 FPS combat, explosion & Vice City sandbox VFX:
+// Fully pooled GPU-light 60 FPS combat, explosion & Solmar sandbox VFX:
 // neon tracers, additive muzzle flash halos, impact/bumper/wall sparks,
 // multi-layered 3D explosions + additive ground flash discs (ZERO PointLights),
 // vehicle fire & dark smoke, hydrant water geysers,
@@ -1161,7 +1161,7 @@ export class CombatEffects {
   }
 
   // =========================================================================
-  // NEW 60 FPS VICE CITY ARCADE MAYHEM VFX METHODS
+  // NEW 60 FPS SOLMAR ARCADE MAYHEM VFX METHODS
   // =========================================================================
 
   spawnExplosion(x, y = 0.9, z = 0, scale = 1) {
@@ -1930,7 +1930,7 @@ export class CombatEffects {
       b.mat.opacity = b.startOpacity * (1 - p) * (1 - p * 0.3);
     }
 
-    // 13. Rising Underwater Turquoise-White Bubbles (sunken vehicles in Vice Bay)
+    // 13. Rising Underwater Turquoise-White Bubbles (sunken vehicles in Solmar Bay)
     for (let i = 0; i < WATER_BUBBLE_POOL_SIZE; i++) {
       const wb = this.waterBubbles[i];
       if (!wb.active) continue;

@@ -77,7 +77,7 @@ function damp(current, target, lambda, dt) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
 
-// Critically-damped spring step for silky GTA-style chase distance & height transitions
+// Critically-damped spring step for silky arcade-style chase distance & height transitions
 function springStep(state, target, stiffness, damping, dt) {
   const force = (target - state.value) * stiffness;
   state.velocity += (force - state.velocity * damping) * dt;
@@ -161,7 +161,7 @@ export class CameraDirector {
         ? preset.fov + (isHelicopter ? 5 : 0) + speedRatio * (nitroActive ? preset.nitroFovGain : preset.speedFovGain)
         : preset.fov;
 
-    // 2. Chase distance & pivot height targets (tight over-shoulder for Sniper Scope, wide clearance for Maverick!)
+    // 2. Chase distance & pivot height targets (tight over-shoulder for Sniper Scope, wide clearance for Heron!)
     const targetDist = sniperZoom && !isDriving
       ? 1.45
       : isDriving
@@ -203,7 +203,7 @@ export class CameraDirector {
       this.camera.updateProjectionMatrix();
     }
 
-    // 3. Rear-view 180-degree flip (classic GTA look-behind while escaping VCPD)
+    // 3. Rear-view 180-degree flip (classic arcade look-behind while escaping SPD)
     const effectiveYaw = this.rearView ? camYaw + Math.PI : camYaw;
     const effectivePitch = this.rearView
       ? THREE.MathUtils.clamp(camPitch, -0.06, 0.48)

@@ -1,4 +1,4 @@
-// Vercel Serverless Function — Real-Time Room Directory for Neon Vice Online
+// Vercel Serverless Function — Real-Time Room Directory for Solmar Nights
 // Maintains an in-memory room registry across warm invocations with a 25-second heartbeat TTL.
 // Security: validates/sanitizes all inputs, enforces per-IP rate limiting, never stores or exposes
 // room passwords, and verifies hostToken ownership on updates and deletions.
@@ -98,7 +98,7 @@ function toPublicRoom(room) {
     maxPlayers: room.maxPlayers,
     missionMode: room.missionMode === 'individual' ? 'individual' : 'coop',
     sharedStoryIndex: Number.isFinite(Number(room.sharedStoryIndex))
-      ? Math.max(0, Math.min(7, Math.round(Number(room.sharedStoryIndex))))
+      ? Math.max(0, Math.min(8, Math.round(Number(room.sharedStoryIndex))))
       : 0,
     source: 'p2p',
     updatedAt: room.lastSeen,
@@ -120,17 +120,13 @@ function parseBody(req) {
   return {};
 }
 
-function setCorsHeaders(req, res) {
-  const origin = req.headers?.origin;
-  res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+// The game calls this API from its own domain only, so no cross-origin headers are sent.
+function setNoStore(res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
 
 export default function handler(req, res) {
-  setCorsHeaders(req, res);
+  setNoStore(res);
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -207,7 +203,7 @@ export default function handler(req, res) {
     const missionMode = body.missionMode === 'individual' ? 'individual' : 'coop';
     const rawStory = Number(body.sharedStoryIndex ?? body.savedStoryIndex);
     const sharedStoryIndex = Number.isFinite(rawStory)
-      ? Math.max(0, Math.min(7, Math.round(rawStory)))
+      ? Math.max(0, Math.min(8, Math.round(rawStory)))
       : 0;
 
     const existing = rooms.get(id);

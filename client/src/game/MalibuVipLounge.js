@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { CharacterRig } from './CharacterMesh.js';
 
-// 1986 Malibu Club VIP Neon Penthouse Lounge (100% Procedural Three.js, ZERO THREE.PointLights!)
-// Positioned cleanly atop Malibu Club (cx=250, y=20.05, cz=-102) with panoramic ocean views,
+// 1986 Club Meridian VIP Neon Penthouse Lounge (100% Procedural Three.js, ZERO THREE.PointLights!)
+// Positioned cleanly atop Club Meridian (cx=250, y=20.05, cz=-102) with panoramic ocean views,
 // glowing red-carpet street portal at (276.5, 0, -102), spinning mirror disco ball, neon dancefloor,
 // velvet VIP booths, tropical cocktail bar, DJ synthwave jukebox, VIP mirror, and animated clubbers.
 
 export const MALIBU_VIP_CONFIG = {
-  // Street-level glowing VIP Red-Carpet Portal right outside Malibu Club on Ocean Drive
+  // Street-level glowing VIP Red-Carpet Portal right outside Club Meridian on Ocean Drive
   entrance: { x: 276.5, y: 0, z: -102, radius: 4.8 },
   exitReturn: { x: 279.0, y: 0, z: -102, yaw: Math.PI / 2 },
-  // Walkable 3D VIP Penthouse Room bounds atop Malibu Club (maxY = 20)
+  // Walkable 3D VIP Penthouse Room bounds atop Club Meridian (maxY = 20)
   center: { x: 250, y: 20.05, z: -102 },
   spawnInside: { x: 250, y: 20.05, z: -97.6, yaw: Math.PI },
   bounds: { minX: 236.8, maxX: 263.2, minZ: -112.2, maxZ: -92.2 },
@@ -123,7 +123,7 @@ export class MalibuVipLounge {
     const portalGroup = new THREE.Group();
     portalGroup.position.set(x, 0.04, z);
 
-    // Plush Hot-Pink & Gold Red Carpet runner outside Malibu Club door
+    // Plush Hot-Pink & Gold Red Carpet runner outside Club Meridian door
     const carpetMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#b91c5c', roughness: 0.72, metalness: 0.08 })
     );
@@ -166,8 +166,8 @@ export class MalibuVipLounge {
     this.portalRing.position.set(0.3, 0.06, 0);
     portalGroup.add(this.portalRing);
 
-    // Overhead Glowing "MALIBU VIP" Arch Sign facing Ocean Drive (+X)
-    const signTex = this._track(createVipSignTexture('MALIBU VIP', '#ff2a85', 'PRESS [E] TO ENTER'));
+    // Overhead Glowing "MERIDIAN VIP" Arch Sign facing Ocean Drive (+X)
+    const signTex = this._track(createVipSignTexture('MERIDIAN VIP', '#ff2a85', 'PRESS [E] TO ENTER'));
     const signMat = this._track(
       new THREE.MeshBasicMaterial({
         map: signTex || null,
@@ -506,7 +506,7 @@ export class MalibuVipLounge {
   }
 
   update(dt, elapsedSec, playerX, playerZ, inVip = false) {
-    // Pulse street-level entrance ring when near Malibu Club
+    // Pulse street-level entrance ring when near Club Meridian
     if (this.portalRing) {
       const s = 0.92 + Math.sin(elapsedSec * 4.5) * 0.14;
       this.portalRing.scale.set(s, s, 1);

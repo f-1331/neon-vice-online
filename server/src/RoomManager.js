@@ -1,3 +1,4 @@
+import { playBlackjack } from './blackjack.js';
 import crypto from 'node:crypto';
 import * as worldDataModule from './worldData.js';
 import {
@@ -65,30 +66,30 @@ const TACTICAL_SHOP_ITEMS = {
   jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan' },
   nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill' },
   bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Vice Cola', durationSec: 30 },
+  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Solmar Cola', durationSec: 30 },
   bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', durationSec: 90 },
 };
 
 const OUTFIT_SHOP_ITEMS = {
-  'outfit-tommy-hawaiian': { id: 'outfit-tommy-hawaiian', outfitId: 'tommy-hawaiian', cost: 0, name: 'Tommy Hawaiian Classic' },
-  'outfit-beach-shorts': { id: 'outfit-beach-shorts', outfitId: 'beach-shorts', cost: 180, name: 'Ocean Beach Lifeguard' },
-  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Vice White Linen Suit' },
+  'outfit-tommy-hawaiian': { id: 'outfit-tommy-hawaiian', outfitId: 'tommy-hawaiian', cost: 0, name: 'Courier Hawaiian Classic' },
+  'outfit-beach-shorts': { id: 'outfit-beach-shorts', outfitId: 'beach-shorts', cost: 180, name: 'Palmetto Beach Lifeguard' },
+  'outfit-vice-white': { id: 'outfit-vice-white', outfitId: 'vice-white', cost: 350, name: 'Linen White Linen Suit' },
   'outfit-neon-pink': { id: 'outfit-neon-pink', outfitId: 'neon-pink', cost: 420, name: 'Ocean Drive Neon Pink' },
   'outfit-miami-cyan': { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', cost: 480, name: 'Miami Cyan Cruiser' },
-  'outfit-biker-leather': { id: 'outfit-biker-leather', outfitId: 'biker-leather', cost: 540, name: 'V-Rock Leather Biker' },
-  'outfit-golf-club': { id: 'outfit-golf-club', outfitId: 'golf-club', cost: 620, name: 'Leaf Links Country Club' },
+  'outfit-biker-leather': { id: 'outfit-biker-leather', outfitId: 'biker-leather', cost: 540, name: 'Riptide Rock Leather Biker' },
+  'outfit-golf-club': { id: 'outfit-golf-club', outfitId: 'golf-club', cost: 620, name: 'Fairway Cay Country Club' },
   'outfit-sunset-gold': { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', cost: 950, name: 'Sunset Gold Kingpin' },
   'outfit-midnight-purple': { id: 'outfit-midnight-purple', outfitId: 'midnight-purple', cost: 1250, name: 'Midnight Syndicate VIP' },
-  'outfit-tuxedo-boss': { id: 'outfit-tuxedo-boss', outfitId: 'tuxedo-boss', cost: 1650, name: 'Vercetti Estate Tuxedo' },
+  'outfit-tuxedo-boss': { id: 'outfit-tuxedo-boss', outfitId: 'tuxedo-boss', cost: 1650, name: 'Marlow House Tuxedo' },
 };
 
 const HAIR_SHOP_ITEMS = {
-  'hair-pompadour': { id: 'hair-pompadour', hairStyle: 'pompadour', cost: 0, name: '1986 Tommy Pompadour' },
+  'hair-pompadour': { id: 'hair-pompadour', hairStyle: 'pompadour', cost: 0, name: '1986 Courier Pompadour' },
   'hair-bald': { id: 'hair-bald', hairStyle: 'bald', cost: 60, name: 'Clean Shaved' },
   'hair-buzz': { id: 'hair-buzz', hairStyle: 'buzz', cost: 75, name: 'Tactical Buzz Cut' },
   'hair-slickback': { id: 'hair-slickback', hairStyle: 'slickback', cost: 110, name: 'Wall Street Slick-Back' },
   'hair-afro': { id: 'hair-afro', hairStyle: 'afro', cost: 140, name: '80s Retro Afro' },
-  'hair-mohawk': { id: 'hair-mohawk', hairStyle: 'mohawk', cost: 160, name: 'Vice Punk Mohawk' },
+  'hair-mohawk': { id: 'hair-mohawk', hairStyle: 'mohawk', cost: 160, name: 'Solmar Punk Mohawk' },
   'hair-long-wave': { id: 'hair-long-wave', hairStyle: 'long-wave', cost: 180, name: 'Miami Surfer Waves' },
 };
 
@@ -104,9 +105,9 @@ const HAIR_COLOR_SHOP_ITEMS = {
 const ACCESSORY_SHOP_ITEMS = {
   'acc-aviators': { id: 'acc-aviators', accessoryId: 'aviators', cost: 0, name: '1986 Wayfarer Aviators' },
   'acc-none': { id: 'acc-none', accessoryId: 'none', cost: 0, name: 'No Eyewear / Clean' },
-  'acc-neon-visor': { id: 'acc-neon-visor', accessoryId: 'neon-visor', cost: 160, name: 'Ocean Beach Neon Visor' },
+  'acc-neon-visor': { id: 'acc-neon-visor', accessoryId: 'neon-visor', cost: 160, name: 'Palmetto Beach Neon Visor' },
   'acc-gold-chain': { id: 'acc-gold-chain', accessoryId: 'gold-chain', cost: 240, name: 'Miami 24K Gold Chain' },
-  'acc-fedora': { id: 'acc-fedora', accessoryId: 'fedora', cost: 290, name: 'Vice Panama Fedora Hat' },
+  'acc-fedora': { id: 'acc-fedora', accessoryId: 'fedora', cost: 290, name: 'Solmar Panama Fedora Hat' },
 };
 
 const ALL_OUTFIT_IDS = [
@@ -135,7 +136,7 @@ const PERK_SHOP_ITEMS = {
   perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
   perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
   perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
-  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Vice Hustler' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Solmar Hustler' },
 };
 
 const WEAPON_SHOP_ITEMS = {
@@ -190,25 +191,26 @@ function computeRefuelCost(fuelType, missing) {
 }
 
 const DEALERSHIP_BY_MODEL = new Map([
-  ['taxi', { model: 'taxi', name: 'Kaufman Cab', price: 550, color: '#facc15', neon: '#ffb347', fuelType: 'gas' }],
-  ['oceanic', { model: 'oceanic', name: 'Oceanic Classic', price: 620, color: '#22c1c3', neon: '#ff2a85', fuelType: 'gas' }],
-  ['admiral', { model: 'admiral', name: 'Admiral Executive', price: 680, color: '#f8fafc', neon: '#00f0ff', fuelType: 'gas' }],
-  ['pcj600', { model: 'pcj600', name: 'PCJ-600 Sportbike', price: 890, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
-  ['rancher', { model: 'rancher', name: 'Vice Rancher 4x4', price: 980, color: '#2d6a4f', neon: '#ffd84d', fuelType: 'diesel' }],
-  ['sabre', { model: 'sabre', name: 'Sabre Turbo V8', price: 1050, color: '#dc2626', neon: '#ffd84d', fuelType: 'petrol' }],
-  ['stinger', { model: 'stinger', name: 'Stinger Roadster', price: 1200, color: '#ff3b7f', neon: '#ffb347', fuelType: 'petrol' }],
-  ['comet', { model: 'comet', name: 'Comet Targa 86', price: 1350, color: '#facc15', neon: '#00f0ff', fuelType: 'petrol' }],
-  ['deluxo', { model: 'deluxo', name: 'Deluxo GT', price: 1450, color: '#cbd5e1', neon: '#ff2a85', fuelType: 'petrol' }],
-  ['banshee', { model: 'banshee', name: 'Banshee Twin-Turbo', price: 1500, color: '#00d9ff', neon: '#ff2a85', fuelType: 'petrol' }],
-  ['cheetah', { model: 'cheetah', name: 'Cheetah Coupe', price: 1850, color: '#ef4444', neon: '#ffd84d', fuelType: 'petrol' }],
-  ['infernus', { model: 'infernus', name: 'Infernus V12', price: 2200, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
-  ['dodo', { model: 'dodo', name: 'Vice Dodo Prop Plane', price: 3100, color: '#f8fafc', neon: '#ff2a85', fuelType: 'avfuel' }],
-  ['maverick', { model: 'maverick', name: 'Maverick Helicopter', price: 3800, color: '#00f0ff', neon: '#ff2a85', fuelType: 'avfuel' }],
-  ['hunter', { model: 'hunter', name: 'Hunter Attack Chopper', price: 5400, color: '#3f4f36', neon: '#ef4444', fuelType: 'avfuel' }],
+  ['taxi', { model: 'taxi', name: 'Bluebird Cab', price: 550, color: '#facc15', neon: '#ffb347', fuelType: 'gas' }],
+  ['oceanic', { model: 'oceanic', name: 'Coastline Classic', price: 620, color: '#22c1c3', neon: '#ff2a85', fuelType: 'gas' }],
+  ['admiral', { model: 'admiral', name: 'Regent Executive', price: 680, color: '#f8fafc', neon: '#00f0ff', fuelType: 'gas' }],
+  ['pcj600', { model: 'pcj600', name: 'RZ-6 Sportbike', price: 890, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['rancher', { model: 'rancher', name: 'Solmar Prospector 4x4', price: 980, color: '#2d6a4f', neon: '#ffd84d', fuelType: 'diesel' }],
+  ['sabre', { model: 'sabre', name: 'Brawler Turbo V8', price: 1050, color: '#dc2626', neon: '#ffd84d', fuelType: 'petrol' }],
+  ['stinger', { model: 'stinger', name: 'Mistral Roadster', price: 1200, color: '#ff3b7f', neon: '#ffb347', fuelType: 'petrol' }],
+  ['comet', { model: 'comet', name: 'Halcyon Targa 86', price: 1350, color: '#facc15', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['deluxo', { model: 'deluxo', name: 'Argento GT', price: 1450, color: '#cbd5e1', neon: '#ff2a85', fuelType: 'petrol' }],
+  ['banshee', { model: 'banshee', name: 'Corsario Twin-Turbo', price: 1500, color: '#00d9ff', neon: '#ff2a85', fuelType: 'petrol' }],
+  ['cheetah', { model: 'cheetah', name: 'Falcata Coupe', price: 1850, color: '#ef4444', neon: '#ffd84d', fuelType: 'petrol' }],
+  ['infernus', { model: 'infernus', name: 'Vulcano V12', price: 2200, color: '#ff2a85', neon: '#00f0ff', fuelType: 'petrol' }],
+  ['dodo', { model: 'dodo', name: 'Solmar Puffin Prop Plane', price: 3100, color: '#f8fafc', neon: '#ff2a85', fuelType: 'avfuel' }],
+  ['maverick', { model: 'maverick', name: 'Heron Helicopter', price: 3800, color: '#00f0ff', neon: '#ff2a85', fuelType: 'avfuel' }],
+  ['hunter', { model: 'hunter', name: 'Kestrel Attack Chopper', price: 5400, color: '#3f4f36', neon: '#ef4444', fuelType: 'avfuel' }],
 ]);
 
 function resolveCasinoBet(player, payload = {}) {
   const game = payload?.game;
+  if (game === 'blackjack') return playBlackjack(player, payload);
   const bet = Math.round(Number(payload?.bet) || 0);
   if (!Number.isFinite(bet) || bet < 10 || bet > 2500) {
     return { ok: false, error: 'Bet must be between $10 and $2,500.' };
@@ -272,55 +274,32 @@ function resolveCasinoBet(player, payload = {}) {
     };
   }
 
-  if (game === 'blackjack') {
-    const rawDelta = Math.round(Number(payload?.netDelta) || 0);
-    let clampedDelta = Math.max(-bet * 2, Math.min(Math.round(bet * 2), rawDelta));
-    if (player.cash + clampedDelta < 0) {
-      clampedDelta = -player.cash;
-    }
-    player.cash = Math.max(0, player.cash + clampedDelta);
-    const won = clampedDelta > 0;
-    const payout = clampedDelta > 0 ? bet + clampedDelta : clampedDelta === 0 ? bet : 0;
-    return {
-      ok: true,
-      game,
-      bet,
-      won,
-      payout,
-      netDelta: clampedDelta,
-      outcome: {
-        summary: String(payload?.summary || (won ? 'Won' : clampedDelta === 0 ? 'Push' : 'Lost')).slice(0, 64),
-      },
-      cash: player.cash,
-    };
-  }
-
   return { ok: false, error: 'Invalid casino game.' };
 }
 
 const SERVER_PROPERTIES = [
   { id: 'prop-oceanview', name: 'Ocean View Penthouse Suite', cost: 1500, incomePerCycle: 12, x: 250, z: 148 },
-  { id: 'prop-cherry', name: 'Cherry Popper Ice Cream', cost: 2500, incomePerCycle: 20, x: -250, z: 148 },
-  { id: 'prop-kaufman', name: 'Kaufman Cabs Depot', cost: 3000, incomePerCycle: 28, x: -362, z: -102 },
-  { id: 'prop-sunshine', name: 'Sunshine Autos Showroom', cost: 4500, incomePerCycle: 40, x: -362, z: 148 },
-  { id: 'prop-printworks', name: 'Vice City Print Works', cost: 6000, incomePerCycle: 55, x: -362, z: 20 },
-  { id: 'prop-malibu', name: 'The Malibu Club', cost: 8000, incomePerCycle: 75, x: 250, z: -102 },
-  { id: 'prop-vercetti', name: 'Vercetti Estate Mansion', cost: 12000, incomePerCycle: 100, x: 0, z: 38 },
-  { id: 'prop-grand-casino', name: 'Vice Grand Casino', cost: 14000, incomePerCycle: 120, x: 938, z: -275 },
-  { id: 'prop-royal-casino', name: 'Royal Vice Casino', cost: 16500, incomePerCycle: 140, x: 305, z: -1004 },
+  { id: 'prop-cherry', name: 'Frosty Cone Ice Cream', cost: 2500, incomePerCycle: 20, x: -250, z: 148 },
+  { id: 'prop-kaufman', name: 'Bluebird Cabs Depot', cost: 3000, incomePerCycle: 28, x: -362, z: -102 },
+  { id: 'prop-sunshine', name: 'Gulfside Motors Showroom', cost: 4500, incomePerCycle: 40, x: -362, z: 148 },
+  { id: 'prop-printworks', name: 'Solmar Press House', cost: 6000, incomePerCycle: 55, x: -362, z: 20 },
+  { id: 'prop-malibu', name: 'Club Meridian', cost: 8000, incomePerCycle: 75, x: 250, z: -102 },
+  { id: 'prop-vercetti', name: 'Marlow House Mansion', cost: 12000, incomePerCycle: 100, x: 0, z: 38 },
+  { id: 'prop-grand-casino', name: 'Solmar Grand Casino', cost: 14000, incomePerCycle: 120, x: 938, z: -275 },
+  { id: 'prop-royal-casino', name: 'Royal Solmar Casino', cost: 16500, incomePerCycle: 140, x: 305, z: -1004 },
 ];
 
 const SERVER_VIP_DELIVERIES = [
-  { id: 'vip-pcj600', model: 'pcj600', name: 'Custom Neon PCJ-600', color: '#ff2a85', neon: '#00f0ff', cost: 600 },
-  { id: 'vip-cheetah', model: 'cheetah', name: 'Scarlet Cheetah V12', color: '#dc2626', neon: '#ffb347', cost: 1500 },
-  { id: 'vip-banshee', model: 'banshee', name: 'Miami Banshee GT', color: '#00d9ff', neon: '#ff2a85', cost: 1350 },
-  { id: 'vip-deluxo', model: 'deluxo', name: 'Stainless Deluxo Coupe', color: '#cbd5e1', neon: '#00f0ff', cost: 1450 },
-  { id: 'vip-infernus', model: 'infernus', name: 'Gold Infernus Countach', color: '#fde047', neon: '#ff2a85', cost: 1800 },
-  { id: 'vip-squalo', model: 'squalo', name: 'Squalo Offshore Speedboat', color: '#00f0ff', neon: '#ff2a85', cost: 3500 },
-  { id: 'vip-admiral', model: 'admiral', name: 'Executive White Admiral', color: '#f8fafc', neon: '#00f0ff', cost: 1200 },
-  { id: 'vip-maverick', model: 'maverick', name: 'Vercetti Maverick Chopper', color: '#f8fafc', neon: '#ff2a85', cost: 6500 },
-  { id: 'vip-skimmer', model: 'skimmer', name: 'Escobar Skimmer Seaplane', color: '#f8fafc', neon: '#ff2a85', cost: 5500 },
-  { id: 'vip-rhino', model: 'rhino', name: 'Armored Rhino Tank', color: '#4b5b3c', neon: '#ffb347', cost: 9500 },
+  { id: 'vip-pcj600', model: 'pcj600', name: 'Custom Neon RZ-6', color: '#ff2a85', neon: '#00f0ff', cost: 600 },
+  { id: 'vip-cheetah', model: 'cheetah', name: 'Scarlet Falcata V12', color: '#dc2626', neon: '#ffb347', cost: 1500 },
+  { id: 'vip-banshee', model: 'banshee', name: 'Miami Corsario GT', color: '#00d9ff', neon: '#ff2a85', cost: 1350 },
+  { id: 'vip-deluxo', model: 'deluxo', name: 'Stainless Argento Coupe', color: '#cbd5e1', neon: '#00f0ff', cost: 1450 },
+  { id: 'vip-infernus', model: 'infernus', name: 'Gold Vulcano Countach', color: '#fde047', neon: '#ff2a85', cost: 1800 },
+  { id: 'vip-squalo', model: 'squalo', name: 'Marlin Offshore Speedboat', color: '#00f0ff', neon: '#ff2a85', cost: 3500 },
+  { id: 'vip-admiral', model: 'admiral', name: 'Executive White Regent', color: '#f8fafc', neon: '#00f0ff', cost: 1200 },
+  { id: 'vip-maverick', model: 'maverick', name: 'Marlow Heron Chopper', color: '#f8fafc', neon: '#ff2a85', cost: 6500 },
+  { id: 'vip-skimmer', model: 'skimmer', name: 'Halloran Pelican Seaplane', color: '#f8fafc', neon: '#ff2a85', cost: 5500 },
+  { id: 'vip-rhino', model: 'rhino', name: 'Armored Bulwark Tank', color: '#4b5b3c', neon: '#ffb347', cost: 9500 },
 ];
 
 function pushOutOfAABBs(nx, nz, radius, y, aabbs, useHeight = true, isFence = false) {
@@ -414,8 +393,8 @@ function isLandMoveValid(fromX, fromZ, toX, toZ, radius) {
   return isPointOnLand(midX, midZ, radius) && isPointOnLand(toX, toZ, radius);
 }
 
-// Smart land-locked VCPD navigation: routes cross-island pursuits via Causeway Bridges
-// and enforces a strict midpoint+endpoint water guard so VCPD cruisers NEVER drive onto water!
+// Smart land-locked SPD navigation: routes cross-island pursuits via Causeway Bridges
+// and enforces a strict midpoint+endpoint water guard so SPD cruisers NEVER drive onto water!
 function stepPoliceOnLand(cop, targetX, targetZ, speed, dt) {
   const radius = cop.kind === 'officer' ? 0.85 : 2.35;
 
@@ -579,7 +558,7 @@ function isWaterMoveValid(fromX, fromZ, toX, toZ) {
   return isPointInWater(midX, midZ, BOAT_WATER_MARGIN) && isPointInWater(toX, toZ, BOAT_WATER_MARGIN);
 }
 
-// Water-only VCPD Predator Police Boat navigation: NEVER touches islands, piers, or bridges!
+// Water-only SPD Barracuda Police Boat navigation: NEVER touches islands, piers, or bridges!
 function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
   if (!isPointInWater(cop.x, cop.z, 1.5)) {
     const safe = clampToNearestWater(cop.x, cop.z, 4.0);
@@ -789,7 +768,7 @@ export class RoomManager {
     const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
     const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
     const initialStoryIndex = Number.isFinite(rawStoryIdx)
-      ? Math.max(0, Math.min(7, Math.round(rawStoryIdx)))
+      ? Math.max(0, Math.min(8, Math.round(rawStoryIdx)))
       : 0;
 
     const room = {
@@ -1642,7 +1621,7 @@ export class RoomManager {
     if (!room) return { error: 'Not in a room.' };
     const player = room.players.get(socketId);
     if (!player || !player.alive) return { error: 'Cannot customize vehicle while downed.' };
-    if (!player.vehicleId) return { error: 'Drive a vehicle to customize it at Vice Customs.' };
+    if (!player.vehicleId) return { error: 'Drive a vehicle to customize it at Solmar Customs.' };
 
     const vehicle = room.vehicles.get(player.vehicleId);
     if (!vehicle) return { error: 'Vehicle not found.' };
@@ -1890,7 +1869,7 @@ export class RoomManager {
 
     const dist = Math.hypot(player.x - PAY_N_SPRAY.x, player.z - PAY_N_SPRAY.z);
     if (dist > PAY_N_SPRAY.radius + 3.0) {
-      return { error: 'Drive inside the Neon Pay n Spray bay first.' };
+      return { error: 'Drive inside the Neon Quick Coat bay first.' };
     }
 
     const hadHeat = player.wantedStars > 0;
@@ -2128,7 +2107,7 @@ export class RoomManager {
 
     const rawIdx = Number(payload.storyIndex);
     const clampedIdx = Number.isFinite(rawIdx)
-      ? Math.max(0, Math.min(7, Math.round(rawIdx)))
+      ? Math.max(0, Math.min(8, Math.round(rawIdx)))
       : (room.sharedStoryIndex || 0);
     room.sharedStoryIndex = Math.max(room.sharedStoryIndex || 0, clampedIdx);
 
@@ -2565,7 +2544,7 @@ export class RoomManager {
     if (!player) return { error: 'Player not found.' };
     if (!WEAPON_IDS.includes(weaponId)) return { error: 'Invalid weapon.' };
     if (!this._canUseWeapon(room, player, weaponId)) {
-      return { error: 'Buy this weapon at Ammu-Nation [B] first!' };
+      return { error: 'Buy this weapon at Gulf Outfitters [B] first!' };
     }
     player.weapon = weaponId;
     player.lastActivityAt = Date.now();
@@ -2584,7 +2563,7 @@ export class RoomManager {
     const stats = WEAPON_STATS[weaponId];
     if (!stats) return { error: 'Invalid weapon.' };
     if (!this._canUseWeapon(room, shooter, weaponId)) {
-      return { error: 'Buy this weapon at Ammu-Nation [B] first!' };
+      return { error: 'Buy this weapon at Gulf Outfitters [B] first!' };
     }
     if (shooter.vehicleId) {
       const activeVeh = room.vehicles.get(shooter.vehicleId);
@@ -2633,7 +2612,7 @@ export class RoomManager {
     let policeHitInfo = null;
     let vehicleHitInfo = null;
 
-    // 1. Check hit on VCPD Police Unit (+ RPG explosive splash)
+    // 1. Check hit on SPD Police Unit (+ RPG explosive splash)
     const applyPoliceHit = (copId, allowSplash) => {
       const cop = room.police.get(copId);
       if (!cop || !cop.alive) return;
@@ -2664,12 +2643,12 @@ export class RoomManager {
             victimId: cop.id,
             victimName:
               cop.kind === 'boat'
-                ? 'VCPD Predator Boat'
+                ? 'SPD Barracuda Boat'
                 : cop.kind === 'swat'
-                  ? 'VCPD SWAT'
+                  ? 'SPD SWAT'
                   : cop.kind === 'cruiser'
-                    ? 'VCPD Cruiser'
-                    : 'VCPD Officer',
+                    ? 'SPD Cruiser'
+                    : 'SPD Officer',
             weapon: stats.name,
             bountyClaimed: 0,
             ts: now,
@@ -2925,8 +2904,8 @@ export class RoomManager {
                   if (boatTarget.health <= 0) {
                     const killInfo = this._eliminatePlayer(room, boatTarget, {
                       killerId: cop.id,
-                      killerName: 'VCPD Predator Boat',
-                      weaponName: 'Busted',
+                      killerName: 'SPD Barracuda Boat',
+                      weaponName: 'Arrested',
                       busted: true,
                     }, onRespawn);
                     onPlayerKill?.(room, killInfo);
@@ -3037,8 +3016,8 @@ export class RoomManager {
                 if (target.health <= 0) {
                   const killInfo = this._eliminatePlayer(room, target, {
                     killerId: cop.id,
-                    killerName: cop.kind === 'swat' ? 'VCPD SWAT' : 'VCPD Patrol',
-                    weaponName: 'Busted',
+                    killerName: cop.kind === 'swat' ? 'SPD SWAT' : 'SPD Patrol',
+                    weaponName: 'Arrested',
                     busted: true,
                   }, onRespawn);
                   onPlayerKill?.(room, killInfo);
@@ -3410,6 +3389,26 @@ export class RoomManager {
     };
   }
 
+  // Players every tick; vehicles, police and pickups only when changed, plus a full state every second
+  serializeRoomDelta(room) {
+    const snap = this.serializeRoomSnapshot(room);
+    const full = snap.t - (room._lastFullAt || 0) >= 1000;
+    if (full) room._lastFullAt = snap.t;
+    const prev = room._sentJson || new Map();
+    const next = new Map();
+    for (const key of ['vehicles', 'police', 'pickups']) {
+      snap[key] = snap[key].filter((e) => {
+        const id = `${key}:${e.id}`;
+        const json = JSON.stringify(e);
+        next.set(id, json);
+        return full || prev.get(id) !== json;
+      });
+    }
+    room._sentJson = next;
+    if (snap.pickups.length === 0) delete snap.pickups;
+    return snap;
+  }
+
   _pickSafeSpawn(room, ignoreSocketId = null) {
     if (room.players.size === 0) {
       return SAFE_SPAWNS[0]; // Outside Ocean View Hotel (288, 148)
@@ -3433,7 +3432,12 @@ export class RoomManager {
   }
 
   _spawnPlayer(room, socketId, nickname, outfit, { hairStyle, hairColor, accessory } = {}) {
-    const chosen = this._pickSafeSpawn(room, socketId);
+    // Friends start next to the host, not on another island
+    const host = room.players.get(room.hostId);
+    const slot = room.players.size * 2.4; // golden-angle ring so joiners do not overlap
+    const chosen = host
+      ? { ...resolveCircleWorldCollision(host.x + Math.cos(slot) * 3, host.z + Math.sin(slot) * 3, 0.6), y: 0, yaw: host.yaw }
+      : this._pickSafeSpawn(room, socketId);
     const cleanOutfit = sanitizeRoomOutfit(outfit);
     const cleanHairStyle = typeof hairStyle === 'string' && VALID_HAIR_STYLES.has(hairStyle) ? hairStyle : 'pompadour';
     const cleanHairColor =

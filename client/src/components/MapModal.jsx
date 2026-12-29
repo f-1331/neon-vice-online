@@ -24,7 +24,7 @@ import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES } from '../config/e
 import { loadSaveData } from '../net/SaveManager';
 import { computeShortestRoadRoute } from '../game/RoadNavigator';
 
-// Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Vice City Mega-Archipelago + ocean
+// Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Solmar Mega-Archipelago + ocean
 const MAP_EXTENT = 1520;
 const MAP_MIN_X = -MAP_EXTENT;
 const MAP_MAX_X = MAP_EXTENT;
@@ -44,27 +44,27 @@ const ORIGIN_Y = CANVAS_H * 0.5 - ((MAP_MIN_Z + MAP_MAX_Z) * 0.5) * PX_PER_UNIT;
 const QUICK_LANDMARKS = [
   { id: 'ocean-view', label: 'Ocean View Hotel', x: 288, z: 148, color: '#ff5fa2' },
   { id: 'starlight-casino', label: '🎰 Starlight Ocean Casino', x: 282, z: 42, color: '#ffd84d' },
-  { id: 'mt-vice-summit', label: '🏔️ Mt. Vice Highlands Summit', x: -450, z: -1140, color: '#34d399' },
-  { id: 'vercetti', label: 'Vercetti Estate (Starfish)', x: 0, z: 68, color: '#ffd84d' },
-  { id: 'malibu-vip', label: '✨ Malibu VIP Lounge', x: 277, z: -102, color: '#ff2a85' },
+  { id: 'mt-vice-summit', label: '🏔️ Mt. Solmar Highlands Summit', x: -450, z: -1140, color: '#34d399' },
+  { id: 'vercetti', label: 'Marlow House (Orchid)', x: 0, z: 68, color: '#ffd84d' },
+  { id: 'malibu-vip', label: '✨ Meridian VIP Lounge', x: 277, z: -102, color: '#ff2a85' },
   { id: 'race-ocean', label: '🏁 Ocean Drive Midnight GP', x: 326, z: 48, color: '#fde047' },
   { id: 'race-paradise', label: '🏁 Paradise Grand Prix', x: 924, z: -132, color: '#00f0ff' },
-  { id: 'malibu', label: 'Malibu Club', x: 286, z: -102, color: '#c084fc' },
-  { id: 'stunt-park', label: 'Vice Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },
-  { id: 'paradise-casino', label: 'Vice Grand Casino (Paradise)', x: 938, z: -275, color: '#ff2a85' },
-  { id: 'royal-casino', label: 'Royal Vice Casino (North Keys)', x: 305, z: -1004, color: '#f472b6' },
+  { id: 'malibu', label: 'Club Meridian', x: 286, z: -102, color: '#c084fc' },
+  { id: 'stunt-park', label: 'Solmar Stunt Park (12 Ramps)', x: 24, z: -1124, color: '#ffd84d' },
+  { id: 'paradise-casino', label: 'Solmar Grand Casino (Paradise)', x: 938, z: -275, color: '#ff2a85' },
+  { id: 'royal-casino', label: 'Royal Solmar Casino (North Keys)', x: 305, z: -1004, color: '#f472b6' },
   { id: 'sunshine-speedway', label: 'Sunshine Speedway (West)', x: -1196, z: 85, color: '#38bdf8' },
-  { id: 'south-keys-naval', label: 'Vice Keys Naval HQ (South)', x: 6, z: 1020, color: '#4ade80' },
-  { id: 'cortez-pier', label: "Cortez's Yacht & Squalo", x: 124, z: 256, color: '#00f0ff' },
-  { id: 'key-vice', label: 'Key Vice Island', x: 0, z: 548, color: '#22d3ee' },
-  { id: 'pay-n-spray', label: "Pay 'n' Spray", x: 170, z: 185, color: '#f59e0b' },
-  { id: 'hyman-stadium', label: 'Hyman Stadium', x: -322, z: -355, color: '#38bdf8' },
-  { id: 'sunshine-autos', label: '🚗 Sunshine Autos Dealership', x: -322, z: 148, color: '#00f0ff' },
+  { id: 'south-keys-naval', label: 'Solmar Keys Naval HQ (South)', x: 6, z: 1020, color: '#4ade80' },
+  { id: 'cortez-pier', label: "Marina Yacht & Marlin", x: 124, z: 256, color: '#00f0ff' },
+  { id: 'key-vice', label: 'Key Solmar Island', x: 0, z: 548, color: '#22d3ee' },
+  { id: 'pay-n-spray', label: "Quick Coat", x: 170, z: 185, color: '#f59e0b' },
+  { id: 'hyman-stadium', label: 'Gulfstream Stadium', x: -322, z: -355, color: '#38bdf8' },
+  { id: 'sunshine-autos', label: '🚗 Gulfside Motors Dealership', x: -322, z: 148, color: '#00f0ff' },
   { id: 'ocean-exotics', label: '🚗 Ocean Drive Exotic Motors', x: 284, z: -230, color: '#00f0ff' },
-  { id: 'gas-ocean-beach', label: '⛽ Ocean Beach Petrol & Gaz', x: 172, z: 120, color: '#10b981' },
-  { id: 'escobar-airport', label: "Escobar Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
-  { id: 'fort-baxter', label: 'Fort Baxter Air Base', x: -540, z: 324, color: '#a3e635' },
-  { id: 'cape-lighthouse', label: 'Cape Vice Lighthouse', x: 404, z: 642, color: '#fb7185' },
+  { id: 'gas-ocean-beach', label: '⛽ Palmetto Beach Petrol & Gaz', x: 172, z: 120, color: '#10b981' },
+  { id: 'escobar-airport', label: "Halloran Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
+  { id: 'fort-baxter', label: 'Fort Calder Air Base', x: -540, z: 324, color: '#a3e635' },
+  { id: 'cape-lighthouse', label: 'Cape Solmar Lighthouse', x: 404, z: 642, color: '#fb7185' },
 ];
 
 const LEAF_LINKS_CONNECTOR = [
@@ -233,7 +233,7 @@ export default function MapModal({
         ctx.translate(-fp.x, -fp.y);
       }
 
-      // 1. Deep Caribbean Turquoise Atlantic Ocean & Vice Bay Backdrop
+      // 1. Deep Caribbean Turquoise Atlantic Ocean & Solmar Bay Backdrop
       const waterGrad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
       waterGrad.addColorStop(0.0, '#07486d');
       waterGrad.addColorStop(0.25, '#0b6e98');
@@ -243,7 +243,7 @@ export default function MapModal({
       ctx.fillStyle = waterGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Subtle brighter Caribbean turquoise bloom in central Vice Bay
+      // Subtle brighter Caribbean turquoise bloom in central Solmar Bay
       const bayCenter = worldToCanvas(0, 20);
       const bayGrad = ctx.createRadialGradient(
         bayCenter.x,
@@ -300,7 +300,7 @@ export default function MapModal({
       ctx.stroke();
       ctx.restore();
 
-      // Leaf Links Golf Fairway Connector between North & South islets
+      // Fairway Cay Golf Fairway Connector between North & South islets
       tracePolygon(LEAF_LINKS_CONNECTOR);
       ctx.fillStyle = '#43a84a';
       ctx.fill();
@@ -308,14 +308,14 @@ export default function MapModal({
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // 3. Exact Organic 1986 GTA Vice City Island Polygons
+      // 3. Exact Organic 1986 Solmar Island Polygons
       for (const poly of ISLAND_POLYGONS) {
         if (poly.id === 'east-island') {
           tracePolygon(poly.points);
           ctx.fillStyle = '#cbbba3';
           ctx.fill();
 
-          // Clip Lummus Park & Sweeping Curved Golden Vice Beach Sand strictly inside East Island polygon
+          // Clip Lummus Park & Sweeping Curved Golden Solmar Beach Sand strictly inside East Island polygon
           ctx.save();
           tracePolygon(poly.points);
           ctx.clip();
@@ -324,7 +324,7 @@ export default function MapModal({
           rectWorld(315, -795, 327, 725, '#4ca649');
           rectWorld(318, -795, 323, 725, '#5ec25a');
 
-          // Wide Curved Golden Vice Beach Sand along core strip & full 1.8km Atlantic shore
+          // Wide Curved Golden Solmar Beach Sand along core strip & full 1.8km Atlantic shore
           rectWorld(327, -395, 412, 420, '#edd29b');
           rectWorld(422, -795, 515, 725, '#edd29b');
 
@@ -363,7 +363,7 @@ export default function MapModal({
           ctx.fillStyle = '#c5b59d';
           ctx.fill();
 
-          // Clip Escobar International Airport tarmac apron & diagonal X-runways inside West Island
+          // Clip Halloran International Airport tarmac apron & diagonal X-runways inside West Island
           ctx.save();
           tracePolygon(poly.points);
           ctx.clip();
@@ -385,7 +385,7 @@ export default function MapModal({
           ctx.arc(xMid.x, xMid.y, 4.2, 0, Math.PI * 2);
           ctx.fill();
 
-          // Fort Baxter Air Base olive military tarmac apron & yellow heli-pad rings
+          // Fort Calder Air Base olive military tarmac apron & yellow heli-pad rings
           rectWorld(-608, 339, -472, 551, '#46513d');
           ctx.strokeStyle = '#facc15';
           ctx.lineWidth = 1.4;
@@ -407,7 +407,7 @@ export default function MapModal({
           ctx.fillStyle = '#4ea654';
           ctx.fill();
 
-          // Lush central estate park oval inside Starfish Island
+          // Lush central estate park oval inside Orchid Key
           ctx.save();
           tracePolygon(poly.points);
           ctx.clip();
@@ -554,7 +554,7 @@ export default function MapModal({
           ctx.lineWidth = 1.4;
           ctx.stroke();
 
-          // Subtle wooden plank lines on Ocean Beach Marina Pier 2
+          // Subtle wooden plank lines on Palmetto Beach Marina Pier 2
           ctx.strokeStyle = 'rgba(72, 46, 26, 0.45)';
           ctx.lineWidth = 0.9;
           for (let px = 110; px <= 150; px += 8) {
@@ -568,7 +568,7 @@ export default function MapModal({
         }
       }
 
-      // 3b. Mt. Vice Highlands Mountain Peninsula (x: -690..-210, z: -1360..-775)
+      // 3b. Mt. Solmar Highlands Mountain Peninsula (x: -690..-210, z: -1360..-775)
       {
         const mtPts = [
           [-690, -775],
@@ -699,7 +699,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // Docked White Colonel Cortez Yacht at (76, 256) right beside Ocean Beach Marina Pier 2!
+      // Docked White the Harbor Master Yacht at (76, 256) right beside Palmetto Beach Marina Pier 2!
       {
         const yp = worldToCanvas(76, 256);
         ctx.save();
@@ -762,7 +762,7 @@ export default function MapModal({
         }
       }
 
-      // 5. All Vice City Avenues & Crosstown Roads
+      // 5. All Solmar Avenues & Crosstown Roads
       for (const r of ROADS.vertical) {
         rectWorld(r.x - r.width / 2, r.minZ, r.x + r.width / 2, r.maxZ, '#3a3e48');
       }
@@ -790,7 +790,7 @@ export default function MapModal({
         ctx.stroke();
       }
 
-      // 5a. Dedicated Vice Stunt Park Arena Pad (x: 30..106, z: -1205..-1043)
+      // 5a. Dedicated Solmar Stunt Park Arena Pad (x: 30..106, z: -1205..-1043)
       rectWorld(30, -1205, 106, -1043, '#1a152e', '#ff2a85', 1.2);
 
       // 5b. Lightweight Muted Silhouettes of all 125 Instanced City Filler Blocks
@@ -805,7 +805,7 @@ export default function MapModal({
         ctx.strokeRect(fa.x, fa.y, fc.x - fa.x, fc.y - fa.y);
       }
 
-      // 6. All 40 Iconic 1986 GTA Vice City Buildings & Landmarks
+      // 6. All 40 Iconic 1986 Solmar Buildings & Landmarks
       for (const b of BUILDINGS) {
         const a = worldToCanvas(b.x - b.w / 2, b.z - b.d / 2);
         const c = worldToCanvas(b.x + b.w / 2, b.z + b.d / 2);
@@ -859,7 +859,7 @@ export default function MapModal({
         ctx.lineWidth = 1.25;
         ctx.strokeRect(a.x, a.y, w, h);
 
-        // Hyman Memorial Stadium inner arena oval detail
+        // Gulfstream Memorial Stadium inner arena oval detail
         if (b.id === 'wi-stadium') {
           ctx.beginPath();
           ctx.ellipse(a.x + w / 2, a.y + h / 2, w * 0.39, h * 0.36, 0, 0, Math.PI * 2);
@@ -880,7 +880,7 @@ export default function MapModal({
         }
       }
 
-      // Golden Crown Emblem on Vercetti Estate (Starfish Island)
+      // Golden Crown Emblem on Marlow House (Orchid Key)
       {
         const crown = worldToCanvas(0, 23);
         ctx.save();
@@ -902,7 +902,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // Ocean Beach Lighthouse Beacon at (332, 405)
+      // Palmetto Beach Lighthouse Beacon at (332, 405)
       {
         const lh = worldToCanvas(332, 405);
         ctx.save();
@@ -924,31 +924,31 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 7. Classic Bold 1986 GTA Vice City District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
+      // 7. Classic Bold 1986 Solmar District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
       const landDistricts = [
-        { label: 'MT. VICE HIGHLANDS', x: -450, z: -1245 },
+        { label: 'MT. SOLMAR HIGHLANDS', x: -450, z: -1245 },
         { label: 'NORTH BAY RESORT KEYS', x: 0, z: -1285 },
         { label: 'PARADISE ISLAND', x: 965, z: -435 },
         { label: 'WEST INDUSTRIAL', x: -1120, z: -520 },
-        { label: 'SOUTH VICE KEYS', x: 0, z: 1280 },
-        { label: 'NORTH VICE POINT', x: 318, z: -685 },
-        { label: 'NORTH POINT', x: 250, z: -404 },
-        { label: 'VICE POINT', x: 250, z: -165 },
-        { label: 'WASHINGTON BEACH', x: 250, z: 86 },
-        { label: 'OCEAN BEACH', x: 250, z: 325 },
+        { label: 'SOUTH SOLMAR KEYS', x: 0, z: 1280 },
+        { label: 'NORTH LANTERN POINT', x: 318, z: -685 },
+        { label: 'NORTHGATE', x: 250, z: -404 },
+        { label: 'LANTERN POINT', x: 250, z: -165 },
+        { label: 'FLAMINGO ROW', x: 250, z: 86 },
+        { label: 'PALMETTO BEACH', x: 250, z: 325 },
         { label: 'SOUTH MARINA', x: 315, z: 675 },
-        { label: 'VICE BEACH', x: 462, z: -15 },
-        { label: 'STARFISH ISLAND', x: 0, z: 128 },
-        { label: 'KEY VICE ISLAND', x: 0, z: 602 },
-        { label: 'LEAF LINKS', x: 0, z: -134 },
-        { label: 'PRAWN ISLAND', x: 0, z: -302 },
+        { label: 'SOLMAR BEACH', x: 462, z: -15 },
+        { label: 'ORCHID KEY', x: 0, z: 128 },
+        { label: 'KEY SOLMAR ISLAND', x: 0, z: 602 },
+        { label: 'FAIRWAY CAY', x: 0, z: -134 },
+        { label: 'STUDIO CAY', x: 0, z: -302 },
         { label: 'FINANCIAL DISTRICT', x: -430, z: -670 },
         { label: 'DOWNTOWN', x: -320, z: -294 },
-        { label: 'LITTLE HAITI', x: -420, z: -165 },
-        { label: 'LITTLE HAVANA', x: -420, z: 86 },
-        { label: 'VICEPORT', x: -206, z: 356 },
-        { label: "ESCOBAR INT'L", x: -346, z: 432 },
-        { label: 'FORT BAXTER AIR BASE', x: -570, z: 625 },
+        { label: 'SAFFRON QUARTER', x: -420, z: -165 },
+        { label: 'TAMARIND HEIGHTS', x: -420, z: 86 },
+        { label: 'PORT SOLMAR', x: -206, z: 356 },
+        { label: "HALLORAN INT'L", x: -346, z: 432 },
+        { label: 'FORT CALDER AIR BASE', x: -570, z: 625 },
       ];
       ctx.save();
       ctx.font = '900 8px Orbitron, sans-serif';
@@ -963,9 +963,9 @@ export default function MapModal({
         ctx.fillText(d.label, pt.x, pt.y);
       }
 
-      // Oceanic Watermarks: VICE BAY, ATLANTIC OCEAN & WEST SEA
+      // Coastline Watermarks: SOLMAR BAY, ATLANTIC OCEAN & WEST SEA
       const waterLabels = [
-        { label: 'VICE BAY', x: -4, z: 365, angle: 0 },
+        { label: 'SOLMAR BAY', x: -4, z: 365, angle: 0 },
         { label: 'ATLANTIC OCEAN', x: 1385, z: 0, angle: -Math.PI / 2 },
         { label: 'WEST SEA', x: -1450, z: 0, angle: Math.PI / 2 },
       ];
@@ -1034,7 +1034,7 @@ export default function MapModal({
         }
       }
 
-      // 9. Pay 'n' Spray Marker ("P")
+      // 9. Quick Coat Marker ("P")
       {
         const pns = worldToCanvas(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
         ctx.beginPath();
@@ -1051,7 +1051,7 @@ export default function MapModal({
         ctx.fillText('P', pns.x, pns.y + 0.5);
       }
 
-      // 9a. 2 Glowing Cyan Mr. Black Payphone Booths (Assassination Contracts)
+      // 9a. 2 Glowing Cyan The Operator Payphone Booths (Assassination Contracts)
       const payphones = radarData?.payphones || [
         { x: 284, z: 62 },
         { x: -322, z: 96 },
@@ -1170,7 +1170,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 9c. Owned Vice City Empire Properties (Emerald "$" Asset Icons)
+      // 9c. Owned Solmar Empire Properties (Emerald "$" Asset Icons)
       const ownedPropList = Array.isArray(radarData?.ownedProperties)
         ? radarData.ownedProperties
         : Array.isArray(ownedProperties)
@@ -1243,7 +1243,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 9e. All 10 Vice Petrol & Metan-Gaz Stations (⛽ Emerald Badges) & 2 Car Dealerships (🚗 Cyan Badges)
+      // 9e. All 10 Solmar Petrol & Metan-Gaz Stations (⛽ Emerald Badges) & 2 Car Dealerships (🚗 Cyan Badges)
       for (const gs of GAS_STATIONS) {
         const gp = worldToCanvas(gs.x, gs.z);
         ctx.save();
@@ -1279,7 +1279,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 10. All Vehicles: Cars/Bikes, Helicopters (Maverick & Hunter), Airplanes & Squalo Boats!
+      // 10. All Vehicles: Cars/Bikes, Helicopters (Heron & Kestrel), Airplanes & Marlin Boats!
       for (const v of radarData?.vehicles || []) {
         const pt = worldToCanvas(v.x, v.z);
         const isMaverick =
@@ -1371,7 +1371,7 @@ export default function MapModal({
         }
       }
 
-      // VCPD Police Units (Cruisers/Officers + Cyan/Blue Predator Police Boats)
+      // SPD Police Units (Cruisers/Officers + Cyan/Blue Barracuda Police Boats)
       const policeBlink = Math.floor(now / 220) % 2 === 0;
       for (const cop of radarData?.police || []) {
         const pt = worldToCanvas(cop.x, cop.z);
@@ -1416,7 +1416,7 @@ export default function MapModal({
         }
       }
 
-      // VCPD Police Helicopter ("H")
+      // SPD Police Helicopter ("H")
       if (radarData?.helicopter) {
         const hp = worldToCanvas(radarData.helicopter.x, radarData.helicopter.z);
         ctx.beginPath();
@@ -1552,7 +1552,7 @@ export default function MapModal({
         ctx.restore();
       }
 
-      // 11c. Patrolling Armored Vice Securicar Cash Van ($2,000 Heist Blip!)
+      // 11c. Patrolling Armored Solmar Vaultline Cash Van ($2,000 Heist Blip!)
       if (
         radarData?.securicar?.alive &&
         Number.isFinite(radarData.securicar.x) &&
@@ -1733,10 +1733,10 @@ export default function MapModal({
             <Compass className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
               <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
-                Vice City — 1986 Archipelago Map
+                Solmar — 1986 Archipelago Map
               </h2>
               <p className="text-[11px] text-cyan-200 mt-0.5">
-                3.2 km 10-Island, 14-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Vice City &bull; Click for pink GPS &bull;{' '}
+                3.2 km 10-Island, 14-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Solmar &bull; Click for pink GPS &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
@@ -1889,13 +1889,13 @@ export default function MapModal({
                 <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-[9px] text-[#80ecff] inline-flex items-center justify-center">
                   ☎
                 </span>{' '}
-                Mr. Black Phone
+                The Operator Phone
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#38bdf8]" /> Cars
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45 border border-black" /> Maverick Heli
+                <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45 border border-black" /> Heron Heli
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
@@ -1906,7 +1906,7 @@ export default function MapModal({
                     borderBottom: '9px solid #ff2a85',
                   }}
                 />{' '}
-                Squalo Boat
+                Marlin Boat
               </span>
               {radarData?.sideJob && (
                 <span className="inline-flex items-center gap-1.5">
@@ -1923,16 +1923,16 @@ export default function MapModal({
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a] border border-white" /> VCPD
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a] border border-white" /> SPD
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rotate-45 bg-[#0284c7] border border-white" /> VCPD Boat
+                <span className="w-2.5 h-2.5 rotate-45 bg-[#0284c7] border border-white" /> SPD Boat
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rotate-45 bg-emerald-500 border border-[#fde047] text-[8px] font-black text-emerald-950 inline-flex items-center justify-center">
                   <span className="-rotate-45">$</span>
                 </span>{' '}
-                Securicar ($2k)
+                Vaultline ($2k)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps ({STUNT_RAMPS.length})
@@ -1949,7 +1949,7 @@ export default function MapModal({
             </div>
           </div>
 
-          {/* Right Sidebar: Vice City Landmarks & GPS */}
+          {/* Right Sidebar: Solmar Landmarks & GPS */}
           <div className="lg:col-span-3 flex flex-col gap-2">
             <div
               className="rounded-xl border border-white/10 p-2.5"
@@ -1957,7 +1957,7 @@ export default function MapModal({
             >
               <div className="text-[11px] font-display uppercase tracking-wider text-[#ffd84d] mb-2 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5" />
-                Vice City Landmarks
+                Solmar Landmarks
               </div>
               <div className="space-y-1">
                 {QUICK_LANDMARKS.map((lm) => (

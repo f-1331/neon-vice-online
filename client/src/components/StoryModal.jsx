@@ -15,118 +15,73 @@ const ACTION_TAG_BADGE = {
   'CASINO HEIST': 'bg-[#ff2a85]/20 border-[#ffd84d]/80 text-[#ffd84d]',
 };
 
-export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
+export function CharacterPortrait({ portrait = 'odette', size = 'md' }) {
   const dim = size === 'sm' ? 'w-12 h-12' : 'w-14 h-14';
   const styles = {
-    ken: {
-      bg: 'from-[#0ea5e9] to-[#1e3a8a]',
-      suit: '#f8fafc',
-      shirt: '#ff4d94',
-      hair: '#3b2416',
-      skin: '#eab68c',
+    odette: {
+      bg: 'from-[#4338ca] to-[#0f172a]',
+      suit: '#0f766e',
+      shirt: '#fde68a',
+      hair: '#d6d3d1',
+      skin: '#8d5b3f',
+      headphones: true,
+    },
+    juno: {
+      bg: 'from-[#f97316] to-[#7c2d12]',
+      suit: '#facc15',
+      shirt: '#1f2937',
+      hair: '#7f1d1d',
+      skin: '#c98d66',
+    },
+    bram: {
+      bg: 'from-[#0891b2] to-[#164e63]',
+      suit: '#1e3a5f',
+      shirt: '#e2e8f0',
+      hair: '#0b0b0d',
+      skin: '#5b3a29',
+      cap: '#f97316',
+    },
+    courier: {
+      bg: 'from-[#8b7bff] to-[#1e1b4b]',
+      suit: '#2b2f3a',
+      shirt: '#ffb020',
+      hair: '#3f2d20',
+      skin: '#d9a27c',
+    },
+    thorne: {
+      bg: 'from-[#94a3b8] to-[#1e293b]',
+      suit: '#cbd5e1',
+      shirt: '#0f172a',
+      hair: '#f8fafc',
+      skin: '#ecc8ae',
       glasses: true,
-    },
-    mercedes: {
-      bg: 'from-[#ec4899] to-[#7e22ce]',
-      suit: '#a855f7',
-      shirt: '#ff70b8',
-      hair: '#2a1612',
-      skin: '#eab68c',
-      glasses: false,
-    },
-    lance: {
-      bg: 'from-[#8b5cf6] to-[#312e81]',
-      suit: '#f8fafc',
-      shirt: '#c084fc',
-      hair: '#141218',
-      skin: '#9c6644',
-      glasses: true,
-    },
-    tommy: {
-      bg: 'from-[#06b6d4] to-[#0f766e]',
-      suit: '#14b2d4',
-      shirt: '#0e7490',
-      hair: '#1f1612',
-      skin: '#eab68c',
-      glasses: true,
-    },
-    diaz: {
-      bg: 'from-[#f59e0b] to-[#991b1b]',
-      suit: '#dc2626',
-      shirt: '#b91c1c',
-      hair: '#1c120d',
-      skin: '#d99a6c',
-      glasses: true,
-      hawaiian: true,
-      mustache: true,
-    },
-    sonny: {
-      bg: 'from-[#991b1b] to-[#0f172a]',
-      suit: '#18181b',
-      shirt: '#f8fafc',
-      tie: '#dc2626',
-      hair: '#1c1917',
-      skin: '#e6b18a',
-      glasses: false,
-      slickHair: true,
     },
   };
-  const s = styles[portrait] || styles.ken;
+  const s = styles[portrait] || styles.odette;
 
   return (
     <div
       className={`${dim} rounded-xl bg-gradient-to-br ${s.bg} border-2 border-white/60 shadow-lg overflow-hidden shrink-0 flex items-end justify-center`}
     >
       <svg viewBox="0 0 64 64" className="w-full h-full">
-        {/* Shoulders & 1986 Suit / Hawaiian Shirt */}
+        {/* Shoulders & 1986 Outfit */}
         <path d="M10 64 Q14 44 32 44 Q50 44 54 64 Z" fill={s.suit} />
         <path d="M25 45 L32 58 L39 45 Z" fill={s.shirt} />
-
-        {/* Ricardo Diaz Hawaiian Floral Pattern Accents */}
-        {s.hawaiian && (
-          <g opacity="0.9">
-            <circle cx="19" cy="54" r="2.6" fill="#ffd84d" />
-            <circle cx="19" cy="54" r="1.1" fill="#f97316" />
-            <circle cx="45" cy="53" r="2.6" fill="#ffd84d" />
-            <circle cx="45" cy="53" r="1.1" fill="#f97316" />
-            <path d="M15 60 Q21 57 24 62" stroke="#4ade80" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-            <path d="M40 61 Q44 56 49 60" stroke="#4ade80" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-            <circle cx="23" cy="48" r="1.6" fill="#fde047" />
-            <circle cx="41" cy="48" r="1.6" fill="#fde047" />
-          </g>
-        )}
-
-        {/* Sonny Forelli Sharp Mob Lapels & Silk Tie */}
-        {s.tie && (
-          <g>
-            <path d="M23 45 L29 58 L25 64 L18 50 Z" fill="#27272a" />
-            <path d="M41 45 L35 58 L39 64 L46 50 Z" fill="#27272a" />
-            <polygon points="30,47 34,47 33,50 31,50" fill={s.tie} />
-            <polygon points="31,50 33,50 34.5,63 32,64 29.5,63" fill={s.tie} />
-          </g>
-        )}
 
         {/* Neck & Head */}
         <rect x="27" y="36" width="10" height="10" rx="4" fill={s.skin} />
         <ellipse cx="32" cy="27" rx="11" ry="13" fill={s.skin} />
 
-        {/* 1980s Hair (Slicked-back mobster hair for Sonny vs classic 80s hair) */}
-        {s.slickHair ? (
+        {/* Hair, headphones and cap */}
+        <path d="M20 26 Q20 12 32 12 Q44 12 44 26 Q42 18 32 19 Q23 18 20 26 Z" fill={s.hair} />
+        {s.headphones && (
           <g>
-            <path
-              d="M20 25 Q20 11 32 10 Q44 11 44 25 Q43 16 32 16 Q21 16 20 25 Z"
-              fill={s.hair}
-            />
-            <path d="M24 14 Q32 12 40 14" stroke="#52525b" strokeWidth="1.3" fill="none" strokeLinecap="round" />
-            <path d="M20.5 22 L22 25" stroke="#a1a1aa" strokeWidth="1.5" strokeLinecap="round" />
-            <path d="M43.5 22 L42 25" stroke="#a1a1aa" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M19 27 Q19 9 32 9 Q45 9 45 27" stroke="#fb7185" strokeWidth="2.4" fill="none" />
+            <rect x="16.5" y="24" width="5" height="9" rx="2.5" fill="#fb7185" />
+            <rect x="42.5" y="24" width="5" height="9" rx="2.5" fill="#fb7185" />
           </g>
-        ) : (
-          <path
-            d="M20 26 Q20 12 32 12 Q44 12 44 26 Q42 18 32 19 Q23 18 20 26 Z"
-            fill={s.hair}
-          />
         )}
+        {s.cap && <path d="M20 21 Q20 10 32 10 Q44 10 44 19 L51 21 L51 23 L20 22 Z" fill={s.cap} />}
 
         {/* Wayfarer Sunglasses / Eyes */}
         {s.glasses ? (
@@ -148,7 +103,7 @@ export function CharacterPortrait({ portrait = 'ken', size = 'md' }) {
           </g>
         )}
 
-        {/* Ricardo Diaz Iconic Mustache */}
+        {/* Marlow Iconic Mustache */}
         {s.mustache && (
           <path
             d="M26 32.5 Q29 29.8 32 31.2 Q35 29.8 38 32.5 Q35 33.4 32 32.6 Q29 33.4 26 32.5 Z"
@@ -212,10 +167,10 @@ export default function StoryModal({
               <BookOpen className="w-6 h-6 text-[#ffd84d] shrink-0" />
               <div>
                 <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-snug">
-                  Vice City — Story &amp; Secrets
+                  Solmar — Story &amp; Secrets
                 </h2>
                 <p className="text-xs text-cyan-200/90 mt-1">
-                  {STORY_CHAPTERS.length} Canonical 1986 Missions, 7 Pashalkalar &amp; 8 Classic Cheat Codes &bull; Press{' '}
+                  {STORY_CHAPTERS.length} Original Missions, 7 Pashalkalar &amp; 8 Cheat Codes &bull; Press{' '}
                   <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
                   <span className="font-mono text-[#ffd84d]">ESC</span> to close
                 </p>
@@ -406,12 +361,12 @@ export default function StoryModal({
           </div>
         ) : (
           <div className="p-4 overflow-y-auto space-y-5">
-            {/* Section 1: 7 Famous Vice City Easter Eggs (Pashalkalar) */}
+            {/* Section 1: 7 Famous Solmar Easter Eggs (Pashalkalar) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xs font-black uppercase tracking-widest text-purple-300 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#ffd84d]" />
-                  7 Famous Vice City Easter Eggs (Pashalkalar)
+                  7 Famous Solmar Easter Eggs (Pashalkalar)
                 </h3>
                 <span className="font-mono text-xs font-bold text-[#ffd84d]">
                   🥚 {foundCount}/{EASTER_EGGS.length} Found
@@ -467,12 +422,12 @@ export default function StoryModal({
               </div>
             </div>
 
-            {/* Section 2: 8 Classic GTA Vice City Cheat Codes */}
+            {/* Section 2: 8 Classic Solmar Cheat Codes */}
             <div className="space-y-2.5 pt-2 border-t border-white/15">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4 text-[#00f0ff]" />
-                  8 Classic GTA Vice City Cheat Codes
+                  8 Classic Solmar Cheat Codes
                 </h3>
                 <span className="text-[11px] font-semibold text-[#ffd84d]">
                   Type on your keyboard anytime OR click ACTIVATE!

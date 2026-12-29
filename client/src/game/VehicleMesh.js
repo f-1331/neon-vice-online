@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { createLicensePlateTexture, createOutfitFabricTexture } from './ProceduralTextures';
 
-// 100% Procedural Sculpted 1986 GTA Vice City Iconic Vehicle Fleet (10 Classics):
+// 100% Procedural Sculpted 1986 Solmar Iconic Vehicle Fleet (10 Classics):
 //   - 'infernus': Lamborghini Countach wedge supercar (NACA scoops, angled rear wing, louvered deck, quad exhausts)
 //   - 'cheetah' : Ferrari Testarossa coupe (3D horizontal side cheese-grater strakes, wide flared rear hips, quad taillights)
 //   - 'stinger' : Sleek open-top 1986 convertible roadster (low open cockpit, tan bucket seats, rollbar, swept windshield)
 //   - 'oceanic' : Classic Ocean View Hotel 1950s Two-Tone Turquoise & White Cruiser with chrome tailfins & whitewalls
-//   - 'admiral' : Tommy's iconic 1986 4-door Mercedes W123 executive sedan (upright slatted chrome grille, hood star, formal C-pillar)
-//   - 'taxi'    : Kaufman Cab 1980s yellow 4-door box sedan (black & white checkered side stripe, illuminated TAXI roof sign)
-//   - 'vcpd'    : Playable classic 1986 Vice City Police Cruiser (gloss white, Vice City Police green #1c7c54 stripe, pushbar & flashing red/blue lightbar)
-//   - 'pcj600'  : Iconic 1986 PCJ-600 Japanese sportbike motorcycle (2 spoked tires, twin forks, fairing, lean-into-turns, Tommy riding)
-//   - 'rhino'   : Heavy military olive-drab armored Rhino Panzer tank (dual treads, rotating turret & main cannon)
-//   - 'maverick': Iconic 1986 Bell 206 JetRanger / Vice City Maverick helicopter (bubble canopy, twin skids, spinning main & tail rotors)
-//   - 'squalo'  : Iconic 1986 Miami Vice Cigarette Racing speedboat (sharp deep-V hull, racing stripes, open cockpit, twin chrome V8 outboards)
-//   - 'skimmer' : Iconic 1986 Vice City Skimmer / Cuban Dodo propeller seaplane (high-wing 9.6m monoplane, twin pontoons, spinning nose prop)
+//   - 'admiral' : Courier's iconic 1986 4-door 80s sedan executive sedan (upright slatted chrome grille, hood star, formal C-pillar)
+//   - 'taxi'    : Bluebird Cab 1980s yellow 4-door box sedan (black & white checkered side stripe, illuminated TAXI roof sign)
+//   - 'vcpd'    : Playable classic 1986 Solmar Police Cruiser (gloss white, Solmar Police green #1c7c54 stripe, pushbar & flashing red/blue lightbar)
+//   - 'pcj600'  : Iconic 1986 RZ-6 Japanese sportbike motorcycle (2 spoked tires, twin forks, fairing, lean-into-turns, Courier riding)
+//   - 'rhino'   : Heavy military olive-drab armored Bulwark Bulwark tank (dual treads, rotating turret & main cannon)
+//   - 'maverick': Iconic 1986 Bell 206 JetRanger / Solmar Heron helicopter (bubble canopy, twin skids, spinning main & tail rotors)
+//   - 'squalo'  : Iconic 1986 80s Cigarette Racing speedboat (sharp deep-V hull, racing stripes, open cockpit, twin chrome V8 outboards)
+//   - 'skimmer' : Iconic 1986 Solmar Pelican / Cuban Puffin propeller seaplane (high-wing 9.6m monoplane, twin pontoons, spinning nose prop)
 //
 // (+Z is vehicle forward, +Y is up, X is width)
 
@@ -186,7 +186,7 @@ function getTireTreadTexture() {
   return sharedTireTreadTex;
 }
 
-// Kaufman Cabs 1986 Black-and-White Checkered Cab Side Stripe Texture
+// Bluebird Cabs 1986 Black-and-White Checkered Cab Side Stripe Texture
 let sharedTaxiStripeCanvas = null;
 function createTaxiCheckerTexture() {
   if (!sharedTaxiStripeCanvas) {
@@ -211,16 +211,16 @@ function createTaxiCheckerTexture() {
     ctx.fillRect(0, 8, 512, 4);
     ctx.fillRect(0, 44, 512, 4);
 
-    // Bold Kaufman Cabs door badge lettering
+    // Bold Bluebird Cabs door badge lettering
     ctx.fillStyle = '#111827';
     ctx.font = '900 30px Impact, Arial Black, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('KAUFMAN CABS', 256, 76);
+    ctx.fillText('BLUEBIRD CABS', 256, 76);
 
     ctx.fillStyle = '#1e293b';
     ctx.font = '800 18px Inter, system-ui, sans-serif';
-    ctx.fillText('VICE CITY TAXI  •  555-CAB86', 256, 108);
+    ctx.fillText('SOLMAR TAXI  •  555-CAB86', 256, 108);
 
     sharedTaxiStripeCanvas = c;
   }
@@ -264,7 +264,7 @@ function createTaxiSignTexture() {
   return tex;
 }
 
-// Iconic 1986 Vice City Police Department (VCPD) White & Mint-Green (#1c7c54) Side Stripe Texture
+// Iconic 1986 Solmar Police Department (SPD) White & Mint-Green (#1c7c54) Side Stripe Texture
 let sharedVcpdStripeCanvas = null;
 function createVcpdStripeTexture() {
   if (!sharedVcpdStripeCanvas) {
@@ -277,7 +277,7 @@ function createVcpdStripeTexture() {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 512, 128);
 
-    // Classic 1986 Vice City Police mint-green (#1c7c54) full-length side band
+    // Classic 1986 Solmar Police mint-green (#1c7c54) full-length side band
     ctx.fillStyle = '#1c7c54';
     ctx.fillRect(0, 20, 512, 74);
 
@@ -289,7 +289,7 @@ function createVcpdStripeTexture() {
     ctx.fillRect(0, 24, 512, 4);
     ctx.fillRect(0, 86, 512, 4);
 
-    // Gold VCPD Police Shield emblem on front door
+    // Gold SPD Police Shield emblem on front door
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
     ctx.moveTo(106, 36);
@@ -304,7 +304,7 @@ function createVcpdStripeTexture() {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Bold crisp white "V.C.P.D." & "VICE CITY POLICE" lettering
+    // Bold crisp white "V.C.P.D." & "SOLMAR POLICE" lettering
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 34px Impact, "Arial Black", sans-serif';
     ctx.textAlign = 'center';
@@ -313,7 +313,7 @@ function createVcpdStripeTexture() {
 
     ctx.fillStyle = '#0f4c35';
     ctx.font = '800 15px Inter, system-ui, sans-serif';
-    ctx.fillText('VICE CITY METROPOLITAN POLICE DEPT • 911', 256, 114);
+    ctx.fillText('SOLMAR METROPOLITAN POLICE DEPT • 911', 256, 114);
 
     sharedVcpdStripeCanvas = c;
   }
@@ -323,7 +323,7 @@ function createVcpdStripeTexture() {
   return tex;
 }
 
-// Military Olive-Drab Armored Plate Texture with crisp white "VICE ARMY" & 5-Point Star Insignia
+// Military Olive-Drab Armored Plate Texture with crisp white "SOLMAR ARMY" & 5-Point Star Insignia
 let sharedRhinoInsigniaCanvas = null;
 function createRhinoInsigniaTexture() {
   if (!sharedRhinoInsigniaCanvas) {
@@ -371,16 +371,16 @@ function createRhinoInsigniaTexture() {
     };
     drawStar(78, 64, 34, 14);
 
-    // Stenciled white "VICE ARMY" & serial number
+    // Stenciled white "SOLMAR ARMY" & serial number
     ctx.fillStyle = '#f8fafc';
     ctx.font = '900 42px Impact, "Arial Black", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VICE ARMY', 270, 58);
+    ctx.fillText('SOLMAR ARMY', 270, 58);
 
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '800 18px Orbitron, monospace';
-    ctx.fillText('RHINO • 86-VC', 270, 96);
+    ctx.fillText('BULWARK • 86-VC', 270, 96);
 
     // Tactical white chevron markings on rear plate
     ctx.strokeStyle = '#f8fafc';
@@ -399,7 +399,7 @@ function createRhinoInsigniaTexture() {
   return tex;
 }
 
-// Sculpted Sloped Armored Rhino Panzer Hull (+Z forward, +Y up)
+// Sculpted Sloped Armored Bulwark Bulwark Hull (+Z forward, +Y up)
 function createRhinoHullGeometry() {
   const s = new THREE.Shape();
   // Side profile in (Z, Y) -> rotated so Shape +X becomes local +Z forward
@@ -428,7 +428,7 @@ function createRhinoHullGeometry() {
   return geo;
 }
 
-// Sculpted Beveled Polygonal Rhino Armored Turret (+Z forward, +Y up)
+// Sculpted Beveled Polygonal Bulwark Armored Turret (+Z forward, +Y up)
 function createRhinoTurretGeometry() {
   const s = new THREE.Shape();
   // Plan-view turret outline in (X, Z), extruded upward along Y
@@ -616,7 +616,7 @@ function createLowerBodyGeometry(model) {
     s.lineTo(-2.12, 0.88);
     s.lineTo(-2.20, 0.34);
   } else if (model === 'oceanic') {
-    // Iconic 1957-style GTA Vice City Oceanic cruiser hull
+    // Iconic 1957-style Solmar Coastline cruiser hull
     s.lineTo(2.28, 0.72);
     s.quadraticCurveTo(2.24, 0.88, 2.02, 0.91);
     s.lineTo(1.06, 0.93);
@@ -624,7 +624,7 @@ function createLowerBodyGeometry(model) {
     s.quadraticCurveTo(-1.82, 0.91, -2.24, 0.89);
     s.lineTo(-2.30, 0.34);
   } else if (model === 'admiral') {
-    // Tommy's iconic 1986 Mercedes W123 4-door executive luxury sedan
+    // Courier's iconic 1986 80s sedan 4-door executive luxury sedan
     s.lineTo(2.28, 0.80); // Upright formal chrome grille nose
     s.quadraticCurveTo(2.24, 0.89, 2.12, 0.91);
     s.lineTo(0.96, 0.94); // Long flat executive hood
@@ -633,7 +633,7 @@ function createLowerBodyGeometry(model) {
     s.lineTo(-2.30, 0.82);
     s.lineTo(-2.30, 0.34);
   } else {
-    // Kaufman Cab ('taxi') & VCPD Cruiser ('vcpd') — Crisp 1980s 4-door sedan
+    // Bluebird Cab ('taxi') & SPD Cruiser ('vcpd') — Crisp 1980s 4-door sedan
     s.lineTo(2.28, 0.81); // Crisp 80s upright sedan nose
     s.lineTo(2.20, 0.89);
     s.lineTo(0.96, 0.94); // Long hood
@@ -817,7 +817,7 @@ function createCountachAirScoopGeometry() {
   return geo;
 }
 
-// Sculpted 1957 Oceanic Swept Two-Tone Side Spear Panel (+Z forward, +Y up)
+// Sculpted 1957 Coastline Swept Two-Tone Side Spear Panel (+Z forward, +Y up)
 function createOceanicSpearGeometry() {
   const s = new THREE.Shape();
   s.moveTo(0.45, 0.74);
@@ -839,7 +839,7 @@ function createOceanicSpearGeometry() {
   return geo;
 }
 
-// Sculpted 1957 Oceanic Curved Chrome Fin-Crest Molding (+Z forward, +Y up)
+// Sculpted 1957 Coastline Curved Chrome Fin-Crest Molding (+Z forward, +Y up)
 function createOceanicFinCrestGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.56, 0.86);
@@ -1060,7 +1060,7 @@ function createVintageHubcapGeometry(rCap = 0.185) {
   return geo;
 }
 
-// Sculpted aerodynamic PCJ-600 sportbike fuel tank geometry
+// Sculpted aerodynamic RZ-6 sportbike fuel tank geometry
 function createBikeFuelTankGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.34, 0.0);
@@ -1106,7 +1106,7 @@ function createBikeFuelTankGeometry() {
   return geo;
 }
 
-// Sculpted aerodynamic PCJ-600 front nose fairing cowl
+// Sculpted aerodynamic RZ-6 front nose fairing cowl
 function createBikeFairingGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.18, -0.18);
@@ -1144,7 +1144,7 @@ function createBikeFairingGeometry() {
   return geo;
 }
 
-// Sculpted 1986 Bell 206 JetRanger / Vice City Maverick Lower Cabin Hull & Aft Turbine Cowling (+Z forward, +Y up)
+// Sculpted 1986 Bell 206 JetRanger / Solmar Heron Lower Cabin Hull & Aft Turbine Cowling (+Z forward, +Y up)
 function createMaverickLowerHullGeometry() {
   const s = new THREE.Shape();
   // Side profile in (Z, Y) -> rotated so Shape +X becomes local +Z forward
@@ -1202,7 +1202,7 @@ function createMaverickLowerHullGeometry() {
   return geo;
 }
 
-// Sculpted Panoramic Bubble Cockpit Canopy Glass for Vice City Maverick (+Z forward, +Y up)
+// Sculpted Panoramic Bubble Cockpit Canopy Glass for Solmar Heron (+Z forward, +Y up)
 function createMaverickCanopyGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.42, 1.12);
@@ -1245,7 +1245,7 @@ function createMaverickCanopyGeometry() {
   return geo;
 }
 
-// Swept Vertical Tail Fin for Maverick Helicopter (+Z forward, +Y up)
+// Swept Vertical Tail Fin for Heron Helicopter (+Z forward, +Y up)
 function createMaverickTailFinGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-5.32, 1.56); // Upper leading root
@@ -1271,7 +1271,7 @@ function createMaverickTailFinGeometry() {
   return geo;
 }
 
-// Sculpted Multi-Station 1986 Miami Vice Cigarette Racing Deep-V Hull ('squalo')
+// Sculpted Multi-Station 1986 80s Cigarette Racing Deep-V Hull ('squalo')
 // Watertight manifold BufferGeometry with sharp pointed needle bow, 24° offshore deep-V deadrise,
 // raised side gunwales, crowned racing foredeck, and true recessed open cockpit well (+Z bow, +Y up).
 function createSqualoHullGeometry() {
@@ -1389,7 +1389,7 @@ function createOutboardBulletGeometry() {
   return geo;
 }
 
-// 1986 Miami Vice Squalo Racing Hull Side Graphic ("SQUALO • VICE 86" + Hot-Pink & Cyan Lightning Stripes)
+// 1986 80s Marlin Racing Hull Side Graphic ("MARLIN • SOLMAR 86" + Hot-Pink & Cyan Lightning Stripes)
 let sharedSqualoSideCanvas = null;
 function createSqualoSideGraphicTexture() {
   if (!sharedSqualoSideCanvas) {
@@ -1422,7 +1422,7 @@ function createSqualoSideGraphicTexture() {
     ctx.font = 'italic 900 32px Impact, "Arial Black", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('SQUALO  •  VICE 86', 240, 104);
+    ctx.fillText('MARLIN  •  SOLMAR 86', 240, 104);
 
     sharedSqualoSideCanvas = c;
   }
@@ -1432,7 +1432,7 @@ function createSqualoSideGraphicTexture() {
   return tex;
 }
 
-// Sculpted 1986 Vice City Skimmer / Cuban Dodo Seaplane Fuselage (~6.8m length, +Z forward, +Y up)
+// Sculpted 1986 Solmar Pelican / Cuban Puffin Seaplane Fuselage (~6.8m length, +Z forward, +Y up)
 function createSkimmerFuselageGeometry() {
   const s = new THREE.Shape();
   // Side profile in (Z, Y) -> rotated so Shape +X becomes local +Z forward
@@ -1491,7 +1491,7 @@ function createSkimmerFuselageGeometry() {
   return geo;
 }
 
-// Sculpted Cambered High-Wing Airfoil for Skimmer Seaplane (9.2m core span, +Z leading edge)
+// Sculpted Cambered High-Wing Airfoil for Pelican Seaplane (9.2m core span, +Z leading edge)
 function createSkimmerWingGeometry() {
   const s = new THREE.Shape();
   // Airfoil cross-section in (Z, Y) -> rotated so Shape +X becomes +Z forward
@@ -1517,7 +1517,7 @@ function createSkimmerWingGeometry() {
   return geo;
 }
 
-// Sculpted Swept Vertical Tail Fin for Skimmer Seaplane (+Z forward, +Y up)
+// Sculpted Swept Vertical Tail Fin for Pelican Seaplane (+Z forward, +Y up)
 function createSkimmerTailFinGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-2.12, 1.56); // Dorsal fin leading root
@@ -1541,7 +1541,7 @@ function createSkimmerTailFinGeometry() {
   return geo;
 }
 
-// Sculpted Stepped Planing Pontoon Float for Skimmer Seaplane (4.0m length, bottom at y = 0)
+// Sculpted Stepped Planing Pontoon Float for Pelican Seaplane (4.0m length, bottom at y = 0)
 function createSkimmerPontoonGeometry() {
   const stations = [
     // [z, halfW, yKeel, yChine, yDeck]
@@ -1615,10 +1615,10 @@ function createSkimmerPontoonGeometry() {
 }
 
 // ============================================================================
-// 5 NEW SCULPTED 1986 ICONIC VEHICLE GEOMETRIES (Sabre, Comet, Rancher, Hunter, Dodo)
+// 5 NEW SCULPTED 1986 ICONIC VEHICLE GEOMETRIES (Brawler, Halcyon, Prospector, Kestrel, Puffin)
 // ============================================================================
 
-// 1. Sabre Turbo V8 Muscle Car Lower Hull (+Z forward, +Y up)
+// 1. Brawler Turbo V8 Muscle Car Lower Hull (+Z forward, +Y up)
 function createSabreHullGeometry() {
   const s = new THREE.Shape();
   const rearArchZ = -1.34;
@@ -1691,7 +1691,7 @@ function createSabreHullGeometry() {
   return geo;
 }
 
-// 2. Comet Targa 86 Rounded Porsche-Style Lower Hull (+Z forward, +Y up)
+// 2. Halcyon Targa 86 Rounded Porsche-Style Lower Hull (+Z forward, +Y up)
 function createCometHullGeometry() {
   const s = new THREE.Shape();
   const rearArchZ = -1.26;
@@ -1764,7 +1764,7 @@ function createCometHullGeometry() {
   return geo;
 }
 
-// 3. Vice Rancher 4x4 Lifted Boxy SUV Hull (+Z forward, +Y up)
+// 3. Solmar Prospector 4x4 Lifted Boxy SUV Hull (+Z forward, +Y up)
 function createRancherHullGeometry() {
   const s = new THREE.Shape();
   const rearArchZ = -1.38;
@@ -1824,7 +1824,7 @@ function createRancherHullGeometry() {
   return geo;
 }
 
-// 4. Fort Baxter Hunter Military Attack Helicopter Fuselage (+Z forward, +Y up)
+// 4. Fort Calder Kestrel Military Attack Helicopter Fuselage (+Z forward, +Y up)
 function createHunterFuselageGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-2.05, 1.18); // Aft fuselage junction with tail boom
@@ -1877,7 +1877,7 @@ function createHunterFuselageGeometry() {
   return geo;
 }
 
-// Stepped Armored Tandem Canopy Glass for Fort Baxter Hunter (+Z forward, +Y up)
+// Stepped Armored Tandem Canopy Glass for Fort Calder Kestrel (+Z forward, +Y up)
 function createHunterCanopyGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.44, 1.42);
@@ -1923,7 +1923,7 @@ function createHunterCanopyGeometry() {
   return geo;
 }
 
-// Tall Swept Armored Tail Fin for Hunter Gunship (+Z forward, +Y up)
+// Tall Swept Armored Tail Fin for Kestrel Gunship (+Z forward, +Y up)
 function createHunterTailFinGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-4.72, 1.44);
@@ -1946,7 +1946,7 @@ function createHunterTailFinGeometry() {
   return geo;
 }
 
-// 5. Escobar Vice Dodo High-Wing Runway Prop Plane Fuselage (+Z forward, +Y up)
+// 5. Halloran Solmar Puffin High-Wing Runway Prop Plane Fuselage (+Z forward, +Y up)
 function createDodoFuselageGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-3.16, 1.34); // Tail cone bottom
@@ -2043,7 +2043,7 @@ function getDefaultModelColor(model) {
 }
 
 export class VehicleRig {
-  constructor({ id, model = 'infernus', name = 'Infernus GT', color, neon = '#00f0ff' }) {
+  constructor({ id, model = 'infernus', name = 'Vulcano GT', color, neon = '#00f0ff' }) {
     this.id = id;
     this.model = model;
     this.name = name;
@@ -2131,7 +2131,7 @@ export class VehicleRig {
     this._basePaintRoughness = paintMat.roughness;
     this._basePaintClearcoat = paintMat.clearcoat;
 
-    // Two-tone crisp cream-white clearcoat for the iconic Ocean View Hotel Oceanic
+    // Two-tone crisp cream-white clearcoat for the iconic Ocean View Hotel Coastline
     const creamPaintMat = track(
       new THREE.MeshPhysicalMaterial({
         color: '#f6f1e3',
@@ -2272,7 +2272,7 @@ export class VehicleRig {
     );
 
     // =========================================================================
-    // DEDICATED ICONIC 1986 PCJ-600 SPORTBIKE MOTORCYCLE BUILDER
+    // DEDICATED ICONIC 1986 RZ-6 SPORTBIKE MOTORCYCLE BUILDER
     // =========================================================================
     if (isBike) {
       this._buildPCJ600({
@@ -2294,7 +2294,7 @@ export class VehicleRig {
     }
 
     // =========================================================================
-    // DEDICATED DRIVEABLE 3D 1986 RHINO PANZER TANK BUILDER
+    // DEDICATED DRIVEABLE 3D 1986 BULWARK IRONTIDE TANK BUILDER
     // =========================================================================
     if (isTank) {
       this._buildRhinoTank({
@@ -2312,7 +2312,7 @@ export class VehicleRig {
     }
 
     // =========================================================================
-    // DEDICATED FLYABLE 1986 VICE CITY MAVERICK & FORT BAXTER HUNTER HELICOPTERS
+    // DEDICATED FLYABLE 1986 SOLMAR HERON & FORT CALDER KESTREL HELICOPTERS
     // =========================================================================
     if (isHeli) {
       if (isHunter) {
@@ -2349,7 +2349,7 @@ export class VehicleRig {
     }
 
     // =========================================================================
-    // DEDICATED DRIVEABLE 1986 MIAMI VICE SQUALO SPEEDBOAT BUILDER
+    // DEDICATED DRIVEABLE 1986 MIAMI SOLMAR MARLIN SPEEDBOAT BUILDER
     // =========================================================================
     if (isBoat) {
       this._buildSqualoSpeedboat({
@@ -2369,7 +2369,7 @@ export class VehicleRig {
     }
 
     // =========================================================================
-    // DEDICATED FLYABLE 1986 SKIMMER SEAPLANE & ESCOBAR VICE DODO PROP PLANE
+    // DEDICATED FLYABLE 1986 PELICAN SEAPLANE & HALLORAN SOLMAR PUFFIN PROP PLANE
     // =========================================================================
     if (isPlane) {
       if (isDodo) {
@@ -2404,7 +2404,7 @@ export class VehicleRig {
     }
 
     // =========================================================================
-    // DEDICATED 1986 SABRE TURBO V8, COMET TARGA 86 & VICE RANCHER 4x4 BUILDERS
+    // DEDICATED 1986 BRAWLER TURBO V8, HALCYON TARGA 86 & SOLMAR PROSPECTOR 4x4 BUILDERS
     // =========================================================================
     if (isSabre || isComet || isRancher) {
       const carCtx = {
@@ -2559,7 +2559,7 @@ export class VehicleRig {
       rearBench.position.set(0, 0.86, -0.82);
       interior.add(benchCushion, benchBack, rearBench);
     } else {
-      // Sculpted sport leather bucket seats (warm tan leather in open-top Stinger roadster!)
+      // Sculpted sport leather bucket seats (warm tan leather in open-top Mistral roadster!)
       const bucketSeatGeo = track(createSportBucketSeatGeometry(0.44));
       const bolsterGeo = track(new THREE.CapsuleGeometry(0.045, 0.30, 4, 8));
       bolsterGeo.rotateX(Math.PI / 2 - 0.22);
@@ -2734,7 +2734,7 @@ export class VehicleRig {
       const rubberStrip = new THREE.Mesh(track(new THREE.BoxGeometry(2.02, 0.052, 0.05)), darkTrimMat);
       rubberStrip.position.set(0, 0.44, 2.43);
 
-      // Iconic wide upright Mercedes W123 chrome vertical-slat radiator grille shell
+      // Iconic wide upright 80s sedan chrome vertical-slat radiator grille shell
       const grilleBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.82, 0.34, 0.10)), wheelWellMat);
       grilleBack.position.set(0, 0.73, 2.30);
       const gTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.88, 0.042, 0.13)), chromeMat);
@@ -2757,7 +2757,7 @@ export class VehicleRig {
         this.chassisGroup.add(slat);
       }
 
-      // Iconic Mercedes W123 Chrome 3-Pointed Hood Ornament Star on plinth!
+      // Iconic 80s sedan Chrome 3-Pointed Hood Ornament Star on plinth!
       const starPlinth = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.030, 0.032, 10)), chromeMat);
       starPlinth.position.set(0, 0.935, 2.26);
       const starRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.046, 0.006, 6, 18)), chromeMat);
@@ -2799,7 +2799,7 @@ export class VehicleRig {
         starRing
       );
     } else if (isTaxi || isVcpd) {
-      // KAUFMAN CAB & 1986 VCPD CRUISER SEDAN FRONT END: Sculpted chrome wrap bumper, slatted grille, twin rectangular headlights!
+      // BLUEBIRD CAB & 1986 SPD CRUISER SEDAN FRONT END: Sculpted chrome wrap bumper, slatted grille, twin rectangular headlights!
       const bumperBar = new THREE.Mesh(track(createWrapBumperGeometry(2.06, 0.15, 0.18, 0.36, 0.022)), chromeMat);
       bumperBar.position.set(0, 0.44, 2.26);
       const bumperetteGeo = track(new THREE.BoxGeometry(0.08, 0.20, 0.08));
@@ -2833,7 +2833,7 @@ export class VehicleRig {
 
       this.chassisGroup.add(bumperBar, bmL, bmR, grilleBack, gTop, gBot, headL, headR, turnL, turnR);
       if (isVcpd) {
-        // Heavy-duty black steel VCPD patrol ram pushbar
+        // Heavy-duty black steel SPD patrol ram pushbar
         const pbPostGeo = track(new THREE.BoxGeometry(0.065, 0.44, 0.10));
         const pbL = new THREE.Mesh(pbPostGeo, darkTrimMat);
         pbL.position.set(-0.46, 0.62, 2.48);
@@ -2846,7 +2846,7 @@ export class VehicleRig {
         this.chassisGroup.add(pbL, pbR, pbBarTop, pbBarMid);
       }
     } else {
-      // 1986 SPORTS CAR POP-UP HEADLIGHTS + INTEGRATED WRAPAROUND FRONT BUMPER (Infernus, Cheetah, Stinger)
+      // 1986 SPORTS CAR POP-UP HEADLIGHTS + INTEGRATED WRAPAROUND FRONT BUMPER (Vulcano, Falcata, Mistral)
       const buildPopupLight = (px) => {
         const pivot = new THREE.Group();
         pivot.position.set(px, 0.71, 1.94);
@@ -2931,7 +2931,7 @@ export class VehicleRig {
 
     // === 5. MODEL-SPECIFIC GREENHOUSES & ICONIC 1986 BODYWORK ===
     if (isStinger) {
-      // STINGER — SLEEK OPEN-TOP 1986 CONVERTIBLE ROADSTER:
+      // MISTRAL — SLEEK OPEN-TOP 1986 CONVERTIBLE ROADSTER:
       // Low open cockpit, tan bucket seats, chrome rollbar/hoops, swept wraparound windshield!
       const deformCfg = {
         yBelt: 0.82,
@@ -3069,7 +3069,7 @@ export class VehicleRig {
         hvR
       );
     } else if (isCheetah) {
-      // CHEETAH — AUTHENTIC 1986 FERRARI TESTAROSSA COUPE:
+      // FALCATA — AUTHENTIC 1986 FERRARI TESTAROSSA COUPE:
       // Unmistakable 3D horizontal side cheese-grater air-intake strakes carved along BOTH doors & rear quarters,
       // wide flared rear hips, low wedge nose, sleek coupe greenhouse with flying buttresses & quad taillights!
       const deformCfg = {
@@ -3207,7 +3207,7 @@ export class VehicleRig {
 
       this.chassisGroup.add(glassMesh, roofMesh, aL, aR, cL, cR, hvL, hvR);
     } else if (model === 'infernus') {
-      // INFERNUS — 1986 LAMBORGHINI COUNTACH WEDGE SUPERCAR:
+      // VULCANO — 1986 LAMBORGHINI COUNTACH WEDGE SUPERCAR:
       // Sharp wedge front, NACA side scoops, dramatic angled rear wing, louvered rear engine cover, quad exhausts!
       const deformCfg = {
         yBelt: 0.85,
@@ -3364,7 +3364,7 @@ export class VehicleRig {
         stR
       );
     } else if (isOceanic) {
-      // CLASSIC OCEAN VIEW HOTEL TWO-TONE TURQUOISE & WHITE MIAMI CRUISER (1957 Oceanic):
+      // CLASSIC OCEAN VIEW HOTEL TWO-TONE TURQUOISE & WHITE MIAMI CRUISER (1957 Coastline):
       const deformCfg = {
         yBelt: 0.89,
         yRoof: 1.41,
@@ -3551,7 +3551,7 @@ export class VehicleRig {
         scBotR
       );
     } else {
-      // FORMAL 4-DOOR EXECUTIVE SEDAN GREENHOUSE — 'admiral' (Mercedes W123) & 'taxi' (Kaufman Cab)!
+      // FORMAL 4-DOOR EXECUTIVE SEDAN GREENHOUSE — 'admiral' (80s sedan) & 'taxi' (Bluebird Cab)!
       const deformCfg = {
         yBelt: 0.91,
         yRoof: 1.44,
@@ -3649,7 +3649,7 @@ export class VehicleRig {
       this.chassisGroup.add(glassMesh, roofMesh, aL, aR, bL, bR, cL, cR, beltL, beltR);
 
       if (isAdmiral) {
-        // Mercedes W123 gleaming chrome mid-body rub-strip molding along full flanks
+        // 80s sedan gleaming chrome mid-body rub-strip molding along full flanks
         const rubGeo = track(new THREE.BoxGeometry(0.034, 0.044, 4.12));
         const rubL = new THREE.Mesh(rubGeo, chromeMat);
         rubL.position.set(-1.002, 0.69, -0.02);
@@ -3662,7 +3662,7 @@ export class VehicleRig {
         rrR.position.set(1.004, 0.69, -0.02);
         this.chassisGroup.add(rubL, rubR, rrL, rrR);
       } else if (isTaxi) {
-        // KAUFMAN CAB: Black-and-white checkered side stripe along BOTH sides + glowing yellow TAXI roof light box!
+        // BLUEBIRD CAB: Black-and-white checkered side stripe along BOTH sides + glowing yellow TAXI roof light box!
         const checkerTex = track(createTaxiCheckerTexture());
         const checkerMat = track(
           new THREE.MeshPhysicalMaterial({
@@ -3714,7 +3714,7 @@ export class VehicleRig {
 
         this.chassisGroup.add(stR, stL, signBase, signBox);
       } else if (isVcpd) {
-        // CLASSIC 1986 VICE CITY POLICE CRUISER: Mint-green (#1c7c54) side band + roof red/blue lightbar (ZERO PointLights!)
+        // CLASSIC 1986 SOLMAR POLICE CRUISER: Mint-green (#1c7c54) side band + roof red/blue lightbar (ZERO PointLights!)
         const vcpdStripeTex = track(createVcpdStripeTexture());
         const vcpdStripeMat = track(
           new THREE.MeshPhysicalMaterial({
@@ -3733,7 +3733,7 @@ export class VehicleRig {
         stL.rotation.y = -Math.PI / 2;
         stL.position.set(-1.008, 0.66, -0.06);
 
-        // Vice City Police Green (#1c7c54) hood & trunk accent stripes
+        // Solmar Police Green (#1c7c54) hood & trunk accent stripes
         const vcpdGreenMat = track(
           new THREE.MeshPhysicalMaterial({
             color: '#1c7c54',
@@ -3783,7 +3783,7 @@ export class VehicleRig {
         const beaconR = new THREE.Mesh(beaconGeo, this.policeBeaconRMat);
         beaconR.position.set(0.36, 1.595, -0.18);
 
-        // Additive glow halo planes for VCPD red & blue roof beacons (ZERO PointLights!)
+        // Additive glow halo planes for SPD red & blue roof beacons (ZERO PointLights!)
         const sirenGlowGeo = track(new THREE.PlaneGeometry(0.92, 0.72));
         this.policeBeaconGlowLMat = track(
           new THREE.MeshBasicMaterial({
@@ -3838,7 +3838,7 @@ export class VehicleRig {
     }
 
     // === 6. REAR BUMPERS, TAILLIGHTS, LICENSE PLATE & EXHAUSTS ===
-    const plateTex = track(createLicensePlateTexture(isTaxi ? 'TAXI 86' : isVcpd ? 'VCPD 86' : 'VICE 86'));
+    const plateTex = track(createLicensePlateTexture(isTaxi ? 'TAXI 86' : isVcpd ? 'SPD 86' : 'SOLMAR 86'));
     const plateMat = track(
       new THREE.MeshStandardMaterial({
         map: plateTex,
@@ -3920,7 +3920,7 @@ export class VehicleRig {
 
       this.chassisGroup.add(rearBumper, rgL, rgR, trunkEmblem, plateFrame, plateMesh, rearApron);
     } else if (isSedan) {
-      // ADMIRAL (Mercedes W123) & KAUFMAN CAB ('taxi') & VCPD CHROME REAR BUMPER & WIDE RIBBED TAILLIGHTS
+      // ADMIRAL (80s sedan) & BLUEBIRD CAB ('taxi') & SPD CHROME REAR BUMPER & WIDE RIBBED TAILLIGHTS
       const rearBumper = new THREE.Mesh(track(createWrapBumperGeometry(2.04, 0.15, 0.17, 0.36, 0.022)), chromeMat);
       rearBumper.rotation.y = Math.PI;
       rearBumper.position.set(0, 0.44, -2.26);
@@ -4306,7 +4306,7 @@ export class VehicleRig {
         spinner.position.x = wp.side * (wp.w * 0.47 + 0.04);
         wheelGroup.add(ww, trimRing, cap, spinner);
       } else if (isAdmiral || isTaxi || isVcpd) {
-        // Mercedes W123 alloy hubcaps ('admiral') or classic Kaufman Cab / VCPD chrome dog-dish hubcaps
+        // 80s sedan alloy hubcaps ('admiral') or classic Bluebird Cab / SPD chrome dog-dish hubcaps
         const trimRing = new THREE.Mesh(rimTrimRingGeo, isAdmiral ? alloyMat : chromeMat);
         trimRing.position.x = wp.side * (wp.w * 0.45);
         const cap = new THREE.Mesh(hubcapGeo, isAdmiral ? alloyMat : chromeMat);
@@ -4341,12 +4341,12 @@ export class VehicleRig {
       if (wp.front) this.frontWheelPivots.push(pivot);
     }
 
-    // === 9. SEATED 1986 TOMMY VERCETTI DRIVER BUST & HANDS ALIGNED TO STEERING WHEEL ===
+    // === 9. SEATED 1986 NIGHT COURIER DRIVER BUST & HANDS ALIGNED TO STEERING WHEEL ===
     this.seatedDriver = new THREE.Group();
     const driverYOffset = isOceanic || isSedan ? 0.07 : 0.0;
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const driverSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const driverHairMat = track(
@@ -4356,11 +4356,11 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 })
     );
 
-    const driverTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.28, 12)), hawaiianMat);
+    const driverTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.28, 12)), courierMat);
     driverTorso.scale.set(1.18, 1.0, 0.72);
     driverTorso.position.set(-0.42, 0.87 + driverYOffset, -0.20);
 
-    const driverShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.095, 0.25, 6, 10)), hawaiianMat);
+    const driverShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.095, 0.25, 6, 10)), courierMat);
     driverShoulders.rotation.z = Math.PI / 2;
     driverShoulders.position.set(-0.42, 0.98 + driverYOffset, -0.20);
 
@@ -4386,7 +4386,7 @@ export class VehicleRig {
 
     const gripX = isOceanic || isSedan ? 0.148 : 0.132;
     for (const side of [-1, 1]) {
-      const sleeve = new THREE.Mesh(sleeveGeo, hawaiianMat);
+      const sleeve = new THREE.Mesh(sleeveGeo, courierMat);
       sleeve.position.set(side * 0.175, driverYOffset * 0.7 - 0.01, -0.32);
       sleeve.rotation.y = -side * 0.16;
 
@@ -4454,7 +4454,7 @@ export class VehicleRig {
   }
 
   // =========================================================================
-  // ICONIC 1986 GTA VICE CITY PCJ-600 SPORTBIKE MOTORCYCLE BUILDER
+  // ICONIC 1986 arcade SOLMAR RZ-6 SPORTBIKE MOTORCYCLE BUILDER
   // =========================================================================
   _buildPCJ600({
     track,
@@ -4605,7 +4605,7 @@ export class VehicleRig {
     pillionSeat.position.set(0, 0.85, -0.68);
     pillionSeat.rotation.x = -0.14;
 
-    // Swept Racing Tail Cowl + Glowing Red Taillight + Rear Fender & 'VICE 86' Mini Plate
+    // Swept Racing Tail Cowl + Glowing Red Taillight + Rear Fender & 'SOLMAR 86' Mini Plate
     const tailCowl = new THREE.Mesh(track(new THREE.BoxGeometry(0.29, 0.16, 0.68)), paintMat);
     tailCowl.position.set(0, 0.80, -0.64);
     tailCowl.rotation.x = -0.18;
@@ -4622,7 +4622,7 @@ export class VehicleRig {
     rearFender.position.set(0, 0.67, -1.00);
     rearFender.rotation.x = 0.42;
 
-    const plateTex = track(createLicensePlateTexture('VICE 86'));
+    const plateTex = track(createLicensePlateTexture('SOLMAR 86'));
     const plateMat = track(
       new THREE.MeshStandardMaterial({
         map: plateTex,
@@ -4816,11 +4816,11 @@ export class VehicleRig {
     this.headlightBeams.visible = false;
     this.group.add(this.headlightBeams);
 
-    // === 5. TOMMY VERCETTI SEATED FORWARD IN SPORTY MOTORCYCLE RIDING POSTURE ===
+    // === 5. NIGHT COURIER SEATED FORWARD IN SPORTY MOTORCYCLE RIDING POSTURE ===
     this.seatedDriver = new THREE.Group();
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const jeansMat = track(new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.78 }));
     const sneakerMat = track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.38 }));
@@ -4854,11 +4854,11 @@ export class VehicleRig {
     upperBody.position.set(0, 0.90, -0.28);
     upperBody.rotation.x = 0.42; // Sporty forward motorcycle tuck!
 
-    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.40, 12)), hawaiianMat);
+    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.40, 12)), courierMat);
     torso.scale.set(1.16, 1.0, 0.72);
     torso.position.set(0, 0.20, 0);
 
-    const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.26, 6, 10)), hawaiianMat);
+    const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.26, 6, 10)), courierMat);
     shoulders.rotation.z = Math.PI / 2;
     shoulders.position.set(0, 0.37, 0);
 
@@ -4873,7 +4873,7 @@ export class VehicleRig {
     const neck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.055, 0.068, 0.10, 10)), skinMat);
     neck.position.set(0, 0.44, 0.01);
 
-    // Rider head counter-tilted upward so Tommy looks straight ahead down Ocean Drive!
+    // Rider head counter-tilted upward so Courier looks straight ahead down Ocean Drive!
     this.driverHeadGroup = new THREE.Group();
     this.driverHeadGroup.position.set(0, 0.55, 0.02);
     this.driverHeadGroup.rotation.x = -0.34;
@@ -4910,7 +4910,7 @@ export class VehicleRig {
     forearmGeo.rotateX(Math.PI / 2 - 0.24);
     const handGeo = track(new THREE.SphereGeometry(0.038, 8, 8));
     for (const side of [-1, 1]) {
-      const sleeve = new THREE.Mesh(sleeveGeo, hawaiianMat);
+      const sleeve = new THREE.Mesh(sleeveGeo, courierMat);
       sleeve.position.set(side * 0.23, 0.22, -0.52);
       sleeve.rotation.y = -side * 0.12;
       const forearm = new THREE.Mesh(forearmGeo, skinMat);
@@ -4928,7 +4928,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // DEDICATED 3D DRIVEABLE RHINO PANZER TANK BUILDER (model === 'rhino')
+  // DEDICATED 3D DRIVEABLE BULWARK IRONTIDE TANK BUILDER (model === 'rhino')
   // ===========================================================================
   _buildRhinoTank({
     track,
@@ -4960,7 +4960,7 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({ map: insigniaTex, roughness: 0.54, metalness: 0.22 })
     );
 
-    // === 1. SLOPED ARMORED HULL, GLACIS PLATE & VICE ARMY SIDE SKIRTS ===
+    // === 1. SLOPED ARMORED HULL, GLACIS PLATE & SOLMAR ARMY SIDE SKIRTS ===
     const hull = new THREE.Mesh(track(createRhinoHullGeometry()), paintMat);
     hull.castShadow = true;
     hull.receiveShadow = true;
@@ -5001,7 +5001,7 @@ export class VehicleRig {
       this.chassisGroup.add(ex);
     }
 
-    // Side armored mudguard fenders & crisp "VICE ARMY" + White Star side skirt panels
+    // Side armored mudguard fenders & crisp "SOLMAR ARMY" + White Star side skirt panels
     const fenderGeo = track(new THREE.BoxGeometry(0.66, 0.14, 4.92));
     const skirtBackGeo = track(new THREE.BoxGeometry(0.1, 0.56, 4.42));
     const insigniaPlaneGeo = track(new THREE.PlaneGeometry(4.2, 0.52));
@@ -5137,7 +5137,7 @@ export class VehicleRig {
         tube.rotation.y = side * 0.28;
         this.turretPivot.add(tube);
       }
-      // Side turret mini armor plate with VICE ARMY star insignia
+      // Side turret mini armor plate with SOLMAR ARMY star insignia
       const tPlate = new THREE.Mesh(track(new THREE.PlaneGeometry(1.18, 0.34)), insigniaMat);
       tPlate.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
       tPlate.position.set(side * 0.94, 0.46, -0.18);
@@ -5203,15 +5203,15 @@ export class VehicleRig {
       muzzleBore
     );
 
-    // === 5. TOMMY VERCETTI PEEKING FROM COMMANDER CUPOLA WHEN OCCUPIED ===
+    // === 5. NIGHT COURIER PEEKING FROM COMMANDER CUPOLA WHEN OCCUPIED ===
     this.seatedDriver = new THREE.Group();
     this.seatedDriver.position.set(-0.34, 1.0, -0.22);
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56 }));
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56 }));
     const skinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const hairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54 }));
 
-    const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.09, 0.22, 6, 10)), hawaiianMat);
+    const shoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.09, 0.22, 6, 10)), courierMat);
     shoulders.rotation.z = Math.PI / 2;
     shoulders.position.y = 0.08;
     const neck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.052, 0.064, 0.09, 8)), skinMat);
@@ -5326,7 +5326,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // DEDICATED FLYABLE 1986 VICE CITY MAVERICK HELICOPTER BUILDER ('maverick')
+  // DEDICATED FLYABLE 1986 SOLMAR HERON HELICOPTER BUILDER ('maverick')
   // ===========================================================================
   _buildMaverickHelicopter({
     track,
@@ -5442,7 +5442,7 @@ export class VehicleRig {
       this.chassisGroup.add(intake, ex, exIn);
     }
 
-    // Iconic Vice City Dual Accent Racing Stripes sweeping along fuselage sides & nose
+    // Iconic Solmar Dual Accent Racing Stripes sweeping along fuselage sides & nose
     const sideStripeGeo = track(new THREE.BoxGeometry(0.04, 0.11, 2.72));
     const subStripeGeo = track(new THREE.BoxGeometry(0.042, 0.048, 2.58));
     for (const side of [-1, 1]) {
@@ -5459,7 +5459,7 @@ export class VehicleRig {
     noseStripe.position.set(0, 1.02, 2.42);
     this.chassisGroup.add(roofCap, doghouse, doghouseNose, doghouseTail, noseStripe);
 
-    // === 2. DETAILED COCKPIT INTERIOR & SEATED TOMMY VERCETTI PILOT ===
+    // === 2. DETAILED COCKPIT INTERIOR & SEATED NIGHT COURIER PILOT ===
     const cockpitFloor = new THREE.Mesh(track(new THREE.BoxGeometry(1.32, 0.08, 1.82)), dashMat);
     cockpitFloor.position.set(0, 0.94, 0.56);
     const avionicsConsole = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.34, 0.62)), dashMat);
@@ -5489,21 +5489,21 @@ export class VehicleRig {
     cyclicGrip.position.set(0.36, 1.33, 0.75);
     this.chassisGroup.add(cockpitFloor, avionicsConsole, avionicsScreen, centerPedestal, cyclicStick, cyclicGrip);
 
-    // Seated Tommy Vercetti Pilot (visible cleanly through panoramic bubble glass when occupied!)
+    // Seated Night Courier Pilot (visible cleanly through panoramic bubble glass when occupied!)
     this.seatedDriver = new THREE.Group();
     const pilotX = 0.36;
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const pilotSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const pilotHairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 }));
     const pilotGoldMat = track(new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 }));
 
-    const pilotTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.14, 0.34, 12)), hawaiianMat);
+    const pilotTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.14, 0.34, 12)), courierMat);
     pilotTorso.scale.set(1.14, 1.0, 0.72);
     pilotTorso.position.set(pilotX, 1.24, 0.42);
-    const pilotShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.09, 0.24, 6, 10)), hawaiianMat);
+    const pilotShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.09, 0.24, 6, 10)), courierMat);
     pilotShoulders.rotation.z = Math.PI / 2;
     pilotShoulders.position.set(pilotX, 1.38, 0.42);
     const pilotChestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.064, 0.13, 8)), pilotSkinMat);
@@ -5634,7 +5634,7 @@ export class VehicleRig {
     tailBoom.rotation.x = Math.PI / 2 - 0.022;
     tailBoom.position.set(0, 1.56, -3.72);
 
-    // Vice City racing accent stripe rings wrapping around the tail boom
+    // Solmar racing accent stripe rings wrapping around the tail boom
     const boomBand1 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.242, 0.252, 0.24, 14)), accentStripeMat);
     boomBand1.rotation.x = Math.PI / 2 - 0.022;
     boomBand1.position.set(0, 1.54, -2.56);
@@ -5868,7 +5868,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // DEDICATED DRIVEABLE 1986 MIAMI VICE SQUALO SPEEDBOAT BUILDER ('squalo')
+  // DEDICATED DRIVEABLE 1986 MIAMI SOLMAR MARLIN SPEEDBOAT BUILDER ('squalo')
   // ===========================================================================
   _buildSqualoSpeedboat({
     track,
@@ -5965,7 +5965,7 @@ export class VehicleRig {
     const aftSunpadStripeR = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.024, 1.24)), cyanStripeMat);
     aftSunpadStripeR.position.set(0.34, 0.985, -2.38);
 
-    // Crisp "SQUALO • VICE 86" Offshore Racing Graphics along both hull flanks
+    // Crisp "MARLIN • SOLMAR 86" Offshore Racing Graphics along both hull flanks
     const sideGraphicTex = track(createSqualoSideGraphicTexture());
     const sideGraphicMat = track(
       new THREE.MeshPhysicalMaterial({
@@ -6032,7 +6032,7 @@ export class VehicleRig {
     }
     this.chassisGroup.add(wsFront, wsTopTrim);
 
-    // === 3. OPEN RECESSED COCKPIT, PADDED LOUNGE BENCH, MARINE HELM & SEATED TOMMY ===
+    // === 3. OPEN RECESSED COCKPIT, PADDED LOUNGE BENCH, MARINE HELM & SEATED COURIER ===
     const cockpitSole = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.04, 1.88)), deckFloorMat);
     cockpitSole.position.set(0, 0.56, -0.66);
 
@@ -6109,11 +6109,11 @@ export class VehicleRig {
       this.steeringWheelPivot
     );
 
-    // Seated Tommy Vercetti Behind the Squalo Helm Wheel when occupied!
+    // Seated Night Courier Behind the Marlin Helm Wheel when occupied!
     this.seatedDriver = new THREE.Group();
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const driverSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const driverHairMat = track(
@@ -6123,10 +6123,10 @@ export class VehicleRig {
       new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 })
     );
 
-    const bTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.34, 12)), hawaiianMat);
+    const bTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.34, 12)), courierMat);
     bTorso.scale.set(1.16, 1.0, 0.72);
     bTorso.position.set(helmX, 0.92, -0.64);
-    const bShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.25, 6, 10)), hawaiianMat);
+    const bShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.092, 0.25, 6, 10)), courierMat);
     bShoulders.rotation.z = Math.PI / 2;
     bShoulders.position.set(helmX, 1.06, -0.64);
     const bChestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.068, 0.14, 8)), driverSkinMat);
@@ -6166,7 +6166,7 @@ export class VehicleRig {
     bForearmGeo.rotateX(Math.PI / 2 - 0.04);
     const bHandGeo = track(new THREE.SphereGeometry(0.036, 8, 8));
     for (const side of [-1, 1]) {
-      const sl = new THREE.Mesh(bSleeveGeo, hawaiianMat);
+      const sl = new THREE.Mesh(bSleeveGeo, courierMat);
       sl.position.set(side * 0.17, 0.04, -0.34);
       sl.rotation.y = -side * 0.14;
       const fa = new THREE.Mesh(bForearmGeo, driverSkinMat);
@@ -6385,7 +6385,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // DEDICATED FLYABLE 1986 SKIMMER / CUBAN DODO PROP SEAPLANE BUILDER ('skimmer')
+  // DEDICATED FLYABLE 1986 PELICAN / CUBAN PUFFIN PROP SEAPLANE BUILDER ('skimmer')
   // ===========================================================================
   _buildSkimmerSeaplane({
     track,
@@ -6495,7 +6495,7 @@ export class VehicleRig {
     cabinRoof.position.set(0, 2.05, 0.28);
     this.chassisGroup.add(cabinRoof);
 
-    // Vice City Neon Pink & Cyan Fuselage Racing Stripes + Coral Cowling Trim Ring
+    // Solmar Neon Pink & Cyan Fuselage Racing Stripes + Coral Cowling Trim Ring
     const fusePinkGeo = track(new THREE.BoxGeometry(0.035, 0.085, 4.45));
     const fuseCyanGeo = track(new THREE.BoxGeometry(0.038, 0.045, 4.25));
     for (const side of [-1, 1]) {
@@ -6662,7 +6662,7 @@ export class VehicleRig {
 
     this.chassisGroup.add(tailFin, finCoralCap, finStripe, topStrobe, hStab, tailStrobe);
 
-    // === 5. COCKPIT CANOPY GLASS, INSTRUMENT PANEL & SEATED TOMMY VERCETTI ===
+    // === 5. COCKPIT CANOPY GLASS, INSTRUMENT PANEL & SEATED NIGHT COURIER ===
     const cockpitFloor = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.06, 1.72)), dashMat);
     cockpitFloor.position.set(0, 1.00, 0.54);
     const avionicsPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.06, 0.34, 0.42)), dashMat);
@@ -6696,21 +6696,21 @@ export class VehicleRig {
     this.steeringWheelPivot.add(yokeCross);
     this.chassisGroup.add(cockpitFloor, avionicsPanel, gaugeStrip, yokeStem, this.steeringWheelPivot);
 
-    // Seated Tommy Vercetti Pilot (left seat x = -0.30)
+    // Seated Night Courier Pilot (left seat x = -0.30)
     this.seatedDriver = new THREE.Group();
     const pilotX = -0.30;
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const pilotSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const pilotHairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 }));
     const pilotGoldMat = track(new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 }));
 
-    const pilotTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.155, 0.135, 0.34, 12)), hawaiianMat);
+    const pilotTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.155, 0.135, 0.34, 12)), courierMat);
     pilotTorso.scale.set(1.12, 1.0, 0.72);
     pilotTorso.position.set(pilotX, 1.29, 0.40);
-    const pilotShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.088, 0.23, 6, 10)), hawaiianMat);
+    const pilotShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.088, 0.23, 6, 10)), courierMat);
     pilotShoulders.rotation.z = Math.PI / 2;
     pilotShoulders.position.set(pilotX, 1.43, 0.40);
     const pilotChestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.06, 0.12, 8)), pilotSkinMat);
@@ -6904,7 +6904,7 @@ export class VehicleRig {
     this.group.add(this.headlightBeams);
   }
 
-  // Shared helper for seated Tommy Vercetti driver + interior cockpit on new custom cars
+  // Shared helper for seated Night Courier driver + interior cockpit on new custom cars
   _addNewCarInteriorAndDriver({
     track,
     darkTrimMat,
@@ -7010,20 +7010,20 @@ export class VehicleRig {
     );
     this.chassisGroup.add(interior);
 
-    // Seated Tommy Vercetti driver aligned to steering wheel
+    // Seated Night Courier driver aligned to steering wheel
     this.seatedDriver = new THREE.Group();
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const driverSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const driverHairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 }));
     const driverGoldMat = track(new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.92, roughness: 0.18 }));
 
-    const driverTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.28, 12)), hawaiianMat);
+    const driverTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.28, 12)), courierMat);
     driverTorso.scale.set(1.18, 1.0, 0.72);
     driverTorso.position.set(driverX, 0.87 + driverYOffset, seatZ);
-    const driverShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.095, 0.25, 6, 10)), hawaiianMat);
+    const driverShoulders = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.095, 0.25, 6, 10)), courierMat);
     driverShoulders.rotation.z = Math.PI / 2;
     driverShoulders.position.set(driverX, 0.98 + driverYOffset, seatZ);
     const driverChestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.068, 0.14, 8)), driverSkinMat);
@@ -7043,7 +7043,7 @@ export class VehicleRig {
     const handGeo = track(new THREE.SphereGeometry(0.036, 8, 8));
     const gripX = isSUV ? 0.145 : 0.132;
     for (const side of [-1, 1]) {
-      const sleeve = new THREE.Mesh(sleeveGeo, hawaiianMat);
+      const sleeve = new THREE.Mesh(sleeveGeo, courierMat);
       sleeve.position.set(side * 0.175, -0.02, -0.30);
       sleeve.rotation.y = -side * 0.16;
       const forearm = new THREE.Mesh(forearmGeo, driverSkinMat);
@@ -7090,7 +7090,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // 1. SABRE TURBO V8 MUSCLE CAR ('sabre')
+  // 1. BRAWLER TURBO V8 MUSCLE CAR ('sabre')
   // ===========================================================================
   _buildSabreMuscle({
     track,
@@ -7328,7 +7328,7 @@ export class VehicleRig {
       this.chassisGroup.add(stalk, housing, mPane, handle);
     }
 
-    // Rear Fascia: Muscle Bumper, Taillights, Plate ("SABRE 86") & Dual Chrome Exhaust Pipes
+    // Rear Fascia: Muscle Bumper, Taillights, Plate ("BRAWLER 86") & Dual Chrome Exhaust Pipes
     const rearBumper = new THREE.Mesh(track(createWrapBumperGeometry(2.04, 0.14, 0.18, 0.34, 0.02)), darkTrimMat);
     rearBumper.rotation.y = Math.PI;
     rearBumper.position.set(0, 0.42, -2.20);
@@ -7350,7 +7350,7 @@ export class VehicleRig {
       this.chassisGroup.add(tailBar, revLamp, tGlow);
     }
 
-    const plateTex = track(createLicensePlateTexture('SABRE 86'));
+    const plateTex = track(createLicensePlateTexture('BRAWLER 86'));
     const plateMat = track(
       new THREE.MeshStandardMaterial({
         map: plateTex,
@@ -7552,7 +7552,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // 2. COMET TARGA 86 SPORTS COUPE ('comet')
+  // 2. HALCYON TARGA 86 SPORTS COUPE ('comet')
   // ===========================================================================
   _buildCometTarga({
     track,
@@ -7781,7 +7781,7 @@ export class VehicleRig {
       this.chassisGroup.add(amb, rev);
     }
 
-    const plateTex = track(createLicensePlateTexture('COMET 86'));
+    const plateTex = track(createLicensePlateTexture('HALCYON 86'));
     const plateMat = track(
       new THREE.MeshStandardMaterial({ map: plateTex, emissive: '#ffffff', emissiveMap: plateTex, emissiveIntensity: 0.42, roughness: 0.28 })
     );
@@ -7941,7 +7941,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // 3. VICE RANCHER 4x4 SUV / OFF-ROADER ('rancher')
+  // 3. SOLMAR PROSPECTOR 4x4 SUV / OFF-ROADER ('rancher')
   // ===========================================================================
   _buildRancherSUV({
     track,
@@ -8382,7 +8382,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // 4. FORT BAXTER HUNTER MILITARY ATTACK HELICOPTER ('hunter')
+  // 4. FORT CALDER KESTREL MILITARY ATTACK HELICOPTER ('hunter')
   // ===========================================================================
   _buildHunterGunship({
     track,
@@ -8453,7 +8453,7 @@ export class VehicleRig {
       this.chassisGroup.add(sponson, nacelle, intake, exhaust);
     }
 
-    // 2. Stepped Armored Tandem Cockpit Canopy + Seated Tommy Vercetti Pilot
+    // 2. Stepped Armored Tandem Cockpit Canopy + Seated Night Courier Pilot
     const canopy = new THREE.Mesh(track(createHunterCanopyGeometry()), canopyGlassMat);
     this.chassisGroup.add(canopy);
     for (const frameZ of [1.96, 1.08, 0.68, -0.44]) {
@@ -8477,15 +8477,15 @@ export class VehicleRig {
     hudPanel.position.set(0, 1.66, 0.82);
     this.chassisGroup.add(hudPanel);
 
-    // Seated Tommy Vercetti in elevated rear pilot seat
+    // Seated Night Courier in elevated rear pilot seat
     this.seatedDriver = new THREE.Group();
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const pSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const pHairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 }));
-    const pTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.155, 0.135, 0.32, 12)), hawaiianMat);
+    const pTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.155, 0.135, 0.32, 12)), courierMat);
     pTorso.position.set(0, 1.68, 0.30);
     this.driverHeadGroup = new THREE.Group();
     this.driverHeadGroup.position.set(0, 1.94, 0.32);
@@ -8724,7 +8724,7 @@ export class VehicleRig {
   }
 
   // ===========================================================================
-  // 5. ESCOBAR VICE DODO HIGH-WING RUNWAY PROP PLANE ('dodo')
+  // 5. HALLORAN SOLMAR PUFFIN HIGH-WING RUNWAY PROP PLANE ('dodo')
   // ===========================================================================
   _buildDodoAirplane({
     track,
@@ -8778,7 +8778,7 @@ export class VehicleRig {
       this.chassisGroup.add(strut);
     };
 
-    // 1. Sleek Land-Plane Fuselage + Vice City Side Stripes + Cowling
+    // 1. Sleek Land-Plane Fuselage + Solmar Side Stripes + Cowling
     const fuselage = new THREE.Mesh(track(createDodoFuselageGeometry()), paintMat);
     fuselage.castShadow = true;
     fuselage.receiveShadow = true;
@@ -8911,7 +8911,7 @@ export class VehicleRig {
     tailStrobe.position.set(0, 1.50, -3.38);
     this.chassisGroup.add(tailFin, rudderTrim, topStrobe, hStab, tailStrobe);
 
-    // 5. Cabin Interior, Windows, Yoke & Seated Tommy Vercetti
+    // 5. Cabin Interior, Windows, Yoke & Seated Night Courier
     const cockpitFloor = new THREE.Mesh(track(new THREE.BoxGeometry(1.12, 0.06, 1.66)), dashMat);
     cockpitFloor.position.set(0, 0.92, 0.54);
     const avionicsPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 0.34, 0.42)), dashMat);
@@ -8943,11 +8943,11 @@ export class VehicleRig {
 
     this.seatedDriver = new THREE.Group();
     const pilotX = -0.28;
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 }));
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 }));
     const pSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const pHairMat = track(new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 }));
-    const pTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 12)), hawaiianMat);
+    const pTorso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 12)), courierMat);
     pTorso.position.set(pilotX, 1.22, 0.40);
     this.driverHeadGroup = new THREE.Group();
     this.driverHeadGroup.position.set(pilotX, 1.54, 0.42);
@@ -9342,7 +9342,7 @@ export class VehicleRig {
       }
     }
 
-    // Skimmer / Cuban Dodo Prop Seaplane spinning nose propeller + translucent prop-blur disc
+    // Pelican / Cuban Puffin Prop Seaplane spinning nose propeller + translucent prop-blur disc
     if (isPlane) {
       this._waveTime += safeDt * (1.8 + Math.min(Math.abs(speed) * 0.08, 2.2));
       if (this.propellerGroup && (occupied || isAirborne)) {
@@ -9357,7 +9357,7 @@ export class VehicleRig {
       }
     }
 
-    // Maverick Helicopter spinning main rotor & tail rotor + motion-blur rotor disc
+    // Heron Helicopter spinning main rotor & tail rotor + motion-blur rotor disc
     if (isHeli) {
       if (this.mainRotor) {
         this.mainRotor.rotation.y += dt * (occupied ? 24 : 2.5);
@@ -9374,7 +9374,7 @@ export class VehicleRig {
       }
     }
 
-    // Squalo Speedboat spinning V8 outboard propellers, dynamic water-jet foam & tropical wave bobbing
+    // Marlin Speedboat spinning V8 outboard propellers, dynamic water-jet foam & tropical wave bobbing
     if (isBoat) {
       this._waveTime += dt * (2.2 + Math.min(Math.abs(speed) * 0.1, 2.8));
       const propSpin = dt * (occupied ? 14 + Math.abs(speed) * 1.4 : 0);
@@ -9405,7 +9405,7 @@ export class VehicleRig {
       p.rotation.y = THREE.MathUtils.lerp(p.rotation.y, steer * (isBike ? 0.38 : 0.45), steerLerp);
     }
 
-    // Rhino Panzer Tank turret pivots smoothly slightly toward steering
+    // Bulwark Bulwark Tank turret pivots smoothly slightly toward steering
     if (this.turretPivot) {
       this.turretPivot.rotation.y = THREE.MathUtils.lerp(
         this.turretPivot.rotation.y,
@@ -9414,7 +9414,7 @@ export class VehicleRig {
       );
     }
 
-    // Animated rotating 3D steering wheel + seated Tommy hands & head following the turn
+    // Animated rotating 3D steering wheel + seated Courier hands & head following the turn
     if (this.steeringWheelPivot) {
       this.steeringWheelPivot.rotation.z = THREE.MathUtils.lerp(
         this.steeringWheelPivot.rotation.z,
@@ -9459,10 +9459,10 @@ export class VehicleRig {
     }
 
     // Dynamic suspension weight-transfer pitch, cornering roll & road-vibration bounce
-    // - Maverick Helicopter: subtle aerodynamic bank roll & forward pitch tilt during flight!
-    // - Squalo Speedboat: bows lifts smoothly onto plane with speed + gentle tropical wave roll!
-    // - PCJ-600 sportbike leans smoothly into turns: roll = -steer * 0.28 + damped accel/brake pitch!
-    // - Rhino Panzer Tank has ZERO body-roll / pitch wobble so it feels massive & unstoppable!
+    // - Heron Helicopter: subtle aerodynamic bank roll & forward pitch tilt during flight!
+    // - Marlin Speedboat: bows lifts smoothly onto plane with speed + gentle tropical wave roll!
+    // - RZ-6 sportbike leans smoothly into turns: roll = -steer * 0.28 + damped accel/brake pitch!
+    // - Bulwark Bulwark Tank has ZERO body-roll / pitch wobble so it feels massive & unstoppable!
     // - Cars: nose lifts on acceleration/nitro, dives on braking, body rolls outward in turns/drifts, subtle high-speed road bounce!
     const suspTarget = this.chassisGroup || this.bodyGroup || this.group;
     const absSpeed = Math.abs(speed);
@@ -9653,7 +9653,7 @@ export class VehicleRig {
       this.taillightGlowMat.opacity = baseGlow * subDim;
     }
 
-    // Sleek neon underglow illuminates during Nitro boost OR permanently when Vice Customs Neon Underglow Kit is installed!
+    // Sleek neon underglow illuminates during Nitro boost OR permanently when Solmar Customs Neon Underglow Kit is installed!
     const nitroGlow = Boolean(nitro);
     const permanentGlow = Boolean(customUnderglow) && !isSubmerged;
     if (this.underglowPlane) {
@@ -9679,7 +9679,7 @@ export class VehicleRig {
       this.nitroFlames.scale.set(0.92 + Math.random() * 0.16, 0.92 + Math.random() * 0.16, flicker);
     }
 
-    // Playable VCPD Police Cruiser alternating flashing red & blue roof beacons when occupied!
+    // Playable SPD Police Cruiser alternating flashing red & blue roof beacons when occupied!
     if (this.policeBeaconLMat && this.policeBeaconRMat) {
       if (occupied) {
         this._sirenFlashTime += dt * 10.5;
@@ -9763,17 +9763,17 @@ export class VehicleRig {
     }
     this.chassisGroup.add(interior);
 
-    // Seated 1986 Tommy Vercetti Driver Bust
+    // Seated 1986 Night Courier Driver Bust
     this.seatedDriver = new THREE.Group();
-    const hawaiianTex = track(createOutfitFabricTexture('#00b4d8', '#ffffff', true));
-    const hawaiianMat = track(
-      new THREE.MeshStandardMaterial({ map: hawaiianTex, roughness: 0.56, metalness: 0.04 })
+    const courierTex = track(createOutfitFabricTexture('#2b2f3a', '#ffb020', true));
+    const courierMat = track(
+      new THREE.MeshStandardMaterial({ map: courierTex, roughness: 0.56, metalness: 0.04 })
     );
     const driverSkinMat = track(new THREE.MeshStandardMaterial({ color: '#eab68c', roughness: 0.54 }));
     const driverHairMat = track(
       new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.54, metalness: 0.08 })
     );
-    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 10)), hawaiianMat);
+    const torso = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 10)), courierMat);
     torso.scale.set(1.16, 1.0, 0.72);
     torso.position.set(-0.42, 0.87 + driverYOffset, seatZ + 0.02);
 

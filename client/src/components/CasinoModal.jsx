@@ -1,3 +1,4 @@
+import { scoreHand } from '../net/blackjack.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, DollarSign, Flame, Play, RefreshCw, Sparkles, X, Zap } from 'lucide-react';
 
@@ -16,57 +17,6 @@ const ROULETTE_CHOICES = [
   { id: 'odd', label: 'ODD 2x', mult: 2, badgeClass: 'border-[#ff5fa2]/70 bg-[#ff2a85]/20 text-pink-200' },
   { id: 'zero', label: 'ZERO 0 — 14x', mult: 14, badgeClass: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200' },
 ];
-
-const SUITS = [
-  { symbol: '♠', red: false },
-  { symbol: '♥', red: true },
-  { symbol: '♦', red: true },
-  { symbol: '♣', red: false },
-];
-
-const RANKS = [
-  { label: 'A', value: 11 },
-  { label: '2', value: 2 },
-  { label: '3', value: 3 },
-  { label: '4', value: 4 },
-  { label: '5', value: 5 },
-  { label: '6', value: 6 },
-  { label: '7', value: 7 },
-  { label: '8', value: 8 },
-  { label: '9', value: 9 },
-  { label: '10', value: 10 },
-  { label: 'J', value: 10 },
-  { label: 'Q', value: 10 },
-  { label: 'K', value: 10 },
-];
-
-function createShuffledDeck() {
-  const deck = [];
-  for (const suit of SUITS) {
-    for (const rank of RANKS) {
-      deck.push({ label: rank.label, value: rank.value, suit: suit.symbol, red: suit.red });
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-function scoreHand(cards) {
-  let total = 0;
-  let aces = 0;
-  for (const card of cards) {
-    total += card.value;
-    if (card.label === 'A') aces += 1;
-  }
-  while (total > 21 && aces > 0) {
-    total -= 10;
-    aces -= 1;
-  }
-  return total;
-}
 
 function getRouletteColor(num) {
   if (num === 0) return 'green';
@@ -127,7 +77,7 @@ function PlayingCard({ card, hidden = false }) {
         }}
       >
         <span className="font-display text-[10px] font-black tracking-widest text-[#ffd84d]">
-          VICE
+          SOLMAR
         </span>
       </div>
     );
@@ -161,7 +111,7 @@ function PlayingCard({ card, hidden = false }) {
 
 export default function CasinoModal({
   cash = 0,
-  casinoName = 'Vice Grand Casino',
+  casinoName = 'Solmar Grand Casino',
   onCasinoBet,
   onSound,
   onClose,
@@ -185,7 +135,6 @@ export default function CasinoModal({
   const [bjActiveBet, setBjActiveBet] = useState(25);
   const [playerHand, setPlayerHand] = useState([]);
   const [dealerHand, setDealerHand] = useState([]);
-  const deckRef = useRef([]);
 
   const intervalRef = useRef(null);
   const timeoutRef = useRef(null);
@@ -370,202 +319,38 @@ export default function CasinoModal({
   };
 
   // 3. HIGH-STAKES BLACKJACK
-  const settleBlackjack = async ({ activeBet, choice, netDelta, won, summary }) => {
-    setBjPhase('settling');
+  const playBlackjackMove = async (action) => {
+    if (busy || (action === 'deal') === (bjPhase === 'playing')) return;
+    if (action === 'deal' && !canAffordBet) return;
+    onSound?.deal?.();
     setBusy(true);
     let res = null;
     try {
-      res = await onCasinoBet?.({
-        game: 'blackjack',
-        bet: activeBet,
-        choice,
-        netDelta,
-        won,
-        summary,
-        clientOutcome: {
-          netDelta,
-          payout: activeBet + netDelta,
-          won,
-          summary,
-        },
-      });
+      res = await onCasinoBet?.({ game: 'blackjack', action, bet });
     } catch (err) {
-      res = { ok: false, error: err?.message || 'Blackjack settlement failed.' };
+      res = { ok: false, error: err?.message };
     }
     if (!mountedRef.current) return;
     setBusy(false);
-    setBjPhase('done');
-
-    if (res && res.ok === false) {
-      setBanner({ text: res.error || 'Hand settlement failed.', tone: 'loss' });
+    if (!res?.ok) {
+      setBanner({ text: res?.error || 'The table did not answer. Try again.', tone: 'loss' });
       return;
     }
-
-    const finalDelta = Number.isFinite(Number(res?.netDelta)) ? Number(res.netDelta) : netDelta;
-    if (finalDelta > 0) {
-      onSound?.win?.(finalDelta > activeBet);
-    }
-    setBanner({
-      text:
-        finalDelta > 0
-          ? `${summary} (+$${finalDelta.toLocaleString()})`
-          : finalDelta === 0
-          ? `${summary} ($0 change)`
-          : `${summary} (-$${Math.abs(finalDelta).toLocaleString()})`,
-      tone: finalDelta > 0 ? 'win' : finalDelta === 0 ? 'neutral' : 'loss',
-    });
-  };
-
-  const handleDealBlackjack = async () => {
-    if (busy || bjPhase === 'playing' || !canAffordBet) return;
-    onSound?.deal?.();
-    const deck = createShuffledDeck();
-    const pHand = [deck.pop(), deck.pop()];
-    const dHand = [deck.pop(), deck.pop()];
-    deckRef.current = deck;
-
-    setPlayerHand(pHand);
-    setDealerHand(dHand);
-    setBjActiveBet(bet);
-
-    const pTotal = scoreHand(pHand);
-    const dTotal = scoreHand(dHand);
-
-    if (pTotal === 21 || dTotal === 21) {
-      if (pTotal === 21 && dTotal === 21) {
-        await settleBlackjack({
-          activeBet: bet,
-          choice: 'deal',
-          netDelta: 0,
-          won: false,
-          summary: 'Push! Both you and the Vice Dealer hit natural 21.',
-        });
-      } else if (pTotal === 21) {
-        await settleBlackjack({
-          activeBet: bet,
-          choice: 'deal',
-          netDelta: Math.round(bet * 1.5),
-          won: true,
-          summary: 'BLACKJACK! Natural 21 pays 3:2!',
-        });
-      } else {
-        await settleBlackjack({
-          activeBet: bet,
-          choice: 'deal',
-          netDelta: -bet,
-          won: false,
-          summary: 'Vice Dealer revealed natural Blackjack.',
-        });
-      }
+    setPlayerHand(res.playerHand);
+    // While playing only one dealer card is sent; the second slot is drawn face down
+    setDealerHand(res.phase === 'playing' ? [res.dealerHand[0], res.dealerHand[0]] : res.dealerHand);
+    setBjActiveBet(res.bet);
+    setBjPhase(res.phase);
+    if (res.phase === 'playing') {
+      setBanner({ text: `$${res.bet.toLocaleString()} on the table. Hit, Stand, or Double Down!`, tone: 'neutral' });
       return;
     }
-
-    setBjPhase('playing');
+    const n = res.netDelta;
+    if (n > 0) onSound?.win?.(n > res.bet);
     setBanner({
-      text: `Hand dealt ($${bet.toLocaleString()}). Hit, Stand, or Double Down!`,
-      tone: 'neutral',
+      text: `${res.summary} (${n > 0 ? '+' : n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString()})`,
+      tone: n > 0 ? 'win' : n === 0 ? 'neutral' : 'loss',
     });
-  };
-
-  const resolveDealerTurn = async (finalPlayerHand, activeBet, actionChoice) => {
-    const deck = [...deckRef.current];
-    const nextDealer = [...dealerHand];
-    while (scoreHand(nextDealer) < 17 && deck.length > 0) {
-      nextDealer.push(deck.pop());
-    }
-    deckRef.current = deck;
-    setDealerHand(nextDealer);
-
-    const pTotal = scoreHand(finalPlayerHand);
-    const dTotal = scoreHand(nextDealer);
-
-    if (dTotal > 21) {
-      await settleBlackjack({
-        activeBet,
-        choice: actionChoice,
-        netDelta: activeBet,
-        won: true,
-        summary: `Dealer busted with ${dTotal}! You win!`,
-      });
-    } else if (pTotal > dTotal) {
-      await settleBlackjack({
-        activeBet,
-        choice: actionChoice,
-        netDelta: activeBet,
-        won: true,
-        summary: `Your ${pTotal} beats Dealer's ${dTotal}!`,
-      });
-    } else if (pTotal === dTotal) {
-      await settleBlackjack({
-        activeBet,
-        choice: actionChoice,
-        netDelta: 0,
-        won: false,
-        summary: `Push at ${pTotal} — bet returned.`,
-      });
-    } else {
-      await settleBlackjack({
-        activeBet,
-        choice: actionChoice,
-        netDelta: -activeBet,
-        won: false,
-        summary: `Dealer's ${dTotal} beats your ${pTotal}.`,
-      });
-    }
-  };
-
-  const handleBlackjackHit = async () => {
-    if (busy || bjPhase !== 'playing') return;
-    onSound?.deal?.();
-    const deck = [...deckRef.current];
-    if (deck.length === 0) return;
-    const nextHand = [...playerHand, deck.pop()];
-    deckRef.current = deck;
-    setPlayerHand(nextHand);
-
-    const pTotal = scoreHand(nextHand);
-    if (pTotal > 21) {
-      await settleBlackjack({
-        activeBet: bjActiveBet,
-        choice: 'hit',
-        netDelta: -bjActiveBet,
-        won: false,
-        summary: `Bust at ${pTotal}! Dealer wins.`,
-      });
-    } else if (pTotal === 21) {
-      await resolveDealerTurn(nextHand, bjActiveBet, 'hit');
-    }
-  };
-
-  const handleBlackjackStand = async () => {
-    if (busy || bjPhase !== 'playing') return;
-    await resolveDealerTurn(playerHand, bjActiveBet, 'stand');
-  };
-
-  const handleBlackjackDouble = async () => {
-    if (busy || bjPhase !== 'playing' || playerHand.length !== 2 || cash < bjActiveBet * 2) return;
-    const doubledBet = bjActiveBet * 2;
-    setBjActiveBet(doubledBet);
-    onSound?.deal?.();
-
-    const deck = [...deckRef.current];
-    if (deck.length === 0) return;
-    const nextHand = [...playerHand, deck.pop()];
-    deckRef.current = deck;
-    setPlayerHand(nextHand);
-
-    const pTotal = scoreHand(nextHand);
-    if (pTotal > 21) {
-      await settleBlackjack({
-        activeBet: doubledBet,
-        choice: 'double',
-        netDelta: -doubledBet,
-        won: false,
-        summary: `Doubled & busted at ${pTotal}!`,
-      });
-    } else {
-      await resolveDealerTurn(nextHand, doubledBet, 'double');
-    }
   };
 
   const rouletteColor = getRouletteColor(rouletteNumber);
@@ -826,7 +611,7 @@ export default function CasinoModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-display font-bold uppercase tracking-wider text-emerald-200">
-                      Vice Dealer
+                      Dealer
                     </span>
                     <span className="font-mono font-bold text-[#ffd84d]">
                       Total: {dealerHand.length > 0 ? dealerVisibleScore : '—'}
@@ -878,7 +663,7 @@ export default function CasinoModal({
                     <button
                       type="button"
                       disabled={!canAffordBet || busy}
-                      onClick={handleDealBlackjack}
+                      onClick={() => playBlackjackMove('deal')}
                       className="px-7 py-2.5 rounded-xl font-display text-xs font-black uppercase tracking-widest bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:brightness-110 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
                     >
                       {bjPhase === 'done'
@@ -890,7 +675,7 @@ export default function CasinoModal({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={handleBlackjackHit}
+                        onClick={() => playBlackjackMove('hit')}
                         className="px-5 py-2 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-[#00f0ff] hover:bg-cyan-300 text-slate-950 transition"
                       >
                         HIT
@@ -898,7 +683,7 @@ export default function CasinoModal({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={handleBlackjackStand}
+                        onClick={() => playBlackjackMove('stand')}
                         className="px-5 py-2 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-[#ff2a85] hover:bg-[#ff4294] text-white transition"
                       >
                         STAND
@@ -906,7 +691,7 @@ export default function CasinoModal({
                       <button
                         type="button"
                         disabled={busy || playerHand.length !== 2 || cash < bjActiveBet * 2}
-                        onClick={handleBlackjackDouble}
+                        onClick={() => playBlackjackMove('double')}
                         className="px-5 py-2 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-[#ffd84d] hover:bg-amber-300 text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                       >
                         DOUBLE DOWN

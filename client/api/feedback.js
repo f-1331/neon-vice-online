@@ -1,4 +1,4 @@
-// Vercel Serverless Function — Bug Reports & Feature Suggestions API for Neon Vice Online
+// Vercel Serverless Function — Bug Reports & Feature Suggestions API for Solmar Nights
 // Maintains an in-memory ring buffer of up to 60 recent entries across warm invocations.
 // Security: strict server-side validation, input sanitization, attachment MIME/size caps,
 // thumbnail-only dataUrl caps (<= 220,000 chars), and per-IP rate limiting (max 10 posts / 5 min).
@@ -211,12 +211,8 @@ function parseBody(req) {
   return {};
 }
 
-function setCorsHeaders(req, res) {
-  const origin = req.headers?.origin;
-  res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+// The game calls this API from its own domain only, so no cross-origin headers are sent.
+function setNoStore(res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 }
 
@@ -227,7 +223,7 @@ function pruneBuffer() {
 }
 
 export default function handler(req, res) {
-  setCorsHeaders(req, res);
+  setNoStore(res);
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();

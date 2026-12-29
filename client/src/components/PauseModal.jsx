@@ -422,7 +422,7 @@ export default function PauseModal({
                       storyIndex,
                     });
                     setStatusMsg(
-                      `Server saved at Chapter ${Math.min(7, (storyIndex || 0) + 1)}! Resume anytime from Main Menu.`
+                      `Server saved at Chapter ${Math.min(8, (storyIndex || 0) + 1)}! Resume anytime from Main Menu.`
                     );
                   }}
                   className="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
@@ -445,12 +445,12 @@ export default function PauseModal({
             >
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-display font-bold uppercase tracking-widest text-[#ffd84d]">
-                  Classic Cheats
+                  Cheats
                 </span>
                 <span className="text-[10px] text-white/60">Type anytime while playing</span>
               </div>
               <div className="font-mono text-[11px] font-bold tracking-wide text-[#80ecff] leading-relaxed">
-                PANZER &bull; SEAWAYS &bull; ASPIRINE &bull; LEAVEMEALONE &bull; BIGBANG &bull; COMEFLYWITHME
+                IRONTIDE &bull; DRYWHEELS &bull; PATCHMEUP &bull; COOLDOWN &bull; FIREWORKS &bull; SKYTRAFFIC
               </div>
             </div>
           </div>

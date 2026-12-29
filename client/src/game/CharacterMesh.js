@@ -165,70 +165,28 @@ function drawClothFoldShading(ctx, w, h, strength = 1.0) {
 }
 
 function getCachedOutfitTexture(outfitKey, { jacketHex, shirtHex, style }) {
-  const cacheKey = `char-outfit-v3:${outfitKey}:${jacketHex}:${shirtHex}:${style}`;
+  const cacheKey = `char-outfit-v4:${outfitKey}:${jacketHex}:${shirtHex}:${style}`;
   return getCachedCharacterTexture(cacheKey, 512, 512, (ctx, w, h) => {
-    if (style === 'hawaiian') {
-      // Iconic 1986 Tommy Vercetti turquoise/cyan cotton shirt with dark-teal palm fronds & coral hibiscus
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#00d2f0');
-      grad.addColorStop(0.5, '#00b4d8');
-      grad.addColorStop(1, '#008eb0');
-      ctx.fillStyle = grad;
+    if (style === 'courier') {
+      // Night courier jacket: charcoal shell, amber dispatch sash, violet reflective piping
+      ctx.fillStyle = '#2b2f3a';
       ctx.fillRect(0, 0, w, h);
-
-      // Fine tropical cotton-linen slub weave
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
-      for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
-      ctx.fillStyle = 'rgba(0, 40, 62, 0.045)';
-      for (let x = 0; x < w; x += 3) ctx.fillRect(x, 0, 1, h);
-
-      // Layered dark-teal palm fronds (underlay + mid-tone)
-      drawWrappedPalmFrond(ctx, w, h, 92, 108, 0.52, 2.05, '#044859', 'rgba(2, 40, 54, 0.38)');
-      drawWrappedPalmFrond(ctx, w, h, 348, 244, -0.72, 2.15, '#065a6e', 'rgba(2, 40, 54, 0.38)');
-      drawWrappedPalmFrond(ctx, w, h, 192, 416, 0.88, 1.98, '#054e61', 'rgba(2, 40, 54, 0.32)');
-      drawWrappedPalmFrond(ctx, w, h, 448, 68, -0.34, 1.85, '#096d82');
-      drawWrappedPalmFrond(ctx, w, h, 260, 82, 1.42, 1.62, '#075e72');
-
-      // Crisp seafoam/ivory palm frond highlights for unmistakable 1986 pop
-      drawWrappedPalmFrond(ctx, w, h, 136, 140, 0.44, 1.84, '#d8f8ff', 'rgba(0, 70, 90, 0.22)');
-      drawWrappedPalmFrond(ctx, w, h, 396, 336, -0.58, 1.90, '#ecfeff', 'rgba(0, 70, 90, 0.22)');
-      drawWrappedPalmFrond(ctx, w, h, 60, 384, 1.12, 1.64, '#0b7b8f');
-      drawWrappedPalmFrond(ctx, w, h, 296, 76, -1.04, 1.72, '#d8f8ff');
-
-      // Rich coral hibiscus blossoms with petal veining & stamen
-      drawWrappedHibiscus(ctx, w, h, 236, 188, 23, '#ff5486', '#9d174d');
-      drawWrappedHibiscus(ctx, w, h, 448, 428, 21, '#fb7185', '#9d174d');
-      drawWrappedHibiscus(ctx, w, h, 56, 252, 19, '#ffe4ec', '#e11d48');
-      drawWrappedHibiscus(ctx, w, h, 368, 156, 18, '#ff7aa2', '#be185d');
-      drawWrappedHibiscus(ctx, w, h, 144, 460, 17, '#ff6392', '#be185d');
-
-      // Realistic cloth drape folds
-      drawClothFoldShading(ctx, w, h, 1.0);
-
-      // Center button placket edge stitching & shadow seam
-      ctx.fillStyle = 'rgba(0, 52, 72, 0.14)';
-      ctx.fillRect(w * 0.478, 0, w * 0.044, h);
-      ctx.strokeStyle = 'rgba(216, 248, 255, 0.32)';
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 1.4;
-      for (const sx of [w * 0.482, w * 0.518]) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+      ctx.lineCap = 'butt';
+      for (const [width, color] of [[0.2, '#8b7bff'], [0.16, '#ffb020']]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = h * width;
         ctx.beginPath();
-        ctx.moveTo(sx, 0);
-        ctx.lineTo(sx, h);
+        ctx.moveTo(-w * 0.1, h * 0.2);
+        ctx.lineTo(w * 1.1, h * 0.8);
         ctx.stroke();
       }
-
-      // Left chest pocket outline with hem fold & topstitching
-      ctx.fillStyle = 'rgba(0, 44, 62, 0.12)';
-      ctx.fillRect(w * 0.59, h * 0.28, w * 0.11, h * 0.13);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(w * 0.59, h * 0.28, w * 0.11, 5);
-      ctx.strokeStyle = 'rgba(216, 248, 255, 0.42)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(w * 0.593, h * 0.283, w * 0.104, h * 0.124);
-      ctx.setLineDash([]);
+      ctx.fillStyle = '#d9d4ff';
+      ctx.fillRect(0, h * 0.9, w, h * 0.025);
+      drawClothFoldShading(ctx, w, h, 1.0);
     } else if (style === 'vice-white') {
-      // Lance Vance / Sonny Forelli crisp white/lavender 1980s Miami linen blazer
+      // Crisp white/lavender 1980s Miami linen blazer
       const grad = ctx.createLinearGradient(0, 0, w, h);
       grad.addColorStop(0, '#fcfbff');
       grad.addColorStop(0.55, '#f4f0ff');
@@ -266,7 +224,7 @@ function getCachedOutfitTexture(outfitKey, { jacketHex, shirtHex, style }) {
       ctx.strokeRect(w * 0.58, h * 0.29, w * 0.10, h * 0.025);
       ctx.setLineDash([]);
     } else if (style === 'vcpd') {
-      // Authentic 1986 tan/olive VCPD uniform twill with stitched seams, badge emblem & patch accents
+      // Authentic 1986 tan/olive SPD uniform twill with stitched seams, badge emblem & patch accents
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#d4c194');
       grad.addColorStop(0.5, '#c6b07f');
@@ -297,7 +255,7 @@ function getCachedOutfitTexture(outfitKey, { jacketHex, shirtHex, style }) {
       }
       ctx.setLineDash([]);
 
-      // Subtle VCPD Florida green & gold crest emblem watermark
+      // Subtle SPD Florida green & gold crest emblem watermark
       ctx.fillStyle = '#1c7c54';
       ctx.beginPath();
       ctx.moveTo(84, 108);
@@ -642,7 +600,7 @@ function createSwatVestGeometry() {
   return geo;
 }
 
-// Sculpted blazer lower hem skirt flare (tailored 1980s Miami Vice jacket cut)
+// Sculpted blazer lower hem skirt flare (tailored 1980s 80s jacket cut)
 function createBlazerHemGeometry() {
   const pts = [
     new THREE.Vector2(0.150, 0.15),
@@ -699,7 +657,7 @@ function createBlazerLapelGeometry(side = -1) {
   return geo;
 }
 
-// Sculpted VCPD officer tapered necktie
+// Sculpted SPD officer tapered necktie
 function createNeckTieGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.014, 0.160);
@@ -1177,7 +1135,7 @@ function createSlickBackCrestGeometry() {
   return geo;
 }
 
-// Sculpted V-Rock downtown punk mohawk fin ridge
+// Sculpted Riptide Rock downtown punk mohawk fin ridge
 function createMohawkFinGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-0.098, 0.002);
@@ -1206,7 +1164,7 @@ function createMohawkFinGeometry() {
   return geo;
 }
 
-// 1986 Vice Panama Fedora crown & brim
+// 1986 Solmar Panama Fedora crown & brim
 function createFedoraCrownGeometry() {
   const pts = [
     new THREE.Vector2(0.005, 0.086),
@@ -1258,7 +1216,7 @@ function createFedoraBrimGeometry() {
   return geo;
 }
 
-// 1986 Ocean Beach translucent curved visor bill
+// 1986 Palmetto Beach translucent curved visor bill
 function createNeonVisorBrimGeometry() {
   const s = new THREE.Shape();
   s.absarc(0, 0, 0.155, -Math.PI * 0.36, Math.PI * 0.36, false);
@@ -1607,9 +1565,9 @@ function hashString(str = '') {
   return h >>> 0;
 }
 
-// 100% Procedural Stylized 1986 GTA Vice City Human Character Rig
-// Sculpted anatomical LatheGeometry limbs, Tommy Vercetti tucked Hawaiian shirt & open V-collar,
-// Lance Vance / Sonny Forelli pastel 80s linen blazer, VCPD khaki uniform & SWAT tactical armor,
+// 100% Procedural Stylized 1986 Solmar Human Character Rig
+// Sculpted anatomical LatheGeometry limbs, Night Courier tucked Hawaiian shirt & open V-collar,
+// Bram Okafor / Augustin Thorne pastel 80s linen blazer, SPD khaki uniform & SWAT tactical armor,
 // gold Cuban chain + medallion, wristwatch, sculpted pompadour hair, gold-bridge aviator shades,
 // sculpted 80s high-top sneakers & detailed 3D weapons.
 export class CharacterRig {
@@ -1716,14 +1674,14 @@ export class CharacterRig {
       ? 'crimson-suit'
       : outfitId || this.outfit.id;
 
-    const isHawaiian = !isPolice && !isSwat && !isSyndicate && effectiveOutfitId === 'tommy-hawaiian';
+    const isCourier = !isPolice && !isSwat && !isSyndicate && effectiveOutfitId === 'tommy-hawaiian';
     const isViceWhite = !isPolice && !isSwat && effectiveOutfitId === 'vice-white';
     const isBiker = !isPolice && !isSwat && effectiveOutfitId === 'biker-leather';
     const isTuxedo = !isPolice && !isSwat && effectiveOutfitId === 'tuxedo-boss';
     const isBeach = !isPolice && !isSwat && effectiveOutfitId === 'beach-shorts';
     const isGolf = !isPolice && !isSwat && effectiveOutfitId === 'golf-club';
-    const textureStyle = isHawaiian
-      ? 'hawaiian'
+    const textureStyle = isCourier
+      ? 'courier'
       : isViceWhite
       ? 'vice-white'
       : isPolice
@@ -1746,15 +1704,15 @@ export class CharacterRig {
       shirtHex: palette.shirt,
       style: textureStyle,
     });
-    const isJeans = isHawaiian || effectiveOutfitId === 'sunset-gold' || isBiker;
+    const isJeans = effectiveOutfitId === 'sunset-gold' || isBiker;
     const denimTex = getCachedDenimTexture(palette.pants, isJeans);
 
     const jacketMat = track(
       new THREE.MeshStandardMaterial({
         color: fabricTex ? '#ffffff' : palette.jacket,
         map: fabricTex || null,
-        roughness: isBiker ? 0.26 : isHawaiian || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
-        metalness: isBiker ? 0.24 : isHawaiian || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
+        roughness: isBiker ? 0.26 : isCourier || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
+        metalness: isBiker ? 0.24 : isCourier || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
       })
     );
     const oliveBrownMat = isPolice
@@ -1813,7 +1771,7 @@ export class CharacterRig {
     );
     const shoeStripeMat = track(
       new THREE.MeshStandardMaterial({
-        color: isPolice || isSwat ? '#1e293b' : isHawaiian ? '#00b4d8' : palette.accent || palette.shoes,
+        color: isPolice || isSwat ? '#1e293b' : isCourier ? '#ffb020' : palette.accent || palette.shoes,
         roughness: 0.35,
       })
     );
@@ -1857,14 +1815,14 @@ export class CharacterRig {
     );
     const beltMat = track(
       new THREE.MeshStandardMaterial({
-        color: isHawaiian ? '#3b2314' : '#141418',
+        color: isCourier ? '#3b2314' : '#141418',
         roughness: 0.42,
         metalness: 0.22,
       })
     );
     const shadesFrameMat = track(
       new THREE.MeshStandardMaterial({
-        color: isViceWhite || isHawaiian ? '#eab308' : '#e2e8f0',
+        color: isViceWhite || isCourier ? '#eab308' : '#e2e8f0',
         metalness: 0.96,
         roughness: 0.14,
       })
@@ -1893,7 +1851,7 @@ export class CharacterRig {
     belt.position.y = 1.028;
     this.bodyPivot.add(belt);
 
-    const buckleMat = isHawaiian || isViceWhite || isPolice ? goldMat : silverMat;
+    const buckleMat = isCourier || isViceWhite || isPolice ? goldMat : silverMat;
     const buckle = new THREE.Mesh(g.buckle, buckleMat);
     buckle.position.set(0, 1.028, 0.122);
     this.bodyPivot.add(buckle);
@@ -1964,7 +1922,7 @@ export class CharacterRig {
       collar.position.set(0, 1.525, 0.0);
       this.bodyPivot.add(chestPatch, collar);
     } else if (isPolice) {
-      // Authentic 1986 Florida / Vice City Khaki short-sleeve uniform details
+      // Authentic 1986 Florida / Solmar Khaki short-sleeve uniform details
       const tie = new THREE.Mesh(g.neckTie, oliveBrownMat);
       tie.position.set(0, 1.36, 0.152);
       tie.rotation.x = -0.04;
@@ -1998,7 +1956,7 @@ export class CharacterRig {
       epR.rotation.z = Math.PI / 2 - 0.14;
       epR.position.set(0.178, 1.535, 0);
 
-      // Shiny gold 6-point VCPD chest badge + nameplate
+      // Shiny gold 6-point SPD chest badge + nameplate
       const badge = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 6)), goldMat);
       badge.rotation.x = Math.PI / 2;
       badge.position.set(-0.108, 1.438, 0.160);
@@ -2024,57 +1982,21 @@ export class CharacterRig {
         badgeCore,
         namePlate
       );
-    } else if (isHawaiian) {
-      // Iconic 1986 Tommy Vercetti Hawaiian shirt: crisp tucked waistband + open V-neck collar + tanned collarbone chest + thin gold chain + white buttons
-      const chestV = new THREE.Mesh(track(new THREE.ConeGeometry(0.086, 0.215, 14)), skinMat);
-      chestV.rotation.x = Math.PI - 0.24;
-      chestV.scale.set(1.0, 1.0, 0.42);
-      chestV.position.set(0, 1.452, 0.128);
-
-      // Sculpted open camp-collar wings framing the V-neck
-      const cL = new THREE.Mesh(g.campCollarL, jacketMat);
-      cL.position.set(-0.022, 1.504, 0.114);
-      cL.rotation.set(-0.22, -0.22, 0.08);
-      const cR = new THREE.Mesh(g.campCollarR, jacketMat);
-      cR.position.set(0.022, 1.504, 0.114);
-      cR.rotation.set(-0.22, 0.22, -0.08);
-
-      const backCollar = new THREE.Mesh(
-        track(new THREE.TorusGeometry(0.078, 0.019, 8, 16, Math.PI * 1.16)),
-        jacketMat
+    } else if (isCourier) {
+      // Night courier jacket: high closed collar, full amber zip and a dispatch radio on the shoulder
+      const collar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.1, 0.075, 16, 1, true)), jacketMat);
+      collar.material.side = THREE.DoubleSide;
+      collar.position.set(0, 1.535, 0.002);
+      const amberMat = track(
+        new THREE.MeshStandardMaterial({ color: '#ffb020', emissive: '#ffb020', emissiveIntensity: 0.25, roughness: 0.5 })
       );
-      backCollar.rotation.set(Math.PI / 2 + 0.18, 0, Math.PI * 0.92);
-      backCollar.position.set(0, 1.536, -0.004);
-
-      // Vertical button placket & crisp white pearlescent buttons down to tucked waistband
-      const placket = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.013, 0.28, 4, 8)), jacketMat);
-      placket.scale.set(1.0, 1.0, 0.55);
-      placket.position.set(0, 1.195, 0.148);
-      const btnGeo = track(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 10));
-      btnGeo.rotateX(Math.PI / 2);
-      for (const by of [1.31, 1.23, 1.15, 1.07]) {
-        const btn = new THREE.Mesh(btnGeo, pearlBtnMat);
-        btn.position.set(0, by, 0.157);
-        this.bodyPivot.add(btn);
-      }
-
-      // Thin gleaming 1986 gold chain across tanned collarbone chest
-      const chain = new THREE.Mesh(
-        track(new THREE.TorusGeometry(0.070, 0.006, 8, 20, Math.PI * 1.12)),
-        goldMat
-      );
-      chain.rotation.set(0.24, 0, Math.PI * 0.94);
-      chain.position.set(0, 1.505, 0.116);
-
-      const pendantRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.0095, 0.0028, 6, 12)), goldMat);
-      pendantRing.position.set(0, 1.436, 0.148);
-      const pendant = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.013, 0)), goldMat);
-      pendant.scale.set(0.9, 1.2, 0.42);
-      pendant.position.set(0, 1.422, 0.150);
-
-      this.bodyPivot.add(chestV, cL, cR, backCollar, placket, chain, pendantRing, pendant);
+      const zip = new THREE.Mesh(track(new THREE.BoxGeometry(0.012, 0.42, 0.012)), amberMat);
+      zip.position.set(0, 1.26, 0.15);
+      const radio = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.085, 0.032)), amberMat);
+      radio.position.set(0.135, 1.42, 0.125);
+      this.bodyPivot.add(collar, zip, radio);
     } else {
-      // Tailored 1980s Miami Vice Blazer (Lance Vance / Sonny Forelli white/lavender suit or Syndicate mob suit)
+      // Tailored 1980s 80s Blazer (Bram Okafor / Augustin Thorne white/lavender suit or Syndicate mob suit)
       const blazerHem = new THREE.Mesh(g.blazerHem, jacketMat);
       blazerHem.position.y = 0.930;
 
@@ -2387,7 +2309,7 @@ export class CharacterRig {
       );
     }
 
-    // Head accessories: Vice Panama Fedora Hat or Ocean Beach Neon Visor (emissive materials only)
+    // Head accessories: Solmar Panama Fedora Hat or Palmetto Beach Neon Visor (emissive materials only)
     if (!isSwat && !isPolice && resolvedAccessory === 'fedora') {
       const fedoraMat = track(
         new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.58, metalness: 0.05 })
@@ -2560,7 +2482,7 @@ export class CharacterRig {
 
     const rightHand = this.rightArm.userData.hand;
 
-    // Vice 9mm Pistol (Slot 2)
+    // Solmar 9mm Pistol (Slot 2)
     this.pistolMesh = new THREE.Group();
     this.pistolMesh.position.set(0, -0.035, 0.015);
     const pSlide = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.25, 0.052)), gunMetal);

@@ -98,7 +98,7 @@ function overlapsBuilding(x, z, pad = 0.6) {
   return null;
 }
 
-test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), 20 Packages, 8 Ramps, 37 Vehicles (31 land/heli + 6 Squalo boats), 5 Weapons & Pay n Spray (170, 185) are valid', () => {
+test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), 20 Packages, 8 Ramps, 37 Vehicles (31 land/heli + 6 Marlin boats), 5 Weapons & Quick Coat (170, 185) are valid', () => {
   assert.ok(LAND_ZONES.length >= 25);
   assert.equal(BRIDGES.length, 14, 'Expected 14 causeway & skyway bridges in 3.2km Mega-Archipelago');
   const namedIslands = new Set(
@@ -116,9 +116,9 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     BUILDINGS.length + CITY_FILLER_BUILDINGS.length,
     'Expected BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
   );
-  // Iconic 1986 Ocean View -> Vice Beach -> Atlantic Ocean vista on East Island must remain completely open
+  // Iconic 1986 Ocean View -> Solmar Beach -> Atlantic Ocean vista on East Island must remain completely open
   const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.x < 680 && b.z > -375 && b.z < 395);
-  assert.equal(beachBlockers.length, 0, 'Central Ocean Beach beachfront must have zero filler buildings blocking the ocean view');
+  assert.equal(beachBlockers.length, 0, 'Central Palmetto Beach beachfront must have zero filler buildings blocking the ocean view');
 
   assert.equal(STUNT_RAMPS.length, 12);
   assert.equal(HIDDEN_PACKAGES.length, 30);
@@ -126,7 +126,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
-  // Verify all 6 iconic Vice City weapons exist in WEAPON_STATS (including Slot 6 PSG-1 Sniper)
+  // Verify all 6 iconic Solmar weapons exist in WEAPON_STATS (including Slot 6 PSG-1 Sniper)
   for (const weaponId of ['fists', 'pistol', 'smg', 'shotgun', 'rpg', 'sniper']) {
     assert.ok(WEAPON_STATS[weaponId], `WEAPON_STATS missing ${weaponId}`);
     assert.equal(WEAPON_STATS[weaponId].id, weaponId);
@@ -135,7 +135,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(WEAPON_STATS.sniper.scoped, true);
   assert.ok(WEAPON_STATS.sniper.range >= 180);
 
-  // Verify Downtown district lookup at VCN Tower (-224, -230), Key Vice & all 4 new expansion islands
+  // Verify Downtown district lookup at SBN Tower (-224, -230), Key Solmar & all 4 new expansion islands
   assert.equal(getDistrictAt(-224, -230), 'Downtown');
   assert.equal(getLandZone(0, 560), 'key-vice');
   assert.equal(getLandZone(865, 20), 'paradise');
@@ -143,21 +143,21 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(getLandZone(0, -1115), 'north-keys');
   assert.equal(getLandZone(0, 1120), 'south-keys');
 
-  // Verify 6 flyable Maverick helicopters, 1 Fort Baxter Rhino, 2 VCPD Cruisers (31 land/heli total) & 6 Squalo boats (strictly in water)
+  // Verify 6 flyable Heron helicopters, 1 Fort Calder Bulwark, 2 SPD Cruisers (31 land/heli total) & 6 Marlin boats (strictly in water)
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
   const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
   const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
   const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
   const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
-  assert.equal(mavericks.length, 6, 'Expected 6 Maverick helicopters in INITIAL_VEHICLES');
-  assert.equal(rhinos.length, 1, 'Expected 1 Fort Baxter Rhino tank in INITIAL_VEHICLES');
-  assert.equal(vcpdCruisers.length, 2, 'Expected 2 VCPD Cruisers in INITIAL_VEHICLES');
-  assert.equal(squalos.length, 6, 'Expected 6 Squalo speedboats in INITIAL_VEHICLES');
+  assert.equal(mavericks.length, 6, 'Expected 6 Heron helicopters in INITIAL_VEHICLES');
+  assert.equal(rhinos.length, 1, 'Expected 1 Fort Calder Bulwark tank in INITIAL_VEHICLES');
+  assert.equal(vcpdCruisers.length, 2, 'Expected 2 SPD Cruisers in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 6, 'Expected 6 Marlin speedboats in INITIAL_VEHICLES');
   assert.equal(landVehicles.length, 53, 'Expected 53 land/heli/plane vehicles in INITIAL_VEHICLES');
   const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer' || v.model === 'dodo');
-  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Skimmer + Dodo) in INITIAL_VEHICLES');
+  assert.equal(planes.length, 2, 'Expected 2 Airplanes (Pelican + Puffin) in INITIAL_VEHICLES');
   const hunters = INITIAL_VEHICLES.filter((v) => v.model === 'hunter');
-  assert.equal(hunters.length, 1, 'Expected 1 Fort Baxter Hunter Gunship in INITIAL_VEHICLES');
+  assert.equal(hunters.length, 1, 'Expected 1 Fort Calder Kestrel Gunship in INITIAL_VEHICLES');
 
   for (const heli of mavericks) {
     assert.equal(isPointOnLand(heli.x, heli.z), true, `${heli.id} must be on LAND_ZONES`);
@@ -171,8 +171,8 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     assert.equal(overlapsBuilding(boat.x, boat.z, 1.0), null, `${boat.id} overlaps building`);
   }
 
-  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Pay n Spray must be on LAND_ZONES');
-  assert.equal(overlapsBuilding(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 0.5), null, 'Pay n Spray overlaps building');
+  assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Quick Coat must be on LAND_ZONES');
+  assert.equal(overlapsBuilding(PAY_N_SPRAY.x, PAY_N_SPRAY.z, 0.5), null, 'Quick Coat overlaps building');
 
   for (const r of STUNT_RAMPS) {
     assert.ok(r.x > WORLD_BOUNDS.minX && r.x < WORLD_BOUNDS.maxX, `Ramp ${r.id} X bounds`);
@@ -197,7 +197,7 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   }
 });
 
-test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Sonny Forelli (360 HP), El Banco vault hold_zone & valid on-land non-colliding coords', () => {
+test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Augustin Thorne (360 HP), Banco Marisol vault hold_zone & valid on-land non-colliding coords', () => {
   assert.equal(STORY_CHAPTERS.length, 8);
   const expectedTags = [
     'AMBUSH',
@@ -301,8 +301,8 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
       }
 
       if (stage.kind === 'hold_zone' && ch.id === 'ch-6-the-job') {
-        assert.equal(stage.holdSec, 8, 'El Banco vault hold_zone must be 8s');
-        assert.equal(stage.grantStars, 3, 'El Banco vault hold_zone must trigger 3-star SWAT');
+        assert.equal(stage.holdSec, 8, 'Banco Marisol vault hold_zone must be 8s');
+        assert.equal(stage.grantStars, 3, 'Banco Marisol vault hold_zone must trigger 3-star SWAT');
         foundElBancoVault = true;
       }
     }
@@ -312,9 +312,9 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
   assert.equal(STORY_CHAPTERS[0].rewardCash, 55, 'Chapter 1 reward must be $55');
   assert.equal(STORY_CHAPTERS[6].rewardCash, 1550, 'Chapter 7 reward must be $1,550');
   assert.equal(STORY_CHAPTERS[7].rewardCash, 2250, 'Chapter 8 Casino Heist reward must be $2,250');
-  assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Stinger (220 HP) convoy must exist');
-  assert.equal(foundElBancoVault, true, 'Chapter 6 El Banco vault hold_zone stage must exist');
-  assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Sonny Forelli (hp: 360) must exist');
+  assert.equal(foundArmoredConvoy, true, 'Chapter 4 Syndicate Armored Mistral (220 HP) convoy must exist');
+  assert.equal(foundElBancoVault, true, 'Chapter 6 Banco Marisol vault hold_zone stage must exist');
+  assert.equal(foundSonnyBoss, true, 'Chapter 7 Boss Augustin Thorne (hp: 360) must exist');
 });
 
 test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding coordinates', () => {
@@ -335,7 +335,7 @@ test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding c
     assert.equal(overlapsBuilding(r.x, r.z, 0.8), null, `Rampage ${r.id} overlaps building`);
   }
 
-  assert.equal(STREET_RACES.length, 5, 'Expected 5 STREET_RACES including Mt. Vice Summit Hillclimb');
+  assert.equal(STREET_RACES.length, 5, 'Expected 5 STREET_RACES including Mt. Solmar Summit Hillclimb');
   const raceIds = new Set();
   for (const race of STREET_RACES) {
     assert.ok(typeof race.id === 'string' && race.id.length > 0, 'Street race missing id');
@@ -358,7 +358,7 @@ test('All 3 RAMPAGE_MISSIONS & 2 STREET_RACES have valid on-land non-colliding c
   }
 });
 
-test('CollisionSystem pushes players out of Ocean View Hotel (250, 148), Vercetti Estate (0, 38), clamps water (115, 160) & camera rays', () => {
+test('CollisionSystem pushes players out of Ocean View Hotel (250, 148), Marlow House (0, 38), clamps water (115, 160) & camera rays', () => {
   const cs = new CollisionSystem();
 
   // 1. Ocean View Hotel (x: 250, z: 148, w: 44, d: 36 -> X: 228..272, Z: 130..166)
@@ -370,13 +370,13 @@ test('CollisionSystem pushes players out of Ocean View Hotel (250, 148), Vercett
   const clamped = cs.clampCameraPosition({ x: 288, y: 2, z: 148 }, { x: 250, y: 2, z: 148 });
   assert.ok(clamped.x > 271.5, `Camera should stop cleanly outside Ocean View Hotel wall, got ${clamped.x}`);
 
-  // 2. Vercetti Estate on Starfish Island (x: 0, z: 38, w: 48, d: 30 -> X: -24..24, Z: 23..53)
+  // 2. Marlow House on Orchid Key (x: 0, z: 38, w: 48, d: 30 -> X: -24..24, Z: 23..53)
   const estateRes = cs.resolvePlayerCircle(0, 38, 0.55);
   assert.equal(estateRes.collided, true);
   assert.equal(isPointOnLand(estateRes.x, estateRes.z), true);
   assert.equal(overlapsBuilding(estateRes.x, estateRes.z, 0.1), null);
 
-  // 3. Water-Boundary Land Clamping (Vice Bay water at x: 115, z: 160 clamps back to nearest land)
+  // 3. Water-Boundary Land Clamping (Solmar Bay water at x: 115, z: 160 clamps back to nearest land)
   const waterRes = cs.resolvePlayerCircle(115, 160, 0.55);
   assert.equal(waterRes.collided, true);
   assert.equal(isPointOnLand(waterRes.x, waterRes.z), true, 'Water point must clamp cleanly onto land');
@@ -434,9 +434,9 @@ test('StuntSystem ramp height sampling & package pickup deduplication', () => {
   stunts.dispose();
 });
 
-test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spray (170, 185), /unstuck & side-activity rewards', () => {
+test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Quick Coat (170, 185), /unstuck & side-activity rewards', () => {
   resetSaveData();
-  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  const solo = new LocalSoloSocket({ nickname: 'Courier', outfit: 'tommy-hawaiian' });
   try {
     assert.equal(solo.player.x, 288);
     assert.equal(solo.player.z, 148);
@@ -455,7 +455,7 @@ test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Pay n Spr
     assert.equal(fireRes.hit, true);
     assert.equal(fireRes.vehicleHit.hp, 75);
 
-    // Enter, drive to Pay 'n' Spray (170, 185) & repair
+    // Enter, drive to Quick Coat (170, 185) & repair
     solo.emit('vehicle:enter', { vehicleId: firstCarId }, () => {});
     solo.emit('vehicle:update', { x: 170, z: 185, yaw: 0, speed: 0, steer: 0, drifting: false, nitro: false });
     assert.equal(solo.player.x, PAY_N_SPRAY.x);
@@ -509,7 +509,7 @@ test('SaveManager sanitizes, clamps storyIndex to 7, and round-trips JSON save d
   assert.equal(loadSaveData().storyIndex, 0);
 });
 
-test('All 7 Vice City Easter Eggs, 8 Classic Cheat Codes & SaveManager discoveredEggs persistence are valid', () => {
+test('All 7 Solmar Easter Eggs, 8 Classic Cheat Codes & SaveManager discoveredEggs persistence are valid', () => {
   assert.equal(EASTER_EGGS.length, 7);
   const eggIds = new Set();
   for (const egg of EASTER_EGGS) {
@@ -529,7 +529,7 @@ test('All 7 Vice City Easter Eggs, 8 Classic Cheat Codes & SaveManager discovere
 
   assert.equal(CHEAT_CODES.length, 8);
   const codes = new Set(CHEAT_CODES.map((c) => c.code));
-  for (const requiredCode of ['PANZER', 'SEAWAYS', 'ASPIRINE', 'BIGBANG']) {
+  for (const requiredCode of ['IRONTIDE', 'DRYWHEELS', 'PATCHMEUP', 'FIREWORKS']) {
     assert.ok(codes.has(requiredCode), `Missing required cheat code: ${requiredCode}`);
   }
   for (const c of CHEAT_CODES) {
@@ -623,14 +623,14 @@ test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager 
   assert.deepEqual(loadSaveData().ownedProperties, []);
 });
 
-test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player to land & chasing VCPD stays strictly land-locked', () => {
+test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player to land & chasing SPD stays strictly land-locked', () => {
   resetSaveData();
-  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  const solo = new LocalSoloSocket({ nickname: 'Courier', outfit: 'tommy-hawaiian' });
   try {
-    assert.equal(isPointInWater(115, 160), true, 'Vice Bay (115, 160) must be water');
-    assert.equal(isPointOnLand(115, 160), false, 'Vice Bay (115, 160) must not be land');
+    assert.equal(isPointInWater(115, 160), true, 'Solmar Bay (115, 160) must be water');
+    assert.equal(isPointOnLand(115, 160), false, 'Solmar Bay (115, 160) must not be land');
 
-    // On-foot player swims into Vice Bay water (115, 160, y: -0.58)
+    // On-foot player swims into Solmar Bay water (115, 160, y: -0.58)
     solo.emit('player:move', {
       x: 115,
       y: -0.58,
@@ -639,11 +639,11 @@ test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player
       anim: 'swim',
       swimming: true,
     });
-    assert.equal(solo.player.x, 115, 'Swimming player X must stay in Vice Bay water without snapping to land');
-    assert.equal(solo.player.z, 160, 'Swimming player Z must stay in Vice Bay water without snapping to land');
+    assert.equal(solo.player.x, 115, 'Swimming player X must stay in Solmar Bay water without snapping to land');
+    assert.equal(solo.player.z, 160, 'Swimming player Z must stay in Solmar Bay water without snapping to land');
     assert.ok(solo.player.y < 0, `Expected underwater swim depth y < 0, got ${solo.player.y}`);
 
-    // Trigger 5-star VCPD chase while player swims in Vice Bay
+    // Trigger 5-star SPD chase while player swims in Solmar Bay
     solo.player.wantedStars = 5;
     solo.player.lastCrimeAt = Date.now();
     solo.player.spawnShieldUntil = Date.now() + 60000;
@@ -656,13 +656,13 @@ test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player
           assert.equal(
             isPointInWater(cop.x, cop.z, 1.5),
             true,
-            `VCPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            `SPD boat ${cop.id} touched land at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
           );
         } else {
           assert.equal(
             isPointOnLand(cop.x, cop.z, 0.5),
             true,
-            `VCPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
+            `SPD unit ${cop.id} (${cop.kind}) entered water at (${cop.x.toFixed(2)}, ${cop.z.toFixed(2)})`
           );
         }
       }
@@ -672,9 +672,9 @@ test('LocalSoloSocket swimming (115, 160, y: -0.58) does not snap on-foot player
   }
 });
 
-test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reject Ocean Beach land (305, 148) and sail far into open Atlantic Ocean (540, 0)', () => {
+test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reject Palmetto Beach land (305, 148) and sail far into open Atlantic Ocean (540, 0)', () => {
   resetSaveData();
-  assert.equal(isPointOnLand(305, 148), true, 'Ocean Beach (305, 148) must be land');
+  assert.equal(isPointOnLand(305, 148), true, 'Palmetto Beach (305, 148) must be land');
   const clamped = clampToNearestWater(305, 148, 2.6);
   assert.equal(isPointInWater(clamped.x, clamped.z), true, 'clampToNearestWater must push land coordinate into water');
   assert.equal(isPointOnLand(clamped.x, clamped.z), false, 'clamped boat point must not be on land');
@@ -684,17 +684,17 @@ test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reje
   assert.equal(ocean.z, 0, 'Open Atlantic Ocean Z (0) must not hit an invisible wall');
   assert.equal(isPointInWater(ocean.x, ocean.z), true, 'Open Atlantic Ocean (540, 0) must be water');
 
-  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
+  const solo = new LocalSoloSocket({ nickname: 'Courier', outfit: 'tommy-hawaiian' });
   try {
     const boat = solo.vehicles.get('boat-1');
-    assert.ok(boat && boat.model === 'squalo', 'boat-1 Squalo must exist');
+    assert.ok(boat && boat.model === 'squalo', 'boat-1 Marlin must exist');
     assert.equal(isPointInWater(boat.x, boat.z), true, 'boat-1 must start in water');
 
     let enterRes = null;
     solo.emit('vehicle:enter', { vehicleId: 'boat-1' }, (r) => { enterRes = r; });
     assert.equal(enterRes.ok, true);
 
-    // Steering boat-1 onto Ocean Beach land (305, 148) pushes it cleanly back into water
+    // Steering boat-1 onto Palmetto Beach land (305, 148) pushes it cleanly back into water
     solo.emit('vehicle:update', {
       x: 305,
       z: 148,
@@ -721,7 +721,7 @@ test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reje
     assert.equal(boat.z, 0, 'boat-1 must sail freely to open Atlantic Ocean z=0');
     assert.equal(isPointInWater(boat.x, boat.z), true);
 
-    // VIP Squalo delivery spawns strictly in nearest open water
+    // VIP Marlin delivery spawns strictly in nearest open water
     solo.emit('vehicle:exit', {}, () => {});
     solo.player.x = 288;
     solo.player.z = 148;
@@ -729,13 +729,13 @@ test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reje
     let vipRes = null;
     solo.emit('shop:buyVipVehicle', { vipId: 'vip-squalo' }, (r) => { vipRes = r; });
     assert.equal(vipRes.ok, true);
-    assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Squalo must spawn strictly in open water');
+    assert.equal(isPointInWater(vipRes.vehicle.x, vipRes.vehicle.z), true, 'VIP Marlin must spawn strictly in open water');
   } finally {
     solo.destroy();
   }
 });
 
-test('RADIO_STATIONS exports all 7 Vice City radio slots (Off + Flash FM, Fever 105, Wave 103, V-Rock, Emotion 98.3, Wildstyle)', () => {
+test('RADIO_STATIONS exports all 7 Solmar radio slots (Off + Nightjar FM, Goldline 104, Tidal 101, Riptide Rock, Afterglow 97, Circuit Breaks)', () => {
   assert.equal(RADIO_STATIONS.length, 7, `Expected 7 RADIO_STATIONS, got ${RADIO_STATIONS.length}`);
   assert.equal(RADIO_STATIONS[0].id, 'off', 'Station index 0 must be Radio Off');
 
@@ -750,18 +750,18 @@ test('RADIO_STATIONS exports all 7 Vice City radio slots (Off + Flash FM, Fever 
   }
 
   const normalizedNames = RADIO_STATIONS.map((s) => s.name.toLowerCase());
-  for (const expected of ['Flash FM', 'Fever 105', 'Wave 103', 'V-Rock', 'Emotion 98.3', 'Wildstyle']) {
+  for (const expected of ['Nightjar FM', 'Goldline 104', 'Tidal 101', 'Riptide Rock', 'Afterglow 97', 'Circuit Breaks']) {
     assert.ok(
       normalizedNames.some((n) => n.includes(expected.toLowerCase())),
-      `Missing iconic Vice City radio station: ${expected} (found: ${RADIO_STATIONS.map((s) => s.name).join(', ')})`
+      `Missing iconic Solmar radio station: ${expected} (found: ${RADIO_STATIONS.map((s) => s.name).join(', ')})`
     );
   }
 });
 
-test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (water pursuit at (105, 130) + cross-island chase)', () => {
+test('120-tick SPD Land & Barracuda Boat invariants across Solo & P2P Online (water pursuit at (105, 130) + cross-island chase)', () => {
   resetSaveData();
   const boatSpawns = POLICE_PATROL_SPAWNS.filter((c) => c.kind === 'boat');
-  assert.equal(boatSpawns.length, 2, 'Expected 2 VCPD Predator boats in POLICE_PATROL_SPAWNS');
+  assert.equal(boatSpawns.length, 2, 'Expected 2 SPD Barracuda boats in POLICE_PATROL_SPAWNS');
   for (const b of boatSpawns) {
     assert.equal(isPointInWater(b.x, b.z, 4.5), true, `${b.id} must spawn strictly in water with 4.5m margin`);
   }
@@ -773,8 +773,8 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
   assert.equal(getLandZone(115, 78), 'bridge');
   assert.equal(getLandZone(105, 130), 'water');
 
-  const solo = new LocalSoloSocket({ nickname: 'TommyV', outfit: 'tommy-hawaiian' });
-  const p2p = new P2PHostSocket({ nickname: 'HostV', outfit: 'vice-white', roomName: 'Vice Bay Ops', maxPlayers: 6 });
+  const solo = new LocalSoloSocket({ nickname: 'Courier', outfit: 'tommy-hawaiian' });
+  const p2p = new P2PHostSocket({ nickname: 'HostV', outfit: 'vice-white', roomName: 'Solmar Bay Ops', maxPlayers: 6 });
 
   try {
     const p2pPlayer = p2p.players.get(p2p.id);
@@ -791,7 +791,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
       assert.equal(isPointInWater(boat1.x, boat1.z, 4.5), true, `${name}: boat1 starts strictly in water`);
       assert.equal(isPointInWater(boat2.x, boat2.z, 4.5), true, `${name}: boat2 starts strictly in water`);
 
-      // Phase 1 (ticks 0..59): Wanted player swimming in Vice Bay water at (105, 130), then south to (40, 175)
+      // Phase 1 (ticks 0..59): Wanted player swimming in Solmar Bay water at (105, 130), then south to (40, 175)
       player.x = 105;
       player.y = -0.58;
       player.z = 130;
@@ -806,7 +806,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
       let boat2SirenActive = false;
 
       for (let tick = 0; tick < 120; tick++) {
-        // Shift player to test BOTH water chase (105, 130) & (40, 175) AND cross-island land chase (Starfish & West Island)
+        // Shift player to test BOTH water chase (105, 130) & (40, 175) AND cross-island land chase (Orchid & West Island)
         if (tick === 30) {
           player.x = 40;
           player.y = -0.58;
@@ -814,7 +814,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
         } else if (tick === 60) {
           player.x = 0;
           player.y = 0;
-          player.z = 62; // Starfish Island
+          player.z = 62; // Orchid Key
         } else if (tick === 90) {
           player.x = -216;
           player.y = 0;
@@ -858,7 +858,7 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
       assert.equal(boat2Approached, true, `${name}: vcpd-boat-2 must actively chase & approach swimmer in water`);
     }
 
-    // Verify destroying a VCPD Predator Boat awards +$350 and emits 'VCPD Predator Boat' kill feed
+    // Verify destroying a SPD Barracuda Boat awards +$350 and emits 'SPD Barracuda Boat' kill feed
     const killEvents = [];
     solo.on('combat:kill', (ev) => killEvents.push(ev));
     solo.player.ownedWeapons.add('rpg');
@@ -866,15 +866,15 @@ test('120-tick VCPD Land & Predator Boat invariants across Solo & P2P Online (wa
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     assert.equal(solo.police.get('vcpd-boat-1').alive, false);
-    assert.equal(solo.player.cash, cashBefore + 45, 'Destroying VCPD Predator Boat must award +$45');
-    assert.equal(killEvents[killEvents.length - 1]?.victimName, 'VCPD Predator Boat');
+    assert.equal(solo.player.cash, cashBefore + 45, 'Destroying SPD Barracuda Boat must award +$45');
+    assert.equal(killEvents[killEvents.length - 1]?.victimName, 'SPD Barracuda Boat');
   } finally {
     solo.destroy();
     p2p.destroy();
   }
 });
 
-test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean/Fort Baxter have no ±650 invisible wall', () => {
+test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean/Fort Calder have no ±650 invisible wall', () => {
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'BossTest', outfit: 'tommy-hawaiian' });
   const p2p = new P2PHostSocket({ nickname: 'BossP2P', outfit: 'vice-white', roomName: 'Boss Room', isPrivate: false, maxPlayers: 4 });
@@ -889,20 +889,20 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
     p2p._handleAction(p2p.id, 'story:reward', { chapterId: 'ch-7-keep-friends-close', rewardCash: 25000 }, () => {});
     assert.equal(p2pHost.cash, p2pBefore + 25000, 'P2P Ch.7 reward must pay full $25,000');
 
-    // 2. Boat-4 sails freely south of Key Vice past old 650m wall to z = 920
+    // 2. Boat-4 sails freely south of Key Solmar past old 650m wall to z = 920
     const b4 = solo.vehicles.get('boat-4');
-    assert.ok(b4, 'boat-4 Key Vice Squalo must exist');
+    assert.ok(b4, 'boat-4 Key Solmar Marlin must exist');
     solo.player.x = b4.x;
     solo.player.z = b4.z;
     solo.emit('vehicle:enter', { vehicleId: 'boat-4' }, (res) => assert.equal(res?.ok, true));
     solo.emit('vehicle:update', { vehicleId: 'boat-4', x: 0, y: -0.52, z: 920, yaw: 0, speed: 24 });
-    assert.ok(solo.vehicles.get('boat-4').z > 900, 'Key Vice boat must sail past 650m to z=920 without invisible wall');
+    assert.ok(solo.vehicles.get('boat-4').z > 900, 'Key Solmar boat must sail past 650m to z=920 without invisible wall');
 
     // 3. P2P combat:selfDamage damages player cleanly
     const hpBefore = p2pHost.health;
     p2pHost.armor = 0;
-    p2p._handleAction(p2p.id, 'combat:selfDamage', { damage: 6, source: 'VCPD Air 1' }, () => {});
-    assert.equal(p2pHost.health, hpBefore - 6, 'P2P combat:selfDamage must apply VCPD Air 1 damage');
+    p2p._handleAction(p2p.id, 'combat:selfDamage', { damage: 6, source: 'SPD Air 1' }, () => {});
+    assert.equal(p2pHost.health, hpBefore - 6, 'P2P combat:selfDamage must apply SPD Air 1 damage');
 
     // 4. P2P Online Empire Shop supports Ammo, Property & VIP Vehicle deliveries
     let ammoRes = null;
@@ -924,7 +924,7 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
   }
 });
 
-test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX hooks are valid', async () => {
+test('The Operator Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX hooks are valid', async () => {
   const { SoundFX } = await import('../src/game/SoundFX.js');
   const sfx = new SoundFX();
   assert.doesNotThrow(() => sfx.playTireScreech());
@@ -943,14 +943,14 @@ test('Mr. Black Payphone booths, Heal Kiosks, Explosive Barrels & new SoundFX ho
   assert.doesNotThrow(() => sfx.playTowWinch());
 
   for (const spot of [
-    { name: 'Washington Beach Payphone', x: 284, z: 62 },
-    { name: 'Little Havana Payphone', x: -322, z: 96 },
-    { name: 'Ocean Beach Snack Bar', x: 278, z: 128 },
+    { name: 'Flamingo Row Payphone', x: 284, z: 62 },
+    { name: 'Tamarind Heights Payphone', x: -322, z: 96 },
+    { name: 'Palmetto Beach Snack Bar', x: 278, z: 128 },
     { name: 'Well Stacked Pizza Co.', x: -304, z: 152 },
-    { name: 'Starfish Espresso Stand', x: 28, z: 72 },
+    { name: 'Orchid Espresso Stand', x: 28, z: 72 },
     { name: 'Ocean View Fuel Barrel', x: 266, z: 112 },
-    { name: 'Fort Baxter Fuel Barrel', x: -522, z: 392 },
-    { name: 'Viceport Fuel Barrel', x: -242, z: 226 },
+    { name: 'Fort Calder Fuel Barrel', x: -522, z: 392 },
+    { name: 'Port Solmar Fuel Barrel', x: -242, z: 226 },
   ]) {
     assert.equal(isPointOnLand(spot.x, spot.z), true, `${spot.name} must sit on LAND_ZONES`);
     assert.equal(overlapsBuilding(spot.x, spot.z, 0.7), null, `${spot.name} must not overlap any building`);
@@ -962,29 +962,29 @@ test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing 
   const solo = new LocalSoloSocket({ nickname: 'HeliPilot', outfit: 'tommy-hawaiian' });
   const p2p = new P2PHostSocket({ nickname: 'HeliP2P', outfit: 'vice-white', roomName: 'Heli Room', isPrivate: false, maxPlayers: 4 });
   try {
-    // 1. Maverick climbs above 88m Miami Apex Tower up to 135m cleanly in Solo & P2P
+    // 1. Heron climbs above 88m Miami Apex Tower up to 135m cleanly in Solo & P2P
     const h1 = solo.vehicles.get('heli-1');
     assert.ok(h1 && h1.model === 'maverick');
     solo.player.x = h1.x;
     solo.player.z = h1.z;
     solo.emit('vehicle:enter', { vehicleId: 'heli-1' }, (r) => assert.equal(r?.ok, true));
     solo.emit('vehicle:update', { x: -250, y: 120, z: -630, yaw: 0, speed: 32, steer: 0 });
-    assert.equal(solo.vehicles.get('heli-1').y, 120, 'Solo Maverick must climb cleanly to 120m (above 88m skyscrapers)');
+    assert.equal(solo.vehicles.get('heli-1').y, 120, 'Solo Heron must climb cleanly to 120m (above 88m skyscrapers)');
 
-    // 2. Landing directly on VCN Tower rooftop (-250, -230, h=66) does NOT shove helicopter sideways off roof!
+    // 2. Landing directly on SBN Tower rooftop (-250, -230, h=66) does NOT shove helicopter sideways off roof!
     solo.emit('vehicle:update', { x: -250, y: 66, z: -230, yaw: 0, speed: 0, steer: 0 });
     const landed = solo.vehicles.get('heli-1');
-    assert.ok(Math.abs(landed.x - (-250)) < 0.2 && Math.abs(landed.z - (-230)) < 0.2, `Maverick should stay centered on VCN rooftop, got (${landed.x}, ${landed.z})`);
+    assert.ok(Math.abs(landed.x - (-250)) < 0.2 && Math.abs(landed.z - (-230)) < 0.2, `Heron should stay centered on SBN rooftop, got (${landed.x}, ${landed.z})`);
     assert.equal(landed.y, 66);
 
-    // 3. Exiting Maverick landed on VCN Tower rooftop preserves y=66 for both player & helicopter!
+    // 3. Exiting Heron landed on SBN Tower rooftop preserves y=66 for both player & helicopter!
     let exitRes = null;
     solo.emit('vehicle:exit', {}, (r) => { exitRes = r; });
     assert.equal(exitRes?.ok, true);
-    assert.equal(exitRes.player.y, 66, 'Player exiting on VCN Tower roof must stay at y=66 (not snap through floor to y=0)');
-    assert.equal(solo.vehicles.get('heli-1').y, 66, 'Landed Maverick on VCN Tower roof must stay at y=66');
+    assert.equal(exitRes.player.y, 66, 'Player exiting on SBN Tower roof must stay at y=66 (not snap through floor to y=0)');
+    assert.equal(solo.vehicles.get('heli-1').y, 66, 'Landed Heron on SBN Tower roof must stay at y=66');
 
-    // 4. P2P Host Maverick climbs to 118m & supports mid-air parachute bailout at y=55
+    // 4. P2P Host Heron climbs to 118m & supports mid-air parachute bailout at y=55
     const p2pHost = p2p.players.get(p2p.id);
     const p2pHeli = p2p.vehicles.get('heli-1');
     p2pHost.x = p2pHeli.x;
@@ -995,9 +995,9 @@ test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing 
     let bailRes = null;
     p2p._handleAction(p2p.id, 'vehicle:exit', {}, (r) => { bailRes = r; });
     assert.equal(bailRes?.ok, true);
-    assert.equal(bailRes.player.y, 55, 'Mid-air Maverick bailout must keep player airborne at y=55 for Parachute glide');
+    assert.equal(bailRes.player.y, 55, 'Mid-air Heron bailout must keep player airborne at y=55 for Parachute glide');
 
-    // 5. CameraDirector widens chase distance smoothly for Maverick aviation view
+    // 5. CameraDirector widens chase distance smoothly for Heron aviation view
     const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
     const dir = new CameraDirector(cam, new CollisionSystem());
     dir.update({ dt: 0.016, targetPos: { x: 288, y: 30, z: 148 }, camYaw: 0, camPitch: 0.2, isDriving: true, isHelicopter: false, speedAbs: 0 });
@@ -1013,7 +1013,7 @@ test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing 
   }
 });
 
-test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/VCPD dispatch audio methods', () => {
+test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/SPD dispatch audio methods', () => {
   const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
   const dir = new CameraDirector(cam, new CollisionSystem());
   for (let i = 0; i < 40; i++) {
@@ -1039,7 +1039,7 @@ test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/VCPD dispat
   });
 });
 
-test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4) sit on land, reduce Wanted Stars & swap outfits live', () => {
+test('1986 Solmar Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4) sit on land, reduce Wanted Stars & swap outfits live', () => {
   const bribes = INITIAL_PICKUPS.filter((p) => p.type === 'bribe');
   const outfits = INITIAL_PICKUPS.filter((p) => p.type === 'outfit');
   assert.equal(bribes.length, 6, 'Expected 6 Golden Police Bribe Stars in INITIAL_PICKUPS');
@@ -1059,11 +1059,11 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
     solo.emit('player:move', { x: b1.x, y: 0, z: b1.z, yaw: 0, anim: 'walk' });
     assert.equal(solo.player.wantedStars, 2, 'Bribe Star must immediately drop 1 Wanted Star');
 
-    // 2. Walking through a Neon Shirt Wardrobe Pickup swaps Tommy outfit live
+    // 2. Walking through a Neon Shirt Wardrobe Pickup swaps Courier outfit live
     const prevOutfit = solo.player.outfit;
     const o1 = outfits[0];
     solo.emit('player:move', { x: o1.x, y: 0, z: o1.z, yaw: 0, anim: 'walk' });
-    assert.notEqual(solo.player.outfit, prevOutfit, 'Outfit Pickup must cycle Tommy outfit live');
+    assert.notEqual(solo.player.outfit, prevOutfit, 'Outfit Pickup must cycle Courier outfit live');
 
     // 3. Explicit [O] player:outfit event updates outfit cleanly
     solo.emit('player:outfit', { outfit: 'vice-white' });
@@ -1072,7 +1072,7 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
     solo.destroy();
   }
 
-  // 4. All 6 active Vice City radio stations carry iconic 1986 trackTitles & SoundFX supports tire blowout audio
+  // 4. All 6 active Solmar radio stations carry iconic 1986 trackTitles & SoundFX supports tire blowout audio
   const activeStations = RADIO_STATIONS.filter((s) => s.id !== 'off');
   assert.equal(activeStations.length, 6);
   for (const st of activeStations) {
@@ -1086,22 +1086,22 @@ test('1986 Vice City Golden Police Bribe Stars (6) & Wardrobe Outfit Pickups (4)
   assert.equal(typeof sfx.playTireBlowout, 'function');
   assert.doesNotThrow(() => sfx.playTireBlowout());
 
-  // 5. All 3 3D Ammu-Nation storefronts sit on land & strictly clear of buildings
+  // 5. All 3 3D Gulf Outfitters storefronts sit on land & strictly clear of buildings
   for (const shop of [
-    { name: 'Ocean Beach Ammu-Nation', x: 278, z: 186 },
-    { name: 'Downtown Ammu-Nation', x: -214, z: -195 },
-    { name: 'Vice Point Ammu-Nation', x: 284, z: -345 },
+    { name: 'Palmetto Beach Gulf Outfitters', x: 278, z: 186 },
+    { name: 'Downtown Gulf Outfitters', x: -214, z: -195 },
+    { name: 'Lantern Point Gulf Outfitters', x: 284, z: -345 },
   ]) {
     assert.equal(isPointOnLand(shop.x, shop.z), true, `${shop.name} must sit on LAND_ZONES`);
     assert.equal(overlapsBuilding(shop.x, shop.z, 0.5), null, `${shop.name} must not overlap buildings`);
   }
 });
 
-test('Vice Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/Military Theft Heat & Vehicle Crash Damage Explosion', () => {
-  // 1. All 12 STUNT_RAMPS sit strictly inside the single dedicated Vice Stunt Park ploshadka
+test('Solmar Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/Military Theft Heat & Vehicle Crash Damage Explosion', () => {
+  // 1. All 12 STUNT_RAMPS sit strictly inside the single dedicated Solmar Stunt Park ploshadka
   for (const r of STUNT_RAMPS) {
-    assert.ok(r.x >= 34 && r.x <= 104, `Ramp ${r.id} X (${r.x}) must be inside Vice Stunt Park`);
-    assert.ok(r.z >= -1202 && r.z <= -1046, `Ramp ${r.id} Z (${r.z}) must be inside Vice Stunt Park`);
+    assert.ok(r.x >= 34 && r.x <= 104, `Ramp ${r.id} X (${r.x}) must be inside Solmar Stunt Park`);
+    assert.ok(r.z >= -1202 && r.z <= -1046, `Ramp ${r.id} Z (${r.z}) must be inside Solmar Stunt Park`);
   }
 
   resetSaveData();
@@ -1117,17 +1117,17 @@ test('Vice Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/M
     solo.setPaused(false);
     assert.equal(solo.paused, false);
 
-    // 3. Entering VCPD Cruiser grants +1 Wanted Star; entering Rhino grants +2 Wanted Stars
+    // 3. Entering SPD Cruiser grants +1 Wanted Star; entering Bulwark grants +2 Wanted Stars
     solo.player.wantedStars = 0;
     const vcpd = [...solo.vehicles.values()].find((v) => v.model === 'vcpd');
-    assert.ok(vcpd, 'VCPD Cruiser must exist');
+    assert.ok(vcpd, 'SPD Cruiser must exist');
     solo.player.x = vcpd.x;
     solo.player.z = vcpd.z;
     let enterAck = null;
     solo.emit('vehicle:enter', { vehicleId: vcpd.id }, (r) => { enterAck = r; });
     assert.equal(enterAck?.ok, true);
     assert.equal(enterAck?.stolenHeat, 1);
-    assert.ok(solo.player.wantedStars >= 1, 'Entering VCPD Cruiser must trigger at least 1 Wanted Star');
+    assert.ok(solo.player.wantedStars >= 1, 'Entering SPD Cruiser must trigger at least 1 Wanted Star');
 
     // 4. Vehicle crash/fire self-damage reduces HP to 0 and wrecks/ejects driver
     let dmgRes = null;
@@ -1139,17 +1139,17 @@ test('Vice Stunt Park single ploshadka (all 12 ramps), True Solo Pause, Police/M
     assert.equal(dmgRes?.destroyed, true);
     assert.equal(solo.player.vehicleId, null, 'Driver must be ejected when vehicle HP reaches 0');
 
-    // 5. Entering Fort Baxter Rhino grants +2 Wanted Stars
+    // 5. Entering Fort Calder Bulwark grants +2 Wanted Stars
     solo.player.wantedStars = 0;
     const rhino = [...solo.vehicles.values()].find((v) => v.model === 'rhino');
-    assert.ok(rhino, 'Fort Baxter Rhino must exist');
+    assert.ok(rhino, 'Fort Calder Bulwark must exist');
     solo.player.x = rhino.x;
     solo.player.z = rhino.z;
     let rhinoAck = null;
     solo.emit('vehicle:enter', { vehicleId: rhino.id }, (r) => { rhinoAck = r; });
     assert.equal(rhinoAck?.ok, true);
     assert.equal(rhinoAck?.stolenHeat, 2);
-    assert.ok(solo.player.wantedStars >= 2, 'Entering Rhino Tank must trigger at least 2 Wanted Stars');
+    assert.ok(solo.player.wantedStars >= 2, 'Entering Bulwark Tank must trigger at least 2 Wanted Stars');
   } finally {
     solo.destroy();
   }
@@ -1188,7 +1188,7 @@ test('SaveManager saves, loads, updates, and deletes custom Server Profiles with
 
   // Saving a second distinct server profile
   const two = saveServerProfile({
-    roomName: 'Starfish Squad',
+    roomName: 'Orchid Squad',
     isPrivate: false,
     maxPlayers: 6,
     missionMode: 'coop',
@@ -1203,12 +1203,12 @@ test('SaveManager saves, loads, updates, and deletes custom Server Profiles with
   assert.equal(remaining[0].roomName, 'Ocean Drive Co-Op');
 });
 
-test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RNG, Mt. Vice Highlands Terrain, Water-Sinking/Salvage Cars, Nerfed Aircraft & Lethal Explosions', () => {
-  // 1. Mt. Vice Highlands elevation & flat city preservation
-  assert.equal(getTerrainHeight(288, 148), 0, 'Ocean Beach must remain flat y=0');
-  assert.equal(getTerrainHeight(60, -1100), 0, 'Vice Stunt Park must remain flat y=0');
-  assert.ok(getTerrainHeight(-450, -1140) >= 44, 'Mt. Vice Summit Observatory plateau must rise >= 44m');
-  assert.equal(getDistrictAt(-450, -1140), 'Mt. Vice Highlands');
+test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RNG, Mt. Solmar Highlands Terrain, Water-Sinking/Salvage Cars, Nerfed Aircraft & Lethal Explosions', () => {
+  // 1. Mt. Solmar Highlands elevation & flat city preservation
+  assert.equal(getTerrainHeight(288, 148), 0, 'Palmetto Beach must remain flat y=0');
+  assert.equal(getTerrainHeight(60, -1100), 0, 'Solmar Stunt Park must remain flat y=0');
+  assert.ok(getTerrainHeight(-450, -1140) >= 44, 'Mt. Solmar Summit Observatory plateau must rise >= 44m');
+  assert.equal(getDistrictAt(-450, -1140), 'Mt. Solmar Highlands');
 
   // 2. All 3 CASINO_LOCATIONS sit on land and outside buildings, and 5 WEAPON_SHOP_ITEMS exist
   assert.equal(CASINO_LOCATIONS.length, 3);
@@ -1224,8 +1224,8 @@ test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RN
   try {
     assert.equal(solo.player.cash, 0, 'Must start with $0 cash');
     assert.deepEqual(Array.from(solo.player.ownedWeapons), ['fists'], 'Must start with Fists only');
-    assert.equal(solo.vehicles.get('heli-1')?.maxHp, 85, 'Maverick helicopter must be balanced to 85 HP');
-    assert.equal(solo.vehicles.get('plane-1')?.maxHp, 75, 'Skimmer seaplane must be balanced to 75 HP');
+    assert.equal(solo.vehicles.get('heli-1')?.maxHp, 85, 'Heron helicopter must be balanced to 85 HP');
+    assert.equal(solo.vehicles.get('plane-1')?.maxHp, 75, 'Pelican seaplane must be balanced to 75 HP');
 
     // Mission buy-in fails when broke ($0), succeeds once player earns cash
     let brokeEntry = null;
@@ -1243,7 +1243,7 @@ test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RN
     assert.equal(slotRes?.ok, true);
     assert.equal(typeof slotRes?.cash, 'number');
 
-    // Land car can drive into Vice Bay water, sink (submerged: true), and be salvaged back to dry land!
+    // Land car can drive into Solmar Bay water, sink (submerged: true), and be salvaged back to dry land!
     const car = solo.vehicles.get(INITIAL_VEHICLES[0].id);
     solo.player.x = car.x;
     solo.player.z = car.z;
@@ -1271,7 +1271,7 @@ test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RN
   }
 });
 
-test('Vice Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 HP, Twin-Turbo) & $50 Hospital/Bail Fee on Wasted', () => {
+test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 HP, Twin-Turbo) & $50 Hospital/Bail Fee on Knocked Out', () => {
   assert.equal(VEHICLE_CUSTOMS_UPGRADES.length, 5);
   assert.equal(CUSTOMS_PAINT_SWATCHES.length, 8);
 
@@ -1331,23 +1331,23 @@ test('Vice Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 H
     solo.player.armor = 0;
     solo.player.spawnShieldUntil = 0;
     solo.emit('combat:selfDamage', { damage: 95, source: 'Explosion', explosive: true });
-    assert.equal(solo.player.cash, cashBeforeDeath - 50, 'Wasted must deduct $50 hospital fee');
+    assert.equal(solo.player.cash, cashBeforeDeath - 50, 'Knocked Out must deduct $50 hospital fee');
     assert.equal(killEvents[killEvents.length - 1]?.medicalFee, 50);
   } finally {
     solo.destroy();
   }
 });
 
-test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicles cleanly + Mega-Shop (Heavy Armor, Vice Cola, AI Bodyguard, Designer Outfits & Permanent Perks)', () => {
-  // 1. Solid fences stop vehicles while keeping Fort Baxter North Gate open
+test('Solid FENCE_AABBS (Fort Calder fences & 14 bridge guardrails) stop vehicles cleanly + Mega-Shop (Heavy Armor, Solmar Cola, AI Bodyguard, Designer Outfits & Permanent Perks)', () => {
+  // 1. Solid fences stop vehicles while keeping Fort Calder North Gate open
   assert.ok(FENCE_AABBS.length >= 40, 'Expected >= 40 solid fence & bridge guardrail AABBs');
   const cs = new CollisionSystem();
   const baxterFenceHit = cs.resolveVehicleBuildingOnly(-578, 341, 1.85);
-  assert.equal(baxterFenceHit.collided, true, 'Fort Baxter NW steel fence must physically stop vehicles');
+  assert.equal(baxterFenceHit.collided, true, 'Fort Calder NW steel fence must physically stop vehicles');
   const bridgeRailHit = cs.resolveVehicleBuildingOnly(120, 87, 1.85);
-  assert.equal(bridgeRailHit.collided, true, 'Starfish Causeway guardrail must physically stop vehicles');
+  assert.equal(bridgeRailHit.collided, true, 'Orchid Causeway guardrail must physically stop vehicles');
   const baxterGateOpen = cs.resolveVehicleBuildingOnly(-540, 341, 1.85);
-  assert.equal(baxterGateOpen.collided, false, 'Fort Baxter North Gate entrance must remain open');
+  assert.equal(baxterGateOpen.collided, false, 'Fort Calder North Gate entrance must remain open');
 
   // 2. Mega-Shop catalogs populated
   assert.equal(TACTICAL_GEAR_ITEMS.length, 9);
@@ -1364,7 +1364,7 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
   assert.equal(styles.size, 8, 'Expected 8 distinct 1986 architectural styles');
   assert.equal(colors.size, 14, 'Expected 14 distinct 1986 Miami building color palettes');
 
-  // 3. Solo purchases Heavy Armor (150), Vice Cola, AI Bodyguard, Designer Outfit & Permanent Perk
+  // 3. Solo purchases Heavy Armor (150), Solmar Cola, AI Bodyguard, Designer Outfit & Permanent Perk
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'MegaShopTommy', outfit: 'tommy-hawaiian' });
   try {
@@ -1429,13 +1429,13 @@ test('Solid FENCE_AABBS (Fort Baxter fences & 14 bridge guardrails) stop vehicle
   }
 });
 
-test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islands & Mt. Vice switchbacks without water crossings', () => {
+test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islands & Mt. Solmar switchbacks without water crossings', () => {
   const stats = getRoadGraphStats();
   assert.ok(stats.nodeCount >= 100, `Expected >= 100 road graph nodes, got ${stats.nodeCount}`);
   assert.ok(stats.segmentCount >= 130, `Expected >= 130 road segments, got ${stats.segmentCount}`);
 
-  // 1. Cross-island route: Ocean View Hotel (288, 148) -> Sunshine Autos (-322, 148)
-  // Must use Starfish Island Bridge (z=78) or Viceport Bridge (z=222), NEVER cut straight across Vice Bay water!
+  // 1. Cross-island route: Ocean View Hotel (288, 148) -> Gulfside Motors (-322, 148)
+  // Must use Orchid Key Bridge (z=78) or Port Solmar Bridge (z=222), NEVER cut straight across Solmar Bay water!
   const crossBay = computeShortestRoadRoute(288, 148, -322, 148);
   assert.ok(crossBay, 'Cross-bay road route should succeed');
   assert.equal(crossBay.isDirect, false, 'Cross-bay route must follow streets & bridges');
@@ -1448,17 +1448,17 @@ test('Google Maps-style Shortest Road GPS Navigator routes across bridges, islan
   // Verify sampled points along the cross-bay bridge segment stay strictly on land/bridge (NEVER cutting across water!)
   const crossSamples = sampleRouteChevrons(crossBay.points, { spacing: 18, maxCount: 60, startOffset: 2 });
   const bridgeSamples = crossSamples.filter((p) => p.x > -130 && p.x < 130);
-  assert.ok(bridgeSamples.length >= 6, `Route should traverse Vice Bay bridge span, got ${bridgeSamples.length} samples`);
+  assert.ok(bridgeSamples.length >= 6, `Route should traverse Solmar Bay bridge span, got ${bridgeSamples.length} samples`);
   for (const p of bridgeSamples) {
     assert.equal(isPointOnLand(p.x, p.z, 0), true, `Bridge sample (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) must be on land/bridge`);
   }
 
-  // 2. Route to Mt. Vice Highlands Summit (-450, -1140) climbs mountain switchbacks
+  // 2. Route to Mt. Solmar Highlands Summit (-450, -1140) climbs mountain switchbacks
   const toSummit = computeShortestRoadRoute(288, 148, -450, -1140);
   assert.ok(toSummit && !toSummit.isDirect);
   assert.ok(toSummit.totalMeters > 1500, `Expected mountain route > 1500m, got ${toSummit.totalMeters}m`);
   const mountainPts = toSummit.points.filter((p) => p.z < -850 && p.x < -300);
-  assert.ok(mountainPts.length >= 4, 'Route to Mt. Vice Summit should include switchback mountain highway nodes');
+  assert.ok(mountainPts.length >= 4, 'Route to Mt. Solmar Summit should include switchback mountain highway nodes');
 
   // 3. Route to Paradise Island (938, -275) crosses Paradise causeway
   const toParadise = computeShortestRoadRoute(288, 148, 938, -275);
@@ -1486,7 +1486,7 @@ test('True Underwater Sinking (y down to -5.2m) & Manual [R] Tow-Rope Swim-Pull 
     solo.emit('player:move', { x: 115, y: -4.6, z: 160, yaw: 0, anim: 'sink', weapon: 'fists' });
     assert.ok(solo.player.y <= -4.5, `Expected deep underwater y <= -4.5m, got ${solo.player.y}`);
 
-    // 2. Place a submerged car in Vice Bay water and manually pull it ashore with vehicle:tow + pulledByPlayer salvage
+    // 2. Place a submerged car in Solmar Bay water and manually pull it ashore with vehicle:tow + pulledByPlayer salvage
     const car = Array.from(solo.vehicles.values()).find(
       (v) => v.model !== 'squalo' && v.model !== 'maverick' && v.model !== 'skimmer'
     );
@@ -1524,10 +1524,10 @@ test('True Underwater Sinking (y down to -5.2m) & Manual [R] Tow-Rope Swim-Pull 
   }
 });
 
-test('1986 Malibu Club VIP Penthouse Lounge: rooftop walkability at y=20.05 & VIP Bar/Sofa refresh work cleanly', () => {
+test('1986 Club Meridian VIP Penthouse Lounge: rooftop walkability at y=20.05 & VIP Bar/Sofa refresh work cleanly', () => {
   const solo = new LocalSoloSocket({ nickname: 'VipTommy', outfit: 'tuxedo-boss' });
   try {
-    // 1. Entering Malibu VIP Penthouse at (250, 20.05, -94.2) must NOT push player off Malibu Club roof!
+    // 1. Entering Meridian VIP Penthouse at (250, 20.05, -94.2) must NOT push player off Club Meridian roof!
     const sp = MALIBU_VIP_CONFIG.spawnInside;
     solo.emit('player:move', { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, anim: 'idle', weapon: 'fists' });
     assert.equal(Math.round(solo.player.x), Math.round(sp.x));
@@ -1544,7 +1544,7 @@ test('1986 Malibu Club VIP Penthouse Lounge: rooftop walkability at y=20.05 & VI
     assert.equal(solo.player.hp, 100);
     assert.ok(solo.player.armor >= 50);
 
-    // 3. VIP Tropical Bar mocktail restores 100 HP ($25 if not owner, $0 if Malibu owner)
+    // 3. VIP Tropical Bar mocktail restores 100 HP ($25 if not owner, $0 if Meridian owner)
     solo.player.hp = 60;
     solo.player.cash = 100;
     let barRes = null;
@@ -1559,7 +1559,7 @@ test('1986 Malibu Club VIP Penthouse Lounge: rooftop walkability at y=20.05 & VI
 });
 
 test('Dense City (350+ fillers), Bandit-Free SAFE_SPAWNS, Off-Road Race Kiosks w/ Separate Grids, No-Replay Lock & 30-Package Save Fix', () => {
-  // 1. Dense urban blocks across Vice City (350+ fillers)
+  // 1. Dense urban blocks across Solmar (350+ fillers)
   assert.ok(
     CITY_FILLER_BUILDINGS.length >= 350,
     `Expected >= 350 dense city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`
@@ -1681,7 +1681,7 @@ test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan 
     assert.equal(car.fuel, 75, 'Jerrycan must add +45% fuel');
     assert.equal(solo.player.cash, cashBeforeJerry - 60);
 
-    // Buy a Sabre Turbo V8 at Sunshine Autos Dealership
+    // Buy a Brawler Turbo V8 at Gulfside Motors Dealership
     const beforeCount = solo.vehicles.size;
     let buyCarRes = null;
     solo.emit('dealership:buy', { model: 'sabre', dealershipId: 'dealer-sunshine' }, (r) => { buyCarRes = r; });

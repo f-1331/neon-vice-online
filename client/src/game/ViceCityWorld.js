@@ -65,7 +65,7 @@ function createMissionCylinderGradientTexture() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 64, 256);
 
-  // Bright Vice City mission halo strongest near pavement, fading softly upward
+  // Bright Solmar mission halo strongest near pavement, fading softly upward
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
   grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
   grad.addColorStop(0.24, 'rgba(255, 225, 245, 0.72)');
@@ -99,7 +99,7 @@ function createMissionBadgeTexture(letter, accentColor = '#ff2a85') {
   ctx.fillStyle = bg;
   ctx.fillRect(22, 22, 212, 212);
 
-  // Outer classic GTA Vice City pink neon aura border
+  // Outer classic Solmar pink neon aura border
   ctx.strokeStyle = '#ff2a85';
   ctx.lineWidth = 10;
   ctx.shadowColor = '#ff2a85';
@@ -113,7 +113,7 @@ function createMissionBadgeTexture(letter, accentColor = '#ff2a85') {
   ctx.shadowBlur = 18;
   ctx.strokeRect(34, 34, 188, 188);
 
-  // Bold classic GTA mission letter (L, C, M, D, V)
+  // Bold classic arcade mission letter (L, C, M, D, V)
   ctx.font = '900 142px Orbitron, "Arial Black", Impact, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -759,7 +759,7 @@ function createVcpdCrestTexture() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  // Authentic 1986 Vice City Green & Gold VCPD Shield Crest
+  // Authentic 1986 Solmar Green & Gold SPD Shield Crest
   ctx.fillStyle = '#1c7c54';
   ctx.strokeStyle = '#facc15';
   ctx.lineWidth = 12;
@@ -778,11 +778,11 @@ function createVcpdCrestTexture() {
   ctx.fillStyle = '#f8fafc';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VCPD', 128, 126);
+  ctx.fillText('SPD', 128, 126);
 
   ctx.font = '700 20px Orbitron, sans-serif';
   ctx.fillStyle = '#fde047';
-  ctx.fillText('VICE CITY', 128, 174);
+  ctx.fillText('SOLMAR', 128, 174);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -823,7 +823,7 @@ function createEasterPlaqueTexture(text = 'HAPPY EASTER!') {
   ctx.font = '700 18px Orbitron, sans-serif';
   ctx.fillStyle = '#fde047';
   ctx.shadowBlur = 8;
-  ctx.fillText('VCN SECRET ALCOVE • 1986', 256, 120);
+  ctx.fillText('SBN SECRET ALCOVE • 1986', 256, 120);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -904,7 +904,7 @@ function createViceMoonFlagTexture() {
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VICE CITY', 128, 34);
+  ctx.fillText('SOLMAR', 128, 34);
   ctx.font = '800 18px Orbitron, sans-serif';
   ctx.fillStyle = '#0f172a';
   ctx.fillText('STAGE 3 • 1986', 128, 139);
@@ -990,7 +990,7 @@ function createSaveCassetteLabelTexture() {
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VICE CITY SAVE', 256, 28);
+  ctx.fillText('SOLMAR SAVE', 256, 28);
 
   ctx.font = '800 22px Orbitron, sans-serif';
   ctx.fillStyle = '#1e1b4b';
@@ -1434,7 +1434,7 @@ function createGlassSkyscraperFacadeTexture() {
   return _finalizeFacadeCanvas(canvas);
 }
 
-// Style 3: Little Havana / Coral Condos (256x256)
+// Style 3: Tamarind Heights / Coral Condos (256x256)
 function createHavanaCondoFacadeTexture() {
   if (typeof document === 'undefined') return _createFallbackWhiteTexture();
   const S = 256;
@@ -1523,7 +1523,7 @@ function createHavanaCondoFacadeTexture() {
   return _finalizeFacadeCanvas(canvas);
 }
 
-// Style 4: Viceport Warehouses & Fort Baxter Barracks (256x256)
+// Style 4: Port Solmar Warehouses & Fort Calder Barracks (256x256)
 function createWarehouseFacadeTexture() {
   if (typeof document === 'undefined') return _createFallbackWhiteTexture();
   const S = 256;
@@ -2020,7 +2020,7 @@ function createCheckeredFlagTexture() {
   return tex;
 }
 
-function createRaceBannerTexture(raceName = 'VICE STREET RACE') {
+function createRaceBannerTexture(raceName = 'SOLMAR STREET RACE') {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 192;
@@ -2545,7 +2545,7 @@ export class ViceCityWorld {
   // 2. MASSIVE 2800x2800 TURQUOISE OCEAN & EXTRUDED ORGANIC 1.8KM 6-ISLAND ARCHIPELAGO
   // =========================================================================
   _buildOceanAndArchipelago() {
-    // Lush 1986 tropical Atlantic Ocean & Vice Bay with 4-octave Gerstner swells, Fresnel sky reflection & caustics
+    // Lush 1986 tropical Atlantic Ocean & Solmar Bay with 4-octave Gerstner swells, Fresnel sky reflection & caustics
     const oceanGeo = this._track(new THREE.PlaneGeometry(4600, 4600, 112, 112));
     this.oceanUniforms = {
       uTime: { value: 0 },
@@ -2646,7 +2646,7 @@ export class ViceCityWorld {
             vec3 L = normalize(uSunDir);
             vec3 R = reflect(-V, N);
 
-            // Vice Bay & Island coastline turquoise shallow zones -> deep Atlantic teal
+            // Solmar Bay & Island coastline turquoise shallow zones -> deep Atlantic teal
             float inBayX = 1.0 - smoothstep(105.0, 175.0, abs(xz.x));
             float inBayZ = 1.0 - smoothstep(660.0, 775.0, abs(xz.y));
             float inBay = inBayX * inBayZ;
@@ -2855,7 +2855,7 @@ export class ViceCityWorld {
     };
 
     // Helper: crisp white Art Deco seawall coping rim following every organic polygon edge!
-    // Automatically skips East Island's Atlantic sandy beach, bridge openings, Pier 2 & Leaf Links connector.
+    // Automatically skips East Island's Atlantic sandy beach, bridge openings, Pier 2 & Fairway Cay connector.
     const addOrganicSeawallRim = (poly) => {
       const pts = poly.points;
       const isEast = poly.id === 'east-island';
@@ -2945,7 +2945,7 @@ export class ViceCityWorld {
         if (isEast && midX < 165) {
           addZGap(243.0, 269.0);
         }
-        // Cut Leaf Links connector footbridge opening
+        // Cut Fairway Cay connector footbridge opening
         if (isLeaf && midZ > -148 && midZ < -110) {
           addXGap(-17.5, 17.5);
         }
@@ -3024,7 +3024,7 @@ export class ViceCityWorld {
       }
     }
 
-    // Leaf Links Connector Footbridge / Cart Bridge (-16..16, -145..-112)
+    // Fairway Cay Connector Footbridge / Cart Bridge (-16..16, -145..-112)
     const leafBridgePts = [
       [-16, -145],
       [16, -145],
@@ -3047,7 +3047,7 @@ export class ViceCityWorld {
     this.group.add(leafPier);
 
     // -----------------------------------------------------------------------
-    // A. EAST ISLAND — CURVED GOLDEN VICE BEACH & LUMMUS PARK PROMENADE
+    // A. EAST ISLAND — CURVED GOLDEN SOLMAR BEACH & LUMMUS PARK PROMENADE
     // -----------------------------------------------------------------------
     // Sunlit concrete boardwalk ribbon along East side of Ocean Drive (x: 313..316.5)
     const boardwalk = new THREE.Mesh(
@@ -3067,7 +3067,7 @@ export class ViceCityWorld {
     lummusPark.receiveShadow = true;
     this.group.add(lummusPark);
 
-    // Low white Art Deco seawall curb separating Lummus Park & Golden Vice Beach (x: 326.8)
+    // Low white Art Deco seawall curb separating Lummus Park & Golden Solmar Beach (x: 326.8)
     // Leaves a clean launch gap around ramp-ocean-drive (z = 78)!
     for (const [z0, z1] of [[-380, 68], [88, 385]]) {
       const beachCurb = new THREE.Mesh(
@@ -3079,7 +3079,7 @@ export class ViceCityWorld {
       this.group.add(beachCurb);
     }
 
-    // Sculpted Curved Golden Sand Vice Beach following East Island's eastern Atlantic coastline!
+    // Sculpted Curved Golden Sand Solmar Beach following East Island's eastern Atlantic coastline!
     const curvedBeachPoints = [
       [325.5, -392],
       [371.5, -394.5],
@@ -3093,7 +3093,7 @@ export class ViceCityWorld {
     ];
     buildExtrudedPolygon(curvedBeachPoints, sandMat, sandMat, -0.004, 0.24);
 
-    // Expanded 1.8km Golden Atlantic Vice Beach Sand east of Collins Beach Blvd (x: 423..505, z: -775..695)
+    // Expanded 1.8km Golden Atlantic Solmar Beach Sand east of Collins Beach Blvd (x: 423..505, z: -775..695)
     const expandedAtlanticSand = [
       [423, -775],
       [482, -715],
@@ -3143,10 +3143,10 @@ export class ViceCityWorld {
       this.group.add(slope);
     }
 
-    // Ocean Beach Marina Pier 2 Details (x: 104..156, z: 244..268)
+    // Palmetto Beach Marina Pier 2 Details (x: 104..156, z: 244..268)
     this._buildCortezMarinaPier2();
 
-    // Vice Beach Props: 4 Lifeguard Towers, Striped Umbrellas, Chairs, Surfboards, Volleyball (368, 210), Stairways
+    // Solmar Beach Props: 4 Lifeguard Towers, Striped Umbrellas, Chairs, Surfboards, Volleyball (368, 210), Stairways
     this._addLifeguardTower(376, -230);
     this._addLifeguardTower(380, -102);
     this._addLifeguardTower(378, 148);
@@ -3156,7 +3156,7 @@ export class ViceCityWorld {
     this._buildBeachAccessStairways();
 
     // -----------------------------------------------------------------------
-    // B. WEST ISLAND — BAYSHORE PARKS, VICEPORT CRANES & ESCOBAR X-RUNWAYS
+    // B. WEST ISLAND — BAYSHORE PARKS, PORT SOLMAR CRANES & HALLORAN X-RUNWAYS
     // -----------------------------------------------------------------------
     // Lush emerald Bayshore Waterfront Park strips along West Island's eastern seawall
     for (const [z0, z1] of [[-360, -310], [-275, -182], [-146, 56], [96, 202]]) {
@@ -3169,14 +3169,14 @@ export class ViceCityWorld {
       this.group.add(park);
     }
 
-    // Viceport Shipping Yard Gantry Container Cranes & Stacked Cargo Containers!
+    // Port Solmar Shipping Yard Gantry Container Cranes & Stacked Cargo Containers!
     this._buildViceportContainerYard();
 
-    // Escobar International Airport Crisscrossing X-Runways & 2 Parked Vice Airliners!
+    // Halloran International Airport Crisscrossing X-Runways & 2 Parked Solmar Airliners!
     this._buildEscobarAirportRunwayAndAirliner();
 
     // -----------------------------------------------------------------------
-    // C. STARFISH ISLAND — GRAND VERCETTI ESTATE COURTYARD & VILLA DRIVES
+    // C. ORCHID KEY — GRAND MARLOW HOUSE COURTYARD & VILLA DRIVES
     // -----------------------------------------------------------------------
     const estatePlazaMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#e8dcc8', roughness: 0.78 })
@@ -3189,7 +3189,7 @@ export class ViceCityWorld {
     courtyard.receiveShadow = true;
     this.group.add(courtyard);
 
-    // South Starfish Villa Access Promenade (connecting z = 87..134)
+    // South Orchid Villa Access Promenade (connecting z = 87..134)
     const villaDrive = new THREE.Mesh(
       this._track(new THREE.BoxGeometry(10.5, 0.05, 48)),
       estatePlazaMat
@@ -3199,12 +3199,12 @@ export class ViceCityWorld {
     this.group.add(villaDrive);
 
     // -----------------------------------------------------------------------
-    // D. LEAF LINKS GOLF ISLANDS — BUNKERS, GREENS & RED GOLF FLAGS
+    // D. FAIRWAY CAY GOLF ISLANDS — BUNKERS, GREENS & RED GOLF FLAGS
     // -----------------------------------------------------------------------
     this._buildLeafLinksGolfDetails();
 
     // -----------------------------------------------------------------------
-    // E. PRAWN ISLAND — STUDIO GARDENS & NORTH WATERFRONT DECK
+    // E. STUDIO CAY — STUDIO GARDENS & NORTH WATERFRONT DECK
     // -----------------------------------------------------------------------
     const prawnGrassN = new THREE.Mesh(this._track(new THREE.BoxGeometry(72, 0.06, 24)), grassMat);
     prawnGrassN.position.set(0, 0.01, -330);
@@ -3221,7 +3221,7 @@ export class ViceCityWorld {
   }
 
   _buildCortezMarinaPier2() {
-    // Driveable Ocean Beach Marina Pier 2 (X: 104..156, Z: 244..268), deck flush at y = 0.04!
+    // Driveable Palmetto Beach Marina Pier 2 (X: 104..156, Z: 244..268), deck flush at y = 0.04!
     const g = new THREE.Group();
     const pilingMat = this._track(new THREE.MeshStandardMaterial({ color: '#5b4031', roughness: 0.92 }));
     const brassMat = this._track(new THREE.MeshStandardMaterial({ color: '#263445', metalness: 0.6, roughness: 0.35 }));
@@ -3306,7 +3306,7 @@ export class ViceCityWorld {
       new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.5, roughness: 0.2 })
     );
 
-    // Two Tall Viceport Gantry Container Cranes along the Viceport shipping dock (x = -148, z = 298 & 346)
+    // Two Tall Port Solmar Gantry Container Cranes along the Port Solmar shipping dock (x = -148, z = 298 & 346)
     const buildGantryCrane = (cx, cz) => {
       const crane = new THREE.Group();
       crane.position.set(cx, 0, cz);
@@ -3323,7 +3323,7 @@ export class ViceCityWorld {
       portalBeam.position.y = 14.5;
       const topFrame = new THREE.Mesh(this._track(new THREE.BoxGeometry(12.0, 1.6, 10.8)), craneYellowMat);
       topFrame.position.y = 22.0;
-      // Long horizontal boom overhanging Viceport cargo ship (+X out over Vice Bay!)
+      // Long horizontal boom overhanging Port Solmar cargo ship (+X out over Solmar Bay!)
       const boom = new THREE.Mesh(this._track(new THREE.BoxGeometry(44.0, 1.5, 2.8)), craneOrangeMat);
       boom.position.set(11.0, 23.2, 0);
       boom.castShadow = true;
@@ -3350,7 +3350,7 @@ export class ViceCityWorld {
     buildGantryCrane(-146, 304);
     buildGantryCrane(-148, 348);
 
-    // Colorful Stacked 40ft Shipping Containers in Viceport Dock Yard (x: -182..-164, z: 278..356)
+    // Colorful Stacked 40ft Shipping Containers in Port Solmar Dock Yard (x: -182..-164, z: 278..356)
     const containerGeo = this._track(new THREE.BoxGeometry(2.8, 2.8, 11.5));
     const containerMat = this._track(
       new THREE.MeshStandardMaterial({
@@ -3434,7 +3434,7 @@ export class ViceCityWorld {
     apron.receiveShadow = true;
     g.add(apron);
 
-    // Helipad circle for heli-2 (Vice News Maverick at -340, 332)
+    // Helipad circle for heli-2 (Solmar News Heron at -340, 332)
     const helipadTex = this._track(createHelipadTexture());
     const airportPad = new THREE.Mesh(
       this._track(new THREE.PlaneGeometry(14, 14)),
@@ -3503,7 +3503,7 @@ export class ViceCityWorld {
     }
 
     // -----------------------------------------------------------------------
-    // 2 PARKED 3D WHITE/BLUE VICE AIRLINERS at (-395, 342) & (-292, 396)
+    // 2 PARKED 3D WHITE/BLUE SOLMAR AIRLINERS at (-395, 342) & (-292, 396)
     // Strictly clear of ramp-airport-runway (-348, 378) & heli-2 (-340, 332)!
     // -----------------------------------------------------------------------
     const whiteBodyMat = this._track(
@@ -3633,7 +3633,7 @@ export class ViceCityWorld {
     );
     const cupMat = this._track(new THREE.MeshBasicMaterial({ color: '#0f172a' }));
 
-    // Beige sand bunkers across Leaf Links North & South (strictly clear of bridge z=-165 & ramp 0, -92)
+    // Beige sand bunkers across Fairway Cay North & South (strictly clear of bridge z=-165 & ramp 0, -92)
     const bunkers = [
       { x: -24, z: -192, sx: 6.5, sz: 4.2, rot: 0.3 },
       { x: 26, z: -188, sx: 7.0, sz: 3.8, rot: -0.4 },
@@ -3654,7 +3654,7 @@ export class ViceCityWorld {
       g.add(mesh);
     }
 
-    // Putting greens with cups & fluttering red golf flags on Leaf Links North & South!
+    // Putting greens with cups & fluttering red golf flags on Fairway Cay North & South!
     const greens = [
       { x: -28, z: -185, r: 6.2 },
       { x: 32, z: -182, r: 6.4 },
@@ -3705,7 +3705,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 3. FOUR SWEEPING 3D DRIVEABLE CAUSEWAY BRIDGES OVER 1KM VICE BAY
+  // 3. FOUR SWEEPING 3D DRIVEABLE CAUSEWAY BRIDGES OVER 1KM SOLMAR BAY
   // =========================================================================
   _buildFourCausewayBridges() {
     const girderMat = this._track(
@@ -3738,7 +3738,7 @@ export class ViceCityWorld {
       })
     );
 
-    // Exact water-crossing spans for all 14 causeway & skyway bridges across 3.2km Vice City (horizontal & vertical!)
+    // Exact water-crossing spans for all 14 causeway & skyway bridges across 3.2km Solmar (horizontal & vertical!)
     const bridgeSpans = {
       'bridge-far-north': [[-158, 158]],
       'bridge-north': [[-152, -62], [62, 150]],
@@ -3871,7 +3871,7 @@ export class ViceCityWorld {
           }
         }
 
-        // Concrete bridge support piers standing in turquoise Vice Bay
+        // Concrete bridge support piers standing in turquoise Solmar Bay
         const pierCount = Math.max(1, Math.floor(len / 26));
         for (let k = 1; k <= pierCount; k++) {
           const px = x0 + (k / (pierCount + 1)) * len;
@@ -4176,7 +4176,7 @@ export class ViceCityWorld {
   _buildNeonStreetGlow() {
     // Zero-PointLight GPU-friendly neon street glow: additive ground pools + billboard halo sprites.
     // Eliminates per-pixel PointLight compilation in every PBR fragment shader while preserving
-    // dramatic 1986 Vice City neon pools & twilight/midnight bloom!
+    // dramatic 1986 Solmar neon pools & twilight/midnight bloom!
     const glowCanvas = document.createElement('canvas');
     glowCanvas.width = 128;
     glowCanvas.height = 128;
@@ -4197,11 +4197,11 @@ export class ViceCityWorld {
 
     const lightConfigs = [
       { x: 282, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 52 },  // Ocean View Hotel
-      { x: 282, y: 9.5, z: -102, color: '#00f0ff', baseIntensity: 48 }, // Malibu Club
-      { x: 286, y: 9.5, z: -355, color: '#ff4d94', baseIntensity: 46 }, // North Point Mall
-      { x: 0, y: 10.0, z: 56, color: '#ffd84d', baseIntensity: 48 },    // Vercetti Estate Fountain
-      { x: -216, y: 10.0, z: -165, color: '#00e5ff', baseIntensity: 46 }, // Downtown VCN / El Banco
-      { x: -324, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 44 }, // Sunshine Autos
+      { x: 282, y: 9.5, z: -102, color: '#00f0ff', baseIntensity: 48 }, // Club Meridian
+      { x: 286, y: 9.5, z: -355, color: '#ff4d94', baseIntensity: 46 }, // Northgate Mall
+      { x: 0, y: 10.0, z: 56, color: '#ffd84d', baseIntensity: 48 },    // Marlow House Fountain
+      { x: -216, y: 10.0, z: -165, color: '#00e5ff', baseIntensity: 46 }, // Downtown SBN / Banco Marisol
+      { x: -324, y: 9.5, z: 148, color: '#ff2a85', baseIntensity: 44 }, // Gulfside Motors
     ];
     for (const cfg of lightConfigs) {
       const weight = cfg.baseIntensity / 48;
@@ -4248,7 +4248,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 5. VICE BEACH PROPS (LIFEGUARD TOWERS, UMBRELLAS, VOLLEYBALL, STAIRWAYS)
+  // 5. SOLMAR BEACH PROPS (LIFEGUARD TOWERS, UMBRELLAS, VOLLEYBALL, STAIRWAYS)
   // =========================================================================
   _addLifeguardTower(x, z) {
     const g = new THREE.Group();
@@ -4501,7 +4501,7 @@ export class ViceCityWorld {
     const treadGeo = this._track(new THREE.BoxGeometry(0.54, 0.12, stairWidth));
     const postGeo = this._track(new THREE.BoxGeometry(0.16, 1.15, 0.16));
 
-    // Aligned with Coral Bay (-230), Malibu Club (-102), Washington Mall (20), Ocean View Hotel (148) & South Ocean Beach (274)
+    // Aligned with Coral Bay (-230), Club Meridian (-102), Washington Mall (20), Ocean View Hotel (148) & South Palmetto Beach (274)
     for (const sz of [-230, -102, 20, 148, 274]) {
       const g = new THREE.Group();
       g.position.set(326.8, 0, sz);
@@ -4529,7 +4529,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 6. AUTHENTIC SCULPTED 1986 GTA VICE CITY BUILDINGS & LANDMARKS
+  // 6. AUTHENTIC SCULPTED 1986 arcade SOLMAR BUILDINGS & LANDMARKS
   // =========================================================================
   _buildBuildings() {
     const terracottaTex = this._track(createTerracottaRoofTexture());
@@ -4598,11 +4598,11 @@ export class ViceCityWorld {
         new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.62 })
       );
 
-      // Determine primary street-facing side (+X for Ocean Drive & Mainland West, +Z for Starfish Mansion)
+      // Determine primary street-facing side (+X for Ocean Drive & Mainland West, +Z for Orchid Mansion)
       const faceEast = b.x > 50 || b.x < -50;
 
       // ---------------------------------------------------------------------
-      // LANDMARK A: VERCETTI ESTATE / DIAZ'S MANSION (si-vercetti, 0, 38, 48x30x24)
+      // LANDMARK A: MARLOW HOUSE / MARLOW'S MANSION (si-vercetti, 0, 38, 48x30x24)
       // ---------------------------------------------------------------------
       if (b.id === 'si-vercetti' || b.deco === 'mansion') {
         const coralWingMat = this._track(new THREE.MeshStandardMaterial({ color: '#ffd4c7', roughness: 0.62 }));
@@ -4629,7 +4629,7 @@ export class ViceCityWorld {
           wingRoof.scale.set(0.95, 1, 1.52);
           bg.add(wingRoof);
 
-          // Arched golden-lit wing windows facing south (+Z toward Starfish Causeway)
+          // Arched golden-lit wing windows facing south (+Z toward Orchid Causeway)
           for (const wx of [-3.2, 3.2]) {
             for (const wy of [4.8, 10.5]) {
               const win = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.6, 3.4, 0.24)), warmGlassMat);
@@ -4649,7 +4649,7 @@ export class ViceCityWorld {
         pad.position.set(0, 21.45, -1.8);
         bg.add(pad);
 
-        // Grand South Corinthian Portico facing Starfish Causeway (+Z)
+        // Grand South Corinthian Portico facing Orchid Causeway (+Z)
         const porticoDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(19.0, 2.0, 3.8)), marbleMat);
         porticoDeck.position.set(0, 1.0, 13.0);
         bg.add(porticoDeck);
@@ -4822,7 +4822,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK C: MALIBU CLUB (ei-malibu, 102, -55)
+      // LANDMARK C: CLUB MERIDIAN (ei-malibu, 102, -55)
       // ---------------------------------------------------------------------
       else if (b.id === 'ei-malibu' || b.deco === 'malibu') {
         const facadeTex = this._getFacadeTexture(b, 'club');
@@ -4872,7 +4872,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK D: STARFISH ISLAND WATERFRONT VILLAS & PRAWN MANSION
+      // LANDMARK D: ORCHID KEY WATERFRONT VILLAS & PRAWN MANSION
       // ---------------------------------------------------------------------
       else if (b.deco === 'villa') {
         const core = new THREE.Mesh(this._track(new THREE.BoxGeometry(b.w, b.h, b.d)), bodyMat);
@@ -4909,7 +4909,7 @@ export class ViceCityWorld {
           }
         }
 
-        // Private Turquoise Backyard Swimming Pool overlooking Vice Bay!
+        // Private Turquoise Backyard Swimming Pool overlooking Solmar Bay!
         if (b.id.startsWith('si-')) {
           const poolZ = poolDir * (b.d / 2 + 4.8);
           const poolDeck = new THREE.Mesh(this._track(new THREE.BoxGeometry(13.5, 0.14, 7.2)), creamMat);
@@ -4932,7 +4932,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK E: HYMAN MEMORIAL STADIUM (wi-stadium, -166, -124)
+      // LANDMARK E: GULFSTREAM MEMORIAL STADIUM (wi-stadium, -166, -124)
       // ---------------------------------------------------------------------
       else if (b.id === 'wi-stadium' || b.deco === 'stadium') {
         const bowlMat = this._track(new THREE.MeshStandardMaterial({ color: '#edf2f7', roughness: 0.54 }));
@@ -4948,7 +4948,7 @@ export class ViceCityWorld {
         drum.receiveShadow = true;
         bg.add(drum);
 
-        // Vice-blue upper concourse fascia band
+        // Solmar-blue upper concourse fascia band
         const band = new THREE.Mesh(this._track(new THREE.CylinderGeometry(rx * 0.99, rx * 0.99, 3.6, 28)), blueMat);
         band.scale.set(1, 1, rz / rx);
         band.position.y = b.h * 0.68;
@@ -4984,10 +4984,10 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK F: VCPD DOWNTOWN HQ (wi-vcpd, -102, -126) — Authentic Green & White!
+      // LANDMARK F: SPD DOWNTOWN HQ (wi-vcpd, -102, -126) — Authentic Green & White!
       // ---------------------------------------------------------------------
       else if (b.id === 'wi-vcpd' || b.deco === 'vcpd') {
-        // White concrete upper headquarters + authentic Vice City Green (#1c7c54) base & accent bands
+        // White concrete upper headquarters + authentic Solmar Green (#1c7c54) base & accent bands
         const upper = new THREE.Mesh(this._track(new THREE.BoxGeometry(b.w, b.h - 5, b.d)), whiteMat);
         upper.position.y = 5 + (b.h - 5) / 2;
         upper.castShadow = true;
@@ -5007,7 +5007,7 @@ export class ViceCityWorld {
           bg.add(bandW, bandD);
         }
 
-        // Glowing VCPD Shield Crest + VCPD HQ Marquee facing Bayshore Blvd (+X)
+        // Glowing SPD Shield Crest + SPD HQ Marquee facing Bayshore Blvd (+X)
         const crestTex = this._track(createVcpdCrestTexture());
         const crestMat = this._track(
           new THREE.MeshStandardMaterial({
@@ -5023,7 +5023,7 @@ export class ViceCityWorld {
         crest.position.set(b.w / 2 + 0.35, 13.8, 0);
         bg.add(crest);
 
-        const vcpdLabel = b.id === 'wi-vcpd' ? 'VCPD HEADQUARTERS' : b.sign;
+        const vcpdLabel = b.id === 'wi-vcpd' ? 'SPD HEADQUARTERS' : b.sign;
         addNeonSign(bg, vcpdLabel, '#22c55e', Math.min(18.0, b.d - 4), 2.6, b.w / 2 + 0.35, b.h - 2.2, 0, Math.PI / 2, '#0a261a');
 
         // Rooftop Police Helipad & flashing red/blue police beacon mast
@@ -5083,7 +5083,7 @@ export class ViceCityWorld {
         bg.add(neonBand);
 
         if (b.id === 'wi-banco') {
-          // Rooftop H Helipad on El Banco Corrupto Grande
+          // Rooftop H Helipad on Banco Marisol
           const pad = new THREE.Mesh(this._track(new THREE.PlaneGeometry(14.5, 14.5)), helipadMat);
           pad.rotation.x = -Math.PI / 2;
           pad.position.y = b.h + 0.08;
@@ -5092,7 +5092,7 @@ export class ViceCityWorld {
             this._skyscraperBeaconPoints.push({ x: b.x + bx, y: b.h + 0.45, z: b.z + bz, phase: bx * 0.2, radius: 0.32 });
           }
         } else {
-          // Tall VCN Broadcast Spire with blinking red aviation beacon
+          // Tall SBN Broadcast Spire with blinking red aviation beacon
           const spireBase = new THREE.Mesh(this._track(new THREE.BoxGeometry(7.5, 4.5, 7.5)), steelMat);
           spireBase.position.y = b.h + 2.25;
           const spire = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.18, 0.72, 16.5, 8)), steelMat);
@@ -5105,7 +5105,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK H: ESCOBAR INTERNATIONAL AIRPORT TERMINAL + ATC TOWER (wi-airport)
+      // LANDMARK H: HALLORAN INTERNATIONAL AIRPORT TERMINAL + ATC TOWER (wi-airport)
       // ---------------------------------------------------------------------
       else if (b.id === 'wi-airport' || b.deco === 'airport') {
         const term = new THREE.Mesh(this._track(new THREE.BoxGeometry(b.w, 12.5, b.d)), whiteMat);
@@ -5162,11 +5162,11 @@ export class ViceCityWorld {
         bg.add(radarPivot);
 
         this._skyscraperBeaconPoints.push({ x: b.x + 7.5, y: 39.2, z: b.z, phase: 2.3, radius: 0.45 });
-        addNeonSign(bg, 'ESCOBAR INTL AIRPORT', '#00f0ff', 19.0, 2.8, 0, 10.4, b.d / 2 + 0.35, 0, '#091f36');
+        addNeonSign(bg, 'HALLORAN INTL AIRPORT', '#00f0ff', 19.0, 2.8, 0, 10.4, b.d / 2 + 0.35, 0, '#091f36');
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK I: SUNSHINE AUTOS SHOWROOM (wi-sunshine, -166, 62)
+      // LANDMARK I: GULFSIDE MOTORS SHOWROOM (wi-sunshine, -166, 62)
       // ---------------------------------------------------------------------
       else if (b.id === 'wi-sunshine' || b.deco === 'showroom') {
         const cyanMat = this._track(new THREE.MeshStandardMaterial({ color: '#00e5ff', roughness: 0.35 }));
@@ -5199,11 +5199,11 @@ export class ViceCityWorld {
         roofBandPink.position.y = b.h + 0.1;
         bg.add(glassBay, roofBandCyan, roofBandPink);
 
-        addNeonSign(bg, 'SUNSHINE AUTOS', '#ff2a85', 16.5, 3.0, b.w / 2 + 0.45, b.h - 2.6, 0, Math.PI / 2, '#1f0b2e');
+        addNeonSign(bg, 'GULFSIDE MOTORS', '#ff2a85', 16.5, 3.0, b.w / 2 + 0.45, b.h - 2.6, 0, Math.PI / 2, '#1f0b2e');
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK J: NORTH POINT MALL (ei-northpoint, 102, -124)
+      // LANDMARK J: NORTHGATE MALL (ei-northpoint, 102, -124)
       // ---------------------------------------------------------------------
       else if (b.deco === 'mall') {
         const facadeTex = this._getFacadeTexture(b, 'hotel');
@@ -5272,7 +5272,7 @@ export class ViceCityWorld {
       }
 
       // ---------------------------------------------------------------------
-      // LANDMARK L: COMMERCIAL, CLUB, STEPPED, TOWER (Pole Position, Cherry Popper, Kaufman, Ammu-Nation, etc.)
+      // LANDMARK L: COMMERCIAL, CLUB, STEPPED, TOWER (Velvet Room, Frosty Cone, Bluebird, Gulf Outfitters, etc.)
       // ---------------------------------------------------------------------
       else {
         const facadeTex = this._getFacadeTexture(b, b.deco === 'club' ? 'club' : 'hotel');
@@ -5305,9 +5305,9 @@ export class ViceCityWorld {
           bg.add(awning);
         }
 
-        // Special iconic rooftop identities for Vice City fan-favorite businesses!
+        // Special iconic rooftop identities for Solmar fan-favorite businesses!
         if (b.id === 'wi-cherry') {
-          // Giant 3D Cherry Popper Ice Cream Cone & Cherry on the roof!
+          // Giant 3D Frosty Cone Ice Cream Cone & Cherry on the roof!
           const cone = new THREE.Mesh(
             this._track(new THREE.ConeGeometry(2.2, 5.2, 12)),
             this._track(new THREE.MeshStandardMaterial({ color: '#e2a35c', roughness: 0.7 }))
@@ -5326,7 +5326,7 @@ export class ViceCityWorld {
           cherry.position.y = b.h + 8.4;
           bg.add(cone, scoop, cherry);
         } else if (b.id === 'wi-kaufman') {
-          // Classic yellow & black checkered Kaufman Cabs dispatch antenna & rooftop taxi topper!
+          // Classic yellow & black checkered Bluebird Cabs dispatch antenna & rooftop taxi topper!
           const radioMast = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.12, 0.2, 9.0, 6)), steelMat);
           radioMast.position.set(-6, b.h + 4.5, 0);
           const taxiCap = new THREE.Mesh(
@@ -5336,7 +5336,7 @@ export class ViceCityWorld {
           taxiCap.position.set(2, b.h + 1.0, 0);
           bg.add(radioMast, taxiCap);
         } else if (b.id === 'pi-studio') {
-          // InterGlobal Films curved soundstage roof
+          // Lanternlight Films curved soundstage roof
           const stageRoof = new THREE.Mesh(
             this._track(new THREE.CylinderGeometry(b.d * 0.48, b.d * 0.48, b.w - 1, 14, 1, false, 0, Math.PI)),
             creamMat
@@ -5822,10 +5822,10 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 6c. FORT BAXTER AIR BASE & KEY VICE ISLAND SCENIC DISTRICT DETAILS
+  // 6c. FORT CALDER AIR BASE & KEY SOLMAR ISLAND SCENIC DISTRICT DETAILS
   // =========================================================================
   _buildExpandedDistrictDetails() {
-    // --- A. FORT BAXTER AIR BASE (-540, 445): Weathered Olive Military Tarmac, Heli-Pad Ring, Watchtower & Radar ---
+    // --- A. FORT CALDER AIR BASE (-540, 445): Weathered Olive Military Tarmac, Heli-Pad Ring, Watchtower & Radar ---
     const baxterGroup = new THREE.Group();
     let baxterTarmacTex = null;
     if (typeof document !== 'undefined') {
@@ -5887,7 +5887,7 @@ export class ViceCityWorld {
       })
     );
 
-    // Wide olive military tarmac apron around Fort Baxter (-540, 445), flush below road asphalt (y = 0.012)
+    // Wide olive military tarmac apron around Fort Calder (-540, 445), flush below road asphalt (y = 0.012)
     const tarmac = new THREE.Mesh(
       this._track(new THREE.BoxGeometry(136, 0.04, 212)),
       oliveTarmacMat
@@ -5897,7 +5897,7 @@ export class ViceCityWorld {
     tarmac.receiveShadow = true;
     baxterGroup.add(tarmac);
 
-    // Yellow military perimeter apron markings around Fort Baxter compound
+    // Yellow military perimeter apron markings around Fort Calder compound
     const stripeNSGeo = this._track(new THREE.BoxGeometry(132, 0.02, 0.7));
     const stripeEWGeo = this._track(new THREE.BoxGeometry(0.7, 0.02, 208));
     for (const sz of [341, 549]) {
@@ -5911,7 +5911,7 @@ export class ViceCityWorld {
       baxterGroup.add(s);
     }
 
-    // Yellow military heli-pad rings (at Fort Baxter pad -540, 425 & Military Chopper pad -598, 510)
+    // Yellow military heli-pad rings (at Fort Calder pad -540, 425 & Military Chopper pad -598, 510)
     const helipadTex = this._track(createHelipadTexture());
     const helipadMat = this._track(
       new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.82 })
@@ -5984,7 +5984,7 @@ export class ViceCityWorld {
 
     baxterGroup.add(tower);
 
-    // Military Perimeter Fence Rails + "FORT BAXTER AIR BASE" North Entrance Arch (x = -540, z = 341)
+    // Military Perimeter Fence Rails + "FORT CALDER AIR BASE" North Entrance Arch (x = -540, z = 341)
     const fenceRailMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.55, metalness: 0.45 })
     );
@@ -6036,10 +6036,10 @@ export class ViceCityWorld {
         sctx.font = '900 34px sans-serif';
         sctx.textAlign = 'center';
         sctx.textBaseline = 'middle';
-        sctx.fillText('FORT BAXTER AIR BASE', 256, 42);
+        sctx.fillText('FORT CALDER AIR BASE', 256, 42);
         sctx.fillStyle = '#e2e8f0';
         sctx.font = '700 16px sans-serif';
-        sctx.fillText('RESTRICTED MILITARY COMPOUND • RHINO & MAVERICK', 256, 74);
+        sctx.fillText('RESTRICTED MILITARY COMPOUND • BULWARK & HERON', 256, 74);
         const signTex = this._track(new THREE.CanvasTexture(signCanvas));
         signTex.colorSpace = THREE.SRGBColorSpace;
         const signMat = this._track(new THREE.MeshBasicMaterial({ map: signTex }));
@@ -6055,7 +6055,7 @@ export class ViceCityWorld {
 
     this.group.add(baxterGroup);
 
-    // --- B. KEY VICE ISLAND (0, 525): Tropical Palm Plaza & Glowing Cyan Dock Trim ---
+    // --- B. KEY SOLMAR ISLAND (0, 525): Tropical Palm Plaza & Glowing Cyan Dock Trim ---
     const kvGroup = new THREE.Group();
     const coralPlazaMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#f3e3ce', roughness: 0.78 })
@@ -6072,7 +6072,7 @@ export class ViceCityWorld {
       new THREE.MeshBasicMaterial({ color: '#22d3ee' })
     );
 
-    // Sunlit tropical coral-stone plaza directly south of Key Vice Resort (0, 525) & north of causeway (z = 560)
+    // Sunlit tropical coral-stone plaza directly south of Key Solmar Resort (0, 525) & north of causeway (z = 560)
     const resortPlaza = new THREE.Mesh(
       this._track(new THREE.BoxGeometry(58, 0.06, 14)),
       coralPlazaMat
@@ -6081,7 +6081,7 @@ export class ViceCityWorld {
     resortPlaza.receiveShadow = true;
     kvGroup.add(resortPlaza);
 
-    // Ornamental turquoise circular reflection pool centered in Key Vice Resort plaza
+    // Ornamental turquoise circular reflection pool centered in Key Solmar Resort plaza
     const fountainRim = new THREE.Mesh(
       this._track(new THREE.RingGeometry(3.4, 4.4, 24)),
       coralPlazaMat
@@ -6102,7 +6102,7 @@ export class ViceCityWorld {
     fountainGlowRing.position.set(0, 0.075, 544);
     kvGroup.add(fountainRim, fountainPool, fountainGlowRing);
 
-    // South Key Vice Waterfront Promenade & Wooden Boat Dock facing Key Vice Squalo (0, 645)
+    // South Key Solmar Waterfront Promenade & Wooden Boat Dock facing Key Solmar Marlin (0, 645)
     const southWalk = new THREE.Mesh(
       this._track(new THREE.BoxGeometry(14, 0.06, 46)),
       coralPlazaMat
@@ -6119,7 +6119,7 @@ export class ViceCityWorld {
     keyDock.receiveShadow = true;
     kvGroup.add(keyDock);
 
-    // Glowing cyan neon dock trim rails along front & sides of Key Vice Island waterfront dock
+    // Glowing cyan neon dock trim rails along front & sides of Key Solmar Island waterfront dock
     const dockFrontNeon = new THREE.Mesh(
       this._track(new THREE.BoxGeometry(46.4, 0.16, 0.22)),
       cyanDockTrimMat
@@ -6149,7 +6149,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 6c-2. MT. VICE HIGHLANDS MOUNTAIN REGION, WATERFALL, OBSERVATORY & SKY-ARCH
+  // 6c-2. MT. SOLMAR HIGHLANDS MOUNTAIN REGION, WATERFALL, OBSERVATORY & SKY-ARCH
   // =========================================================================
   _buildMtViceHighlands() {
     const highlandGroup = new THREE.Group();
@@ -6390,7 +6390,7 @@ export class ViceCityWorld {
     if (capInst.instanceColor) capInst.instanceColor.needsUpdate = true;
     highlandGroup.add(postInst, capInst);
 
-    // 3. Mt. Vice Neon Summit Observatory (cx=-450, cz=-1140, y=46)
+    // 3. Mt. Solmar Neon Summit Observatory (cx=-450, cz=-1140, y=46)
     const obsGroup = new THREE.Group();
     obsGroup.position.set(-450, 46, -1140);
 
@@ -6462,14 +6462,14 @@ export class ViceCityWorld {
       obsGroup.add(mRing);
     }
 
-    // Glowing pink neon "MT. VICE OBSERVATORY" halo ring & marquee sign
+    // Glowing pink neon "MT. SOLMAR OBSERVATORY" halo ring & marquee sign
     const haloRing = new THREE.Mesh(this._track(new THREE.TorusGeometry(15.2, 0.22, 8, 40)), obsPinkMat);
     haloRing.rotation.x = Math.PI / 2;
     haloRing.position.y = 8.1;
 
     const obsSignTex =
       typeof document !== 'undefined'
-        ? this._track(createNeonSignTexture('MT. VICE OBSERVATORY', '#ff2a85', '#160624'))
+        ? this._track(createNeonSignTexture('MT. SOLMAR OBSERVATORY', '#ff2a85', '#160624'))
         : this._track(_createFallbackWhiteTexture());
     const obsSignMat = this._track(
       new THREE.MeshBasicMaterial({ map: obsSignTex, toneMapped: false, side: THREE.DoubleSide })
@@ -6709,7 +6709,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 6d. OCEAN DRIVE SIDEWALK CAFES, MR. BLACK PAYPHONES & SOARING 1986 747 JET
+  // 6d. OCEAN DRIVE SIDEWALK CAFES, THE OPERATOR PAYPHONES & SOARING 1986 747 JET
   // =========================================================================
   _buildStreetLifeAndAirliner() {
     // 1. Ocean Drive Art Deco Sidewalk Cafe Tables & Pastel Parasols on wide western sidewalk (x = 279.5)
@@ -6768,10 +6768,10 @@ export class ViceCityWorld {
       this.group.add(tableInst, poleInst, umbrellaInst);
     }
 
-    // 2. Iconic Ringing 1986 "MR. BLACK" Payphone Booths (Assassination Contracts across 3.2km Vice City!)
+    // 2. Iconic Ringing 1986 "THE OPERATOR" Payphone Booths (Assassination Contracts across 3.2km Solmar!)
     const payphoneDefs = [
-      { id: 'wash-payphone', name: 'Washington Beach Payphone', x: 284, z: 62 },
-      { id: 'havana-payphone', name: 'Little Havana Payphone', x: -322, z: 96 },
+      { id: 'wash-payphone', name: 'Flamingo Row Payphone', x: 284, z: 62 },
+      { id: 'havana-payphone', name: 'Tamarind Heights Payphone', x: -322, z: 96 },
       { id: 'paradise-payphone', name: 'Paradise Casino Payphone', x: 936, z: 20 },
       { id: 'northbay-payphone', name: 'North Bay Resort Payphone', x: 292, z: -1025 },
     ];
@@ -6848,7 +6848,7 @@ export class ViceCityWorld {
       });
     }
 
-    // 3. Soaring 1986 Commercial 747 Jet Airliner circling high above Vice City (y = 94m, 0 PointLights)
+    // 3. Soaring 1986 Commercial 747 Jet Airliner circling high above Solmar (y = 94m, 0 PointLights)
     const plane = new THREE.Group();
     const whiteJetMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35, metalness: 0.25 }));
     const coralStripeMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff5fa2', toneMapped: false }));
@@ -6943,7 +6943,7 @@ export class ViceCityWorld {
       { id: 'barrel-prawn-1', x: -22, z: -252 },
       { id: 'barrel-haiti-1', x: -314, z: -138 },
       { id: 'barrel-beach-1', x: 326, z: 214 },
-      // 6 NEW Expansion Island Explosive Fuel Barrels (West Industrial & South Vice Keys)
+      // 6 NEW Expansion Island Explosive Fuel Barrels (West Industrial & South Solmar Keys)
       { id: 'barrel-ind-1', x: -1050, z: -195 },
       { id: 'barrel-ind-2', x: -1048, z: -197 },
       { id: 'barrel-ind-3', x: -1050, z: 330 },
@@ -6981,9 +6981,9 @@ export class ViceCityWorld {
 
     // 5. 5 Iconic 1986 Snack / Pizza Heal Kiosks ("Well Stacked Pizza Co." & Beach Snack Bars across 3.2km!)
     const kioskDefs = [
-      { id: 'kiosk-ocean', name: 'Ocean Beach Snack Bar', x: 278, z: 128 },
+      { id: 'kiosk-ocean', name: 'Palmetto Beach Snack Bar', x: 278, z: 128 },
       { id: 'kiosk-havana', name: 'Well Stacked Pizza Co.', x: -304, z: 152 },
-      { id: 'kiosk-starfish', name: 'Starfish Espresso Stand', x: 28, z: 72 },
+      { id: 'kiosk-starfish', name: 'Orchid Espresso Stand', x: 28, z: 72 },
       { id: 'kiosk-paradise', name: 'Paradise Beach Tiki Bar', x: 1095, z: 20 },
       { id: 'kiosk-northbay', name: 'North Bay Espresso Bar', x: -286, z: -1028 },
     ];
@@ -7061,9 +7061,9 @@ export class ViceCityWorld {
   _buildAmmuNationStores() {
     // 3 verified on-land, non-road, non-building sidewalk weapon storefronts (ZERO PointLights)
     const shopDefs = [
-      { id: 'ammu-ocean', name: 'Ocean Beach Ammu-Nation', x: 278, z: 186, rotY: Math.PI / 2 },
-      { id: 'ammu-downtown', name: 'Downtown Ammu-Nation', x: -214, z: -195, rotY: Math.PI / 2 },
-      { id: 'ammu-vicepoint', name: 'Vice Point Ammu-Nation', x: 284, z: -345, rotY: Math.PI / 2 },
+      { id: 'ammu-ocean', name: 'Palmetto Beach Gulf Outfitters', x: 278, z: 186, rotY: Math.PI / 2 },
+      { id: 'ammu-downtown', name: 'Downtown Gulf Outfitters', x: -214, z: -195, rotY: Math.PI / 2 },
+      { id: 'ammu-vicepoint', name: 'Lantern Point Gulf Outfitters', x: 284, z: -345, rotY: Math.PI / 2 },
     ];
 
     const darkSteelMat = this._track(
@@ -7076,7 +7076,7 @@ export class ViceCityWorld {
     const redEmissiveMat = this._track(new THREE.MeshBasicMaterial({ color: '#ff2a4d', toneMapped: false }));
     const signTex =
       typeof document !== 'undefined'
-        ? this._track(createNeonSignTexture('AMMU-NATION', '#ff2a4d', '#1c060c'))
+        ? this._track(createNeonSignTexture('GULF OUTFITTERS', '#ff2a4d', '#1c060c'))
         : this._track(_createFallbackWhiteTexture());
     const signMat = this._track(
       new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, side: THREE.DoubleSide })
@@ -7240,7 +7240,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 7. CLASSIC VICE CITY PAY 'N' SPRAY DRIVE-THROUGH GARAGE (60, 58)
+  // 7. CLASSIC SOLMAR QUICK COAT DRIVE-THROUGH GARAGE (60, 58)
   // =========================================================================
   _buildPayNSprayGarage() {
     const g = new THREE.Group();
@@ -7281,8 +7281,8 @@ export class ViceCityWorld {
       g.add(tube);
     }
 
-    // Glowing PAY 'N' SPRAY Neon Marquee facing East onto Washington Ave (+X) & North/South
-    const signTex = this._track(createNeonSignTexture("PAY 'N' SPRAY", '#00f0ff', '#160c2b'));
+    // Glowing QUICK COAT Neon Marquee facing East onto Washington Ave (+X) & North/South
+    const signTex = this._track(createNeonSignTexture("QUICK COAT", '#00f0ff', '#160c2b'));
     const signMat = this._track(
       new THREE.MeshStandardMaterial({
         map: signTex,
@@ -7320,7 +7320,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 7B. 10 DETAILED 1986 VICE PETROL & METAN-GAZ STATIONS (ZERO PointLights!)
+  // 7B. 10 DETAILED 1986 SOLMAR PETROL & METAN-GAZ STATIONS (ZERO PointLights!)
   // =========================================================================
   _buildGasStations() {
     if (!Array.isArray(GAS_STATIONS) || GAS_STATIONS.length === 0) return;
@@ -7369,7 +7369,7 @@ export class ViceCityWorld {
       this._track(new THREE.MeshStandardMaterial({ color: '#86efac', emissive: '#22c55e', emissiveIntensity: 1.2 })),
     ];
 
-    const signTex = this._track(createNeonSignTexture('VICE PETROL & GAZ', '#00f0ff', '#110a24'));
+    const signTex = this._track(createNeonSignTexture('SOLMAR PETROL & GAZ', '#00f0ff', '#110a24'));
     const signMat = this._track(
       new THREE.MeshStandardMaterial({
         map: signTex,
@@ -7431,7 +7431,7 @@ export class ViceCityWorld {
       amberTrim.position.y = 6.5;
       g.add(canopy, tealTrim, pinkTrim, amberTrim);
 
-      // Glowing "VICE PETROL & GAZ" sign strip on front & back fascia
+      // Glowing "SOLMAR PETROL & GAZ" sign strip on front & back fascia
       const signFront = new THREE.Mesh(signGeo, signMat);
       signFront.position.set(0, 6.22, 3.64);
       const signBack = new THREE.Mesh(signGeo, signMat);
@@ -7555,7 +7555,7 @@ export class ViceCityWorld {
 
     CAR_DEALERSHIPS.forEach((cd, idx) => {
       const isSunshine = cd.id === 'dealer-sunshine';
-      const label = isSunshine ? 'SUNSHINE AUTOS' : 'OCEAN EXOTICS';
+      const label = isSunshine ? 'GULFSIDE MOTORS' : 'OCEAN EXOTICS';
       const accentColor = isSunshine ? '#ffd84d' : '#00f0ff';
       const accentMat = isSunshine ? goldMat : cyanMat;
       const trimMat = isSunshine ? cyanMat : pinkMat;
@@ -7709,7 +7709,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 8. OCEAN BEACH LIGHTHOUSE (332, 405) — Rotating Golden Searchlight Cone!
+  // 8. PALMETTO BEACH LIGHTHOUSE (332, 405) — Rotating Golden Searchlight Cone!
   // =========================================================================
   _buildOceanBeachLighthouse() {
     const g = new THREE.Group();
@@ -7795,7 +7795,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 9. COLONEL CORTEZ'S LUXURY YACHT (76, 256), VICEPORT CARGO SHIP (-105, 345) & BAY BOATS
+  // 9. COLONEL MARINA'S LUXURY YACHT (76, 256), PORT SOLMAR CARGO SHIP (-105, 345) & BAY BOATS
   // =========================================================================
   _buildCortezYachtAndBayBoats() {
     const whiteHullMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.22, metalness: 0.18 }));
@@ -7811,8 +7811,8 @@ export class ViceCityWorld {
     const helipadMat = this._track(new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.72 }));
 
     // -----------------------------------------------------------------------
-    // A. COLONEL CORTEZ'S LUXURY SUPERYACHT floating in Vice Bay off Pier 2 at (76, 256)
-    //    Strictly clear of boat-1 (Squalo Speedboat at (96, 256)) and Pier 2 (x: 104..156)!
+    // A. COLONEL MARINA'S LUXURY SUPERYACHT floating in Solmar Bay off Pier 2 at (76, 256)
+    //    Strictly clear of boat-1 (Marlin Speedboat at (96, 256)) and Pier 2 (x: 104..156)!
     // -----------------------------------------------------------------------
     const cortez = new THREE.Group();
     cortez.position.set(76, -0.52, 256);
@@ -7872,8 +7872,8 @@ export class ViceCityWorld {
     this.yachts.push({ mesh: cortez, baseY: -0.52, phase: 0.4, rollScale: 0.5 });
 
     // -----------------------------------------------------------------------
-    // B. DOCKED VICEPORT CONTAINER CARGO SHIP floating in Vice Bay at (-105, 345)
-    //    Strictly clear of boat-3 (-102, 285) and Viceport seawall (x ~ -129)!
+    // B. DOCKED PORT SOLMAR CONTAINER CARGO SHIP floating in Solmar Bay at (-105, 345)
+    //    Strictly clear of boat-3 (-102, 285) and Port Solmar seawall (x ~ -129)!
     // -----------------------------------------------------------------------
     const cargoShip = new THREE.Group();
     cargoShip.position.set(-105, -0.62, 345);
@@ -7961,7 +7961,7 @@ export class ViceCityWorld {
     this.yachts.push({ mesh: cargoShip, baseY: -0.62, phase: 1.7, rollScale: 0.25 });
 
     // -----------------------------------------------------------------------
-    // C. Additional Sleek Miami Yachts cruising 1km Vice Bay & Open Atlantic Ocean
+    // C. Additional Sleek Miami Yachts cruising 1km Solmar Bay & Open Atlantic Ocean
     // -----------------------------------------------------------------------
     const hullGeo = this._track(new THREE.BoxGeometry(4.2, 1.7, 12.2));
     const bowGeo = this._track(new THREE.ConeGeometry(2.7, 4.4, 4));
@@ -7970,12 +7970,12 @@ export class ViceCityWorld {
     const stripeGeo = this._track(new THREE.BoxGeometry(4.32, 0.18, 11.8));
 
     const boatConfigs = [
-      // Open Atlantic Ocean off Vice Beach
+      // Open Atlantic Ocean off Solmar Beach
       { x: 475, z: -240, yaw: 0.18, phase: 0.8, neon: '#ff2a85', scale: 1.15 },
       { x: 495, z: 20, yaw: -0.24, phase: 2.1, neon: '#00f0ff', scale: 1.2 },
       { x: 465, z: 220, yaw: 0.35, phase: 3.6, neon: '#ffb347', scale: 1.05 },
       { x: 445, z: 385, yaw: -0.45, phase: 4.9, neon: '#ff2a85', scale: 1.0 },
-      // Wide Turquoise Vice Bay channels (strictly in open water!)
+      // Wide Turquoise Solmar Bay channels (strictly in open water!)
       { x: 35, z: 185, yaw: 1.25, phase: 1.5, neon: '#00f0ff', scale: 0.94 },
       { x: -65, z: 178, yaw: -1.1, phase: 2.9, neon: '#ff2a85', scale: 0.92 },
       { x: 96, z: -38, yaw: -0.35, phase: 4.2, neon: '#ff2a85', scale: 0.9 },
@@ -8092,7 +8092,7 @@ export class ViceCityWorld {
     benches.instanceMatrix.needsUpdate = true;
     this.group.add(benches);
 
-    // Blinking Red Aviation Beacons on Downtown Skyscrapers, VCPD HQ & Escobar ATC Tower
+    // Blinking Red Aviation Beacons on Downtown Skyscrapers, SPD HQ & Halloran ATC Tower
     const beaconGeo = this._track(new THREE.SphereGeometry(1, 8, 8));
     for (const bp of this._skyscraperBeaconPoints) {
       const mat = this._track(new THREE.MeshBasicMaterial({ color: '#ff1e42' }));
@@ -8111,7 +8111,7 @@ export class ViceCityWorld {
     const ringGeo = this._track(new THREE.RingGeometry(0.55, 0.78, 22));
     ringGeo.rotateX(-Math.PI / 2);
 
-    // Sculpted 3D Heart silhouette for Vice City Health Medkit
+    // Sculpted 3D Heart silhouette for Solmar Health Medkit
     const heartShape = new THREE.Shape();
     heartShape.moveTo(0, -0.32);
     heartShape.bezierCurveTo(0.42, -0.05, 0.48, 0.36, 0.22, 0.42);
@@ -8123,7 +8123,7 @@ export class ViceCityWorld {
     );
     heartGeo.center();
 
-    // Sculpted 3D Shield Vest silhouette for Vice City Body Armor
+    // Sculpted 3D Shield Vest silhouette for Solmar Body Armor
     const shieldShape = new THREE.Shape();
     shieldShape.moveTo(0, -0.42);
     shieldShape.lineTo(0.36, -0.14);
@@ -8285,7 +8285,7 @@ export class ViceCityWorld {
       const outerCyl = new THREE.Mesh(outerCylGeo, outerCylMat);
       outerCyl.position.y = 1.2;
 
-      // Secondary classic Vice City hot-pink inner shimmer cylinder
+      // Secondary classic Solmar hot-pink inner shimmer cylinder
       const innerCylMat = this._track(
         new THREE.MeshBasicMaterial({
           color: '#ff2a85',
@@ -8315,7 +8315,7 @@ export class ViceCityWorld {
       groundRing.rotation.x = -Math.PI / 2;
       groundRing.position.y = 0.06;
 
-      // Rotating glowing floating square badge sprite/sign with bold classic GTA letter (L, C, M, D, V) at y = 2.8
+      // Rotating glowing floating square badge sprite/sign with bold classic arcade letter (L, C, M, D, V) at y = 2.8
       const badgeTex = this._track(createMissionBadgeTexture(mk.letter, markerColor));
       const badgeMat = this._track(
         new THREE.MeshBasicMaterial({
@@ -8745,8 +8745,8 @@ export class ViceCityWorld {
   _buildCasinoLandmarks() {
     const casinoDefs = [
       { id: 'casino-starlight', name: 'STARLIGHT CASINO', x: 282, z: 42, rotY: Math.PI / 2, span: 5.4, h: 4.8 },
-      { id: 'casino-grand', name: 'VICE GRAND CASINO', x: 912, z: -275, rotY: Math.PI / 2, span: 6.4, h: 5.0 },
-      { id: 'casino-royal', name: 'ROYAL VICE CASINO', x: 305, z: -972, rotY: 0, span: 17.6, h: 6.4 },
+      { id: 'casino-grand', name: 'SOLMAR GRAND CASINO', x: 912, z: -275, rotY: Math.PI / 2, span: 6.4, h: 5.0 },
+      { id: 'casino-royal', name: 'ROYAL SOLMAR CASINO', x: 305, z: -972, rotY: 0, span: 17.6, h: 6.4 },
     ];
 
     const decoBodyMat = this._track(
@@ -9056,11 +9056,11 @@ export class ViceCityWorld {
         }
       }
       if (z % 48 === 0 && Math.abs(z + 95) > 16 && Math.abs(z - 148) > 18 && Math.abs(z - 210) > 18 && z < 355) {
-        positions.push({ x: 334.5, z: z + 8 }); // Golden Vice Beach edge palms
+        positions.push({ x: 334.5, z: z + 8 }); // Golden Solmar Beach edge palms
       }
     }
 
-    // Starfish Island royal palm perimeter & Vercetti Estate flanking palms!
+    // Orchid Key royal palm perimeter & Marlow House flanking palms!
     const starfishPalms = [
       { x: -24, z: 58 },
       { x: 24, z: 58 },
@@ -9076,7 +9076,7 @@ export class ViceCityWorld {
       { x: 70, z: 120 },
       { x: -18, z: 136 },
       { x: 18, z: 136 },
-      // Leaf Links North & South Golf Island perimeter palms
+      // Fairway Cay North & South Golf Island perimeter palms
       { x: -44, z: -188 },
       { x: 0, z: -202 },
       { x: 44, z: -186 },
@@ -9084,12 +9084,12 @@ export class ViceCityWorld {
       { x: 48, z: -98 },
       { x: -38, z: -58 },
       { x: 38, z: -56 },
-      // Prawn Island studio palms
+      // Studio Cay studio palms
       { x: -44, z: -332 },
       { x: 44, z: -330 },
       { x: -44, z: -264 },
       { x: 44, z: -264 },
-      // Key Vice Island tropical palm plaza & resort waterfront palms
+      // Key Solmar Island tropical palm plaza & resort waterfront palms
       { x: -34, z: 525 },
       { x: 34, z: 525 },
       { x: -24, z: 544 },
@@ -9113,7 +9113,7 @@ export class ViceCityWorld {
       positions.push({ x: 938, z });
       positions.push({ x: 1138, z });
     }
-    // North Bay Resort Keys & South Vice Keys palm-lined oceanfront promenades
+    // North Bay Resort Keys & South Solmar Keys palm-lined oceanfront promenades
     for (let x = -420; x <= 420; x += 48) {
       if (Math.abs(x) < 20 || Math.abs(x - 305) < 20 || Math.abs(x + 305) < 20) continue;
       positions.push({ x, z: -992 });
@@ -9122,7 +9122,7 @@ export class ViceCityWorld {
       positions.push({ x, z: 1244 });
     }
 
-    // Filter out any palm in water, Mt. Vice Highlands slopes, near Pay 'n' Spray, gas stations, dealerships, roads, Malibu dancefloor patio, stunt ramps, or inside buildings!
+    // Filter out any palm in water, Mt. Solmar Highlands slopes, near Quick Coat, gas stations, dealerships, roads, Meridian dancefloor patio, stunt ramps, or inside buildings!
     const filtered = positions.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 3.0)) return false;
       if (getTerrainHeight(p.x, p.z) > 0.5) return false;
@@ -9306,7 +9306,7 @@ export class ViceCityWorld {
       }
     }
 
-    // C. Vercetti Estate Forecourt Wings & Villa Driveway Borders (Starfish Island)
+    // C. Marlow House Forecourt Wings & Villa Driveway Borders (Orchid Key)
     for (const sx of [-1, 1]) {
       for (const ox of [13.5, 17.5, 21.5]) {
         candidates.push({ x: sx * ox, z: 50.4, s: 1.05 });
@@ -9421,7 +9421,7 @@ export class ViceCityWorld {
       this.group.add(bushInst, flowerInst);
     }
 
-    // 2. Animated Translucent White Ocean Surf Foam Waves along Vice Beach's Golden Atlantic Shoreline
+    // 2. Animated Translucent White Ocean Surf Foam Waves along Solmar Beach's Golden Atlantic Shoreline
     const shorePts = [
       new THREE.Vector3(482, 0, -715),
       new THREE.Vector3(500, 0, -560),
@@ -9554,8 +9554,8 @@ export class ViceCityWorld {
 
     // 1. 1986 Ocean Drive Pastel Sidewalk Cafe Patios (InstancedMesh — ZERO PointLights)
     // Placed along the wide western Ocean Drive promenade (x = 280.5), strictly clear of hotel AABBs
-    // (maxX <= 273), horizontal roads (z = 78 w18, z = -38 w14), Ocean Beach Snack Bar (278, 128),
-    // and Tommy's spawn (288, 148).
+    // (maxX <= 273), horizontal roads (z = 78 w18, z = -38 w14), Palmetto Beach Snack Bar (278, 128),
+    // and Courier's spawn (288, 148).
     const cafeZs = [114, 134, 166, 178, 92, 56, 38, 4, -18, -56, -78, -118];
     const cafePlacements = cafeZs
       .map((z) => ({ x: 280.5, z }))
@@ -9686,7 +9686,7 @@ export class ViceCityWorld {
       this.group.add(tableInst, chairFrameInst, chairPadInst, poleInst, canopyInst);
     }
 
-    // 2. Colorful 1986 Retro Surfboards on Golden Vice Beach Sand (InstancedMesh — ZERO PointLights)
+    // 2. Colorful 1986 Retro Surfboards on Golden Solmar Beach Sand (InstancedMesh — ZERO PointLights)
     const surfSpots = [
       { x: 356, z: 190 },
       { x: 360, z: 172 },
@@ -9838,10 +9838,10 @@ export class ViceCityWorld {
     const bladeDefs = [
       { id: 'ei-oceanview', label: 'OCEAN VIEW', dirX: -1, zOff: 0, y: 16.0, neon: '#ff2a85', accent: '#00f0ff' },
       { id: 'ei-kenoffice', label: 'CLEVELANDER', dirX: 1, zOff: 10.5, y: 11.4, neon: '#00f0ff', accent: '#ff2a85' },
-      { id: 'ei-malibu', label: 'MALIBU', dirX: -1, zOff: 0, y: 12.6, neon: '#ff2a85', accent: '#00f0ff' },
+      { id: 'ei-malibu', label: 'MERIDIAN', dirX: -1, zOff: 0, y: 12.6, neon: '#ff2a85', accent: '#00f0ff' },
       { id: 'ei-bayhotel-n', label: 'PALMS 86', dirX: 1, zOff: -10.5, y: 13.0, neon: '#ff4d94', accent: '#00f0ff' },
-      { id: 'ei-washmall', label: 'STARFISH', dirX: 1, zOff: -11.5, y: 15.4, neon: '#00e5ff', accent: '#ff2a85' },
-      { id: 'ei-vp-hotel', label: 'VICE PLAZA', dirX: 1, zOff: 11.5, y: 16.0, neon: '#ff2a85', accent: '#00f0ff' },
+      { id: 'ei-washmall', label: 'ORCHID', dirX: 1, zOff: -11.5, y: 15.4, neon: '#00e5ff', accent: '#ff2a85' },
+      { id: 'ei-vp-hotel', label: 'SOLMAR PLAZA', dirX: 1, zOff: 11.5, y: 16.0, neon: '#ff2a85', accent: '#00f0ff' },
     ];
 
     const bladeBodyGeo = this._track(new THREE.BoxGeometry(2.15, 11.6, 0.36));
@@ -9936,8 +9936,8 @@ export class ViceCityWorld {
     const planters = planterCandidates.filter((p) => {
       if (!isPointOnLand(p.x, p.z, 2.0)) return false;
       if (!this._isClearOfStructures(p.x, p.z, 1.8)) return false;
-      if (Math.hypot(p.x - 288, p.z - 148) < 9.0) return false; // Tommy's Ocean View spawn
-      if (Math.hypot(p.x - 276, p.z + 102) < 15.0) return false; // Malibu patio
+      if (Math.hypot(p.x - 288, p.z - 148) < 9.0) return false; // Courier's Ocean View spawn
+      if (Math.hypot(p.x - 276, p.z + 102) < 15.0) return false; // Meridian patio
       if (Math.hypot(p.x - 322, p.z - 78) < 15.0) return false; // Ocean Drive ramp
       if (Math.abs(p.x - 280.5) < 4.5 && cafeAvoidZs.some((cz) => Math.abs(p.z - cz) < 3.6)) return false;
       if (SAFE_SPAWNS.some((sp) => Math.hypot(p.x - sp.x, p.z - sp.z) < 5.0)) return false;
@@ -10243,7 +10243,7 @@ export class ViceCityWorld {
     // 2. Vertical Glowing 1986 Art Deco Neon Blade Signs on Urban Building Sides
     const bladeCatalog = [
       { text: 'HOTEL', color: '#ff2a85', bg: '#160726' },
-      { text: 'VICE', color: '#00f0ff', bg: '#09182d' },
+      { text: 'SOLMAR', color: '#00f0ff', bg: '#09182d' },
       { text: 'CLUB', color: '#ff4d94', bg: '#1b0824' },
       { text: 'BAR', color: '#ffb347', bg: '#1f1014' },
       { text: 'PALMS', color: '#22ffaa', bg: '#071d1a' },
@@ -10725,7 +10725,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 12B. 7 ICONIC 1986 GTA VICE CITY EASTER EGGS (PASHALKALAR)
+  // 12B. 7 ICONIC 1986 arcade SOLMAR EASTER EGGS (PASHALKALAR)
   // =========================================================================
   _buildEasterEggs() {
     this._buildChocolateEasterEgg();
@@ -10736,7 +10736,7 @@ export class ViceCityWorld {
     this._buildVercettiStarPoolAndFlamingo();
   }
 
-  // Easter Egg #1 — Famous Chocolate Easter Egg beside VCN Tower (-224, -230)
+  // Easter Egg #1 — Famous Chocolate Easter Egg beside SBN Tower (-224, -230)
   _buildChocolateEasterEgg() {
     const g = new THREE.Group();
     g.position.set(-224, 0, -230);
@@ -10852,7 +10852,7 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #2 — InterGlobal Films Fake Moon Landing Set (24, -325) on Prawn Island
+  // Easter Egg #2 — Lanternlight Films Fake Moon Landing Set (24, -325) on Studio Cay
   _buildFakeMoonLandingSet() {
     const g = new THREE.Group();
     g.position.set(24, 0, -325);
@@ -10959,7 +10959,7 @@ export class ViceCityWorld {
     rover.add(chassis, rearPack, dish, dishMast, camHead, camMast);
     g.add(rover);
 
-    // Planted retro Vice City Moon Flag
+    // Planted retro Solmar Moon Flag
     const flagPole = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.032, 0.038, 2.55, 8)), silverMat);
     flagPole.position.set(1.45, 1.38, 0.25);
     const flagTopRod = new THREE.Mesh(this._track(new THREE.CylinderGeometry(0.018, 0.018, 1.22, 6)), silverMat);
@@ -11029,8 +11029,8 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #3 — Swimming 3D Great White Shark & Sunken Shipwreck in Vice Bay near Pier 2 (82, 204)
-  // Positioned 9m north of Viceport Ocean Bridge (z = 213..231) so mast & shark orbit stay 100% clear of bridge deck!
+  // Easter Egg #3 — Swimming 3D Great White Shark & Sunken Shipwreck in Solmar Bay near Pier 2 (82, 204)
+  // Positioned 9m north of Port Solmar Ocean Bridge (z = 213..231) so mast & shark orbit stay 100% clear of bridge deck!
   _buildGreatWhiteSharkAndShipwreck() {
     const center = { x: 82, y: -0.55, z: 204 };
 
@@ -11138,7 +11138,7 @@ export class ViceCityWorld {
       }
     }
 
-    // Prominent iconic triangular Dorsal Fin slicing boldly above turquoise Vice Bay!
+    // Prominent iconic triangular Dorsal Fin slicing boldly above turquoise Solmar Bay!
     const dorsalShape = new THREE.Shape();
     dorsalShape.moveTo(-0.48, 0);
     dorsalShape.lineTo(0.45, 0);
@@ -11234,7 +11234,7 @@ export class ViceCityWorld {
     };
   }
 
-  // Easter Egg #4 — Interactive Keepy-Uppy Beach Ball (162, 46) on Vice Beach
+  // Easter Egg #4 — Interactive Keepy-Uppy Beach Ball (162, 46) on Solmar Beach
   _buildInteractiveBeachBall() {
     const ballTex = this._track(createBeachBallTexture());
     const ballMat = this._track(
@@ -11325,7 +11325,7 @@ export class ViceCityWorld {
     };
   }
 
-  // Easter Egg #5 — Apartment 3C Retro Neon Homage (282, 200) in Ocean Beach alley
+  // Easter Egg #5 — Apartment 3C Retro Neon Homage (282, 200) in Palmetto Beach alley
   _buildApartment3CAlcove() {
     const g = new THREE.Group();
     g.position.set(282, 0, 200);
@@ -11454,7 +11454,7 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #6 — Vercetti Star-Shaped Pool & Golden Flamingo (0, 14) on Starfish Island
+  // Easter Egg #6 — Marlow Star-Shaped Pool & Golden Flamingo (0, 14) on Orchid Key
   _buildVercettiStarPoolAndFlamingo() {
     const g = new THREE.Group();
     g.position.set(0, 0, 14);
@@ -11579,7 +11579,7 @@ export class ViceCityWorld {
     this.group.add(g);
   }
 
-  // Easter Egg #7 — Classic GTA Shootable Sky Sun/Moon Orb Size Secret!
+  // Easter Egg #7 — Classic arcade Shootable Sky Sun/Moon Orb Size Secret!
   hitSkyMoon(origin, dir) {
     if (!dir) {
       return { hit: false, sizeIndex: this.moonSizeIndex, scale: this.moonScales[this.moonSizeIndex] };
@@ -11621,7 +11621,7 @@ export class ViceCityWorld {
   }
 
   // =========================================================================
-  // 12C. 16 SMASHABLE RED FIRE HYDRANTS ALONG 1KM VICE CITY CURBS
+  // 12C. 16 SMASHABLE RED FIRE HYDRANTS ALONG 1KM SOLMAR CURBS
   // =========================================================================
   _buildFireHydrants() {
     const spots = [
@@ -11636,7 +11636,7 @@ export class ViceCityWorld {
       { x: 205, z: -110 },
       { x: 205, z: 120 },
       { x: 205, z: 260 },
-      // Starfish Island Causeway curbs (z = 70, clear of mission markers!)
+      // Orchid Key Causeway curbs (z = 70, clear of mission markers!)
       { x: -68, z: 70 },
       { x: 28, z: 70 },
       { x: 68, z: 70 },
@@ -11813,7 +11813,7 @@ export class ViceCityWorld {
     const h = ((Number(hours24) || 0) % 24 + 24) % 24;
     this.timeOfDay = h;
 
-    // 4 iconic 1986 Miami Vice City atmosphere keyframes (sorted by hour)
+    // 4 iconic 1986 Miami Solmar atmosphere keyframes (sorted by hour)
     const keys = [
       {
         h: 6.2, // Tropical Pastel Dawn
@@ -11856,7 +11856,7 @@ export class ViceCityWorld {
         oceanBay: '#06b6d4',
       },
       {
-        h: 18.65, // Iconic 1986 Vice City Golden Hour Sunset
+        h: 18.65, // Iconic 1986 Solmar Golden Hour Sunset
         top: '#241654',
         mid: '#d94b8c',
         horizon: '#ffa45c',
@@ -11876,7 +11876,7 @@ export class ViceCityWorld {
         oceanBay: '#0ca8bd',
       },
       {
-        h: 22.5, // Electric Midnight Neon Vice City
+        h: 22.5, // Electric Midnight Neon Solmar
         top: '#050312',
         mid: '#180938',
         horizon: '#4e1561',
@@ -12119,7 +12119,7 @@ export class ViceCityWorld {
       this.beachBallVel.y -= 14.5 * stepDt;
       this.beachBallPos.addScaledVector(this.beachBallVel, stepDt);
 
-      // Keep ball on 1km Vice Beach shoreline bounds
+      // Keep ball on 1km Solmar Beach shoreline bounds
       if (this.beachBallPos.x < 327.5) {
         this.beachBallPos.x = 327.5;
         this.beachBallVel.x = Math.abs(this.beachBallVel.x) * 0.65;
@@ -12238,7 +12238,7 @@ export class ViceCityWorld {
       }
     }
 
-    // 10 Vice Petrol & Metan-Gaz Station Refueling Rings (distance-culled)
+    // 10 Solmar Petrol & Metan-Gaz Station Refueling Rings (distance-culled)
     if (this.gasStationRings.length > 0) {
       for (let i = 0; i < this.gasStationRings.length; i++) {
         const gs = this.gasStationRings[i];
@@ -12278,7 +12278,7 @@ export class ViceCityWorld {
       this.saveCassette.groundRing.scale.set(rs, rs, 1);
     }
 
-    // Ringing Mr. Black Payphone Booths (distance-culled pulse & vibrating receiver)
+    // Ringing The Operator Payphone Booths (distance-culled pulse & vibrating receiver)
     if (this.payphoneBooths && this.payphoneBooths.length > 0) {
       const pulse = 0.88 + Math.sin(elapsedSec * 6.5) * 0.16;
       const ringBurst = Math.sin(elapsedSec * 3.2) > 0.35;
@@ -12293,7 +12293,7 @@ export class ViceCityWorld {
       }
     }
 
-    // Soaring 1986 Commercial 747 Jet Airliner orbiting Vice City skyline
+    // Soaring 1986 Commercial 747 Jet Airliner orbiting Solmar skyline
     if (this.flyingAirliner) {
       const fa = this.flyingAirliner;
       const ang = elapsedSec * 0.055;
@@ -12336,7 +12336,7 @@ export class ViceCityWorld {
       }
     }
 
-    // Ammu-Nation weapon storefronts: spinning emblem & pulsing green/gold entry rings (distance-culled)
+    // Gulf Outfitters weapon storefronts: spinning emblem & pulsing green/gold entry rings (distance-culled)
     if (this.ammuNationShops && this.ammuNationShops.length > 0) {
       for (let i = 0; i < this.ammuNationShops.length; i++) {
         const shop = this.ammuNationShops[i];
@@ -12374,7 +12374,7 @@ export class ViceCityWorld {
       }
     }
 
-    // Mt. Vice Highlands Crystal Waterfall UV cascade & lagoon foam shimmer
+    // Mt. Solmar Highlands Crystal Waterfall UV cascade & lagoon foam shimmer
     if (this.waterfallEffects && this.waterfallEffects.length > 0) {
       for (let i = 0; i < this.waterfallEffects.length; i++) {
         const wf = this.waterfallEffects[i];

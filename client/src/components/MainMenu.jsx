@@ -173,7 +173,7 @@ export default function MainMenu({
 
   return (
     <div className="relative w-full h-full overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#164b84] via-[#b83b7c] to-[#261134] text-white">
-      {/* Authentic 1986 Vice City Pastel Sunset Poster Backdrop with Palm Silhouettes */}
+      {/* Authentic 1986 Solmar Pastel Sunset Poster Backdrop with Palm Silhouettes */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className="absolute inset-0"
@@ -225,14 +225,14 @@ export default function MainMenu({
           <div>
             <div className="flex items-baseline gap-3">
               <h1 className="font-display text-3xl sm:text-5xl font-black tracking-wider uppercase text-white vc-outline">
-                NEON VICE
+                SOLMAR NIGHTS
               </h1>
               <span className="font-script text-2xl sm:text-4xl text-[#ff5fa2] vc-outline -rotate-3">
-                Vice City Online
+                Online
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
-              1986 Two-Island Vice City &amp; Starfish Island &bull; 3D Multiplayer Sandbox
+              1986 Two-Island Solmar &amp; Orchid Key &bull; 3D Multiplayer Sandbox
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <span
@@ -247,7 +247,7 @@ export default function MainMenu({
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <Wrench className="w-3.5 h-3.5 text-[#ffd84d]" />
-                Ammu-Nation &amp; Vice Customs [B]
+                Gulf Outfitters &amp; Solmar Customs [B]
               </span>
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
@@ -261,7 +261,7 @@ export default function MainMenu({
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <Mountain className="w-3.5 h-3.5 text-[#00f0ff]" />
-                Mt. Vice Highlands &amp; Waterfall
+                Mt. Solmar Highlands &amp; Waterfall
               </span>
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-cyan-200"
@@ -275,14 +275,14 @@ export default function MainMenu({
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
-                Two-Island + Starfish Map
+                Two-Island + Orchid Map
               </span>
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-purple-400/50 text-[11px] font-display font-bold uppercase tracking-wider text-purple-200"
                 style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
-                7 Canonical Story Missions
+                8 Story Missions
               </span>
             </div>
           </div>
@@ -301,7 +301,7 @@ export default function MainMenu({
               type="button"
               onClick={() => openFeedback('suggestion')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-[#ffd84d]/60 text-xs font-display font-bold uppercase tracking-wider text-[#ffd84d] transition"
-              title="Share a feature idea for Vice City"
+              title="Share a feature idea for Solmar"
             >
               <Lightbulb className="w-3.5 h-3.5 text-[#ffd84d]" />
               <span>Ideas</span>
@@ -368,7 +368,7 @@ export default function MainMenu({
               value={nickname}
               maxLength={18}
               onChange={(e) => setNickname(e.target.value)}
-              placeholder="e.g. TommyVercetti"
+              placeholder="e.g. NightCourier"
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#00f0ff] focus:outline-none text-white font-medium placeholder-white/30 mb-4"
             />
 

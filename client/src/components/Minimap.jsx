@@ -336,7 +336,7 @@ export default function Minimap({ radarData }) {
       ctx.arc(RADIUS, RADIUS, RADIUS - 3, 0, Math.PI * 2);
       ctx.clip();
 
-      // Deep Caribbean Vice Bay & Atlantic Turquoise Water Backdrop
+      // Deep Caribbean Solmar Bay & Atlantic Turquoise Water Backdrop
       ctx.fillStyle = '#0e7da3';
       ctx.fillRect(0, 0, SIZE, SIZE);
 
@@ -349,7 +349,7 @@ export default function Minimap({ radarData }) {
 
       const shorelineW = 1.6 / scale;
 
-      // Shallow-water turquoise shoreline glow around all organic ISLAND_POLYGONS + Leaf Links link
+      // Shallow-water turquoise shoreline glow around all organic ISLAND_POLYGONS + Fairway Cay link
       ctx.save();
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -363,7 +363,7 @@ export default function Minimap({ radarData }) {
       ctx.stroke();
       ctx.restore();
 
-      // Leaf Links Golf Fairway Connector
+      // Fairway Cay Golf Fairway Connector
       traceWorldPolygon(ctx, LEAF_LINKS_CONNECTOR);
       ctx.fillStyle = '#43a84a';
       ctx.fill();
@@ -371,7 +371,7 @@ export default function Minimap({ radarData }) {
       ctx.lineWidth = shorelineW;
       ctx.stroke();
 
-      // Authentic Organic 1986 GTA Vice City Island Polygons
+      // Authentic Organic 1986 Solmar Island Polygons
       for (let i = 0; i < ISLAND_POLYGONS.length; i++) {
         const poly = ISLAND_POLYGONS[i];
 
@@ -380,7 +380,7 @@ export default function Minimap({ radarData }) {
           ctx.fillStyle = '#cbbba3';
           ctx.fill();
 
-          // Clip Emerald Lummus Park (x: 315..327) & Curved Golden Vice Beach Sand along full 1.8km East Coast
+          // Clip Emerald Lummus Park (x: 315..327) & Curved Golden Solmar Beach Sand along full 1.8km East Coast
           ctx.save();
           traceWorldPolygon(ctx, poly.points);
           ctx.clip();
@@ -401,7 +401,7 @@ export default function Minimap({ radarData }) {
           ctx.fillStyle = '#c5b59d';
           ctx.fill();
 
-          // Clip Escobar Int'l Airport apron, X-Runways & Fort Baxter Air Base tarmac inside West Mainland
+          // Clip Halloran Int'l Airport apron, X-Runways & Fort Calder Air Base tarmac inside West Mainland
           ctx.save();
           traceWorldPolygon(ctx, poly.points);
           ctx.clip();
@@ -413,7 +413,7 @@ export default function Minimap({ radarData }) {
             const rw = ESCOBAR_RUNWAYS[r];
             drawWorldRunway(ctx, rw.x0, rw.z0, rw.x1, rw.z1, scale);
           }
-          // Fort Baxter Air Base olive tarmac apron & yellow military heli-pad rings
+          // Fort Calder Air Base olive tarmac apron & yellow military heli-pad rings
           ctx.fillStyle = '#46513d';
           ctx.fillRect(-608, 339, 136, 212);
           ctx.strokeStyle = '#facc15';
@@ -552,7 +552,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // Docked White Colonel Cortez Yacht at (76, 256) beside Ocean Beach Marina Pier 2
+      // Docked White the Harbor Master Yacht at (76, 256) beside Palmetto Beach Marina Pier 2
       {
         ctx.save();
         ctx.translate(76, 256);
@@ -573,7 +573,7 @@ export default function Minimap({ radarData }) {
         ctx.restore();
       }
 
-      // Ocean Beach Lighthouse Beacon at (332, 405)
+      // Palmetto Beach Lighthouse Beacon at (332, 405)
       {
         ctx.beginPath();
         ctx.arc(332, 405, 8.5, 0, Math.PI * 2);
@@ -606,7 +606,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // Roads (classic sunlit Vice City asphalt + golden centerlines)
+      // Roads (classic sunlit Solmar asphalt + golden centerlines)
       ctx.fillStyle = '#3e424c';
       for (let i = 0; i < ROADS.vertical.length; i++) {
         const r = ROADS.vertical[i];
@@ -706,7 +706,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // Vehicles (distinct Maverick cyan diamond & Squalo hot-pink boat triangle icons)
+      // Vehicles (distinct Heron cyan diamond & Marlin hot-pink boat triangle icons)
       const vehHalf = 3.2;
       const vehSize = 6.4;
       ctx.strokeStyle = '#090616';
@@ -749,7 +749,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // VCPD Police Units (Cruisers/Officers + Cyan/Blue Predator Police Boats)
+      // SPD Police Units (Cruisers/Officers + Cyan/Blue Barracuda Police Boats)
       const policeBlink = Math.floor(now / 200) % 2 === 0;
       for (let i = 0; i < police.length; i++) {
         const cop = police[i];
@@ -835,7 +835,7 @@ export default function Minimap({ radarData }) {
       ctx.lineTo(RADIUS + Math.cos(coneEnd) * coneRadius, RADIUS + Math.sin(coneEnd) * coneRadius);
       ctx.stroke();
 
-      // Pay 'n' Spray Marker (always upright crisp cyan-gold "P" wrench badge)
+      // Quick Coat Marker (always upright crisp cyan-gold "P" wrench badge)
       const pns = project(PAY_N_SPRAY.x, PAY_N_SPRAY.z);
       if (Math.hypot(pns.rx, pns.ry) <= RADIUS + 8) {
         drawPayNSprayBadge(ctx, pns.x, pns.y);
@@ -883,7 +883,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // 2 Ringing Mr. Black Payphone Booths (glowing cyan phone badges on radar)
+      // 2 Ringing The Operator Payphone Booths (glowing cyan phone badges on radar)
       const payphones = radarData?.payphones || [
         { x: 284, z: 62 },
         { x: -322, z: 96 },
@@ -1058,7 +1058,7 @@ export default function Minimap({ radarData }) {
         ctx.restore();
       }
 
-      // Patrolling Armored Vice Securicar Cash Van (glowing emerald $ diamond blip!)
+      // Patrolling Armored Solmar Vaultline Cash Van (glowing emerald $ diamond blip!)
       const securicar = data?.securicar;
       if (securicar?.alive && Number.isFinite(securicar.x) && Number.isFinite(securicar.z)) {
         const sp = project(securicar.x, securicar.z);
@@ -1085,7 +1085,7 @@ export default function Minimap({ radarData }) {
         }
       }
 
-      // VCPD Helicopter (rotating white/cyan heli icon, rim-clamped if outside radar range)
+      // SPD Helicopter (rotating white/cyan heli icon, rim-clamped if outside radar range)
       if (
         helicopter &&
         helicopter.active !== false &&
@@ -1164,7 +1164,7 @@ export default function Minimap({ radarData }) {
         ctx.stroke();
         ctx.restore();
       } else {
-        // Classic GTA Vice City thick black & metallic silver circular radar bezel
+        // Classic Solmar thick black & metallic silver circular radar bezel
         ctx.beginPath();
         ctx.arc(RADIUS, RADIUS, RADIUS - 2.5, 0, Math.PI * 2);
         ctx.strokeStyle = '#0a0812';
@@ -1243,7 +1243,7 @@ export default function Minimap({ radarData }) {
           </span>
         )}
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#16a34a] border border-white" /> VCPD
+          <span className="w-2 h-2 rounded-full bg-[#16a34a] border border-white" /> SPD
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="font-bold text-[#ffd166]">P</span> Spray

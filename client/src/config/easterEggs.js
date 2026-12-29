@@ -1,11 +1,11 @@
-// 7 Famous 1986 GTA Vice City Easter Eggs (Pashalkalar) & 8 Classic Typed PC Cheat Codes (1km Archipelago)
+// 7 Famous 1986 Solmar Easter Eggs (Pashalkalar) & 8 Classic Typed PC Cheat Codes (1km Archipelago)
 
 export const EASTER_EGGS = [
   {
     id: 'egg-chocolate',
     name: 'The Famous Chocolate Easter Egg',
-    hint: 'Check the hidden glowing pedestal alcove beside VCN Tower in Downtown.',
-    area: 'Downtown — VCN Tower',
+    hint: 'Check the hidden glowing pedestal alcove beside SBN Tower in Downtown.',
+    area: 'Downtown — SBN Tower',
     x: -224,
     z: -230,
     radius: 7.5,
@@ -15,8 +15,8 @@ export const EASTER_EGGS = [
   {
     id: 'egg-moon-set',
     name: 'Fake Moon Landing Movie Set',
-    hint: 'Visit the InterGlobal Films backlot on Prawn Island.',
-    area: 'Prawn Island — InterGlobal Films',
+    hint: 'Visit the Lanternlight Films backlot on Studio Cay.',
+    area: 'Studio Cay — Lanternlight Films',
     x: 24,
     z: -325,
     radius: 9.5,
@@ -26,8 +26,8 @@ export const EASTER_EGGS = [
   {
     id: 'egg-shark',
     name: 'Great White Shark & Sunken Shipwreck',
-    hint: 'Look over Ocean Beach Marina Pier 2 or take the Squalo Speedboat into Vice Bay!',
-    area: 'Vice Bay — Off Pier 2',
+    hint: 'Look over Palmetto Beach Marina Pier 2 or take the Marlin Speedboat into Solmar Bay!',
+    area: 'Solmar Bay — Off Pier 2',
     x: 112,
     z: 246,
     radius: 12.0,
@@ -37,8 +37,8 @@ export const EASTER_EGGS = [
   {
     id: 'egg-beachball',
     name: 'Keepy-Uppy Beach Ball Challenge',
-    hint: 'Walk into the beach ball on Vice Beach across from Ocean View Hotel (bounce 3x!).',
-    area: 'Vice Beach — Ocean View Shoreline',
+    hint: 'Walk into the beach ball on Solmar Beach across from Ocean View Hotel (bounce 3x!).',
+    area: 'Solmar Beach — Ocean View Shoreline',
     x: 356,
     z: 148,
     radius: 7.5,
@@ -48,8 +48,8 @@ export const EASTER_EGGS = [
   {
     id: 'egg-apt3c',
     name: 'Apartment 3C Retro Neon Homage',
-    hint: 'Peek into the neon alleyway between Ocean View Hotel and K. Rosenberg & Co.',
-    area: 'Ocean Beach Alley',
+    hint: 'Peek into the neon alleyway between Ocean View Hotel and Nightjar FM Studio',
+    area: 'Palmetto Beach Alley',
     x: 282,
     z: 200,
     radius: 6.5,
@@ -58,9 +58,9 @@ export const EASTER_EGGS = [
   },
   {
     id: 'egg-star-pool',
-    name: 'Vercetti Star-Shaped Pool & Gold Flamingo',
-    hint: 'Sneak behind Vercetti Estate on the north lawn of Starfish Island.',
-    area: 'Starfish Island — North Mansion Lawn',
+    name: 'Marlow Star-Shaped Pool & Gold Flamingo',
+    hint: 'Sneak behind Marlow House on the north lawn of Orchid Key.',
+    area: 'Orchid Key — North Mansion Lawn',
     x: 0,
     z: 14,
     radius: 7.5,
@@ -69,9 +69,9 @@ export const EASTER_EGGS = [
   },
   {
     id: 'egg-shoot-moon',
-    name: 'Classic GTA Moon Size Secret',
+    name: 'Classic arcade Moon Size Secret',
     hint: 'Equip Colt .45 [2] or MAC-10 [3], look up at the sun/moon orb in the sky and shoot it!',
-    area: 'Vice City Sky',
+    area: 'Solmar Sky',
     x: 305,
     z: 148,
     radius: 0,
@@ -81,12 +81,12 @@ export const EASTER_EGGS = [
 ];
 
 export const CHEAT_CODES = [
-  { code: 'PANZER', label: 'Spawn 3D Rhino Tank', desc: 'Drops a driveable bulletproof Rhino Tank with explosive cannon right in front of you!' },
-  { code: 'SEAWAYS', label: 'Cars Drive On Water', desc: 'Toggle driving land cars right across turquoise Vice Bay & the Atlantic Ocean!' },
-  { code: 'ASPIRINE', label: 'Full Health & Car Repair', desc: 'Restores 100% HP and fully repairs your current vehicle immediately.' },
-  { code: 'PRECIOUSPROTECTION', label: 'Full Body Armor', desc: 'Grants 100% Blue Armor Shield instantly.' },
-  { code: 'LEAVEMEALONE', label: 'Clear Wanted Stars', desc: 'Removes all VCPD Wanted Stars immediately.' },
-  { code: 'BIGBANG', label: 'Explode Nearby Cars', desc: 'Detonates nearby traffic vehicles in a massive Vice City chain reaction!' },
-  { code: 'COMEFLYWITHME', label: 'Flying Cars Mode', desc: 'Toggle low-gravity flying cars — hit top speed and soar over Ocean Beach!' },
-  { code: 'NUTTERTOOLS', label: 'Heavy Ammo & Rapid Fire', desc: 'Refills all 6 weapon magazines and boosts firepower.' },
+  { code: 'IRONTIDE', label: 'Spawn 3D Bulwark Tank', desc: 'Drops a driveable bulletproof Bulwark Tank with explosive cannon right in front of you!' },
+  { code: 'DRYWHEELS', label: 'Cars Drive On Water', desc: 'Toggle driving land cars right across turquoise Solmar Bay & the Atlantic Ocean!' },
+  { code: 'PATCHMEUP', label: 'Full Health & Car Repair', desc: 'Restores 100% HP and fully repairs your current vehicle immediately.' },
+  { code: 'THICKSKIN', label: 'Full Body Armor', desc: 'Grants 100% Blue Armor Shield instantly.' },
+  { code: 'COOLDOWN', label: 'Clear Wanted Stars', desc: 'Removes all SPD Wanted Stars immediately.' },
+  { code: 'FIREWORKS', label: 'Explode Nearby Cars', desc: 'Detonates nearby traffic vehicles in a massive Solmar chain reaction!' },
+  { code: 'SKYTRAFFIC', label: 'Flying Cars Mode', desc: 'Toggle low-gravity flying cars — hit top speed and soar over Palmetto Beach!' },
+  { code: 'FULLCLIP', label: 'Heavy Ammo & Rapid Fire', desc: 'Refills all 6 weapon magazines and boosts firepower.' },
 ];

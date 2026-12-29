@@ -34,37 +34,37 @@ const {
 } = economyConfig;
 
 const FALLBACK_HAIR_STYLES = [
-  { id: 'pompadour', name: '1986 Vice Pompadour', cost: 0, desc: 'Classic high-volume Ocean Drive sweep.' },
+  { id: 'pompadour', name: '1986 Solmar Pompadour', cost: 0, desc: 'Classic high-volume Ocean Drive sweep.' },
   { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 180, desc: 'Sharp Miami kingpin swept-back finish.' },
   { id: 'miami-mullet', name: 'Ocean Drive Mullet', cost: 220, desc: 'Business up front, 1986 party in the back.' },
-  { id: 'flat-top', name: '80s Hi-Top Fade', cost: 260, desc: 'Precision geometric fade straight off Starfish Island.' },
-  { id: 'curly-fro', name: 'Starfish Afro', cost: 280, desc: 'Full retro curls with downtown club attitude.' },
+  { id: 'flat-top', name: '80s Hi-Top Fade', cost: 260, desc: 'Precision geometric fade straight off Orchid Key.' },
+  { id: 'curly-fro', name: 'Orchid Afro', cost: 280, desc: 'Full retro curls with downtown club attitude.' },
   { id: 'mohawk', name: 'Downtown Punk Mohawk', cost: 340, desc: 'Rebellious spiked ridge for midnight street raids.' },
-  { id: 'buzz', name: 'VCPD Buzz Cut', cost: 150, desc: 'Clean tactical close-cropped trim.' },
+  { id: 'buzz', name: 'SPD Buzz Cut', cost: 150, desc: 'Clean tactical close-cropped trim.' },
 ];
 
 const FALLBACK_HAIR_COLORS = [
   { id: 'espresso', name: 'Espresso Black', color: '#1c1512', cost: 0 },
   { id: 'chestnut', name: 'Havana Chestnut', color: '#5c3317', cost: 90 },
-  { id: 'platinum', name: 'Malibu Platinum', color: '#e5e7eb', cost: 140 },
+  { id: 'platinum', name: 'Meridian Platinum', color: '#e5e7eb', cost: 140 },
   { id: 'sunset-gold', name: 'Miami Sun Blonde', color: '#facc15', cost: 120 },
   { id: 'neon-pink', name: 'Starlight Pink', color: '#ff2a85', cost: 180 },
   { id: 'miami-cyan', name: 'Ocean Electric Cyan', color: '#00f0ff', cost: 180 },
 ];
 
 const FALLBACK_ACCESSORIES = [
-  { id: 'aviators', name: 'Vice Aviators', cost: 0, desc: 'Iconic 1986 mirrored gold-rim sunglasses.' },
-  { id: 'gold-chain', name: '24K Gold Chain', cost: 450, desc: 'Heavy Cuban-link gold chain for Starfish bosses.' },
+  { id: 'aviators', name: 'Solmar Aviators', cost: 0, desc: 'Iconic 1986 mirrored gold-rim sunglasses.' },
+  { id: 'gold-chain', name: '24K Gold Chain', cost: 450, desc: 'Heavy Cuban-link gold chain for Orchid bosses.' },
   { id: 'fedora', name: 'Panama Fedora', cost: 320, desc: 'Breezy cream resort fedora with dark band.' },
   { id: 'neon-visor', name: 'Neon Visor', cost: 380, desc: 'Glowing synthwave cyber-visor for night cruises.' },
   { id: 'none', name: 'Clean (No Accessory)', cost: 0, desc: 'Remove eyewear, hats, and jewelry.' },
 ];
 
 const FALLBACK_EXTRA_OUTFITS = [
-  { id: 'outfit-pastel-mint', outfitId: 'pastel-mint', name: 'Ocean Beach Pastel Mint', cost: 520, color: '#34d399', desc: '1986 pastel mint blazer & white tee.' },
-  { id: 'outfit-cuban-guayabera', outfitId: 'cuban-guayabera', name: 'Little Havana Guayabera', cost: 580, color: '#fb923c', desc: 'Classic pleated coral resort button-down.' },
+  { id: 'outfit-pastel-mint', outfitId: 'pastel-mint', name: 'Palmetto Beach Pastel Mint', cost: 520, color: '#34d399', desc: '1986 pastel mint blazer & white tee.' },
+  { id: 'outfit-cuban-guayabera', outfitId: 'cuban-guayabera', name: 'Tamarind Heights Guayabera', cost: 580, color: '#fb923c', desc: 'Classic pleated coral resort button-down.' },
   { id: 'outfit-crimson-mob', outfitId: 'crimson-mob', name: 'Starlight Crimson Blazer', cost: 790, color: '#ef4444', desc: 'High-stakes red tailored velvet evening jacket.' },
-  { id: 'outfit-vcpd-undercover', outfitId: 'vcpd-undercover', name: 'VCPD Undercover Crockett', cost: 1100, color: '#38bdf8', desc: 'Rolled-sleeve slate detective suit.' },
+  { id: 'outfit-vcpd-undercover', outfitId: 'vcpd-undercover', name: 'SPD Undercover Crockett', cost: 1100, color: '#38bdf8', desc: 'Rolled-sleeve slate detective suit.' },
 ];
 
 const HAIR_STYLES_SHOP =
@@ -97,42 +97,42 @@ const SIDE_JOBS_GUIDE = [
     title: 'Pizza & Express Street Courier (No Mission Needed)',
     key: '[G] on foot or in any car/bike',
     pay: '+$35 – $65 / delivery',
-    desc: 'Press G anywhere on foot or in a regular car/bike to deliver hot orders across Ocean Beach, Starfish & Downtown for steady honest pay.',
+    desc: 'Press G anywhere on foot or in a regular car/bike to deliver hot orders across Palmetto Beach, Orchid & Downtown for steady honest pay.',
   },
   {
     id: 'job-taxi',
-    title: 'Kaufman Cabs Taxi Driver',
-    key: '[G] inside yellow Kaufman Cab',
+    title: 'Bluebird Cabs Taxi Driver',
+    key: '[G] inside yellow Bluebird Cab',
     pay: '+$45 – $90 / fare',
-    desc: 'Pick up fares around Vice City and drop them off fast for speed bonuses. Owning Kaufman Cabs boosts fare pay by 1.5x.',
+    desc: 'Pick up fares around Solmar and drop them off fast for speed bonuses. Owning Bluebird Cabs boosts fare pay by 1.5x.',
   },
   {
     id: 'job-vigilante',
-    title: 'VCPD Vigilante Patrol',
-    key: '[G] inside VCPD Cruiser or Rhino',
+    title: 'SPD Vigilante Patrol',
+    key: '[G] inside SPD Cruiser or Bulwark',
     pay: '+$65+ / suspect',
     desc: 'Hunt down wanted street criminals across Miami to earn clean escalating bounty payouts.',
   },
   {
     id: 'job-payphone',
-    title: 'Mr. Black Payphone Contracts',
+    title: 'The Operator Payphone Contracts',
     key: '[F / E] at ringing cyan ☎ booths',
     pay: '+$180 / contract',
-    desc: 'Answer ringing neon payphones on Ocean Drive, Washington Beach, Little Havana & Downtown for targeted side contracts.',
+    desc: 'Answer ringing neon payphones on Ocean Drive, Flamingo Row, Tamarind Heights & Downtown for targeted side contracts.',
   },
   {
     id: 'job-casinos',
-    title: '1986 Vice Neon Casinos (Slots, Roulette & Blackjack)',
-    key: '[K] near Starlight / Vice Grand / Royal Casino',
+    title: '1986 Solmar Neon Casinos (Slots, Roulette & Blackjack)',
+    key: '[K] near Starlight / Solmar Grand / Royal Casino',
     pay: '2x – 14x Payouts',
-    desc: 'Step inside Starlight Ocean Casino, Vice Grand Casino, or Royal Vice Casino and press K to play Neon Slots, Miami Roulette & High-Stakes Blackjack.',
+    desc: 'Step inside Starlight Ocean Casino, Solmar Grand Casino, or Royal Solmar Casino and press K to play Neon Slots, Miami Roulette & High-Stakes Blackjack.',
   },
   {
     id: 'job-empire',
-    title: 'Vice City Businesses & Real Estate',
+    title: 'Solmar Businesses & Real Estate',
     key: 'Buy in PROPERTIES tab',
     pay: '+$25 – $280 / 45s',
-    desc: 'Invest earned cash in Malibu Club, Kaufman Cabs, Boatyard, Sunshine Autos & Casinos for continuous passive income.',
+    desc: 'Invest earned cash in Club Meridian, Bluebird Cabs, Boatyard, Gulfside Motors & Casinos for continuous passive income.',
   },
 ];
 
@@ -310,12 +310,12 @@ export default function ShopModal({
   };
 
   const tabs = [
-    { id: 'ammu', label: 'AMMU-NATION', icon: Shield },
+    { id: 'ammu', label: 'GULF OUTFITTERS', icon: Shield },
     { id: 'dealership', label: 'DEALERSHIP', icon: Car },
     { id: 'style', label: 'STYLE & PERKS', icon: Shirt },
     { id: 'properties', label: `PROPERTIES (${ownedCount}/${PROPERTIES.length})`, icon: Building2 },
     { id: 'vip', label: 'VIP CARS', icon: Sparkles },
-    { id: 'customs', label: 'VICE CUSTOMS', icon: Wrench },
+    { id: 'customs', label: 'SOLMAR CUSTOMS', icon: Wrench },
     { id: 'jobs', label: 'WORK / GUIDE', icon: DollarSign },
   ];
 
@@ -341,7 +341,7 @@ export default function ShopModal({
             </div>
             <div>
               <h2 className="font-display text-base font-black uppercase tracking-wider text-white">
-                Vice City Empire Shop
+                Solmar Empire Shop
               </h2>
               <p className="text-[11px] text-white/70">
                 HP {health} &bull; Armor {armor} &bull; Wanted {wantedStars}★
@@ -353,7 +353,7 @@ export default function ShopModal({
             <div
               className="hidden sm:flex items-center gap-1.5 font-mono text-xs font-bold text-[#ffd84d] px-2.5 py-1 rounded-lg border border-[#ffd84d]/40"
               style={{ backgroundColor: 'rgba(20, 14, 6, 0.80)' }}
-              title="Passive Vice City Empire Income paid every 45 seconds"
+              title="Passive Solmar Empire Income paid every 45 seconds"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
               <span>Empire +${totalEmpireIncome.toLocaleString()}/45s</span>
@@ -431,7 +431,7 @@ export default function ShopModal({
                 <div className="flex items-center justify-between px-1">
                   <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
                     <Crosshair className="w-3.5 h-3.5 text-[#ff2a85]" />
-                    AMMU-NATION FIREARMS (UNLOCK WEAPONS)
+                    GULF OUTFITTERS FIREARMS (UNLOCK WEAPONS)
                   </h3>
                   <span className="font-mono text-[10px] text-white/60">
                     Permanent Locker Unlocks
@@ -628,7 +628,7 @@ export default function ShopModal({
                             {h.name}
                           </div>
                           <div className="text-[11px] text-white/60 truncate">
-                            {h.desc || '1986 Vice City salon cut'}
+                            {h.desc || '1986 Solmar salon cut'}
                           </div>
                         </div>
 
@@ -796,7 +796,7 @@ export default function ShopModal({
                             {a.name}
                           </div>
                           <div className="text-[11px] text-white/60 truncate">
-                            {a.desc || '1986 Vice City signature accessory'}
+                            {a.desc || '1986 Solmar signature accessory'}
                           </div>
                         </div>
 
@@ -922,12 +922,12 @@ export default function ShopModal({
                 </div>
               </div>
 
-              {/* Permanent Vice Empire Perks (4 Skills) */}
+              {/* Permanent Solmar Empire Perks (4 Skills) */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-[#ffd84d]" />
-                    PERMANENT VICE EMPIRE PERKS ({PLAYER_PERKS_SHOP.length} SKILLS)
+                    PERMANENT SOLMAR EMPIRE PERKS ({PLAYER_PERKS_SHOP.length} SKILLS)
                   </h3>
                   <span className="font-mono text-[10px] text-white/60">
                     Unlocked: {ownedPerksSet.size}/{PLAYER_PERKS_SHOP.length}
@@ -1110,10 +1110,10 @@ export default function ShopModal({
                     <Wrench className="w-6 h-6" />
                   </div>
                   <div className="font-display text-sm font-black uppercase tracking-wider text-[#ffd84d]">
-                    1986 Vice Customs Garage
+                    1986 Solmar Customs Garage
                   </div>
                   <p className="text-xs text-white/80 max-w-md mx-auto leading-relaxed">
-                    Drive any car or motorcycle and press [B] to open Vice Customs Garage &amp; install Resprays, Neon Underglow, Bulletproof Tires, Armor &amp; Twin-Turbo!
+                    Drive any car or motorcycle and press [B] to open Solmar Customs Garage &amp; install Resprays, Neon Underglow, Bulletproof Tires, Armor &amp; Twin-Turbo!
                   </p>
                 </div>
               ) : (
@@ -1212,7 +1212,7 @@ export default function ShopModal({
                     </div>
                   </div>
 
-                  {/* 5 Vice Customs Upgrade Cards */}
+                  {/* 5 Solmar Customs Upgrade Cards */}
                   <div className="space-y-2">
                     {VEHICLE_CUSTOMS_UPGRADES.map((u) => {
                       const Icon = CUSTOMS_ICONS[u.id] || Wrench;
@@ -1293,7 +1293,7 @@ export default function ShopModal({
               >
                 <div>
                   <strong className="text-[#ffd84d] uppercase font-display tracking-wider">
-                    🚗 {dealershipName || 'Sunshine Autos & Ocean Drive Exotics'}
+                    🚗 {dealershipName || 'Gulfside Motors & Ocean Drive Exotics'}
                   </strong>
                   <div className="text-[11px] text-white/75 mt-0.5">
                     Every vehicle has authentic 1986 top speed, real weight (kg), fuel type &amp; custom engine sound. Delivered outside the showroom with 100% fuel!
@@ -1359,7 +1359,7 @@ export default function ShopModal({
                 <strong className="text-[#ffd84d] uppercase font-display tracking-wider">
                   Earn Cash Without Missions (Oddiy ishlab pul topish):
                 </strong>{' '}
-                Press <span className="font-mono font-bold text-[#00f0ff]">[G]</span> anytime on foot or in any car to run quick deliveries, taxi fares, or vigilante patrols — or visit 3D <span className="font-bold text-rose-300">AMMU-NATION</span> storefronts across Ocean Beach, Downtown &amp; Vice Point!
+                Press <span className="font-mono font-bold text-[#00f0ff]">[G]</span> anytime on foot or in any car to run quick deliveries, taxi fares, or vigilante patrols — or visit 3D <span className="font-bold text-rose-300">GULF OUTFITTERS</span> storefronts across Palmetto Beach, Downtown &amp; Lantern Point!
               </div>
               {SIDE_JOBS_GUIDE.map((job) => (
                 <div
