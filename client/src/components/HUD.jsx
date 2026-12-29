@@ -256,45 +256,6 @@ const WEAPON_SLOTS = [
   { id: 'sniper', key: '6', label: 'Sniper' },
 ];
 
-function computeViceCriminalRating({
-  cash = 0,
-  kills = 0,
-  storyIndex = 0,
-  storyCompletedAll = false,
-  packagesCount = 0,
-  propertiesCount = 0,
-  secretsCount = 0,
-}) {
-  const storyDone = storyCompletedAll ? 8 : Math.min(8, Math.max(0, storyIndex || 0));
-  const completionPct = Math.min(
-    100,
-    Math.round(
-      (storyDone / 8) * 35 +
-        (Math.min(30, packagesCount || 0) / 30) * 25 +
-        (Math.min(9, propertiesCount || 0) / 9) * 25 +
-        (Math.min(7, secretsCount || 0) / 7) * 15
-    )
-  );
-  const score =
-    Math.floor((cash || 0) / 250) +
-    (kills || 0) * 18 +
-    storyDone * 90 +
-    (packagesCount || 0) * 25 +
-    (propertiesCount || 0) * 110 +
-    (secretsCount || 0) * 45;
-
-  let rank = 'Street Thug';
-  if (score >= 4500) rank = 'Legend of Solmar';
-  else if (score >= 3200) rank = 'Don of Solmar';
-  else if (score >= 2200) rank = 'Neon Kingpin';
-  else if (score >= 1400) rank = 'Solmar Underboss';
-  else if (score >= 800) rank = 'Syndicate Capo';
-  else if (score >= 400) rank = 'Street Enforcer';
-  else if (score >= 150) rank = 'Solmar Hustler';
-
-  return { rank, completionPct, score };
-}
-
 function getOrdinalSuffix(n) {
   const num = Math.abs(Math.floor(Number(n) || 1));
   const mod100 = num % 100;
@@ -499,7 +460,21 @@ export default function HUD({
 }) {
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [feedFresh, setFeedFresh] = useState(true);
+  const [showKeys, setShowKeys] = useState(true);
   const [missionBannerTitle, setMissionBannerTitle] = useState('');
+
+  // Chat and key hints fade out once read, so the city stays visible
+  useEffect(() => {
+    setFeedFresh(true);
+    const t = setTimeout(() => setFeedFresh(false), 9000);
+    return () => clearTimeout(t);
+  }, [messages.length]);
+  useEffect(() => {
+    const t = setTimeout(() => setShowKeys(false), 45000);
+    return () => clearTimeout(t);
+  }, []);
+
   const inputRef = useRef(null);
   const feedRef = useRef(null);
 
@@ -655,7 +630,7 @@ export default function HUD({
         <div>
           <div
             ref={feedRef}
-            className={`max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition backdrop-blur-md ${
+            className={`${chatOpen || (feedFresh && messages.length > 0) ? '' : 'hidden'} max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition backdrop-blur-md ${
               chatOpen
                 ? 'border border-[#00f0ff]/60 pointer-events-auto'
                 : 'border border-white/15'
@@ -720,7 +695,7 @@ export default function HUD({
                 <Send className="w-3.5 h-3.5" />
               </button>
             </form>
-          ) : (
+          ) : showKeys && (
             <div
               className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/20 shadow-md backdrop-blur-md text-[10px] text-white"
               style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
@@ -740,6 +715,33 @@ export default function HUD({
             </div>
           )}
         </div>
+
+        {radarData?.hot && (
+          <div
+            className={`rounded-xl border-2 p-2.5 ${radarData.hot.mine ? 'border-emerald-400' : 'border-[#ffd23f]'}`}
+            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
+          >
+            <div className="flex items-start justify-between gap-2 text-sm font-bold leading-snug text-white">
+              <span>{radarData.hot.title}</span>
+              {!radarData.hot.mine && radarData.hot.phase !== 'won' && (
+                <span className="shrink-0 font-mono text-[#ffd23f]">{radarData.hot.dist}m</span>
+              )}
+            </div>
+            {radarData.hot.board.map((row) => (
+              <div key={row.id} className="mt-1.5 text-xs text-white/90">
+                <div className="flex justify-between gap-2">
+                  <span className="truncate">{row.name}</span>
+                  <span className="font-mono tabular-nums">
+                    {row.score}/{radarData.hot.goal}
+                  </span>
+                </div>
+                <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full bg-[#ffd23f]" style={{ width: `${(row.score / radarData.hot.goal) * 100}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Active Story Mission Tracker Card (Multi-Stage + Action Tag) */}
         {mission && (
@@ -786,9 +788,9 @@ export default function HUD({
         )}
 
         {/* Live Challenge Tracker + Active Tactical Buff Pills */}
-        {!anyModalOpen && (radarData?.challenge || (radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
+        {!anyModalOpen && ((radarData?.challenge?.cur ?? radarData?.challenge?.progress ?? 0) > 0 || (radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
           <div className="space-y-1.5">
-            {radarData?.challenge && (() => {
+            {(radarData?.challenge?.cur ?? radarData?.challenge?.progress ?? 0) > 0 && (() => {
               const ch = radarData.challenge;
               const cur = Math.max(0, Number(ch.cur ?? ch.current ?? ch.progress ?? 0));
               const goal = Math.max(1, Number(ch.goal ?? ch.target ?? 1));
@@ -1692,7 +1694,9 @@ export default function HUD({
       {!introActive && (
       <div className="absolute top-2.5 right-4 flex flex-col items-end gap-2">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {/* Compact translucent game shortcuts so the 3D Solmar world dominates the screen */}
+          {/* Shortcuts need a cursor, so they step aside while the mouse steers the camera */}
+          {!pointerLocked && (
+            <>
           <button
             type="button"
             onClick={onOpenMap}
@@ -1736,6 +1740,8 @@ export default function HUD({
             <span>🐛</span>
             <span>BUGS / IDEAS</span>
           </button>
+            </>
+          )}
 
           <div
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/15 backdrop-blur-sm text-[11px] shadow"
@@ -1943,12 +1949,12 @@ export default function HUD({
 
             {/* Classic Solmar Green Cash Counter */}
             <div className="mt-1.5 font-display text-2xl font-black tracking-wider text-[#52e685] vc-outline tabular-nums">
-              ${String(cash).padStart(8, '0')}
+              ${Math.floor(cash).toLocaleString('en-US')}
             </div>
 
             {/* 5 Iconic Golden-Yellow Solmar Wanted Stars */}
             <div
-              className="mt-1.5 flex items-center gap-1"
+              className={`mt-1.5 flex items-center gap-1 ${wantedStars > 0 ? '' : 'invisible h-0'}`}
               title={`Wanted Level: ${wantedStars}/5`}
             >
               {[1, 2, 3, 4, 5].map((star) => {
@@ -1966,27 +1972,6 @@ export default function HUD({
               })}
             </div>
 
-            {/* Solmar Criminal Rating & 100% Completion Pill */}
-            {(() => {
-              const rating = computeViceCriminalRating({
-                cash,
-                kills: selfPlayer?.kills || 0,
-                storyIndex: radarData?.storyIndex || 0,
-                storyCompletedAll: Boolean(radarData?.storyCompletedAll),
-                packagesCount: radarData?.packages?.collected || 0,
-                propertiesCount: radarData?.ownedProperties?.length || 0,
-                secretsCount: radarData?.secrets?.found || 0,
-              });
-              return (
-                <div
-                  className="mt-1 px-2 py-0.5 rounded-md border border-[#ffd84d]/50 text-[9px] font-display font-bold uppercase tracking-wider text-[#ffe8a3] shadow"
-                  style={{ backgroundColor: 'rgba(11, 7, 24, 0.78)' }}
-                  title={`Criminal Rating Score: ${rating.score} • Solmar Completion: ${rating.completionPct}%`}
-                >
-                  ★ {rating.rank} &bull; <span className="text-[#80ecff]">{rating.completionPct}%</span>
-                </div>
-              );
-            })()}
           </div>
 
             {/* Right Square Weapon Icon Box (Signature Solmar Square) */}
@@ -2019,6 +2004,7 @@ export default function HUD({
                 const active = !driving && weapon.id === slot.id;
                 const ownedList = selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists'];
                 const owned = slot.id === 'fists' || Boolean(weapon.infinite) || ownedList.includes(slot.id);
+                if (!owned) return null;
                 return (
                   <span
                     key={slot.id}
@@ -2302,31 +2288,6 @@ export default function HUD({
                 )}
               </div>
 
-              {/* Live 1986 Car Radio Track Title + 5-Bar Synth Equalizer */}
-              {((radioStation?.id && radioStation.id !== 'off' && radioStation.trackTitle) ||
-                (driving.radioName && driving.radioName !== 'Radio Off' && driving.radioTrack)) && (
-                <div className="flex items-center justify-between gap-2 mb-2 px-2 py-1 rounded-lg bg-black/50 border border-white/10">
-                  <span
-                    className="text-[10px] font-display font-bold truncate tracking-wide"
-                    style={{
-                      color:
-                        (radioStation?.id && radioStation.id !== 'off' && radioStation.color) ||
-                        driving.radioColor ||
-                        '#ff5fa2',
-                    }}
-                  >
-                    ♪ {(radioStation?.id && radioStation.id !== 'off' && radioStation.trackTitle) || driving.radioTrack}
-                  </span>
-                  <span className="inline-flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
-                    <span className="w-0.5 h-2 bg-[#00f0ff] animate-pulse" />
-                    <span className="w-0.5 h-3 bg-[#ff5fa2] animate-bounce" />
-                    <span className="w-0.5 h-1.5 bg-[#ffd84d] animate-pulse" />
-                    <span className="w-0.5 h-2.5 bg-[#00f0ff] animate-bounce" />
-                    <span className="w-0.5 h-2 bg-[#ff5fa2] animate-pulse" />
-                  </span>
-                </div>
-              )}
-
               {/* Vehicle Armor / Condition bar + Engine Fire Critical Alert */}
               {typeof driving.hp === 'number' && driving.hp > 0 && driving.hp <= 18 && (
                 <div className="mb-2 px-2 py-1 rounded-lg bg-red-600/35 border border-rose-400 text-center font-display text-[10px] font-black uppercase tracking-wider text-amber-200 animate-pulse">
@@ -2407,7 +2368,7 @@ export default function HUD({
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-between text-[10px] font-mono text-white/60">
+                  <div className={`${showKeys ? 'flex' : 'hidden'} justify-between text-[10px] font-mono text-white/60`}>
                     <span>[Shift] Nitro</span>
                     <span>[V] Cam</span>
                     <span>[C] Rear</span>

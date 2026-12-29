@@ -5,6 +5,7 @@
 // - Also supports direct ?room= invite links seamlessly.
 
 import { playBlackjack } from './blackjack.js';
+import { serializeHotPackage, tickHotPackage } from './hotPackage.js';
 import Peer from 'peerjs';
 import * as worldDataModule from '../config/worldData.js';
 import {
@@ -1178,6 +1179,7 @@ export class P2PHostSocket {
       players: [...this.players.values()].map((p) => this._serializePlayer(p)),
       vehicles: [...this.vehicles.values()].map((v) => this._serializeVehicle(v)),
       police: [...this.police.values()].map((c) => ({ ...c })),
+      hot: serializeHotPackage(this.hot),
     };
     if (includePickups) {
       snap.pickups = [...this.pickups.values()].map((pk) => ({
@@ -2898,6 +2900,7 @@ export class P2PHostSocket {
     const now = Date.now();
     const dt = Math.max(0.016, Math.min(0.12, (now - this.lastTick) / 1000));
     this.lastTick = now;
+    this.hot = tickHotPackage(this.hot, this.players, SAFE_SPAWNS, now);
 
     if (now - (this._lastAfkCheckAt || 0) >= 1000) {
       this._lastAfkCheckAt = now;

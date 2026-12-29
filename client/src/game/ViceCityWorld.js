@@ -2204,7 +2204,7 @@ export class ViceCityWorld {
     this._neonBladePlacements = [];
     this._gantryPositions = [];
     this._facadeTexCache = new Map();
-    this.timeOfDay = 18.65;
+    this.timeOfDay = 9.5;
     this.nightFactor = 0.32;
     this.atmosphereIndex = 0;
     this._tmpSunDir = new THREE.Vector3();
@@ -11822,13 +11822,13 @@ export class ViceCityWorld {
         horizon: '#ffd2a0',
         glow: '#ffe2ad',
         cloudLight: '#ffe2d0',
-        cloudShade: '#8a4c7e',
-        fog: '#d89ca4',
+        cloudShade: '#8d7488',
+        fog: '#c9b7b4',
         stars: 0.16,
         sunInt: 1.65,
         sunColor: '#ffc896',
-        hemiSky: '#9f87e8',
-        hemiGround: '#4e2f52',
+        hemiSky: '#a9b8dc',
+        hemiGround: '#5c5048',
         hemiInt: 1.05,
         neonMult: 0.75,
         night: 0.25,
@@ -11839,17 +11839,17 @@ export class ViceCityWorld {
         h: 12.5, // Bright Caribbean Sunlit Noon
         top: '#0f78cc',
         mid: '#5ec8f2',
-        horizon: '#c2f0ff',
+        horizon: '#b4dff5',
         glow: '#fffbe6',
         cloudLight: '#ffffff',
         cloudShade: '#9ac6df',
         fog: '#9fd7eb',
         stars: 0.0,
-        sunInt: 2.45,
+        sunInt: 2.2,
         sunColor: '#fff5dc',
-        hemiSky: '#8ed4ff',
-        hemiGround: '#7a6354',
-        hemiInt: 1.25,
+        hemiSky: '#bfe0f7',
+        hemiGround: '#8a7a68',
+        hemiInt: 0.85,
         neonMult: 0.2,
         night: 0.0,
         oceanDeep: '#0369a1',
@@ -11857,18 +11857,18 @@ export class ViceCityWorld {
       },
       {
         h: 18.65, // Iconic 1986 Solmar Golden Hour Sunset
-        top: '#241654',
-        mid: '#d94b8c',
+        top: '#27406f',
+        mid: '#e2805f',
         horizon: '#ffa45c',
         glow: '#ffd27a',
         cloudLight: '#ffc89e',
-        cloudShade: '#6d2e6d',
-        fog: '#c97b84',
+        cloudShade: '#80586a',
+        fog: '#c99a80',
         stars: 0.14,
         sunInt: 2.35,
-        sunColor: '#ffa25c',
-        hemiSky: '#8b5cf6',
-        hemiGround: '#3b2248',
+        sunColor: '#ffbd80',
+        hemiSky: '#9aa3cc',
+        hemiGround: '#54463d',
         hemiInt: 1.05,
         neonMult: 0.85,
         night: 0.32,
@@ -11887,7 +11887,7 @@ export class ViceCityWorld {
         stars: 0.96,
         sunInt: 0.58,
         sunColor: '#9ec2ff',
-        hemiSky: '#4c2d8a',
+        hemiSky: '#40508c',
         hemiGround: '#1a0e29',
         hemiInt: 0.72,
         neonMult: 1.75,
@@ -11896,6 +11896,10 @@ export class ViceCityWorld {
         oceanBay: '#0b3e61',
       },
     ];
+
+    // Clear blue daylight from 9 to 16; before this only one minute of the day looked like noon
+    keys.splice(2, 0, { ...keys[1], h: 16 });
+    keys[1] = { ...keys[1], h: 9 };
 
     let kA = keys[keys.length - 1];
     let kB = keys[0];

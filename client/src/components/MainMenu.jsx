@@ -1,24 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BookOpen,
   Bug,
-  Car,
   Crown,
-  DollarSign,
   Globe,
   Lightbulb,
   Lock,
-  Map as MapIcon,
-  Mountain,
   Play,
   Plus,
   RefreshCw,
   Shield,
-  Sparkles,
   Users,
-  Waves,
   Wifi,
-  Wrench,
   Zap,
   X,
 } from 'lucide-react';
@@ -60,6 +52,7 @@ export default function MainMenu({
   const [joinPassword, setJoinPassword] = useState('');
   const [modalError, setModalError] = useState('');
   const [localError, setLocalError] = useState('');
+  const [showMore, setShowMore] = useState(false);
   const [localFeedbackTab, setLocalFeedbackTab] = useState(null);
 
   const openFeedback = (tab) => {
@@ -232,59 +225,8 @@ export default function MainMenu({
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#ffe8b8] font-semibold tracking-widest uppercase mt-0.5 vc-outline-sm">
-              1986 Two-Island Solmar &amp; Orchid Key &bull; 3D Multiplayer Sandbox
+              Drive, fight and race your friends across the city
             </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-emerald-300"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-                $0 Hardcore Start
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ffd84d]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Wrench className="w-3.5 h-3.5 text-[#ffd84d]" />
-                Gulf Outfitters &amp; Solmar Customs [B]
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#ff5fa2]/60 text-[11px] font-display font-bold uppercase tracking-wider text-pink-200"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#ff5fa2]" />
-                1986 Neon Casinos [K]
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#00f0ff]/60 text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff]"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Mountain className="w-3.5 h-3.5 text-[#00f0ff]" />
-                Mt. Solmar Highlands &amp; Waterfall
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-400/60 text-[11px] font-display font-bold uppercase tracking-wider text-cyan-200"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <Waves className="w-3.5 h-3.5 text-cyan-300" />
-                Water Salvage [R]
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/25 text-[11px] font-display font-bold uppercase tracking-wider text-white/80"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <MapIcon className="w-3.5 h-3.5 text-[#00f0ff]" />
-                Two-Island + Orchid Map
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-purple-400/50 text-[11px] font-display font-bold uppercase tracking-wider text-purple-200"
-                style={{ backgroundColor: 'rgba(9, 6, 22, 0.84)' }}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[#ff70b8]" />
-                8 Story Missions
-              </span>
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -349,8 +291,53 @@ export default function MainMenu({
           </div>
         )}
 
+        <div className="flex flex-1 flex-col justify-center gap-5 py-6 max-w-xl">
+          <div>
+            <label htmlFor="quick-nickname" className="mb-1.5 block text-sm font-semibold text-white">
+              Your name
+            </label>
+            <input
+              id="quick-nickname"
+              type="text"
+              value={nickname}
+              maxLength={18}
+              onChange={(e) => setNickname(e.target.value)}
+              className="w-full rounded-xl border border-white/30 bg-black/50 px-4 py-3 text-lg font-semibold text-white focus:border-[#ffd23f] focus:outline-none"
+            />
+          </div>
+          <div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleCreateSubmit}
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#ff2a85] px-6 py-5 text-xl font-bold text-white transition hover:bg-[#ff4a98] disabled:opacity-50"
+            >
+              <Users className="h-6 w-6" />
+              {busy ? 'Opening the city...' : 'Play with friends'}
+            </button>
+            <p className="mt-2 text-sm text-white">Then press Invite in the game and send the link.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onStartSolo}
+            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-white/60 bg-black/40 px-6 py-4 text-lg font-bold text-white transition hover:bg-black/60"
+          >
+            <Play className="h-5 w-5 fill-current" />
+            Play Solo
+          </button>
+          <button
+            type="button"
+            aria-expanded={showMore}
+            onClick={() => setShowMore((open) => !open)}
+            className="self-start text-sm font-semibold text-white underline underline-offset-4 hover:text-[#ffd23f]"
+          >
+            {showMore ? 'Hide options' : 'Outfits, private rooms and open servers'}
+            {!showMore && rooms.length > 0 ? ` (${rooms.length} open)` : ''}
+          </button>
+        </div>
+
         {/* 3-Column Lobby Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+        <div className={`${showMore ? 'grid' : 'hidden'} grid-cols-1 lg:grid-cols-12 gap-5 flex-1`}>
           {/* LEFT: Player Setup (4 cols) */}
           <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#00f0ff]/30 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -432,7 +419,7 @@ export default function MainMenu({
                 className="w-full py-3 px-4 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 shadow-neon-cyan transition flex items-center justify-center gap-2"
               >
                 <Play className="w-4 h-4 fill-current" />
-                Play Solo — 7-Chapter Story
+                Play Solo — {STORY_CHAPTERS.length}-Chapter Story
               </button>
 
               <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-white/70">

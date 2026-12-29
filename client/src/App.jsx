@@ -44,7 +44,7 @@ export default function App() {
   const [socketRooms, setSocketRooms] = useState([]);
   const [directoryRooms, setDirectoryRooms] = useState([]);
   const [nickname, setNickname] = useState(
-    () => localStorage.getItem(STORAGE_NICK) || `Vice_${Math.floor(100 + Math.random() * 900)}`
+    () => localStorage.getItem(STORAGE_NICK) || `Courier_${Math.floor(100 + Math.random() * 900)}`
   );
   const [outfit, setOutfit] = useState(
     () => localStorage.getItem(STORAGE_OUTFIT) || 'tommy-hawaiian'

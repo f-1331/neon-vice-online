@@ -1,7 +1,7 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { io as ioc } from 'socket.io-client';
-import { readFileSync } from 'node:fs';
 import { playBlackjack } from '../src/blackjack.js';
 import { createGameServer } from '../src/index.js';
 import { hashPassword, verifyPassword, clampMaxPlayers } from '../src/security.js';
@@ -259,8 +259,7 @@ test('End-to-end multiplayer: lobby, vehicles, combat + armor + 3s respawn, SPD 
 
     // 3. Combat: Unlock Colt .45 -> Spawn Shield + Armor (25) + Health (100) -> 5 Pistol hits -> Wanted Stars -> 3s Respawn
     hostPlayer.cash = 1000;
-    const buyPistol = await emitAck(host, 'shop:buy', { itemId: 'weapon-pistol' });
-    assert.equal(buyPistol.ok, true);
+    assert.ok(hostPlayer.ownedWeapons.has('pistol'), 'a room with two players hands out pistols');
     hostPlayer.x = 288;
     hostPlayer.z = 148;
     guestPlayer.x = 288;
@@ -1485,6 +1484,51 @@ test('Blackjack is dealt and paid by the server, whatever the client claims', ()
   r = playBlackjack(player, { action: 'double' });
   assert.equal(r.netDelta, 100);
   assert.equal(player.cash, 225);
-  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, '');
+  const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, '');
   assert.equal(read('../src/blackjack.js'), read('../../client/src/net/blackjack.js'));
+});
+
+test('Hot package: needs two players, passes on when the holder dies, pays the winner once', async () => {
+  const { tickHotPackage, serializeHotPackage, HOT_GOAL, HOT_PRIZE } = await import('../src/hotPackage.js');
+  const spots = [{ x: 100, z: 0 }];
+  const player = (id, x) => ({ id, x, y: 0, z: 0, alive: true, cash: 0, ownedWeapons: new Set(['fists']) });
+  const a = player('a', 0);
+  const b = player('b', 5);
+  assert.equal(tickHotPackage(null, new Map([['a', a]]), spots, 0), null, 'alone there is no game');
+
+  const players = new Map([['a', a], ['b', b]]);
+  let now = 0;
+  let hot = null;
+  const step = (n = 1) => {
+    for (let i = 0; i < n; i += 1) hot = tickHotPackage(hot, players, spots, (now += 100));
+  };
+  step();
+  assert.equal(hot.phase, 'loose');
+  assert.ok(a.ownedWeapons.has('pistol') && b.ownedWeapons.has('pistol'), 'everyone can fight back');
+
+  a.x = 98;
+  step(11);
+  assert.equal(hot.holderId, 'a');
+  a.x = 150;
+  step();
+  a.alive = false;
+  step();
+  assert.equal(hot.phase, 'loose');
+  assert.equal(hot.x, 150, 'it stays where the holder fell');
+
+  b.x = 150;
+  step(HOT_GOAL * 10 + 20);
+  assert.equal(hot.winnerId, 'b');
+  assert.equal(b.cash, HOT_PRIZE);
+  assert.equal(a.cash, 0);
+  assert.ok(serializeHotPackage(hot).scores.a >= 1);
+
+  players.delete('a');
+  step();
+  assert.equal(hot, null, 'the round ends when the friend leaves');
+});
+
+test('Hot package rules are the same on the server and in a browser-hosted room', () => {
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(read('../src/hotPackage.js'), read('../../client/src/net/hotPackage.js'));
 });

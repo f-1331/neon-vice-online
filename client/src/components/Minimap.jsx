@@ -997,6 +997,21 @@ export default function Minimap({ radarData }) {
         }
       }
 
+      const hot = data.hot;
+      if (hot && hot.phase !== 'won' && !hot.mine) {
+        const hp = project(hot.x, hot.z);
+        const d = Math.hypot(hp.rx, hp.ry);
+        const edge = RADIUS - 10;
+        const far = d > edge;
+        ctx.beginPath();
+        ctx.arc(far ? RADIUS + (hp.rx / d) * edge : hp.x, far ? RADIUS + (hp.ry / d) * edge : hp.y, 6 + Math.sin(now * 0.01) * 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#1a1020';
+        ctx.stroke();
+      }
+
       // Custom GPS Waypoint (pulsing hot-pink #ff2e97 diamond/pin + rim-clamping arrow when outside radar)
       if (
         customWaypoint &&

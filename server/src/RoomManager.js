@@ -1,4 +1,5 @@
 import { playBlackjack } from './blackjack.js';
+import { serializeHotPackage, tickHotPackage } from './hotPackage.js';
 import crypto from 'node:crypto';
 import * as worldDataModule from './worldData.js';
 import {
@@ -2788,6 +2789,7 @@ export class RoomManager {
       if (room.players.size === 0) continue;
       const dt = Math.max(0.016, Math.min(0.12, (now - room.lastTickAt) / 1000));
       room.lastTickAt = now;
+      room.hot = tickHotPackage(room.hot, room.players, SAFE_SPAWNS, now);
 
       // 1. Pickup & wrecked vehicle respawns
       for (const pk of room.pickups.values()) {
@@ -3386,6 +3388,7 @@ export class RoomManager {
       vehicles,
       police,
       pickups,
+      hot: serializeHotPackage(room.hot),
     };
   }
 

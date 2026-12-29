@@ -295,9 +295,14 @@ export default function GameView({ session, connected, onExitToMenu }) {
   useEffect(() => {
     let flashTimer = null;
     let countdownInterval = null;
+    let lastPanelAt = 0;
 
     const onState = (snapshot) => {
       engineRef.current?.applySnapshot(snapshot);
+      // The 3D engine needs all 20 updates a second; the React panels only need a few
+      const now = performance.now();
+      if (now - lastPanelAt < 200) return;
+      lastPanelAt = now;
       setRoomMeta(snapshot.room);
       setPlayers(snapshot.players);
     };

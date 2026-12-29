@@ -565,7 +565,7 @@ export class GameEngine {
 
     this.clock = new THREE.Clock();
     this.elapsedSec = 0;
-    this.timeOfDay = 18.85;
+    this.timeOfDay = 9.5; // a full bright day first, sunset about nine minutes in
     this._timeSyncAccum = 0;
     this._lastTrafficNight = null;
     this.lastSendTime = 0;
@@ -6932,9 +6932,66 @@ export class GameEngine {
     });
   }
 
+  _applyHotPackage(hot, players) {
+    const prev = this.hotPackage;
+    if (!hot) {
+      this.hotPackage = null;
+      if (this.hotBeacon) this.hotBeacon.visible = false;
+      return;
+    }
+    if (!this.hotBeacon) {
+      this.hotBeacon = new THREE.Group();
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.7, 0.7, 120, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false })
+      );
+      beam.position.y = 62;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.5), new THREE.MeshBasicMaterial({ color: '#ffb000' }));
+      box.position.y = 2.9;
+      this.hotBeacon.add(beam, box);
+      this.scene.add(this.hotBeacon);
+    }
+    const nameOf = (id) => (id === this.selfId ? 'You' : players.find((p) => p.id === id)?.nickname || 'Someone');
+    const mine = hot.holderId === this.selfId;
+    this.hotBeacon.visible = hot.phase !== 'won';
+    this.hotBeacon.position.set(mine ? this.localState.x : hot.x, 0, mine ? this.localState.z : hot.z);
+    this.hotBeacon.children[1].rotation.y += 0.08;
+
+    if (prev?.phase !== hot.phase || prev?.holderId !== hot.holderId) {
+      if (hot.phase === 'held') {
+        this.sfx.playMissionChime();
+        this.onToast?.(mine ? 'You have the package. Keep moving!' : `${nameOf(hot.holderId)} took the package. Get it back!`);
+      } else if (hot.phase === 'loose') {
+        this.onToast?.(prev?.phase === 'held' ? 'The package was dropped!' : 'A hot package is in the city. Grab it before your friends!');
+      } else if (prev) {
+        this.sfx.playMissionChime();
+        this.onToast?.(hot.winnerId === this.selfId ? 'You win the round! +$500' : `${nameOf(hot.winnerId)} wins the round!`);
+      }
+    }
+    this.hotPackage = {
+      ...hot,
+      mine,
+      title:
+        hot.phase === 'won'
+          ? hot.winnerId === this.selfId
+            ? 'You won! Next round soon'
+            : `${nameOf(hot.winnerId)} won. Next round soon`
+          : mine
+            ? 'You have the package. Run!'
+            : hot.holderId
+              ? `${nameOf(hot.holderId)} has the package`
+              : 'Grab the hot package',
+      board: players
+        .map((p) => ({ id: p.id, name: nameOf(p.id), score: hot.scores[p.id] || 0 }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4),
+    };
+  }
+
   applySnapshot(snapshot) {
     if (!snapshot || this.destroyed) return;
     if (snapshot.room?.hostId) this.hostId = snapshot.room.hostId;
+    this._applyHotPackage(snapshot.hot || null, snapshot.players || []);
 
     // 1. Players
     const activeIds = new Set();
@@ -9351,6 +9408,9 @@ export class GameEngine {
         parachute: Boolean(this.parachuteActive),
       },
       ownedProperties: [...this.ownedProperties],
+      hot: this.hotPackage
+        ? { ...this.hotPackage, dist: Math.round(Math.hypot(this.hotPackage.x - this.localState.x, this.hotPackage.z - this.localState.z)) }
+        : null,
       timeOfDay: this.timeOfDay,
       isNight: this.timeOfDay >= 19.5 || this.timeOfDay < 5.75,
       fps: this.currentFps,

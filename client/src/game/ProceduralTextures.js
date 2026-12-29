@@ -48,12 +48,12 @@ export function createSunsetEnvMap(renderer) {
 
   const [canvas, ctx] = makeCanvas(512, 256);
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#1e4e94');
-  grad.addColorStop(0.24, '#7f6ab8');
-  grad.addColorStop(0.41, '#f48996');
-  grad.addColorStop(0.51, '#ffc48a');
-  grad.addColorStop(0.6, '#c89f86');
-  grad.addColorStop(1.0, '#2c3646');
+  grad.addColorStop(0.0, '#2f7cc4');
+  grad.addColorStop(0.24, '#79b4dc');
+  grad.addColorStop(0.41, '#bcdcec');
+  grad.addColorStop(0.51, '#f3e6cf');
+  grad.addColorStop(0.6, '#b5a48e');
+  grad.addColorStop(1.0, '#3d3f42');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
