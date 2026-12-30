@@ -1893,16 +1893,16 @@ export default function HUD({
             {/* On-Foot Stamina Bar & Classic Solmar Exhaustion ('zadihatsa') Warning */}
             {!driving && !introActive && wastedState.seconds === 0 && (
               <div className="mt-1.5 w-40 flex flex-col items-end">
-                <div className="w-full flex items-center justify-between text-[9px] font-display font-black uppercase tracking-wider leading-none mb-0.5">
+                <div className="w-full flex items-center justify-between text-[11px] font-display font-black uppercase tracking-wider leading-none mb-1">
                   {staminaExhausted ? (
                     <span className="text-rose-400 animate-pulse vc-outline">WINDED</span>
                   ) : superSprinting ? (
                     <span className="text-[#ff70b8] animate-pulse vc-outline">⚡ TURBO SPRINT</span>
                   ) : (
-                    <span className="text-[#80ecff] vc-outline">STAMINA</span>
+                    <span className="text-[#80ecff] vc-outline-sm">STAMINA</span>
                   )}
                   <span
-                    className={`font-mono font-bold tabular-nums vc-outline ${
+                    className={`font-mono font-bold tabular-nums vc-outline-sm ${
                       staminaExhausted
                         ? 'text-amber-300 animate-pulse'
                         : superSprinting

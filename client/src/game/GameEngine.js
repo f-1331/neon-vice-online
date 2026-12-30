@@ -473,7 +473,6 @@ export class GameEngine {
         ? saved.graphics
         : 'balanced';
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -1267,6 +1266,8 @@ export class GameEngine {
     const h = Math.max(1, this.container.clientHeight);
     this.composer = new EffectComposer(this.renderer);
     this.composer.setPixelRatio?.(this.renderer.getPixelRatio());
+    // The scene is drawn into this target; only it needs smooth edges, the other one just carries the picture
+    this.composer.renderTarget2.samples = 2;
     this.composer.setSize(w, h);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     const bloomScale = this.graphicsQuality === 'high' ? 0.5 : 0.35;
@@ -1289,23 +1290,23 @@ export class GameEngine {
     this._appliedQuality = safeQuality;
 
     const dpr = window.devicePixelRatio || 1;
-    let pixelRatio = Math.min(dpr, 1.0);
+    let pixelRatio = Math.min(dpr, 1.25);
     let shadows = false;
     let camFar = 680;
     let useEnv = true;
     let fogNear = 250;
     let fogFar = 670;
-    let fogDensity = 0.00145;
+    let fogDensity = 0.00125;
 
     if (safeQuality === 'low') {
-      pixelRatio = Math.min(dpr, 0.75);
+      pixelRatio = Math.min(dpr, 1);
       shadows = false;
       camFar = 520;
       fogNear = 180;
       fogFar = 500;
       fogDensity = 0.0020;
     } else if (safeQuality === 'high') {
-      pixelRatio = Math.min(dpr, 1.25);
+      pixelRatio = Math.min(dpr, 1.5);
       shadows = true;
       camFar = 1150;
       useEnv = true;
@@ -1349,13 +1350,13 @@ export class GameEngine {
     }
   }
 
-  setGraphicsQuality(quality) {
+  setGraphicsQuality(quality, chosen = true) {
     const safeQuality =
       quality === 'low' || quality === 'balanced' || quality === 'high' ? quality : 'balanced';
     if (this._appliedQuality === safeQuality) return;
     this._lowFpsSec = 0;
     this._applyGraphicsPreset(safeQuality);
-    writeSaveData({ graphics: this.graphicsQuality });
+    if (chosen) writeSaveData({ graphics: this.graphicsQuality, graphicsChosen: true });
     this.lastHudEmit = 0;
   }
 
@@ -3541,7 +3542,7 @@ export class GameEngine {
       isLocal: false,
       role: 'syndicate',
     });
-    rig.setWeapon(weapon === 'shotgun' || weapon === 'pistol' || weapon === 'smg' ? weapon : 'smg');
+    rig.setWeapon(['shotgun', 'pistol', 'smg', 'bat'].includes(weapon) ? weapon : 'smg');
     const gy = this._getTerrainY(safe.x, safe.z);
     rig.group.position.set(safe.x, gy, safe.z);
     if (isBoss) {
@@ -4096,7 +4097,15 @@ export class GameEngine {
         let moveZ = 0;
         let moveSpeed = 0;
 
-        if (dist > 16) {
+        const hasBat = g.weapon === 'bat';
+        if (hasBat) {
+          // Walks up to the player, slowly enough to be outrun
+          if (dist > 1.7) {
+            moveX = dirX;
+            moveZ = dirZ;
+            moveSpeed = 3.8;
+          }
+        } else if (dist > 16) {
           // Close distance aggressively toward Courier
           moveX = dirX;
           moveZ = dirZ;
@@ -4126,10 +4135,21 @@ export class GameEngine {
         }
 
         g.rig.group.rotation.y = Math.atan2(dx, dz);
-        g.rig.updateAnimation(dist > 18 ? 'sprint' : 'walk', dt);
+        g.rig.updateAnimation(hasBat && moveSpeed === 0 ? 'idle' : dist > 18 ? 'sprint' : 'walk', dt);
 
         // Live hostile gunfire with real tracers & player damage!
         g.fireCooldown -= dt;
+        if (hasBat) {
+          if (g.fireCooldown <= 0 && dist <= 2.3 && !this.localState.vehicleId && Math.abs(py - pos.y) < 2) {
+            g.fireCooldown = 1.6 + Math.random() * 0.6;
+            g.rig.triggerAttack();
+            this.sfx.playPedHit();
+            this.handleLocalHurt();
+            this.effects?.spawnFloatingText?.(px, py + 2.25, pz, '-6 HP', '#ff2a4d');
+            this.socket.emit('combat:selfDamage', { damage: 6, source: g.name });
+          }
+          continue;
+        }
         const fireRange = g.weapon === 'shotgun' ? 28 : 54;
         if (g.fireCooldown <= 0 && dist <= fireRange) {
           g.fireCooldown = g.isBoss
@@ -9685,13 +9705,8 @@ export class GameEngine {
         if (this._lowFpsSec >= 3.5) {
           if (this.graphicsQuality === 'high') {
             this._lowFpsSec = 0;
-            this.setGraphicsQuality('balanced');
+            this.setGraphicsQuality('balanced', false);
             this.onToast?.('⚡ Auto-switched to Balanced (60 FPS) mode!');
-          } else if (this.graphicsQuality === 'balanced' && !this._autoDroppedQuality) {
-            this._lowFpsSec = 0;
-            this._autoDroppedQuality = true;
-            this.setGraphicsQuality('low');
-            this.onToast?.('⚡ Auto-switched to Ultra-FPS mode for smooth laptop play!');
           }
         }
       } else if (this.currentFps >= 42) {
@@ -9759,6 +9774,12 @@ export class GameEngine {
     if (this._timeSyncAccum >= 0.1) {
       this._timeSyncAccum = 0;
       const nf = this.world.setTimeOfDay?.(this.timeOfDay) ?? 0;
+      // Glow belongs to the neon night; in daylight it only washes the white city out
+      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.92, 1.12, Math.min(1, nf * 2));
+      if (this.bloomPass) {
+        this.bloomPass.strength = 0.34 * Math.min(1, nf * 2);
+        this.bloomPass.enabled = nf > 0 && this.graphicsQuality !== 'low';
+      }
       if (this.colorGradePass?.uniforms?.uNight) {
         this.colorGradePass.uniforms.uNight.value = nf;
       }

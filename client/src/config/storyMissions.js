@@ -19,8 +19,8 @@ export const STORY_CHAPTERS = [
       'You saved the desk and the valve. They wore grey overalls with no badge, so somebody paid them. Juno knows every road in Solmar. Find her at the marina.',
     waypoint: { x: 286, z: 274, radius: 11 },
     guards: [
-      { id: 'ch1-amb1', x: 294, z: 256, name: 'Static Crew Wrecker', weapon: 'pistol', hp: 80 },
-      { id: 'ch1-amb2', x: 294, z: 292, name: 'Static Crew Lookout', weapon: 'smg', hp: 85 },
+      { id: 'ch1-amb1', x: 294, z: 256, name: 'Static Crew Wrecker', weapon: 'bat', hp: 45 },
+      { id: 'ch1-amb2', x: 294, z: 292, name: 'Static Crew Lookout', weapon: 'bat', hp: 45 },
     ],
     stages: [
       {
@@ -32,11 +32,11 @@ export const STORY_CHAPTERS = [
         kind: 'eliminate',
         objective: 'Stop the wrecking crew! Take down 2 intruders',
         guards: [
-          { id: 'ch1-amb1', x: 294, z: 256, name: 'Static Crew Wrecker', weapon: 'pistol', hp: 80 },
-          { id: 'ch1-amb2', x: 294, z: 292, name: 'Static Crew Lookout', weapon: 'smg', hp: 85 },
+          { id: 'ch1-amb1', x: 294, z: 256, name: 'Static Crew Wrecker', weapon: 'bat', hp: 45 },
+          { id: 'ch1-amb2', x: 294, z: 292, name: 'Static Crew Lookout', weapon: 'bat', hp: 45 },
         ],
         waypoint: { x: 286, z: 274, radius: 14 },
-        toast: 'The studio is being smashed up! Press [2] or use your car to stop them!',
+        toast: 'Two wreckers with baseball bats! Punch them (left click) or run them over!',
       },
     ],
     entryCost: 0,

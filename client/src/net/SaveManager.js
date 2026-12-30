@@ -272,7 +272,9 @@ export function loadSaveData() {
       ownedAccessories: sanitizeOwnedAccessories(parsed.ownedAccessories),
       ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
-      graphics: sanitizeGraphics(parsed.graphics),
+      // Older versions dropped slow laptops to the blurry 'low' and saved that; only a player's own choice counts
+      graphics: parsed.graphicsChosen ? sanitizeGraphics(parsed.graphics) : 'balanced',
+      graphicsChosen: Boolean(parsed.graphicsChosen),
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
@@ -401,5 +403,6 @@ export function importSaveJson(text) {
     ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: sanitizeGraphics(parsed.graphics),
+    graphicsChosen: Boolean(parsed.graphicsChosen),
   });
 }

@@ -2736,7 +2736,19 @@ export class CharacterRig {
     this.sniperMesh.visible = false;
     rightHand.add(this.sniperMesh);
 
+    // Baseball bat, thin at the grip in the hand and thick at the far end
+    const batGeo = new THREE.CylinderGeometry(0.036, 0.016, 0.82, 8);
+    batGeo.translate(0, 0.33, 0);
+    const batMat = new THREE.MeshStandardMaterial({ color: '#c98d4e', roughness: 0.55 });
+    this.disposables.push(batGeo, batMat);
+    this.batMesh = new THREE.Mesh(batGeo, batMat);
+    this.batMesh.position.set(0, -0.09, 0.02);
+    this.batMesh.rotation.x = 1.1;
+    this.batMesh.visible = false;
+    rightHand.add(this.batMesh);
+
     this.weaponMeshes = {
+      bat: this.batMesh,
       pistol: this.pistolMesh,
       smg: this.smgMesh,
       shotgun: this.shotgunMesh,

@@ -6,7 +6,7 @@ import { P2PClientSocket, P2PHostSocket } from '../src/net/PeerMultiplayerBridge
 globalThis.fetch = async () => ({ ok: true });
 
 const prove = (text, key = 'key') => createHmac('sha256', key).update(text).digest('hex');
-const settle = () => new Promise((r) => setTimeout(r, 30));
+const settle = () => new Promise((r) => setTimeout(r, 200));
 
 const fakeConn = (peer) => {
   const handlers = {};

@@ -2179,6 +2179,12 @@ function createCasinoMarqueeTexture(casinoName = 'STARLIGHT CASINO') {
   return tex;
 }
 
+// Tall signs lead the player from afar; up close they stand between the camera and the action
+function showOnlyRingWhenClose(marker, ring, dx, dz) {
+  const far = dx * dx + dz * dz > 12 * 12;
+  for (const part of marker.children) if (part !== ring) part.visible = far;
+}
+
 export class ViceCityWorld {
   constructor(scene) {
     this.scene = scene;
@@ -12018,7 +12024,9 @@ export class ViceCityWorld {
       1
     );
     const mirrorBlend = wetness > 0.15 ? (wetness - 0.15) / 0.85 : 0;
-    const roughness = THREE.MathUtils.lerp(0.86, 0.16, mirrorBlend);
+    // The roughness map has puddles painted in; pushed past 1 they dry up, so a sunny road has no white blotches
+    const roughness =
+      THREE.MathUtils.lerp(0.86, 0.16, mirrorBlend) + 7 * Math.max(0, 1 - mirrorBlend * 4);
     const metalness = THREE.MathUtils.lerp(0.05, 0.58, mirrorBlend);
     const envMapIntensity = THREE.MathUtils.lerp(0.7, 2.4, mirrorBlend);
 
@@ -12449,10 +12457,15 @@ export class ViceCityWorld {
       mesh.position.y = 1.0 + Math.sin(elapsedSec * 3.0) * 0.18;
     }
 
+    if (this.missionBeacon?.group.visible) {
+      const { group, ring } = this.missionBeacon;
+      showOnlyRingWhenClose(group, ring, group.position.x - playerX, group.position.z - playerZ);
+    }
     for (const mk of this.missionStartMarkers) {
       const dx = mk.group.position.x - playerX;
       const dz = mk.group.position.z - playerZ;
       if (dx * dx + dz * dz > maxAnimDistSq) continue;
+      showOnlyRingWhenClose(mk.group, mk.groundRing, dx, dz);
       const pulse = Math.sin(elapsedSec * 3.4 + mk.phase);
       const cylScale = 1 + pulse * 0.055;
       mk.outerCyl.scale.set(cylScale, 1 + pulse * 0.04, cylScale);
