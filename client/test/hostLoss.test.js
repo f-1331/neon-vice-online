@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { P2PClientSocket, P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
 
 globalThis.fetch = async () => ({ ok: true });
+
+const prove = (text, key = 'key') => createHmac('sha256', key).update(text).digest('hex');
+const settle = () => new Promise((r) => setTimeout(r, 30));
 
 const fakeConn = (peer) => {
   const handlers = {};
@@ -13,7 +17,7 @@ const fakeConn = (peer) => {
     send(m) { this.sent.push(m); },
     on(e, fn) { (handlers[e] ||= []).push(fn); },
     fire(e, x) { handlers[e]?.forEach((fn) => fn(x)); },
-    close() { this.open = false; this.fire('close'); },
+    close() { if (!this.open) return; this.open = false; this.fire('close'); },
   };
 };
 
@@ -39,7 +43,7 @@ const roomState = () => {
 const takeOver = (t, state) => {
   t.mock.method(P2PHostSocket.prototype, '_claimRoomCode', () => {});
   const next = new P2PHostSocket({ nickname: 'Beta', roomName: 'Test city' });
-  next.resume(state, { selfId: 'beta', roomCode: 'ABC123', password: 'pw', listeners: new Map() });
+  next.resume(state, { selfId: 'beta', roomCode: 'ABC123', secrets: { roomKey: 'key', password: 'pw' }, listeners: new Map() });
   t.after(() => next.destroy());
   return next;
 };
@@ -76,28 +80,71 @@ test('A guest who takes the room over keeps everyone\'s progress and frees the o
   next._tick();
 });
 
-test('A returning friend keeps the same player; a stranger still needs the password', (t) => {
+test('A returning friend proves membership; strangers and kicked players do not get in', async (t) => {
   const { state } = roomState();
   state.room.isPrivate = true;
   state.players[2].cash = 55;
   const next = takeOver(t, state);
+  const come = async (peer, hello) => {
+    const conn = fakeConn(peer);
+    next._handleIncomingConnection(conn);
+    conn.fire('data', { type: 'p2p:hello', nickname: 'Gama', ...hello });
+    await settle();
+    return conn;
+  };
 
-  const back = fakeConn('gama');
-  next._handleIncomingConnection(back, { nickname: 'Gama' });
+  const fake = await come('gama', { proof: prove('guest|gama', 'guess'), nonce: 'n' });
+  assert.equal(fake.sent[0].code, 'BAD_PASSWORD');
+  assert.equal(JSON.stringify(fake.sent).includes('roomKey'), false);
+
+  const back = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
   assert.equal(back.sent[0].ok, true);
+  assert.equal(back.sent[0].hostProof, prove('host|n'));
   assert.equal(next.players.get('gama').cash, 55);
 
-  const again = fakeConn('gama'); // reconnects before the old line is noticed as dead
-  next._handleIncomingConnection(again, { nickname: 'Gama' });
+  // reconnects before the old line is noticed as dead
+  const again = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
   assert.ok(next.players.has('gama') && next.connections.get('gama') === again);
 
-  const stranger = fakeConn('x');
-  next._handleIncomingConnection(stranger, { nickname: 'Eve', password: 'no' });
-  assert.equal(stranger.sent[0].code, 'BAD_PASSWORD');
+  // a changed password reaches the friends already inside
+  next.emit('room:updateSettings', { password: 'new' });
+  assert.ok(again.sent.some((m) => m.type === 'p2p:secrets' && m.secrets.password === 'new'));
 
-  const imposter = fakeConn('beta');
-  next._handleIncomingConnection(imposter, { nickname: 'Beta', password: 'pw' });
-  assert.equal(imposter.sent[0].ok, false);
+  next.emit('room:kick', { targetId: 'gama' });
+  assert.equal(next.players.has('gama'), false);
+  const kicked = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
+  assert.equal(kicked.sent[0].code, 'BAD_PASSWORD');
+
+  next.password = '';
+  const empty = await come('x', { nickname: 'Eve', password: '' });
+  assert.equal(empty.sent[0].code, 'BAD_PASSWORD');
+});
+
+test('A guest never gives the password to whoever answers, nor accepts a host without the room key', async () => {
+  const guest = new P2PClientSocket({ roomCode: 'ABC123', nickname: 'Gama', password: 'pw' });
+  guest.id = 'gama';
+  guest._secrets = { roomKey: 'key', password: 'pw' };
+  const { state } = roomState();
+  let answer;
+  guest.peer = {
+    on() {},
+    off() {},
+    connect: (id) => {
+      const conn = fakeConn(id);
+      setTimeout(() => {
+        conn.fire('open');
+        assert.equal('password' in conn.sent[0], false);
+        conn.fire('data', { type: 'p2p:welcome', ok: true, selfId: 'gama', snapshot: state, secrets: {}, hostProof: answer(conn.sent[0]) });
+      });
+      return conn;
+    },
+  };
+  answer = () => 'made up';
+  assert.equal(await guest._askHost('squatter'), 'gone');
+  assert.equal(guest.conn, null);
+  answer = (hello) => prove(`host|${hello.nonce}`);
+  assert.equal(await guest._askHost('beta'), 'joined');
+  clearInterval(guest._hostWatch);
 });
 
 test('A guest waits for the one ahead, and takes over only when nobody ahead answers', async (t) => {
