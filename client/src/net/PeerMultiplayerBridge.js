@@ -195,6 +195,11 @@ function resolveCasinoBet(player, payload = {}) {
 const PEER_PREFIX = 'neonvice86-room-';
 const ROOMS_API_URL = '/api/rooms';
 const DIRECTORY_HEARTBEAT_MS = 10000;
+const REJOIN_WINDOW_MS = 45000;
+const PLAYER_SET_FIELDS = [
+  'completedChapters', 'ownedProperties', 'ownedWeapons', 'ownedOutfits',
+  'ownedHairStyles', 'ownedAccessories', 'ownedPerks',
+];
 
 function generateHostToken() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -803,18 +808,11 @@ export class P2PHostSocket {
 
       peer.on('open', async () => {
         clearTimeout(timer);
-        this.tickHandle = setInterval(() => this._tick(), 33);
-
         // Immediately publish room to /api/rooms so it shows up live in the Server Browser
         await Promise.race([
-          this._registerDirectory(),
+          this._run(),
           new Promise((r) => setTimeout(r, 1500)),
         ]);
-
-        this.heartbeatHandle = setInterval(() => this._registerDirectory(), DIRECTORY_HEARTBEAT_MS);
-        if (typeof window !== 'undefined') {
-          window.addEventListener('beforeunload', this._onBeforeUnload);
-        }
         resolve(this);
       });
 
@@ -827,7 +825,103 @@ export class P2PHostSocket {
     });
   }
 
+  _run() {
+    this.tickHandle = setInterval(() => this._tick(), 33);
+    this.heartbeatHandle = setInterval(() => this._registerDirectory(), DIRECTORY_HEARTBEAT_MS);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', this._onBeforeUnload);
+    }
+    return this._registerDirectory();
+  }
+
+  // Continue a room whose host left: `state` is the last room:state the guest `selfId` received.
+  resume(state, { selfId, roomCode, password, listeners }) {
+    const oldHostId = state.room.hostId;
+    // The old host stamped times with its own clock
+    const skew = Date.now() - state.t;
+    const local = (o) => {
+      const copy = { ...o };
+      for (const key of Object.keys(copy)) {
+        if (/(At|Until|lastUpdate)$/.test(key) && copy[key] > 0) copy[key] += skew;
+      }
+      return copy;
+    };
+
+    this.id = selfId;
+    this.roomCode = roomCode;
+    this.password = password;
+    this.listeners = listeners;
+    this.roomMeta = { ...state.room, hostId: selfId, hostName: this.hostName };
+    this.vehicles = new Map(state.vehicles.map((v) => [v.id, local(v)]));
+    this.police = new Map(
+      state.police.map((c) => [c.id, local({ ...c, chasingId: c.chasingId === oldHostId ? null : c.chasingId })])
+    );
+    this.players = new Map(
+      state.players.map((p) => {
+        const player = local(p);
+        for (const key of PLAYER_SET_FIELDS) player[key] = new Set(p[key]);
+        for (const id of player.completedChapters) this.completedCoopChapters.add(id);
+        return [p.id, player];
+      })
+    );
+    for (const { id, active } of state.pickups || []) {
+      const pk = this.pickups.get(id);
+      if (pk) Object.assign(pk, { active, respawnAt: active ? 0 : Date.now() + 22000 });
+    }
+    this.hot = state.hot && { ...state.hot, scores: { ...state.hot.scores }, since: Date.now(), last: Date.now() };
+
+    this._dropPlayer(oldHostId);
+    for (const p of this.players.values()) if (!p.alive) this._scheduleRespawn(p);
+    this._claimRoomCode();
+    this._run();
+    // Friends who do not reconnect give up their place
+    this.graceHandle = setTimeout(() => {
+      for (const id of [...this.players.keys()]) {
+        if (id !== this.id && !this.connections.has(id)) this._dropPlayer(id);
+      }
+    }, REJOIN_WINDOW_MS);
+  }
+
+  // Invite links point at the room code, which the broker frees up to a minute after a host crashed
+  _claimRoomCode() {
+    if (this._destroyed) return;
+    this.peer = new Peer(`${PEER_PREFIX}${this.roomCode}`, { debug: 0 });
+    this.peer.on('connection', (conn) => this._handleIncomingConnection(conn));
+    this.peer.on('error', (err) => {
+      if (err.type !== 'unavailable-id' && err.type !== 'network') return;
+      this.peer.destroy();
+      this.claimHandle = setTimeout(() => this._claimRoomCode(), 10000);
+    });
+  }
+
+  _dropPlayer(playerId) {
+    const p = this.players.get(playerId);
+    this.connections.delete(playerId);
+    if (!p) return;
+    if (p.vehicleId) {
+      this._vacateVehicle(p);
+    }
+    clearTimeout(this.respawnTimers.get(playerId));
+    this.players.delete(playerId);
+    this.roomMeta.playerCount = this.players.size;
+    this._registerDirectory();
+    this._broadcastAll('room:playerLeft', { playerId, room: this.roomMeta });
+    this._broadcastAll('chat:system', {
+      id: `sys-${Date.now()}`,
+      text: `${p.nickname} left the city.`,
+      ts: Date.now(),
+    });
+  }
+
   _handleGuestJoin(conn, msg) {
+    // The broker gives each peer id to one browser, so this is the same friend coming back
+    if (this.players.has(conn.peer) && conn.peer !== this.id) {
+      const old = this.connections.get(conn.peer);
+      this.connections.set(conn.peer, conn);
+      old?.close();
+      conn.send({ type: 'p2p:welcome', ok: true, selfId: conn.peer, snapshot: this.getSnapshot(true) });
+      return conn.peer;
+    }
     if (this.players.size >= this.roomMeta.maxPlayers) {
       conn.send({ type: 'p2p:welcome', ok: false, error: 'This room is full.' });
       setTimeout(() => conn.close(), 200);
@@ -881,14 +975,14 @@ export class P2PHostSocket {
     return guestId;
   }
 
-  _handleIncomingConnection(conn) {
-    let guestId = null;
+  _handleIncomingConnection(conn, hello = null) {
+    let guestId = hello && this._handleGuestJoin(conn, hello);
 
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'p2p:hello') {
-        guestId = this._handleGuestJoin(conn, msg);
+        if (!guestId) guestId = this._handleGuestJoin(conn, msg);
         return;
       }
 
@@ -904,23 +998,8 @@ export class P2PHostSocket {
     });
 
     conn.on('close', () => {
-      if (!guestId) return;
-      const p = this.players.get(guestId);
-      this.connections.delete(guestId);
-      if (p) {
-        if (p.vehicleId) {
-          this._vacateVehicle(p);
-        }
-        this.players.delete(guestId);
-        this.roomMeta.playerCount = this.players.size;
-        this._registerDirectory();
-        this._broadcastAll('room:playerLeft', { playerId: guestId, room: this.roomMeta });
-        this._broadcastAll('chat:system', {
-          id: `sys-${Date.now()}`,
-          text: `${p.nickname} left the city.`,
-          ts: Date.now(),
-        });
-      }
+      // A friend who already reconnected keeps the place
+      if (guestId && this.connections.get(guestId) === conn) this._dropPlayer(guestId);
     });
   }
 
@@ -1075,7 +1154,7 @@ export class P2PHostSocket {
       yaw: Number((p.yaw || 0).toFixed(3)),
       vx: Number((p.vx || 0).toFixed(2)),
       vz: Number((p.vz || 0).toFixed(2)),
-      completedChapters: undefined,
+      completedChapters: [...(p.completedChapters || [])],
       ownedProperties: [...(p.ownedProperties || [])],
       ownedWeapons: Array.from(p.ownedWeapons || ['fists']),
       ownedOutfits: Array.from(p.ownedOutfits || ['tommy-hawaiian']),
@@ -2825,6 +2904,10 @@ export class P2PHostSocket {
       respawnMs: 3000,
     });
 
+    this._scheduleRespawn(victim);
+  }
+
+  _scheduleRespawn(victim) {
     clearTimeout(this.respawnTimers.get(victim.id));
     this.respawnTimers.set(
       victim.id,
@@ -3204,6 +3287,8 @@ export class P2PHostSocket {
     this._destroyed = true;
     clearInterval(this.tickHandle);
     clearInterval(this.heartbeatHandle);
+    clearTimeout(this.graceHandle);
+    clearTimeout(this.claimHandle);
     if (typeof window !== 'undefined') {
       window.removeEventListener('beforeunload', this._onBeforeUnload);
     }
@@ -3246,63 +3331,184 @@ export class P2PClientSocket {
 
       peer.on('open', (myId) => {
         this.id = myId;
-        const conn = peer.connect(`${PEER_PREFIX}${this.roomCode}`, { reliable: true });
-        this.conn = conn;
-
-        conn.on('open', () => {
-          conn.send({
-            type: 'p2p:hello',
-            nickname: this.nickname,
-            outfit: this.outfit,
-            hairStyle: this.hairStyle,
-            hairColor: this.hairColor,
-            accessory: this.accessory,
-            password: this.password,
-          });
-        });
-
-        conn.on('data', (msg) => {
-          if (!msg || typeof msg !== 'object') return;
-          this._silentChecks = 0;
-          if (msg.type === 'p2p:welcome') {
-            clearTimeout(timeout);
-            if (!msg.ok) {
-              this.destroy();
-              reject(Object.assign(new Error(msg.error || 'Join failed'), { code: msg.code }));
-              return;
-            }
-            this.id = msg.selfId;
-            this._watchHost();
-            resolve({ selfId: msg.selfId, snapshot: msg.snapshot, socket: this });
+        const conn = this._openConnection(`${PEER_PREFIX}${this.roomCode}`, (msg) => {
+          clearTimeout(timeout);
+          if (!msg.ok) {
+            this.destroy();
+            reject(Object.assign(new Error(msg.error || 'Join failed'), { code: msg.code }));
             return;
           }
-          if (msg.type === 'p2p:ack') {
-            const cb = this.pendingAcks.get(msg.reqId);
-            if (cb) {
-              this.pendingAcks.delete(msg.reqId);
-              cb(msg.res);
-            }
-            return;
-          }
-          if (msg.type === 'p2p:push') {
-            this._dispatch(msg.event, msg.payload);
-          }
+          this._attach(conn, msg);
+          resolve({ selfId: msg.selfId, snapshot: msg.snapshot, socket: this });
         });
 
-        conn.on('close', () => {
-          this._dispatch('room:kicked', { reason: 'Host closed the online room.' });
-        });
-
-        conn.on('error', (err) => {
+        conn?.on('error', (err) => {
           clearTimeout(timeout);
           reject(err);
         });
       });
 
+      peer.on('connection', (conn) => this._handleFriendConnection(conn));
+
       peer.on('error', (err) => {
         clearTimeout(timeout);
         reject(new Error(err?.message || 'Could not reach server. It may have closed.'));
       });
+    });
+  }
+
+  _openConnection(peerId, onWelcome) {
+    const conn = this.peer.connect(peerId, { reliable: true });
+    if (!conn) return null; // no line to the broker right now
+    conn.on('open', () => {
+      conn.send({
+        type: 'p2p:hello',
+        nickname: this.nickname,
+        outfit: this.outfit,
+        hairStyle: this.hairStyle,
+        hairColor: this.hairColor,
+        accessory: this.accessory,
+        password: this.password,
+      });
+    });
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'p2p:welcome') {
+        onWelcome(msg);
+        return;
+      }
+      if (conn !== this.conn) return;
+      this._silentChecks = 0;
+      if (msg.type === 'p2p:ack') {
+        const cb = this.pendingAcks.get(msg.reqId);
+        if (cb) {
+          this.pendingAcks.delete(msg.reqId);
+          cb(msg.res);
+        }
+        return;
+      }
+      if (msg.type === 'p2p:push') {
+        if (msg.event === 'room:state') this._remember(msg.payload);
+        if (msg.event === 'room:kicked') this._kicked = true;
+        this._dispatch(msg.event, msg.payload);
+      }
+    });
+    conn.on('close', () => {
+      if (conn === this.conn) this._recover();
+    });
+    return conn;
+  }
+
+  _attach(conn, welcome) {
+    this.conn = conn;
+    this.id = welcome.selfId;
+    this._remember(welcome.snapshot);
+    this._watchHost();
+  }
+
+  // Most states skip the pickups, so keep the last ones seen
+  _remember(state) {
+    this._state = { ...state, pickups: state.pickups || this._state?.pickups };
+  }
+
+  // Another guest lost the host too and asks whether this one runs the room now
+  _handleFriendConnection(conn) {
+    let asked = false;
+    conn.on('data', async (msg) => {
+      if (asked || msg?.type !== 'p2p:hello') return;
+      asked = true;
+      await this._recovery;
+      if (!conn.open) return;
+      if (this._host) {
+        this._host._handleIncomingConnection(conn, msg);
+        return;
+      }
+      conn.send({ type: 'p2p:welcome', ok: false, error: 'This player is not the host.', code: 'NOT_HOST' });
+      setTimeout(() => conn.close(), 200);
+    });
+  }
+
+  // The host is gone: rejoin it if it is still there, otherwise the longest-staying guest carries the room on
+  _recover() {
+    if (this._recovery || this._host || this._kicked || this._destroyed) return;
+    clearInterval(this._hostWatch);
+    this.conn = null;
+    for (const cb of this.pendingAcks.values()) cb({ ok: false });
+    this.pendingAcks.clear();
+    this._dispatch('chat:system', { id: `sys-${Date.now()}`, text: 'The host left. Moving the city to another player...', ts: Date.now() });
+    this._recovery = this._findHost().then((found) => {
+      this._recovery = null;
+      if (this._destroyed) return;
+      if (!found) {
+        this._dispatch('room:kicked', { reason: 'The host left and the room could not be moved.' });
+        return;
+      }
+      this._dispatch('room:state', this._host ? this._host.getSnapshot(true) : this._state);
+      this._dispatch('chat:system', { id: `sys-${Date.now()}-ok`, text: 'You are back in the city. The game goes on!', ts: Date.now() });
+    });
+  }
+
+  async _findHost() {
+    const { hostId } = this._state.room;
+    const guests = this._state.players.map((p) => p.id).filter((id) => id !== hostId);
+    // The first host is reached by room code; one who took over also by its own peer id
+    const order = [`${PEER_PREFIX}${this.roomCode}`, ...(hostId.startsWith('host-') ? [] : [hostId]), ...guests];
+    const deadline = Date.now() + REJOIN_WINDOW_MS;
+    while (Date.now() < deadline && !this._destroyed) {
+      if (this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect();
+      for (const peerId of order) {
+        if (this._destroyed) return false;
+        if (peerId === this.id) {
+          this._promote();
+          return true;
+        }
+        const answer = await this._askHost(peerId);
+        if (answer === 'joined') return true;
+        // Alive but not hosting (yet): start over instead of passing it by, or the room would split
+        if (answer === 'wait') break;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return false;
+  }
+
+  _askHost(peerId) {
+    return new Promise((resolve) => {
+      let timer = null;
+      const finish = (answer) => {
+        clearTimeout(timer);
+        this.peer.off('error', onPeerError);
+        if (answer !== 'joined') conn?.close();
+        resolve(answer);
+      };
+      const onPeerError = (err) => {
+        if (err.type === 'peer-unavailable' && err.message.includes(peerId)) finish('gone');
+      };
+      this.peer.on('error', onPeerError);
+      const conn = this._openConnection(peerId, (msg) => {
+        if (!msg.ok || this._destroyed) return finish('wait');
+        this._attach(conn, msg);
+        finish('joined');
+      });
+      if (!conn) return finish('gone');
+      conn.on('close', () => finish('gone'));
+      timer = setTimeout(() => finish('gone'), 5000);
+      // Once connected, the other side may itself still be looking for the host
+      conn.on('open', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish('gone'), 20000);
+      });
+    });
+  }
+
+  _promote() {
+    const { room } = this._state;
+    this._host = new P2PHostSocket({ nickname: this.nickname, roomName: room.name, maxPlayers: room.maxPlayers });
+    this._host.resume(this._state, {
+      selfId: this.id,
+      roomCode: this.roomCode,
+      password: this.password,
+      listeners: this.listeners,
     });
   }
 
@@ -3314,7 +3520,7 @@ export class P2PClientSocket {
       this._silentChecks += 1;
       if (this._silentChecks < 5) return;
       clearInterval(this._hostWatch);
-      this._dispatch('room:kicked', { reason: 'The host lost connection, so this room has closed.' });
+      this._recover();
     }, 2000);
   }
 
@@ -3342,6 +3548,7 @@ export class P2PClientSocket {
       this.destroy();
       return ack?.({ ok: true });
     }
+    if (this._host) return this._host.emit(event, payload, ack);
     if (!this.conn || !this.conn.open) return ack?.({ ok: false });
 
     const reqId = ack ? this.reqCounter++ : null;
@@ -3350,6 +3557,8 @@ export class P2PClientSocket {
   }
 
   destroy() {
+    this._destroyed = true;
+    this._host?.destroy();
     clearInterval(this._hostWatch);
     this.conn?.close();
     this.peer?.destroy();
