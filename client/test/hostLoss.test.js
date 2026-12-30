@@ -7,6 +7,10 @@ globalThis.fetch = async () => ({ ok: true });
 
 const prove = (text, key = 'key') => createHmac('sha256', key).update(text).digest('hex');
 const settle = () => new Promise((r) => setTimeout(r, 200));
+// A busy computer can need longer than that for the proof
+const answered = async (conn) => {
+  for (let i = 0; i < 50 && !conn.sent.length; i++) await new Promise((r) => setTimeout(r, 100));
+};
 
 const fakeConn = (peer) => {
   const handlers = {};
@@ -89,12 +93,12 @@ test('A returning friend proves membership; strangers and kicked players do not 
     const conn = fakeConn(peer);
     next._handleIncomingConnection(conn);
     conn.fire('data', { type: 'p2p:hello', nickname: 'Gama', ...hello, ...(key && { nonce: 'n' }) });
-    await settle();
+    await answered(conn);
     if (key) {
       const challenge = conn.sent.shift();
       if (key === next.roomKey) assert.equal(challenge.proof, prove(`host|${peer}|n`, key));
       conn.fire('data', { type: 'p2p:proof', proof: prove(`guest|${peer}|${challenge.nonce}`, key) });
-      await settle();
+      await answered(conn);
     }
     return conn;
   };

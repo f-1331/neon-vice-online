@@ -172,6 +172,29 @@ export function copyRig(source, target) {
   for (const k of Object.keys(state)) target[k] = copy(state[k]);
 }
 
+const _frustum = new THREE.Frustum();
+const _view = new THREE.Matrix4();
+const _ball = new THREE.Sphere(new THREE.Vector3(), 12); // roomy enough for a helicopter or a bus
+const FAR_ON_GROUND = 280;
+
+// Draws with the cars and people that are behind the camera or far away left out.
+// Each has dozens of parts, so skipping them whole is much cheaper than letting three test every part.
+export function drawSeen(groups, camera, draw) {
+  camera.updateMatrixWorld();
+  _frustum.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const hidden = [];
+  for (const g of groups) {
+    if (!g?.visible) continue;
+    _ball.center.copy(g.position);
+    const far = g.position.y < 3 && Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z) > FAR_ON_GROUND;
+    if (!far && _frustum.intersectsSphere(_ball)) continue;
+    g.visible = false;
+    hidden.push(g);
+  }
+  draw();
+  for (const g of hidden) g.visible = true;
+}
+
 const MIN_SIZE_RATIO = 0.006; // radius / distance; roughly 7 px across on a 720p screen
 const _pos = new THREE.Vector3();
 const _camPos = new THREE.Vector3();

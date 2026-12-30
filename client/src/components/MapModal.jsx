@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CITY_PLACES } from '../config/cityPlaces';
 import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react';
 import {
   BRIDGES,
@@ -13,6 +14,7 @@ import {
   ROADS,
   getDistrictAt,
 } from '../config/worldData';
+import { isBoatModel } from '../config/vehicleSpecs';
 import {
   HIDDEN_PACKAGES,
   RAMPAGE_MISSIONS,
@@ -24,7 +26,7 @@ import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES } from '../config/e
 import { loadSaveData } from '../net/SaveManager';
 import { computeShortestRoadRoute } from '../game/RoadNavigator';
 
-// Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 10-Island, 14-Bridge Solmar Mega-Archipelago + ocean
+// Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 13-Island, 20-Bridge Solmar Mega-Archipelago + ocean
 const MAP_EXTENT = 1520;
 const MAP_MIN_X = -MAP_EXTENT;
 const MAP_MAX_X = MAP_EXTENT;
@@ -33,7 +35,7 @@ const MAP_MAX_Z = MAP_EXTENT;
 const CANVAS_W = 860;
 const CANVAS_H = 640;
 
-// Uniform pixels-per-meter scale so all 10 islands, ovals, and diagonal runways have ZERO stretch
+// Uniform pixels-per-meter scale so all 13 islands, ovals, and diagonal runways have ZERO stretch
 const PX_PER_UNIT = Math.min(
   CANVAS_W / (MAP_MAX_X - MAP_MIN_X),
   CANVAS_H / (MAP_MAX_Z - MAP_MIN_Z)
@@ -65,6 +67,7 @@ const QUICK_LANDMARKS = [
   { id: 'escobar-airport', label: "Halloran Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
   { id: 'fort-baxter', label: 'Fort Calder Air Base', x: -540, z: 324, color: '#a3e635' },
   { id: 'cape-lighthouse', label: 'Cape Solmar Lighthouse', x: 404, z: 642, color: '#fb7185' },
+  ...CITY_PLACES.map((p) => ({ id: `place-${p.id}`, label: p.name, x: p.x, z: p.z, color: '#34d399' })),
 ];
 
 const LEAF_LINKS_CONNECTOR = [
@@ -537,7 +540,7 @@ export default function MapModal({
           ctx.lineWidth = 1.5;
           ctx.lineJoin = 'round';
           ctx.stroke();
-        } else if (poly.id === 'south-vice-keys') {
+        } else if (['south-vice-keys', 'windward-key', 'mangrove-cay', 'harvest-island'].includes(poly.id)) {
           tracePolygon(poly.points);
           ctx.fillStyle = '#4ea654';
           ctx.fill();
@@ -924,6 +927,28 @@ export default function MapModal({
         ctx.restore();
       }
 
+      // Named places
+      ctx.save();
+      ctx.font = '700 7px Orbitron, sans-serif';
+      ctx.textAlign = 'center';
+      for (const p of CITY_PLACES) {
+        const pt = worldToCanvas(p.x, p.z);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#34d399';
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#08231a';
+        ctx.stroke();
+        if (!zoomed) continue; // the names only fit in the 2x view; the list beside the map has them all
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
+        ctx.strokeText(p.name, pt.x, pt.y + 11);
+        ctx.fillStyle = '#d1fae5';
+        ctx.fillText(p.name, pt.x, pt.y + 11);
+      }
+      ctx.restore();
+
       // 7. Classic Bold 1986 Solmar District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
       const landDistricts = [
         { label: 'MT. SOLMAR HIGHLANDS', x: -450, z: -1245 },
@@ -949,6 +974,9 @@ export default function MapModal({
         { label: 'PORT SOLMAR', x: -206, z: 356 },
         { label: "HALLORAN INT'L", x: -346, z: 432 },
         { label: 'FORT CALDER AIR BASE', x: -570, z: 625 },
+        { label: 'WINDWARD KEY', x: 940, z: -1215 },
+        { label: 'MANGROVE CAY', x: 940, z: 1215 },
+        { label: 'HARVEST ISLAND', x: -960, z: 1215 },
       ];
       ctx.save();
       ctx.font = '900 8px Orbitron, sans-serif';
@@ -1285,7 +1313,7 @@ export default function MapModal({
         const isMaverick =
           v.model === 'maverick' || v.model === 'hunter' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
         const isSqualo =
-          v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
+          isBoatModel(v.model) || (typeof v.id === 'string' && v.id.startsWith('boat-'));
 
         if (isMaverick) {
           ctx.save();
@@ -1736,7 +1764,7 @@ export default function MapModal({
                 Solmar — 1986 Archipelago Map
               </h2>
               <p className="text-[11px] text-cyan-200 mt-0.5">
-                3.2 km 10-Island, 14-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Solmar &bull; Click for pink GPS &bull;{' '}
+                3.2 km 13-Island, 20-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Solmar &bull; Click for pink GPS &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>

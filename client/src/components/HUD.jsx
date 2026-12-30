@@ -33,6 +33,7 @@ import {
 import Minimap from './Minimap';
 import { CharacterPortrait } from './StoryModal';
 import { CAR_DEALERSHIPS, GAS_STATIONS, getDistrictAt } from '../config/worldData';
+import { isBoatModel } from '../config/vehicleSpecs';
 import { CASINO_LOCATIONS } from '../config/economy';
 
 const RADAR_SIZE = 176;
@@ -2179,7 +2180,7 @@ export default function HUD({
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/70 text-[10px] font-mono font-black uppercase text-[#80ecff] shrink-0">
                     ALT {altitudeMeters}m
                   </span>
-                ) : driving.model === 'squalo' ? (
+                ) : isBoatModel(driving.model) ? (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85]/20 border border-[#ff5fa2]/70 text-[10px] font-display font-black uppercase text-pink-200 shrink-0">
                     WATERCRAFT
                   </span>
@@ -2362,7 +2363,7 @@ export default function HUD({
                     <span className="text-[#ffd84d]">[F] Exit / Mid-Air Parachute</span>
                   </div>
                 </>
-              ) : driving.model === 'squalo' ? (
+              ) : isBoatModel(driving.model) ? (
                 <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-pink-200">
                   [W/S] Throttle &bull; Solmar Bay &amp; Ocean
                 </div>

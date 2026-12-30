@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { hideTinyMeshes } from './renderCost.js';
+import { drawSeen, hideTinyMeshes } from './renderCost.js';
 
 // 1986 Miami Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
 const VICE_CINEMA_LUT_SHADER = {
@@ -77,7 +77,7 @@ import {
   isPointInWater,
   isPointOnLand,
 } from '../config/worldData';
-import { getFuelTypeInfo, getVehicleSpec } from '../config/vehicleSpecs';
+import { getFuelTypeInfo, getVehicleSpec, isBikeModel, isBoatModel } from '../config/vehicleSpecs';
 
 const isHeliModel = (m) => m === 'maverick' || m === 'hunter';
 const isPlaneModel = (m) => m === 'skimmer' || m === 'dodo';
@@ -516,6 +516,7 @@ export class GameEngine {
     this.stunts.setCollectedIds(this.collectedPackages);
     this.cameraDirector = new CameraDirector(this.camera, this.collision);
     this.traffic = new TrafficSystem(this.scene);
+    this.traffic.camera = this.camera;
     this.effects = new CombatEffects(this.scene);
     this.sfx = new SoundFX();
 
@@ -1064,7 +1065,7 @@ export class GameEngine {
     if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.z))) return;
     const isDriving = Boolean(this.localState.vehicleId);
     const activeVeh = isDriving ? this.vehicles.get(this.localState.vehicleId) : null;
-    const isBoat = activeVeh?.meta?.model === 'squalo';
+    const isBoat = isBoatModel(activeVeh?.meta?.model);
     const radius = isBoat ? 2.6 : isDriving ? 2.0 : 0.7;
     const margin = isBoat ? 3.2 : isDriving ? 2.5 : 1.2;
     const bounds = isBoat ? OCEAN_BOUNDS : WORLD_BOUNDS;
@@ -1442,7 +1443,7 @@ export class GameEngine {
     return new Promise((resolve) => {
       this.socket.emit('shop:buyVipVehicle', { vipId: vip.id }, (res) => {
         if (res?.ok) {
-          const isBoat = vip.model === 'squalo';
+          const isBoat = isBoatModel(vip.model);
           const spawned = res.vehicle;
           let fx = this.localState.x + Math.sin(this.localState.yaw) * 6.0;
           let fz = this.localState.z + Math.cos(this.localState.yaw) * 6.0;
@@ -1473,7 +1474,7 @@ export class GameEngine {
             const yaw = this.localState.vehicleId ? this.carState.yaw : this.localState.yaw;
             const rawX = this.localState.x + Math.sin(yaw) * 6.0;
             const rawZ = this.localState.z + Math.cos(yaw) * 6.0;
-            const radius = vip.model === 'pcj600' ? 1.15 : vip.model === 'rhino' ? 2.5 : isBoat ? 3.2 : 2.0;
+            const radius = isBikeModel(vip.model) ? 1.15 : vip.model === 'rhino' ? 2.5 : isBoat ? 3.2 : 2.0;
             const pos = isBoat
               ? clampToNearestWater(rawX, rawZ, 3.2)
               : this.collision.resolvePlayerCircle(rawX, rawZ, radius);
@@ -1808,7 +1809,7 @@ export class GameEngine {
 
     const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const model = activeVeh?.meta?.model || '';
-    const isBoatOrAir = model === 'squalo' || isAircraftModel(model);
+    const isBoatOrAir = isBoatModel(model) || isAircraftModel(model);
     const speedMps = activeVeh
       ? Math.max(18, Math.abs(this.vehicleSpeed || 0) || 26)
       : 7.5;
@@ -2471,7 +2472,7 @@ export class GameEngine {
     let bestSD = Infinity;
     for (const entry of this.vehicles.values()) {
       const m = entry.meta.model;
-      if (m === 'squalo' || isAircraftModel(m)) continue;
+      if (isBoatModel(m) || isAircraftModel(m)) continue;
       if ((entry.meta.hp ?? 100) <= 0) continue;
       const inWater = Boolean(entry.meta.submerged) || (isPointInWater(entry.current.x, entry.current.z, 0.2) && (entry.current.y || 0) < -0.15);
       if (!inWater) continue;
@@ -4572,7 +4573,7 @@ export class GameEngine {
     // Teleport player (+ their land car, or provide a Race Falcata if on foot!) cleanly onto the separate Starting Grid!
     const curVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
     const curModel = curVeh?.meta?.model || '';
-    const isLandCar = Boolean(curVeh && curModel !== 'squalo' && !isAircraftModel(curModel));
+    const isLandCar = Boolean(curVeh && !isBoatModel(curModel) && !isAircraftModel(curModel));
 
     if (isLandCar) {
       this.carState.x = gx;
@@ -4832,7 +4833,7 @@ export class GameEngine {
     } else if (!this.activeRampage && now >= this._streetRaceCooldownUntil) {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       const vModel = activeVeh?.meta?.model || '';
-      const isAircraftOrBoat = vModel === 'squalo' || isAircraftModel(vModel);
+      const isAircraftOrBoat = isBoatModel(vModel) || isAircraftModel(vModel);
       const curCh = !this.storyCompletedAll ? STORY_CHAPTERS[this.storyIndex] : null;
       const curStage = this._getCurrentStoryStage(curCh);
       const inStoryRace = (curStage?.kind || curCh?.type) === 'race';
@@ -5097,9 +5098,9 @@ export class GameEngine {
       const isOccupied = Boolean(entry.meta.driverId && entry.meta.driverId !== this.selfId);
       const passengers = Array.isArray(entry.meta.passengerIds) ? entry.meta.passengerIds : [];
       const maxPass =
-        entry.meta.model === 'pcj600' || entry.meta.model === 'squalo' || isAircraftModel(entry.meta.model) ? 1 : 3;
+        isBikeModel(entry.meta.model) || isBoatModel(entry.meta.model) || isAircraftModel(entry.meta.model) ? 1 : 3;
       if (isOccupied && (passengers.length >= maxPass || passengers.includes(this.selfId))) continue;
-      const maxReach = entry.meta.model === 'squalo' ? 10.5 : isAircraftModel(entry.meta.model) ? 7.2 : 5.4;
+      const maxReach = isBoatModel(entry.meta.model) ? 10.5 : isAircraftModel(entry.meta.model) ? 7.2 : 5.4;
       const d = Math.hypot(entry.current.x - this.localState.x, entry.current.z - this.localState.z);
       if (d <= maxReach && d < bestDist) {
         bestDist = d;
@@ -5328,7 +5329,7 @@ export class GameEngine {
 
     if (this.localState.vehicleId) {
       const prevVehicle = this.vehicles.get(this.localState.vehicleId);
-      const isBoatExit = prevVehicle?.meta?.model === 'squalo';
+      const isBoatExit = isBoatModel(prevVehicle?.meta?.model);
       const exitSpeed = this.carState.speed;
       const isBailout =
         !isBoatExit &&
@@ -5506,7 +5507,7 @@ export class GameEngine {
     const nearest = this._findNearestEnterableVehicle();
     if (nearest) {
       if (this._isLocalOnlyVehicle(nearest.meta.id)) {
-        if (nearest.meta.model === 'squalo') {
+        if (isBoatModel(nearest.meta.model)) {
           const waterSafe = this.collision.resolveBoatCircle(nearest.current.x, nearest.current.z, 2.6);
           nearest.current.x = waterSafe.x;
           nearest.current.z = waterSafe.z;
@@ -5521,7 +5522,7 @@ export class GameEngine {
       this.socket.emit('vehicle:enter', { vehicleId: nearest.meta.id, asPassenger }, (res) => {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.vehicle) {
-          const isBoatEnter = res.vehicle.model === 'squalo';
+          const isBoatEnter = isBoatModel(res.vehicle.model);
           const isPlaneEnter = isPlaneModel(res.vehicle.model);
           const isHeliEnter = isHeliModel(res.vehicle.model);
           const startPos = isBoatEnter
@@ -7183,7 +7184,7 @@ export class GameEngine {
       let entry = this.vehicles.get(v.id);
       const vy = Number.isFinite(Number(v.y)) ? Number(v.y) : 0;
       const safeBoatPos =
-        v.model === 'squalo' && !isPointInWater(v.x, v.z, 2.6)
+        isBoatModel(v.model) && !isPointInWater(v.x, v.z, 2.6)
           ? clampToNearestWater(v.x, v.z, 2.6)
           : { x: v.x, z: v.z };
       const vx = safeBoatPos.x;
@@ -7896,9 +7897,9 @@ export class GameEngine {
     const outOfFuel = this._updateVehicleFuel(dt, entry, Math.abs(throttle), wantNitro, false);
     if (outOfFuel) wantNitro = false;
 
-    const isBike = entry.meta.model === 'pcj600';
+    const isBike = isBikeModel(entry.meta.model);
     const isTank = entry.meta.model === 'rhino';
-    const isBoat = entry.meta.model === 'squalo';
+    const isBoat = isBoatModel(entry.meta.model);
     const playerMass = spec.mass || (isTank ? 18000 : isBike ? 220 : 1450);
     const turboMult = entry.meta.turbo ? 1.14 : 1.0;
     const accel = (spec.accel || CAR_ACCEL) * turboMult * (outOfFuel ? 0.25 : 1.0);
@@ -9917,11 +9918,11 @@ export class GameEngine {
       hideTinyMeshes(this.scene, this.camera);
     }
 
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
+    const rigs = [];
+    for (const list of [this.vehicles.values(), this.remotePlayers.values(), this.traffic.cars, this.traffic.pedestrians]) {
+      for (const o of list) if (o.rig?.group?.parent === this.scene) rigs.push(o.rig.group);
     }
+    drawSeen(rigs, this.camera, () => (this.composer ? this.composer.render() : this.renderer.render(this.scene, this.camera)));
   };
 
   _clearSpikeStrips() {
@@ -10018,7 +10019,7 @@ export class GameEngine {
     ) {
       const activeVeh = this.vehicles.get(this.localState.vehicleId);
       const model = activeVeh?.meta?.model || '';
-      const isGroundCar = !isAircraftModel(model) && model !== 'squalo' && model !== 'rhino';
+      const isGroundCar = !isAircraftModel(model) && !isBoatModel(model) && model !== 'rhino';
       if (isGroundCar && this.carState.speed >= 11) {
         const aheadX = this.carState.x + Math.sin(this.carState.yaw) * 72;
         const aheadZ = this.carState.z + Math.cos(this.carState.yaw) * 72;
@@ -10045,7 +10046,7 @@ export class GameEngine {
       if (!st.triggered && this.localState.vehicleId && dist < 7.2 && (this.carState.y || 0) < 1.2) {
         const activeVeh = this.vehicles.get(this.localState.vehicleId);
         const model = activeVeh?.meta?.model || '';
-        if (isAircraftModel(model) || model === 'squalo') continue;
+        if (isAircraftModel(model) || isBoatModel(model)) continue;
         // Project car position into roadblock local frame (fwd vs lateral)
         const dx = this.carState.x - st.x;
         const dz = this.carState.z - st.z;

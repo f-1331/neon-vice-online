@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { copyRig, hideTinyMeshes, mergeStaticMeshes } from '../src/game/renderCost.js';
+import { drawSeen, copyRig, hideTinyMeshes, mergeStaticMeshes } from '../src/game/renderCost.js';
 
 const worldX = (o) => o.matrixWorld.elements[12];
 
@@ -115,4 +115,15 @@ test('A copied rig can change without touching the original', () => {
   assert.equal(paint.color.getHexString(), 'ff0000');
   assert.equal(source.damage.hood, 0);
   assert.deepEqual(new Set(car.disposables), new Set([car.paintMat, car.wheels[0].material]));
+});
+
+test('Only cars in front of the camera and near enough are drawn, and all are shown again afterwards', () => {
+  const at = (x, y, z) => Object.assign(new THREE.Group(), {}).translateX(x).translateY(y).translateZ(z);
+  const [ahead, behind, far, plane, off] = [at(0, 0, -50), at(0, 0, 60), at(0, 0, -400), at(0, 60, -400), at(0, 0, -20)];
+  off.visible = false;
+  const all = [ahead, behind, far, plane, off];
+  let seen;
+  drawSeen(all, new THREE.PerspectiveCamera(60, 1.7, 0.1, 680), () => (seen = all.map((g) => g.visible)));
+  assert.deepEqual(seen, [true, false, false, true, false]);
+  assert.deepEqual(all.map((g) => g.visible), [true, true, true, true, false]);
 });

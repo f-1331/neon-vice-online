@@ -30,6 +30,8 @@ import {
   VEHICLE_SPECS,
   getFuelTypeInfo,
   getVehicleSpec,
+  isBikeModel,
+  isBoatModel,
 } from '../config/vehicleSpecs.js';
 import {
   ACCESSORIES_SHOP,
@@ -1045,7 +1047,7 @@ export class LocalSoloSocket {
         v.z = landSpot.z;
       }
     } else {
-      const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
+      const safe = isBoatModel(v.model) || isPointInWater(exitX, exitZ)
         ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
         : resolveCircleWorldCollision(exitX, exitZ, 0.6);
       const exitInWater = isPointInWater(safe.x, safe.z);
@@ -1306,11 +1308,11 @@ export class LocalSoloSocket {
       if (!v) return;
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload.y);
-      const radius = v.model === 'pcj600'
+      const radius = isBikeModel(v.model)
         ? 1.15
         : isRhino
           ? 2.5
@@ -1402,7 +1404,7 @@ export class LocalSoloSocket {
     if (event === 'vehicle:tow') {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.hp <= 0 || v.driverId) return;
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) return;
@@ -1426,7 +1428,7 @@ export class LocalSoloSocket {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
       if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) {
@@ -2245,11 +2247,11 @@ export class LocalSoloSocket {
       const yaw = Number.isFinite(this.player.yaw) ? this.player.yaw : 0;
       const rawX = this.player.x + Math.sin(yaw) * 6.0;
       const rawZ = this.player.z + Math.cos(yaw) * 6.0;
-      const isBoat = vip.model === 'squalo';
+      const isBoat = isBoatModel(vip.model);
       const isRhino = vip.model === 'rhino';
       const isHeli = vip.model === 'maverick' || vip.model === 'hunter';
       const isPlane = vip.model === 'skimmer' || vip.model === 'dodo';
-      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
+      const radius = isBikeModel(vip.model) ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);

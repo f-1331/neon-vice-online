@@ -4,6 +4,10 @@
 // + Massive 3.9km Open Ocean (OCEAN_BOUNDS) for Water-Only Boats, Helicopters & Swimming!
 // Mirrors server/src/worldData.js 1:1
 
+import { CITY_PLACES, PLACE_AABBS, getPlaceAt } from './cityPlaces.js';
+import { CITY_HOUSES, PARKED_VEHICLES } from './cityHouses.js';
+import { VEHICLE_SPECS } from './vehicleSpecs.js';
+
 export const WORLD_BOUNDS = {
   minX: -1520,
   maxX: 1520,
@@ -250,6 +254,25 @@ export const ISLAND_POLYGONS = [
       [-490, 1120],
     ],
   },
+  // Three outer islands that close the road loop around the bay
+  {
+    id: 'windward-key',
+    name: 'Windward Key',
+    kind: 'estate',
+    points: [[668, -1190], [800, -1240], [1010, -1252], [1170, -1215], [1228, -1080], [1236, -900], [1180, -735], [1040, -668], [880, -652], [735, -690], [660, -800], [640, -1000]],
+  },
+  {
+    id: 'mangrove-cay',
+    name: 'Mangrove Cay',
+    kind: 'estate',
+    points: [[720, 700], [880, 655], [1050, 664], [1190, 730], [1240, 900], [1225, 1090], [1165, 1215], [1000, 1250], [800, 1238], [672, 1180], [640, 1010], [652, 830]],
+  },
+  {
+    id: 'harvest-island',
+    name: 'Harvest Island',
+    kind: 'estate',
+    points: [[-1180, 712], [-1010, 690], [-840, 696], [-700, 745], [-655, 880], [-650, 1040], [-690, 1190], [-820, 1244], [-1020, 1252], [-1200, 1205], [-1262, 1040], [-1255, 850]],
+  },
 ];
 
 // 14 Sweeping Causeway & Skyway Bridges connecting all 10 Islands across the 3.2km Mega-Archipelago
@@ -273,7 +296,38 @@ export const BRIDGES = [
   // 2 Southern Overseas Highway Bridges -> South Solmar Keys (Vertical N-S)
   { id: 'bridge-south-west-keys', name: 'Baxter Overseas Bridge', orientation: 'vertical', x: -305, width: 18, minZ: 712, maxZ: 975 },
   { id: 'bridge-south-east-keys', name: 'Marina Overseas Bridge', orientation: 'vertical', x: 305, width: 18, minZ: 698, maxZ: 975 },
+  // Outer ring bridges
+  { id: 'bridge-windward-west', name: 'Windward Bridge', z: -1010, width: 18, minX: 488, maxX: 662 },
+  { id: 'bridge-windward-south', name: 'Trade Wind Bridge', orientation: 'vertical', x: 950, width: 18, minZ: -672, maxZ: -470 },
+  { id: 'bridge-mangrove-west', name: 'Heron Bridge', z: 1020, width: 18, minX: 455, maxX: 660 },
+  { id: 'bridge-mangrove-north', name: 'Lagoon Bridge', orientation: 'vertical', x: 950, width: 18, minZ: 466, maxZ: 672 },
+  { id: 'bridge-harvest-east', name: 'Orchard Bridge', z: 1020, width: 18, minX: -668, maxX: -455 },
+  { id: 'bridge-harvest-north', name: 'Silo Bridge', orientation: 'vertical', x: -980, width: 18, minZ: 535, maxZ: 706 },
 ];
+
+// Where each bridge is over water (rails, piers and their collision)
+export const BRIDGE_SPANS = {
+  'bridge-far-north': [[-158, 158]],
+  'bridge-north': [[-152, -62], [62, 150]],
+  'bridge-links': [[-152, -52], [58, 150]],
+  'bridge-starfish': [[-150, -92], [92, 150]],
+  'bridge-south': [[-148, 148]],
+  'bridge-far-south': [[-158, -88], [88, 158]],
+  'bridge-paradise-north': [[498, 704]],
+  'bridge-paradise-south': [[492, 704]],
+  'bridge-west-north': [[-904, -736]],
+  'bridge-west-south': [[-904, -736]],
+  'bridge-north-west-skyway': [[-936, -776]],
+  'bridge-north-east-skyway': [[-936, -776]],
+  'bridge-south-west-keys': [[724, 966]],
+  'bridge-south-east-keys': [[710, 966]],
+  'bridge-windward-west': [[506, 636]],
+  'bridge-windward-south': [[-650, -488]],
+  'bridge-mangrove-west': [[474, 636]],
+  'bridge-mangrove-north': [[482, 652]],
+  'bridge-harvest-east': [[-646, -474]],
+  'bridge-harvest-north': [[556, 686]],
+};
 
 // Fast bounding-box pre-check + polygon ray-casting for 60 FPS land/water detection
 const LAND_POLY_CACHE = [
@@ -398,6 +452,9 @@ const POLY_ID_TO_ZONE = {
   'north-bay-keys': 'north-keys',
   'south-vice-keys': 'south-keys',
   'mt-vice-highlands': 'highlands',
+  'windward-key': 'windward',
+  'mangrove-cay': 'mangrove',
+  'harvest-island': 'harvest',
   'bridge-far-north': 'bridge',
   'bridge-north': 'bridge',
   'bridge-links': 'bridge',
@@ -677,9 +734,14 @@ export function getDistrictAt(x, z) {
     if (z > 750) return 'Florida Straits';
     return 'Solmar Bay';
   }
+  const place = getPlaceAt(x, z);
+  if (place) return place.name;
   if (x >= -690 && x <= -210 && z <= -780 && z >= -1360) {
     return 'Mt. Solmar Highlands';
   }
+  if (x >= 600 && z <= -600) return 'Windward Key';
+  if (x >= 600 && z >= 600) return 'Mangrove Cay';
+  if (x <= -640 && z >= 680) return 'Harvest Island';
   if (x >= 685) {
     if (x >= 1110) return 'Paradise Beach';
     if (z < -120) return 'Paradise Casino Strip';
@@ -868,14 +930,21 @@ export const ROADS = {
     { x: -620, width: 16, minZ: -720, maxZ: 660, name: 'Fort Calder Hwy' },
     // Paradise Island (East Atlantic Resort Key)
     { x: 785, width: 16, minZ: -410, maxZ: 410, name: 'Paradise Lagoon Blvd' },
-    { x: 950, width: 16, minZ: -410, maxZ: 410, name: 'Casino Strip Ave' },
+    { x: 950, width: 16, minZ: -1177, maxZ: 1177, name: 'Casino Strip Ave' },
     { x: 1110, width: 14, minZ: -380, maxZ: 380, name: 'Atlantic Palms Dr' },
     // West Industrial Peninsula
-    { x: -980, width: 16, minZ: -490, maxZ: 490, name: 'Industrial Wharf Rd' },
+    { x: -980, width: 16, minZ: -490, maxZ: 1177, name: 'Industrial Wharf Rd' },
     { x: -1210, width: 16, minZ: -490, maxZ: 490, name: 'Sunshine Motorway' },
     // North Bay & South Keys Central Avenues
     { x: 0, width: 16, minZ: -1240, maxZ: -965, name: 'Royal Casino Blvd' },
     { x: 0, width: 16, minZ: 985, maxZ: 1240, name: 'Overseas Keys Hwy' },
+    // Outer islands
+    { x: 730, width: 14, minZ: -1177, maxZ: -753, name: 'Windmill Rd' },
+    { x: 1130, width: 14, minZ: -1177, maxZ: -753, name: 'Lookout Dr' },
+    { x: 730, width: 14, minZ: 763, maxZ: 1177, name: 'Boardwalk Rd' },
+    { x: 1130, width: 14, minZ: 763, maxZ: 1177, name: 'Pelican Dr' },
+    { x: -730, width: 14, minZ: 793, maxZ: 1177, name: 'Orchard Ln' },
+    { x: -1190, width: 14, minZ: 793, maxZ: 1177, name: 'Barn Rd' },
   ],
   horizontal: [
     // 6 Core Causeway Crossings & Crosstown Expressways (extended onto Paradise Island & West Industrial!)
@@ -901,11 +970,18 @@ export const ROADS = {
     { z: -38, width: 14, minX: -1220, maxX: -970, name: 'Speedway Blvd' },
     { z: 475, width: 14, minX: -1220, maxX: -970, name: 'Megaport South Rd' },
     // North Bay Resort Keys Boulevards
-    { z: -1010, width: 16, minX: -430, maxX: 430, name: 'North Bay Promenade' },
+    { z: -1010, width: 16, minX: -430, maxX: 1138, name: 'North Bay Promenade' },
     { z: -1220, width: 14, minX: -430, maxX: 430, name: 'Coral Keys Northern Pkwy' },
     // South Solmar Keys Boulevards
-    { z: 1020, width: 16, minX: -410, maxX: 410, name: 'Overseas Keys Promenade' },
+    { z: 1020, width: 16, minX: -1198, maxX: 1138, name: 'Overseas Keys Promenade' },
     { z: 1225, width: 14, minX: -410, maxX: 410, name: 'Southern Atoll Rim Rd' },
+    // Outer islands
+    { z: -760, width: 14, minX: 723, maxX: 1137, name: 'Trade Wind Loop' },
+    { z: -1170, width: 14, minX: 723, maxX: 1137, name: 'Northern Lookout Loop' },
+    { z: 770, width: 14, minX: 723, maxX: 1137, name: 'Lagoon Loop' },
+    { z: 1170, width: 14, minX: 723, maxX: 1137, name: 'Reef Loop' },
+    { z: 800, width: 14, minX: -1197, maxX: -723, name: 'Harvest Loop' },
+    { z: 1170, width: 14, minX: -1197, maxX: -723, name: 'Millpond Loop' },
   ],
 };
 
@@ -1179,337 +1255,8 @@ export const SAFE_SPAWNS = [
 
 // Deterministic 1986 Art Deco Block Filler Generator (115+ Dense Miami Condos, Hotels, Towers & Storefronts)
 // Synchronized 1:1 between client & server; strictly filtered against water, roads, landmarks, spawns, ramps & missions!
-function generateCityFillerBuildings() {
-  const results = [];
-
-  // Stunt ramps, hidden packages, rampages, races, story markers & easter eggs kept 100% clear
-  const protectedPoints = [
-    // Quick Coat + 10 Gas/Metan Stations + 2 Car Dealerships (ZERO building overlap!)
-    { x: PAY_N_SPRAY.x, z: PAY_N_SPRAY.z, r: 14 },
-    ...GAS_STATIONS.map((g) => ({ x: g.x, z: g.z, r: 19 })),
-    ...CAR_DEALERSHIPS.map((d) => ({ x: d.x, z: d.z, r: 16 })),
-    // Safe spawns
-    ...SAFE_SPAWNS.map((p) => ({ x: p.x, z: p.z, r: 12 })),
-    // Initial vehicles
-    ...INITIAL_VEHICLES.map((v) => ({ x: v.x, z: v.z, r: 10 })),
-    // Initial pickups
-    ...INITIAL_PICKUPS.map((p) => ({ x: p.x, z: p.z, r: 8 })),
-    // Police patrol spawns
-    ...POLICE_PATROL_SPAWNS.map((p) => ({ x: p.x, z: p.z, r: 10 })),
-    // Stunt ramps (8)
-    { x: 322, z: 78, r: 14 },
-    { x: 362, z: -95, r: 14 },
-    { x: 48, z: 78, r: 14 },
-    { x: 0, z: -92, r: 14 },
-    { x: -195, z: -180, r: 14 },
-    { x: -348, z: 378, r: 14 },
-    { x: 195, z: -60, r: 14 },
-    { x: -305, z: 78, r: 14 },
-    // Hidden packages (20)
-    { x: 332, z: 396, r: 10 },
-    { x: 366, z: -315, r: 10 },
-    { x: 374, z: -102, r: 10 },
-    { x: 372, z: 148, r: 10 },
-    { x: 360, z: 280, r: 10 },
-    { x: 114, z: 256, r: 10 },
-    { x: 286, z: -355, r: 10 },
-    { x: 284, z: -102, r: 10 },
-    { x: 284, z: 180, r: 10 },
-    { x: 278, z: 356, r: 10 },
-    { x: 0, z: 62, r: 10 },
-    { x: 0, z: 132, r: 10 },
-    { x: 28, z: -85, r: 10 },
-    { x: 0, z: -338, r: 10 },
-    { x: -322, z: -355, r: 10 },
-    { x: -216, z: -355, r: 10 },
-    { x: -216, z: -102, r: 10 },
-    { x: -324, z: -102, r: 10 },
-    { x: -324, z: 148, r: 10 },
-    { x: -395, z: 392, r: 12 },
-    // Rampage icons (5)
-    { x: 326, z: 18, r: 12 },
-    { x: -216, z: -490, r: 12 },
-    { x: 288, z: -490, r: 12 },
-    { x: 292, z: -1010, r: 12 },
-    { x: 145, z: 1020, r: 12 },
-    // Off-road Street Race Registration Kiosks & Starting Grids (5)
-    { x: 326, z: 48, r: 14 },
-    { x: 326, z: 315, r: 14 },
-    { x: 924, z: -132, r: 14 },
-    { x: -1184, z: -262, r: 14 },
-    { x: -418, z: -772, r: 14 },
-    // Expansion Hidden Packages (21..30) & Meridian VIP Portal + Solmar Stunt Park
-    { x: 936, z: -275, r: 12 },
-    { x: 1148, z: 0, r: 12 },
-    { x: 798, z: 300, r: 12 },
-    { x: -1194, z: 85, r: 12 },
-    { x: -996, z: -390, r: 12 },
-    { x: -996, z: 350, r: 12 },
-    { x: 305, z: -1115, r: 12 },
-    { x: -290, z: -1115, r: 12 },
-    { x: 305, z: 1120, r: 12 },
-    { x: -290, z: 1120, r: 12 },
-    { x: 276.5, z: -102, r: 12 },
-    { x: 68, z: -1124, r: 85 },
-    // Story waypoints, guards, mission markers & Easter eggs
-    { x: 282, z: 274, r: 10 },
-    { x: 132, z: 256, r: 10 },
-    { x: 282, z: -102, r: 10 },
-    { x: 0, z: 68, r: 10 },
-    { x: -16, z: 68, r: 10 },
-    { x: 286, z: -116, r: 10 },
-    { x: 286, z: -88, r: 10 },
-    { x: 214, z: -102, r: 10 },
-    { x: -224, z: -230, r: 10 },
-    { x: 24, z: -325, r: 10 },
-    { x: 356, z: 148, r: 12 },
-    { x: 282, z: 200, r: 10 },
-    { x: 0, z: 14, r: 10 },
-    { x: 912, z: -275, r: 16 },
-    { x: -540, z: 445, r: 105 }, // Keep Fort Calder Air Base courtyard & helipads open
-    { x: -345, z: 375, r: 82 }, // Keep Halloran Int'l runways open
-  ];
-
-  const hash = (a, b) => {
-    let n = Math.imul(a * 73856093 ^ b * 19349663, 2654435761) >>> 0;
-    n ^= n >>> 16;
-    return (n >>> 0) / 4294967295;
-  };
-
-  // 14 Authentic 1986 Miami Architectural Hues (mint cream, coral peach, flamingo rose, turquoise pastel,
-  // warm buttercream, dusty lavender, seafoam, sunset apricot, champagne ivory, sky cerulean,
-  // terracotta blush, coastal teal, warm limestone, dusk indigo)
-  const miamiHues = [
-    '#d8f5ec',
-    '#ffd4c2',
-    '#ffd6e7',
-    '#bff2ef',
-    '#fff2be',
-    '#e2d7fb',
-    '#cdeee0',
-    '#ffd9b3',
-    '#fff5e4',
-    '#cbe8ff',
-    '#f2c6b6',
-    '#7ec4cf',
-    '#e6dcc8',
-    '#546587',
-  ];
-  const eastColors = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11].map((i) => miamiHues[i]);
-  const eastNeons = ['#ff2a85', '#00f0ff', '#ffb347', '#ff6ec7', '#38bdf8', '#c084fc'];
-  const finColors = [9, 11, 12, 13, 5, 8, 3].map((i) => miamiHues[i]);
-  const finNeons = ['#00f0ff', '#ff2a85', '#ffb347', '#38bdf8', '#a855f7'];
-  const havanaColors = [1, 2, 4, 6, 7, 8, 10, 12].map((i) => miamiHues[i]);
-  const havanaNeons = ['#ffb347', '#ff4d94', '#00e5ff', '#facc15', '#22c55e'];
-  const portColors = [10, 11, 12, 13, 6, 8].map((i) => miamiHues[i]);
-  const portNeons = ['#facc15', '#38bdf8', '#f59e0b', '#22c55e'];
-
-  function pickDistinct(pool, seed, cIdx, rIdx, prevVal) {
-    let idxPick = (cIdx * 5 + rIdx * 3 + Math.floor(seed * pool.length)) % pool.length;
-    if (pool[idxPick] === prevVal && pool.length > 1) {
-      idxPick = (idxPick + 1) % pool.length;
-    }
-    return pool[idxPick];
-  }
-
-  function overlapsRoad(minX, maxX, minZ, maxZ, pad = 6) {
-    for (const r of ROADS.vertical) {
-      const rMinX = r.x - r.width / 2 - pad;
-      const rMaxX = r.x + r.width / 2 + pad;
-      const rMinZ = r.minZ - pad;
-      const rMaxZ = r.maxZ + pad;
-      if (maxX > rMinX && minX < rMaxX && maxZ > rMinZ && minZ < rMaxZ) return true;
-    }
-    for (const r of ROADS.horizontal) {
-      const rMinX = r.minX - pad;
-      const rMaxX = r.maxX + pad;
-      const rMinZ = r.z - r.width / 2 - pad;
-      const rMaxZ = r.z + r.width / 2 + pad;
-      if (maxX > rMinX && minX < rMaxX && maxZ > rMinZ && minZ < rMaxZ) return true;
-    }
-    return false;
-  }
-
-  function overlapsBoxList(minX, maxX, minZ, maxZ, list, pad) {
-    for (const b of list) {
-      const bMinX = b.x - b.w / 2 - pad;
-      const bMaxX = b.x + b.w / 2 + pad;
-      const bMinZ = b.z - b.d / 2 - pad;
-      const bMaxZ = b.z + b.d / 2 + pad;
-      if (maxX > bMinX && minX < bMaxX && maxZ > bMinZ && minZ < bMaxZ) return true;
-    }
-    return false;
-  }
-
-  function overlapsProtectedPoint(minX, maxX, minZ, maxZ) {
-    for (const p of protectedPoints) {
-      const cx = Math.max(minX, Math.min(p.x, maxX));
-      const cz = Math.max(minZ, Math.min(p.z, maxZ));
-      const dx = p.x - cx;
-      const dz = p.z - cz;
-      if (dx * dx + dz * dz < p.r * p.r) return true;
-    }
-    return false;
-  }
-
-  function fitsStrictlyOnLand(x, z, w, d, margin = 5) {
-    const hw = w / 2;
-    const hd = d / 2;
-    const checks = [
-      [x, z],
-      [x - hw, z - hd],
-      [x + hw, z - hd],
-      [x - hw, z + hd],
-      [x + hw, z + hd],
-      [x, z - hd],
-      [x, z + hd],
-      [x - hw, z],
-      [x + hw, z],
-    ];
-    for (const [cx, cz] of checks) {
-      if (!isPointOnLand(cx, cz, margin)) return false;
-    }
-    return true;
-  }
-
-  // Dense 1986 Urban City Block Columns across ALL 10 Islands (tight Miami blocks, zero sparse empty lots!)
-  const columns = [
-    // East Island (Bayfront -> Washington Ave -> Ocean Drive -> Collins Beach)
-    { x: 168, minW: 18, maxW: 22, island: 'east' },
-    { x: 228, minW: 26, maxW: 32, island: 'east' },
-    { x: 272, minW: 24, maxW: 30, island: 'east' },
-    { x: 250, minW: 34, maxW: 44, island: 'east' },
-    { x: 342, minW: 26, maxW: 34, island: 'east' },
-    { x: 384, minW: 26, maxW: 32, island: 'east' },
-    { x: 454, minW: 26, maxW: 34, island: 'east' },
-    // West Island Mainland (Bayshore -> Downtown -> Tamarind Heights -> Westside -> Far West)
-    { x: -168, minW: 18, maxW: 22, island: 'west' },
-    { x: -250, minW: 34, maxW: 44, island: 'west' },
-    { x: -354, minW: 32, maxW: 40, island: 'west' },
-    { x: -414, minW: 32, maxW: 40, island: 'west' },
-    { x: -508, minW: 34, maxW: 44, island: 'west' },
-    { x: -572, minW: 34, maxW: 44, island: 'west' },
-    { x: -678, minW: 34, maxW: 44, island: 'west' },
-    // Paradise Island (East Atlantic Resort Key)
-    { x: 740, minW: 24, maxW: 32, island: 'east' },
-    { x: 834, minW: 30, maxW: 38, island: 'east' },
-    { x: 894, minW: 30, maxW: 38, island: 'east' },
-    { x: 1002, minW: 30, maxW: 38, island: 'east' },
-    { x: 1062, minW: 30, maxW: 38, island: 'east' },
-    { x: 1168, minW: 28, maxW: 36, island: 'east' },
-    // West Industrial Peninsula
-    { x: -935, minW: 24, maxW: 32, island: 'west' },
-    { x: -1034, minW: 32, maxW: 42, island: 'west' },
-    { x: -1096, minW: 32, maxW: 42, island: 'west' },
-    { x: -1158, minW: 32, maxW: 40, island: 'west' },
-    { x: -1278, minW: 34, maxW: 44, island: 'west' },
-    // North Bay Keys & South Solmar Keys central columns
-    { x: -405, minW: 32, maxW: 42, island: 'keys' },
-    { x: -235, minW: 32, maxW: 42, island: 'keys' },
-    { x: -145, minW: 30, maxW: 38, island: 'keys' },
-    { x: -65, minW: 30, maxW: 38, island: 'keys' },
-    { x: 65, minW: 30, maxW: 38, island: 'keys' },
-    { x: 145, minW: 30, maxW: 38, island: 'keys' },
-    { x: 235, minW: 32, maxW: 42, island: 'keys' },
-    { x: 405, minW: 32, maxW: 42, island: 'keys' },
-  ];
-
-  // Tightly-spaced urban Z rows (~36-42m pitch) spanning -1272..+1272 across ALL 10 Islands!
-  const zRows = [
-    -1268, -1168, -1112, -1060, -962,
-    -742, -662, -622, -598, -518, -478, -438, -398, -352,
-    -256, -214, -124, -84, -4, 34, 118, 158, 186,
-    264, 302, 366, 408, 496, 524, 600, 642, 682,
-    1068, 1116, 1168, 1272,
-  ];
-
-  let idx = 1;
-  for (let c = 0; c < columns.length; c++) {
-    const col = columns[c];
-    let prevColor = null;
-    let prevStyle = null;
-    for (let r = 0; r < zRows.length; r++) {
-      const z = zRows[r];
-      // Preserve iconic unobstructed 1986 Ocean View -> Solmar Beach -> Atlantic Ocean vista!
-      if (col.x > 315 && col.x < 680 && z > -375 && z < 395) continue;
-      // Keep North/South Keys filler columns strictly on North Bay Keys & South Solmar Keys!
-      if (col.island === 'keys' && z > -940 && z < 960) continue;
-      if (col.island !== 'keys' && (z < -800 || z > 800)) continue;
-      const h1 = hash(col.x + 17, z + 31);
-      const h2 = hash(col.x + 97, z + 53);
-      const h3 = hash(col.x + 193, z + 79);
-
-      const w = Math.round(col.minW + h1 * (col.maxW - col.minW));
-      const d = Math.round(24 + h2 * 10);
-      const minX = col.x - w / 2;
-      const maxX = col.x + w / 2;
-      const minZ = z - d / 2;
-      const maxZ = z + d / 2;
-
-      if (!fitsStrictlyOnLand(col.x, z, w, d, 4)) continue;
-      if (overlapsRoad(minX, maxX, minZ, maxZ, 5)) continue;
-      if (overlapsBoxList(minX, maxX, minZ, maxZ, BUILDINGS, 4)) continue;
-      if (overlapsProtectedPoint(minX, maxX, minZ, maxZ)) continue;
-      if (overlapsBoxList(minX, maxX, minZ, maxZ, results, 3)) continue;
-
-      let color, neon, style, h;
-      if (col.island === 'east' || col.island === 'keys') {
-        color = pickDistinct(eastColors, h1, c, r, prevColor);
-        neon = eastNeons[Math.floor(h2 * eastNeons.length)];
-        const eastStyles =
-          z < -410 || col.x > 700
-            ? ['art-deco-hotel', 'deco-cinema-tower', 'tropical-resort-condo', 'mirror-skyscraper', 'neon-strip-mall']
-            : ['art-deco-hotel', 'deco-cinema-tower', 'tropical-resort-condo', 'neon-strip-mall', 'spanish-villa'];
-        style = pickDistinct(eastStyles, h3, c, r, prevStyle);
-        h = z < -410 || col.x > 700 ? Math.round(22 + h3 * 24) : Math.round(14 + h3 * 20);
-      } else if (z < -410) {
-        color = pickDistinct(finColors, h1, c, r, prevColor);
-        neon = finNeons[Math.floor(h2 * finNeons.length)];
-        const finStyles = ['mirror-skyscraper', 'brutalist-office', 'deco-cinema-tower', 'tropical-resort-condo'];
-        style = pickDistinct(finStyles, h3, c, r, prevStyle);
-        h = Math.round(38 + h3 * 42);
-      } else if (z < -215) {
-        color = pickDistinct(finColors, h1, c, r, prevColor);
-        neon = finNeons[Math.floor(h2 * finNeons.length)];
-        const dtStyles = ['mirror-skyscraper', 'brutalist-office', 'neon-strip-mall', 'art-deco-hotel'];
-        style = pickDistinct(dtStyles, h3, c, r, prevStyle);
-        h = Math.round(26 + h3 * 30);
-      } else if (z < 175) {
-        color = pickDistinct(havanaColors, h1, c, r, prevColor);
-        neon = havanaNeons[Math.floor(h2 * havanaNeons.length)];
-        const havStyles = ['spanish-villa', 'neon-strip-mall', 'tropical-resort-condo', 'art-deco-hotel'];
-        style = pickDistinct(havStyles, h3, c, r, prevStyle);
-        h = Math.round(12 + h3 * 14);
-      } else {
-        color = pickDistinct(portColors, h1, c, r, prevColor);
-        neon = portNeons[Math.floor(h2 * portNeons.length)];
-        const portStyles = col.x < -465
-          ? ['harbor-warehouse', 'brutalist-office', 'neon-strip-mall']
-          : ['harbor-warehouse', 'neon-strip-mall', 'brutalist-office'];
-        style = pickDistinct(portStyles, h3, c, r, prevStyle);
-        h = Math.round(12 + h3 * 12);
-      }
-      prevColor = color;
-      prevStyle = style;
-
-      results.push({
-        id: `filler-${String(idx++).padStart(3, '0')}`,
-        x: col.x,
-        z,
-        w,
-        d,
-        h,
-        color,
-        neon,
-        style,
-      });
-    }
-  }
-
-  return results;
-}
-
-export const CITY_FILLER_BUILDINGS = generateCityFillerBuildings();
+// Every house in the city, worked out once by scripts/buildCity.mjs (it takes seconds, so not in the browser)
+export const CITY_FILLER_BUILDINGS = CITY_HOUSES.map(([id, x, z, w, d, h, color, neon, style, face]) => ({ id, x, z, w, d, h, color, neon, style, ...(face && { face }) }));
 
 export const BUILDING_AABBS = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].map((b) => ({
   id: b.id,
@@ -1518,7 +1265,14 @@ export const BUILDING_AABBS = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].map((b) =
   minZ: b.z - b.d / 2,
   maxZ: b.z + b.d / 2,
   maxY: b.h,
-}));
+})).concat(PLACE_AABBS);
+
+const afloat = [
+  ['jetski', 509, -20], ['jetski', 1250, 148], ['jetski', 145, 127], ['jetski', 645, 1068], ['jetski', 646, -880],
+  ['trawler', -752, 330], ['trawler', 1243, 960], ['trawler', -645, 960],
+].map(([model, x, z], i) => ({ id: `boat-new-${i + 1}`, model, name: VEHICLE_SPECS[model].name, color: VEHICLE_SPECS[model].color, neon: VEHICLE_SPECS[model].neon, x, z, yaw: 0 }));
+
+INITIAL_VEHICLES.push(...PARKED_VEHICLES.map(([model, x, z, yaw, color], i) => ({ id: `park-${i + 1}`, model, name: VEHICLE_SPECS[model].name, color, neon: VEHICLE_SPECS[model].neon, x, z, yaw })), ...afloat);
 
 function generateFenceAabbs() {
   const fences = [
@@ -1534,26 +1288,8 @@ function generateFenceAabbs() {
     { id: 'rail-leaf-e', minX: 15.2, maxX: 16.2, minZ: -145, maxZ: -112, maxY: 1.4 },
   ];
 
-  // Exact water-crossing spans matching ViceCityWorld.js for all 14 bridges
-  const bridgeSpans = {
-    'bridge-far-north': [[-158, 158]],
-    'bridge-north': [[-152, -62], [62, 150]],
-    'bridge-links': [[-152, -52], [58, 150]],
-    'bridge-starfish': [[-150, -92], [92, 150]],
-    'bridge-south': [[-148, 148]],
-    'bridge-far-south': [[-158, -88], [88, 158]],
-    'bridge-paradise-north': [[498, 704]],
-    'bridge-paradise-south': [[492, 704]],
-    'bridge-west-north': [[-904, -736]],
-    'bridge-west-south': [[-904, -736]],
-    'bridge-north-west-skyway': [[-936, -776]],
-    'bridge-north-east-skyway': [[-936, -776]],
-    'bridge-south-west-keys': [[724, 966]],
-    'bridge-south-east-keys': [[710, 966]],
-  };
-
   for (const br of BRIDGES) {
-    const spans = bridgeSpans[br.id] || [[-150, 150]];
+    const spans = BRIDGE_SPANS[br.id] || [[-150, 150]];
     const halfW = br.width / 2;
     spans.forEach(([s0, s1], idx) => {
       for (const side of [-1, 1]) {

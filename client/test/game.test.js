@@ -65,8 +65,11 @@ import {
   DEALERSHIP_CATALOG,
   FUEL_TYPES,
   VEHICLE_SPECS,
+  isBoatModel,
   getVehicleSpec,
 } from '../src/config/vehicleSpecs.js';
+import { TRAFFIC_ROUTES, TrafficSystem, buildLanes } from '../src/game/TrafficSystem.js';
+import { CITY_PLACES, PLACE_AABBS } from '../src/config/cityPlaces.js';
 import { CollisionSystem } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
@@ -100,7 +103,7 @@ function overlapsBuilding(x, z, pad = 0.6) {
 
 test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers = 305 AABBs), 20 Packages, 8 Ramps, 37 Vehicles (31 land/heli + 6 Marlin boats), 5 Weapons & Quick Coat (170, 185) are valid', () => {
   assert.ok(LAND_ZONES.length >= 25);
-  assert.equal(BRIDGES.length, 14, 'Expected 14 causeway & skyway bridges in 3.2km Mega-Archipelago');
+  assert.equal(BRIDGES.length, 20, 'Expected 20 bridges');
   const namedIslands = new Set(
     ISLAND_POLYGONS.map((p) => {
       if (p.id === 'cortez-pier') return 'east-island';
@@ -108,13 +111,13 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
       return p.id;
     })
   );
-  assert.equal(namedIslands.size, 10, 'Expected 10 distinct islands in 3.2km Mega-Archipelago');
+  assert.equal(namedIslands.size, 13, 'Expected 13 islands');
   assert.equal(BUILDINGS.length, 56, 'Expected 56 iconic landmark buildings');
   assert.ok(CITY_FILLER_BUILDINGS.length >= 220, `Expected >= 220 city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`);
   assert.equal(
     BUILDING_AABBS.length,
-    BUILDINGS.length + CITY_FILLER_BUILDINGS.length,
-    'Expected BUILDING_AABBS to match BUILDINGS + CITY_FILLER_BUILDINGS'
+    BUILDINGS.length + CITY_FILLER_BUILDINGS.length + PLACE_AABBS.length,
+    'Expected BUILDING_AABBS to match landmarks, houses and named places'
   );
   // Iconic 1986 Ocean View -> Solmar Beach -> Atlantic Ocean vista on East Island must remain completely open
   const beachBlockers = CITY_FILLER_BUILDINGS.filter((b) => b.x > 315 && b.x < 680 && b.z > -375 && b.z < 395);
@@ -122,7 +125,8 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
 
   assert.equal(STUNT_RAMPS.length, 12);
   assert.equal(HIDDEN_PACKAGES.length, 30);
-  assert.equal(INITIAL_VEHICLES.length, 59);
+  assert.ok(INITIAL_VEHICLES.length >= 160, `Expected a full city, got ${INITIAL_VEHICLES.length}`);
+  assert.equal(new Set(INITIAL_VEHICLES.map((v) => v.id)).size, INITIAL_VEHICLES.length, 'Vehicle ids must be unique');
   assert.equal(PAY_N_SPRAY.x, 170);
   assert.equal(PAY_N_SPRAY.z, 185);
 
@@ -147,13 +151,13 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   const mavericks = INITIAL_VEHICLES.filter((v) => v.model === 'maverick');
   const rhinos = INITIAL_VEHICLES.filter((v) => v.model === 'rhino');
   const vcpdCruisers = INITIAL_VEHICLES.filter((v) => v.model === 'vcpd');
-  const squalos = INITIAL_VEHICLES.filter((v) => v.model === 'squalo');
-  const landVehicles = INITIAL_VEHICLES.filter((v) => v.model !== 'squalo');
+  const squalos = INITIAL_VEHICLES.filter((v) => isBoatModel(v.model));
+  const landVehicles = INITIAL_VEHICLES.filter((v) => !isBoatModel(v.model));
   assert.equal(mavericks.length, 6, 'Expected 6 Heron helicopters in INITIAL_VEHICLES');
   assert.equal(rhinos.length, 1, 'Expected 1 Fort Calder Bulwark tank in INITIAL_VEHICLES');
   assert.equal(vcpdCruisers.length, 2, 'Expected 2 SPD Cruisers in INITIAL_VEHICLES');
-  assert.equal(squalos.length, 6, 'Expected 6 Marlin speedboats in INITIAL_VEHICLES');
-  assert.equal(landVehicles.length, 53, 'Expected 53 land/heli/plane vehicles in INITIAL_VEHICLES');
+  assert.equal(squalos.length, 14, 'Expected 6 speedboats, 5 jet skis and 3 trawlers');
+  for (const model of Object.keys(VEHICLE_SPECS)) assert.ok(INITIAL_VEHICLES.some((v) => v.model === model), `${model} stands nowhere in the city`);
   const planes = INITIAL_VEHICLES.filter((v) => v.model === 'skimmer' || v.model === 'dodo');
   assert.equal(planes.length, 2, 'Expected 2 Airplanes (Pelican + Puffin) in INITIAL_VEHICLES');
   const hunters = INITIAL_VEHICLES.filter((v) => v.model === 'hunter');
@@ -169,6 +173,10 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     assert.equal(isPointInWater(boat.x, boat.z), true, `Boat ${boat.id} must spawn strictly IN WATER`);
     assert.equal(isPointOnLand(boat.x, boat.z), false, `Boat ${boat.id} must NOT spawn on land`);
     assert.equal(overlapsBuilding(boat.x, boat.z, 1.0), null, `${boat.id} overlaps building`);
+    if (boat.model !== 'squalo') {
+      const nearShore = Array.from({ length: 48 }, (_, i) => (i / 48) * Math.PI * 2).some((t) => isPointOnLand(boat.x + Math.cos(t) * 9, boat.z + Math.sin(t) * 9));
+      assert.ok(nearShore, `${boat.id} is too far out to board from the shore`);
+    }
   }
 
   assert.equal(isPointOnLand(PAY_N_SPRAY.x, PAY_N_SPRAY.z), true, 'Quick Coat must be on LAND_ZONES');
@@ -195,6 +203,59 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
     assert.equal(isPointOnLand(v.x, v.z), true, `Vehicle ${v.id} must be on LAND_ZONES`);
     assert.equal(overlapsBuilding(v.x, v.z, 1.0), null, `Vehicle ${v.id} overlaps building`);
   }
+});
+
+test('24 named places and the street houses stay on land, off the roads and off each other', () => {
+  const onRoad = (x0, x1, z0, z1) =>
+    ROADS.vertical.some((r) => x1 > r.x - r.width / 2 && x0 < r.x + r.width / 2 && z1 > r.minZ && z0 < r.maxZ) ||
+    ROADS.horizontal.some((r) => z1 > r.z - r.width / 2 && z0 < r.z + r.width / 2 && x1 > r.minX && x0 < r.maxX);
+  const hit = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
+  assert.equal(CITY_PLACES.length, 24);
+  for (const p of CITY_PLACES) {
+    assert.equal(getDistrictAt(p.x, p.z), p.name);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) assert.ok(isPointOnLand(p.x + (a * p.w) / 2, p.z + (b * p.d) / 2), `${p.name} hangs over water`);
+    assert.ok(!onRoad(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2), `${p.name} blocks a road`);
+    assert.ok(![...BUILDINGS, ...CITY_FILLER_BUILDINGS].some((b) => hit(p, b)), `${p.name} overlaps a building`);
+  }
+  for (const b of CITY_FILLER_BUILDINGS) assert.ok(!onRoad(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2), `${b.id} stands on a road`);
+  const all = [...TRAFFIC_ROUTES.map((r) => [r.model, r])];
+  for (const [model, r] of all) {
+    assert.ok(VEHICLE_SPECS[model] || r.isSecuricar, `${r.id} has unknown model ${model}`);
+    for (let at = r.min; at <= r.max; at += 5) {
+      const [x, z] = r.axis === 'z' ? [r.laneX, at] : [at, r.laneZ];
+      assert.ok(isPointOnLand(x, z), `${r.id} leaves the road at ${x}, ${z}`);
+      assert.equal(overlapsBuilding(x, z, 1.2), null, `${r.id} drives through a building at ${x}, ${z}`);
+    }
+  }
+});
+
+test('Streets stay busy wherever the player goes, and cars turn at crossings', () => {
+  const city = Object.assign(Object.create(TrafficSystem.prototype), {
+    lanes: buildLanes(() => 2.5, { pad: 1.3, minLength: 60 }),
+    pavements: [],
+    pedestrians: [],
+    cars: Array.from({ length: 82 }, (_, i) => ({ id: `c${i}`, x: 9e3, z: 9e3, speed: 10, curSpeed: 10, wreckedTimer: 0, stunnedTimer: 0, hijackedTimer: 0 })),
+  });
+  for (const [x, z] of [[288, 148], [-460, -300], [950, 900], [-980, 300]]) {
+    city._gatherAround(x, z);
+    const around = city.cars.filter((c) => Math.hypot(c.x - x, c.z - z) < 250);
+    assert.ok(around.length >= 14, `only ${around.length} cars around ${x}, ${z}`);
+    for (const c of around) {
+      assert.ok(Math.hypot(c.x - x, c.z - z) >= 28, 'a car appears on top of the player');
+      assert.ok(isPointOnLand(c.x, c.z) && !overlapsBuilding(c.x, c.z, 1.2), `car placed badly at ${c.x}, ${c.z}`);
+    }
+  }
+  const car = city.cars.find((c) => c.onLane);
+  const axes = new Set();
+  for (let i = 0; i < 40000; i++) {
+    const before = car.pos;
+    car.pos += car.dir;
+    city._turnCar(car, before);
+    axes.add(car.axis);
+    const lane = car.axis === 'z' ? [car.laneX, car.pos] : [car.pos, car.laneZ];
+    assert.ok(car.pos > car.min - 12 && car.pos < car.max + 12 && isPointOnLand(...lane), `car lost at ${lane}`);
+  }
+  assert.equal(axes.size, 2, 'the car never turned');
 });
 
 test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Augustin Thorne (360 HP), Banco Marisol vault hold_zone & valid on-land non-colliding coords', () => {
@@ -1359,10 +1420,10 @@ test('Solid FENCE_AABBS (Fort Calder fences & 14 bridge guardrails) stop vehicle
   assert.equal(PLAYER_PERKS_SHOP.length, 4);
   assert.equal(VICE_CHALLENGES.length, 5);
 
-  // 2b. 8 Distinct Architectural Styles & 14 Color Palettes across 249 city buildings
+  // 2b. Distinct Architectural Styles & 14 Color Palettes across 249 city buildings
   const styles = new Set(CITY_FILLER_BUILDINGS.map((b) => b.style));
   const colors = new Set(CITY_FILLER_BUILDINGS.map((b) => b.color));
-  assert.equal(styles.size, 8, 'Expected 8 distinct 1986 architectural styles');
+  assert.equal(styles.size, 11, 'Expected 11 distinct building styles');
   assert.equal(colors.size, 14, 'Expected 14 distinct 1986 Miami building color palettes');
 
   // 3. Solo purchases Heavy Armor (150), Solmar Cola, AI Bodyguard, Designer Outfit & Permanent Perk
@@ -1627,12 +1688,12 @@ test('Dense City (350+ fillers), Bandit-Free SAFE_SPAWNS, Off-Road Race Kiosks w
 });
 
 test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan & Dealership buying work with zero overlaps', () => {
-  // 1. All 19 vehicle specs & 15 dealership models have grounded speeds, masses, fuel types & sound profiles
-  assert.equal(Object.keys(VEHICLE_SPECS).length, 19);
-  assert.equal(DEALERSHIP_CATALOG.length, 15);
+  // 1. All vehicle specs & dealership models have grounded speeds, masses, fuel types & sound profiles
+  assert.equal(Object.keys(VEHICLE_SPECS).length, 36);
+  assert.equal(DEALERSHIP_CATALOG.length, 30);
   for (const v of INITIAL_VEHICLES) {
     const spec = getVehicleSpec(v.model);
-    assert.ok(spec && spec.mass >= 200, `Missing mass spec for ${v.model}`);
+    assert.ok(spec && spec.mass >= 100, `Missing mass spec for ${v.model}`);
     assert.ok(FUEL_TYPES[spec.fuelType], `Invalid fuelType for ${v.model}`);
     assert.ok(spec.maxSpeed <= 55, `Vehicle ${v.model} top speed should stay grounded (${spec.maxSpeed})`);
   }

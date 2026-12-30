@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { copyRig, mergeStaticMeshes } from './renderCost.js';
-import { CharacterRig } from './CharacterMesh';
-import { createLicensePlateTexture } from './ProceduralTextures';
+import { CharacterRig } from './CharacterMesh.js';
+import { createLicensePlateTexture } from './ProceduralTextures.js';
 
 // Soft radial additive glow texture for vivid flashing red/blue police siren halos
 let sharedSirenHaloTex = null;

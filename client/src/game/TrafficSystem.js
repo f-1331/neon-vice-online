@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VehicleRig } from './VehicleMesh.js';
 import { CharacterRig } from './CharacterMesh.js';
-import { BUILDING_AABBS, clampToNearestLand } from '../config/worldData.js';
+import { BUILDING_AABBS, ROADS, clampToNearestLand, getTerrainHeight, isPointOnLand } from '../config/worldData.js';
 import { getVehicleSpec } from '../config/vehicleSpecs.js';
 
 // Authentic 1986 Solmar AI Traffic & Sidewalk Pedestrians across East Island,
@@ -149,6 +149,27 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-59', axis: 'z', laneX: -1212.5, min: -460, max: 460, pos: -240, dir: 1, speed: 14.2, model: 'sabre', name: 'Brawler Turbo', color: '#dc2626', neon: '#00f0ff' },
   { id: 'ai-60', axis: 'z', laneX: 2.5, min: -1220, max: -980, pos: -1100, dir: -1, speed: 13.8, model: 'comet', name: 'Halcyon Targa', color: '#ff5fa2', neon: '#00f0ff' },
   { id: 'ai-61', axis: 'x', laneZ: 1017.5, min: -390, max: 390, pos: -140, dir: 1, speed: 12.6, model: 'rancher', name: 'Solmar Prospector', color: '#15803d', neon: '#ffd84d' },
+  // More kinds of traffic, and the roads to the outer islands
+  { id: 'ai-62', axis: 'z', laneX: 952.5, min: -1160, max: 1160, pos: -820, dir: 1, speed: 12, model: 'bus', name: "Solmar Transit Bus", color: '#2e86ab', neon: '#00f0ff' },
+  { id: 'ai-63', axis: 'z', laneX: 947.5, min: -1160, max: 1160, pos: 820, dir: -1, speed: 14, model: 'hatch', name: "Piko 1.1", color: '#f6ae2d', neon: '#00f0ff' },
+  { id: 'ai-64', axis: 'x', laneZ: 1022.5, min: -1180, max: 1120, pos: 900, dir: 1, speed: 12, model: 'camper', name: "Drifter Camper", color: '#f7f7f2', neon: '#00f0ff' },
+  { id: 'ai-65', axis: 'x', laneZ: 1017.5, min: -1180, max: 1120, pos: -900, dir: -1, speed: 13, model: 'pickup', name: "Bracero Pickup", color: '#7cb518', neon: '#00f0ff' },
+  { id: 'ai-66', axis: 'x', laneZ: -1007.5, min: -410, max: 1120, pos: 800, dir: 1, speed: 13, model: 'wagon', name: "Brisa Wagon", color: '#e4572e', neon: '#00f0ff' },
+  { id: 'ai-67', axis: 'x', laneZ: -1012.5, min: -410, max: 1120, pos: 300, dir: -1, speed: 12, model: 'van', name: "Mule Van", color: '#9d4edd', neon: '#00f0ff' },
+  { id: 'ai-68', axis: 'z', laneX: -982.5, min: -470, max: 1160, pos: 900, dir: 1, speed: 13, model: 'hotrod', name: "Copperhead '38", color: '#2a9d8f', neon: '#00f0ff' },
+  { id: 'ai-69', axis: 'z', laneX: -977.5, min: -470, max: 1160, pos: 300, dir: -1, speed: 11, model: 'boxtruck', name: "Haulmaster Truck", color: '#2e86ab', neon: '#00f0ff' },
+  { id: 'ai-70', axis: 'z', laneX: 302.5, min: -660, max: 620, pos: -300, dir: 1, speed: 11, model: 'bus', name: "Solmar Transit Bus", color: '#f6ae2d', neon: '#00f0ff' },
+  { id: 'ai-71', axis: 'z', laneX: 307.5, min: -660, max: 620, pos: -420, dir: -1, speed: 13, model: 'limo', name: "Grandeza Limousine", color: '#f7f7f2', neon: '#00f0ff' },
+  { id: 'ai-72', axis: 'z', laneX: 192.5, min: -660, max: 620, pos: 330, dir: 1, speed: 12, model: 'icecream', name: "Frosty Cone Truck", color: '#7cb518', neon: '#00f0ff' },
+  { id: 'ai-73', axis: 'z', laneX: 197.5, min: -660, max: 620, pos: -380, dir: -1, speed: 13, model: 'scooter', name: "Pistacho 125", color: '#e4572e', neon: '#00f0ff' },
+  { id: 'ai-74', axis: 'z', laneX: -307.5, min: -660, max: 620, pos: 330, dir: 1, speed: 12, model: 'boxtruck', name: "Haulmaster Truck", color: '#9d4edd', neon: '#00f0ff' },
+  { id: 'ai-75', axis: 'z', laneX: -302.5, min: -660, max: 620, pos: -400, dir: -1, speed: 13, model: 'van', name: "Mule Van", color: '#2a9d8f', neon: '#00f0ff' },
+  { id: 'ai-76', axis: 'z', laneX: -197.5, min: -660, max: 260, pos: -420, dir: 1, speed: 14, model: 'ambulance', name: "Mercy Ambulance", color: '#2e86ab', neon: '#00f0ff' },
+  { id: 'ai-77', axis: 'z', laneX: -192.5, min: -660, max: 260, pos: -300, dir: -1, speed: 13, model: 'chopper', name: "Long Rider 1200", color: '#f6ae2d', neon: '#00f0ff' },
+  { id: 'ai-78', axis: 'x', laneZ: -292.5, min: -620, max: 405, pos: 300, dir: 1, speed: 12, model: 'hatch', name: "Piko 1.1", color: '#f7f7f2', neon: '#00f0ff' },
+  { id: 'ai-79', axis: 'x', laneZ: 1167, min: 735, max: 1125, pos: 900, dir: 1, speed: 10, model: 'buggy', name: "Dune Hopper", color: '#7cb518', neon: '#00f0ff' },
+  { id: 'ai-80', axis: 'x', laneZ: -1172.5, min: 735, max: 1125, pos: 850, dir: -1, speed: 10, model: 'camper', name: "Drifter Camper", color: '#e4572e', neon: '#00f0ff' },
+  { id: 'ai-81', axis: 'x', laneZ: 802.5, min: -1185, max: -735, pos: -900, dir: 1, speed: 10, model: 'pickup', name: "Bracero Pickup", color: '#9d4edd', neon: '#00f0ff' },
 ];
 
 export const PEDESTRIAN_ROUTES = [
@@ -213,6 +234,38 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-sk-1', axis: 'x', laneZ: 1005.0, min: -280, max: 280, pos: 70, dir: -1, speed: 2.1, outfit: 'vice-white' },
   { id: 'ped-sk-2', axis: 'x', laneZ: 1036.0, min: -260, max: 260, pos: -60, dir: 1, speed: 2.2, outfit: 'sunset-gold' },
 ];
+
+// Every stretch of road (or pavement) that can be used without obstacles, one entry per direction.
+// People keep to their pavement between two crossings; cars keep to the right.
+export function buildLanes(offsetFor, { pad, minLength, stopAtRoads = false }) {
+  const lanes = [];
+  const roads = [...ROADS.vertical.map((r) => ['z', r.x, r.minZ, r.maxZ, r.width]), ...ROADS.horizontal.map((r) => ['x', r.z, r.minX, r.maxX, r.width])];
+  for (const [axis, line, from, to, width] of roads) {
+    for (const dir of [1, -1]) {
+      const lane = line + offsetFor(width) * (axis === 'z' ? -dir : dir);
+      const solids = BUILDING_AABBS.filter((b) => (axis === 'z' ? lane > b.minX - pad && lane < b.maxX + pad : lane > b.minZ - pad && lane < b.maxZ + pad));
+      const crossing = stopAtRoads ? roads.filter((r) => r[0] !== axis && lane > r[2] - 1 && lane < r[3] + 1) : [];
+      let start = null;
+      for (let at = from + 4; at <= to; at += 4) {
+        const x = axis === 'z' ? lane : at;
+        const z = axis === 'z' ? at : lane;
+        const ok = at + 4 <= to && isPointOnLand(x, z) && getTerrainHeight(x, z) < 0.05 &&
+          !solids.some((b) => (axis === 'z' ? at > b.minZ - pad - 4 && at < b.maxZ + pad + 4 : at > b.minX - pad - 4 && at < b.maxX + pad + 4)) &&
+          !crossing.some((r) => Math.abs(at - r[1]) < r[4] / 2 + 1);
+        if (ok) start ??= at;
+        else if (start !== null) {
+          if (at - 4 - start >= minLength) lanes.push({ axis, lane, dir, min: start, max: at - 4 });
+          start = null;
+        }
+      }
+    }
+  }
+  return lanes;
+}
+
+const _look = new THREE.Vector3();
+const CARS_AROUND_PLAYER = 46;
+const PEOPLE_AROUND_PLAYER = 26;
 
 function getRouteYaw(axis, dir) {
   if (axis === 'z') return dir >= 0 ? 0 : Math.PI;
@@ -303,6 +356,9 @@ export class TrafficSystem {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
+
+    this.lanes = buildLanes(() => 2.5, { pad: 1.3, minLength: 60 });
+    this.pavements = buildLanes((width) => width / 2 + 1.7, { pad: 0.7, minLength: 24, stopAtRoads: true });
 
     for (const cfg of TRAFFIC_ROUTES) {
       const rig = new VehicleRig({
@@ -592,6 +648,98 @@ export class TrafficSystem {
     if (explodedList) {
       explodedList.push({ x: c.x, z: c.z, isSecuricar: Boolean(c.isSecuricar) });
     }
+  }
+
+  // The city is far bigger than its number of cars and people, so whoever is out of sight
+  // is moved to a street around the player, and streets are busy wherever you go.
+  _gatherAround(px, pz) {
+    const arrived = !(Math.hypot(px - this._nearX, pz - this._nearZ) < 90); // start, respawn or teleport
+    this._nearX = px;
+    this._nearZ = pz;
+    // Nobody appears or vanishes in front of the player's eyes, unless too far off to notice
+    const look = this.camera ? this.camera.getWorldDirection(_look) : null;
+    const inView = (x, z, d) => d < 175 && (!look || (x - px) * look.x + (z - pz) * look.z > d * 0.3);
+    const gather = (list, lanes, wanted, reach, closest, gap, movable, place) => {
+      let around = 0;
+      const away = [];
+      for (const o of list) {
+        const d = Math.hypot(o.x - px, o.z - pz);
+        if (d < reach + 10) around++;
+        else if (movable(o) && (arrived || !inView(o.x, o.z, d))) away.push(o);
+      }
+      let left = arrived ? wanted : 2;
+      while (around < wanted && left-- > 0 && away.length) {
+        const spot = this._findSpot(lanes, list, px, pz, arrived ? 28 : closest, reach, gap);
+        if (!spot || (!arrived && inView(spot.x, spot.z, Math.hypot(spot.x - px, spot.z - pz)))) continue;
+        place(away.pop(), spot);
+        around++;
+      }
+    };
+    gather(this.cars, this.lanes, CARS_AROUND_PLAYER, 185, 45, 15,
+      (c) => !c.isSecuricar && !(c.hijackedTimer > 0) && c.wreckedTimer <= 0 && c.stunnedTimer <= 0,
+      (c, spot) => {
+        this._setLane(c, spot.lane, spot.at);
+        c.startPos = c.pos;
+        c.x = spot.x;
+        c.z = spot.z;
+        c.yaw = getRouteYaw(c.axis, c.dir);
+        c.curSpeed = c.speed;
+      });
+    gather(this.pedestrians, this.pavements, PEOPLE_AROUND_PLAYER, 110, 30, 5,
+      (p) => p.state === 'walking' && !p.angry,
+      (p, spot) => {
+        this._setLane(p, spot.lane, spot.at);
+        p.startPos = p.pos;
+        p.startDir = p.dir;
+        this._respawnPedestrian(p);
+      });
+  }
+
+  _findSpot(lanes, list, px, pz, min, max, gap) {
+    for (let i = 0; i < 40; i++) {
+      const lane = lanes[Math.floor(Math.random() * lanes.length)];
+      const across = lane.lane - (lane.axis === 'z' ? px : pz);
+      if (Math.abs(across) > max) continue;
+      const along = lane.axis === 'z' ? pz : px;
+      const at = along + (Math.random() * 2 - 1) * Math.sqrt(max * max - across * across);
+      if (at < lane.min || at > lane.max || Math.hypot(across, at - along) < min) continue;
+      const x = lane.axis === 'z' ? lane.lane : at;
+      const z = lane.axis === 'z' ? at : lane.lane;
+      if (!list.some((o) => Math.hypot(o.x - x, o.z - z) < gap)) return { lane, at, x, z };
+    }
+    return null;
+  }
+
+  _setLane(o, lane, at, offset = 0) {
+    o.onLane = true;
+    o.axis = lane.axis;
+    o.dir = lane.dir;
+    o.min = lane.min;
+    o.max = lane.max;
+    o.laneX = lane.lane;
+    o.laneZ = lane.lane;
+    o.pos = at;
+    o.offsetLat = offset;
+  }
+
+  // At a crossing some cars turn; at the end of a road they must turn or go back
+  _turnCar(c, before) {
+    const line = c.axis === 'z' ? c.laneX : c.laneZ;
+    const left = c.dir > 0 ? c.max - c.pos : c.pos - c.min;
+    const chance = left < 45 ? 1 : 0.14;
+    for (const lane of this.lanes) {
+      if (lane.axis === c.axis || (lane.lane - before) * (lane.lane - c.pos) > 0) continue;
+      if ((lane.dir > 0 ? lane.max - line : line - lane.min) < 45 || line < lane.min || line > lane.max) continue;
+      if (Math.random() > chance) continue;
+      this._setLane(c, lane, line);
+      c.curSpeed *= 0.6;
+      return;
+    }
+    if (left > 0) return;
+    const back = this.lanes.find((l) => l.axis === c.axis && l.dir !== c.dir && Math.abs(l.lane - line) < 6 && c.pos > l.min - 8 && c.pos < l.max + 8);
+    if (!back) return;
+    this._setLane(c, back, THREE.MathUtils.clamp(c.pos, back.min, back.max), line - back.lane);
+    c.curSpeed *= 0.3;
   }
 
   _respawnTrafficCar(c) {
@@ -1642,6 +1790,7 @@ export class TrafficSystem {
     this._frameCount = (this._frameCount + 1) | 0;
     const hasPlayerPos = Number.isFinite(playerX) && Number.isFinite(playerZ);
     const oddFrame = (this._frameCount & 1) !== 0;
+    if (hasPlayerPos) this._gatherAround(playerX, playerZ);
     const CAR_CULL_DIST_SQ = 260 * 260;
     const CAR_THROTTLE_DIST_SQ = 95 * 95;
     const PED_CULL_DIST_SQ = 175 * 175;
@@ -1804,18 +1953,28 @@ export class TrafficSystem {
         checkObstacle(ob.x, ob.z, Boolean(ob.parked));
       }
       // Also brake for other active/wrecked traffic cars ahead in the same lane
+      const blockedByPlayer = blocked;
+      if (c.goAnyway > 0) c.goAnyway -= safeDt;
       for (let j = 0; j < this.cars.length; j++) {
         if (j === i) continue;
         const other = this.cars[j];
-        if (other.hijackedTimer > 0) continue;
+        if (other.hijackedTimer > 0 || (c.goAnyway > 0 && other.wreckedTimer <= 0)) continue;
         checkObstacle(other.x, other.z, other.wreckedTimer > 0);
+      }
+      // Two cars waiting for each other at a crossing: one of them goes
+      c.waited = blocked && !blockedByPlayer ? (c.waited || 0) + safeDt : 0;
+      if (c.waited > 1.5 + (i % 7) * 0.4) {
+        c.waited = 0;
+        c.goAnyway = 1.5;
       }
 
       c.offsetLat += (desiredOffset - c.offsetLat) * Math.min(1, safeDt * 3.8);
 
       const targetSpeed = blocked ? 0 : c.speed;
-      c.curSpeed += (targetSpeed - c.curSpeed) * Math.min(1, safeDt * 7);
+      c.curSpeed += (targetSpeed - c.curSpeed) * Math.min(1, safeDt * (blocked ? 7 : 2.5));
+      const before = c.pos;
       c.pos += c.dir * c.curSpeed * safeDt;
+      if (c.onLane) this._turnCar(c, before);
 
       if (c.pos > c.max) {
         c.pos = c.min;
@@ -1827,8 +1986,10 @@ export class TrafficSystem {
 
       const rawX = c.axis === 'z' ? c.laneX + c.offsetLat : c.pos;
       const rawZ = c.axis === 'z' ? c.pos : c.laneZ + c.offsetLat;
-      const clamped = clampToNearestLand(rawX, rawZ, 2.0);
-      const clear = pushOutOfBuildings(clamped.x, clamped.z, 2.0);
+      // The lane itself is known to be free, so only a car that left it has to be checked
+      const strayed = !c.onLane || Math.abs(c.offsetLat) > 0.4;
+      const clamped = strayed ? clampToNearestLand(rawX, rawZ, 2.0) : { x: rawX, z: rawZ };
+      const clear = strayed ? pushOutOfBuildings(clamped.x, clamped.z, 2.0) : clamped;
       c.x = clear.x;
       c.z = clear.z;
       if (c.axis === 'z') {
@@ -1836,7 +1997,7 @@ export class TrafficSystem {
       } else {
         c.offsetLat = THREE.MathUtils.clamp(c.z - c.laneZ, -6, 6);
       }
-      c.yaw = lerpAngle(c.yaw, routeYaw, Math.min(1, safeDt * 6));
+      c.yaw = lerpAngle(c.yaw, getRouteYaw(c.axis, c.dir), Math.min(1, safeDt * 6));
       c.rig.group.position.set(c.x, 0, c.z);
       c.rig.group.rotation.y = c.yaw;
       if (carDistSq <= CAR_THROTTLE_DIST_SQ || !oddFrame) {

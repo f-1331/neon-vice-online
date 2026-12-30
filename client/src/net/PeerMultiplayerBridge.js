@@ -35,6 +35,8 @@ import {
   VEHICLE_SPECS,
   getFuelTypeInfo,
   getVehicleSpec,
+  isBikeModel,
+  isBoatModel,
 } from '../config/vehicleSpecs.js';
 import {
   ACCESSORIES_SHOP,
@@ -636,7 +638,7 @@ function computeMissHitPoint(target) {
 }
 
 function getMaxPassengers(model) {
-  return model === 'pcj600' || model === 'squalo' || model === 'skimmer' || model === 'dodo' || model === 'hunter' ? 1 : 3;
+  return isBikeModel(model) || isBoatModel(model) || model === 'skimmer' || model === 'dodo' || model === 'hunter' ? 1 : 3;
 }
 
 // === P2P HOST SOCKET (runs authoritative room state & syncs connected friends at 30Hz) ===
@@ -1182,7 +1184,7 @@ export class P2PHostSocket {
         }
       }
     } else {
-      const safe = v.model === 'squalo' || isPointInWater(exitX, exitZ)
+      const safe = isBoatModel(v.model) || isPointInWater(exitX, exitZ)
         ? resolveSwimmableWorldCollision(exitX, exitZ, 0.6)
         : resolveCircleWorldCollision(exitX, exitZ, 0.6);
       const exitInWater = isPointInWater(safe.x, safe.z);
@@ -1604,7 +1606,7 @@ export class P2PHostSocket {
       if (!isPassengerInside) {
         if (player.vehicleId) return ack?.({ ok: false, error: 'Exit your current vehicle first.' });
         const dist = Math.hypot(player.x - v.x, player.z - v.z);
-        const maxReach = v.model === 'squalo' ? 11.5 : 7.0;
+        const maxReach = isBoatModel(v.model) ? 11.5 : 7.0;
         if (dist > maxReach) return ack?.({ ok: false, error: 'Move closer to pull the driver out!' });
       }
 
@@ -1763,11 +1765,11 @@ export class P2PHostSocket {
       const dt = Math.max(0.016, Math.min(0.5, (now - (v.lastUpdate || now)) / 1000));
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isAir = isHeli || isPlane;
       const isRhino = v.model === 'rhino' || String(v.id || '').startsWith('panzer-');
       const rawY = Number(payload?.y);
-      const radius = v.model === 'pcj600'
+      const radius = isBikeModel(v.model)
         ? 1.15
         : isRhino
           ? 2.5
@@ -1890,7 +1892,7 @@ export class P2PHostSocket {
       if (!player.alive) return;
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v || v.hp <= 0 || (v.driverId && v.driverId !== actorId)) return;
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) return;
@@ -1917,7 +1919,7 @@ export class P2PHostSocket {
       const v = this.vehicles.get(payload?.vehicleId);
       if (!v) return ack?.({ ok: false, error: 'Vehicle not found.' });
       if (v.hp <= 0) return ack?.({ ok: false, error: 'Vehicle is wrecked and respawning.' });
-      const isBoat = v.model === 'squalo';
+      const isBoat = isBoatModel(v.model);
       const isHeli = v.model === 'maverick' || v.model === 'hunter';
       const isPlane = v.model === 'skimmer' || v.model === 'dodo';
       if (isBoat || isHeli || isPlane) {
@@ -2792,11 +2794,11 @@ export class P2PHostSocket {
       const yaw = Number.isFinite(player.yaw) ? player.yaw : 0;
       const rawX = player.x + Math.sin(yaw) * 6.0;
       const rawZ = player.z + Math.cos(yaw) * 6.0;
-      const isBoat = vip.model === 'squalo';
+      const isBoat = isBoatModel(vip.model);
       const isRhino = vip.model === 'rhino';
       const isHeli = vip.model === 'maverick' || vip.model === 'hunter';
       const isPlane = vip.model === 'skimmer' || vip.model === 'dodo';
-      const radius = vip.model === 'pcj600' ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
+      const radius = isBikeModel(vip.model) ? 1.15 : isRhino ? 2.5 : isHeli ? 2.4 : isPlane ? 2.6 : 1.9;
       const pos = isBoat
         ? clampToNearestWater(rawX, rawZ, 2.6)
         : resolveCircleWorldCollision(rawX, rawZ, radius);

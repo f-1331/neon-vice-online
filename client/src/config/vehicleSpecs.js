@@ -409,6 +409,23 @@ export const VEHICLE_SPECS = {
     neon: '#ff2a85',
     desc: 'Light high-wing acrobatic runway prop airplane • Agile air handling',
   },
+  hatch: { model: 'hatch', name: 'Piko 1.1', category: 'compact', mass: 820, radius: 1.6, maxSpeed: 33.5, reverseSpeed: 8.4, accel: 14.5, brake: 28, turnRate: 2.6, grip: 0.9, fuelType: 'petrol', fuelCapacity: 40, fuelBurnPerSec: 0.4, soundProfile: 'sedan', price: 3200, color: '#ff8a5c', neon: '#00f0ff', desc: 'Tiny city hatchback, turns anywhere and sips fuel' },
+  wagon: { model: 'wagon', name: 'Brisa Wagon', category: 'sedan', mass: 1580, radius: 2.0, maxSpeed: 35, reverseSpeed: 8.8, accel: 13.8, brake: 27, turnRate: 1.95, grip: 0.87, fuelType: 'petrol', fuelCapacity: 62, fuelBurnPerSec: 0.6, soundProfile: 'sedan', price: 6200, color: '#8fb8a8', neon: '#ffb347', desc: 'Wood-sided family wagon with a roof rack' },
+  limo: { model: 'limo', name: 'Grandeza Limousine', category: 'luxury', mass: 2600, radius: 2.7, maxSpeed: 36.5, reverseSpeed: 9.1, accel: 12.2, brake: 24, turnRate: 1.45, grip: 0.84, fuelType: 'petrol', fuelCapacity: 90, fuelBurnPerSec: 0.95, soundProfile: 'sedan', price: 38000, color: '#15151c', neon: '#ffd84d', desc: 'Seven metres of black paint for VIP nights' },
+  pickup: { model: 'pickup', name: 'Bracero Pickup', category: 'truck', mass: 1900, radius: 2.15, maxSpeed: 35.5, reverseSpeed: 8.9, accel: 14.8, brake: 26, turnRate: 1.8, grip: 0.87, fuelType: 'diesel', fuelCapacity: 80, fuelBurnPerSec: 0.7, soundProfile: 'heavy', price: 7800, color: '#3f7fb5', neon: '#ffd84d', desc: 'Work truck with an open bed' },
+  buggy: { model: 'buggy', name: 'Dune Hopper', category: 'offroad', mass: 640, radius: 1.6, maxSpeed: 36, reverseSpeed: 9.0, accel: 20.5, brake: 28, turnRate: 2.7, grip: 0.9, fuelType: 'petrol', fuelCapacity: 36, fuelBurnPerSec: 0.55, soundProfile: 'bike', price: 8400, color: '#ffcf3f', neon: '#ff2a85', desc: 'Open beach buggy on fat tyres' },
+  hotrod: { model: 'hotrod', name: 'Copperhead \'38', category: 'muscle', mass: 1150, radius: 1.75, maxSpeed: 42, reverseSpeed: 10.5, accel: 23.5, brake: 28, turnRate: 2.05, grip: 0.82, fuelType: 'petrol', fuelCapacity: 55, fuelBurnPerSec: 0.95, soundProfile: 'muscle', price: 19500, color: '#5b1f7a', neon: '#ffb347', desc: 'Chopped street rod with a bare V8' },
+  van: { model: 'van', name: 'Mule Van', category: 'van', mass: 2100, radius: 2.2, maxSpeed: 32, reverseSpeed: 8.0, accel: 11.5, brake: 24, turnRate: 1.65, grip: 0.84, fuelType: 'diesel', fuelCapacity: 80, fuelBurnPerSec: 0.7, soundProfile: 'heavy', price: 7200, color: '#e9eef2', neon: '#00f0ff', desc: 'Panel van for honest and other work' },
+  camper: { model: 'camper', name: 'Drifter Camper', category: 'van', mass: 2350, radius: 2.25, maxSpeed: 29.5, reverseSpeed: 7.4, accel: 10.4, brake: 23, turnRate: 1.55, grip: 0.83, fuelType: 'diesel', fuelCapacity: 90, fuelBurnPerSec: 0.75, soundProfile: 'heavy', price: 12500, color: '#2fa8a0', neon: '#ffb347', desc: 'Two-tone camper with a board on the roof' },
+  icecream: { model: 'icecream', name: 'Frosty Cone Truck', category: 'van', mass: 2300, radius: 2.25, maxSpeed: 28.5, reverseSpeed: 7.1, accel: 10.2, brake: 23, turnRate: 1.55, grip: 0.83, fuelType: 'petrol', fuelCapacity: 75, fuelBurnPerSec: 0.7, soundProfile: 'heavy', price: 9400, color: '#fff3f8', neon: '#ff6ec7', desc: 'Serving hatch, awning and one giant cone' },
+  ambulance: { model: 'ambulance', name: 'Mercy Ambulance', category: 'emergency', mass: 2700, radius: 2.35, maxSpeed: 38.5, reverseSpeed: 9.6, accel: 15, brake: 27, turnRate: 1.75, grip: 0.87, fuelType: 'diesel', fuelCapacity: 90, fuelBurnPerSec: 0.8, soundProfile: 'heavy', price: 0, color: '#f8fafc', neon: '#ef4444', desc: 'Fast box van with a light bar' },
+  boxtruck: { model: 'boxtruck', name: 'Haulmaster Truck', category: 'truck', mass: 6200, radius: 2.8, maxSpeed: 27, reverseSpeed: 6.8, accel: 8.6, brake: 20, turnRate: 1.25, grip: 0.84, fuelType: 'diesel', fuelCapacity: 140, fuelBurnPerSec: 1.0, soundProfile: 'heavy', price: 15800, color: '#f0a13a', neon: '#facc15', desc: 'Six-tonne delivery truck, pushes traffic aside' },
+  bus: { model: 'bus', name: 'Solmar Transit Bus', category: 'bus', mass: 9800, radius: 3.0, maxSpeed: 26, reverseSpeed: 6.5, accel: 7.6, brake: 19, turnRate: 1.05, grip: 0.86, fuelType: 'diesel', fuelCapacity: 190, fuelBurnPerSec: 1.15, soundProfile: 'heavy', price: 29000, color: '#f5f7f8', neon: '#0ea5e9', desc: 'Ten-metre city bus of line 7' },
+  firetruck: { model: 'firetruck', name: 'Engine 9', category: 'emergency', mass: 11500, radius: 3.0, maxSpeed: 30.5, reverseSpeed: 7.6, accel: 9.6, brake: 21, turnRate: 1.15, grip: 0.88, fuelType: 'diesel', fuelCapacity: 200, fuelBurnPerSec: 1.2, soundProfile: 'heavy', price: 0, color: '#c8201f', neon: '#ffd84d', desc: 'Ladder truck, the heaviest thing on the avenue' },
+  scooter: { model: 'scooter', name: 'Pistacho 125', category: 'bike', mass: 110, radius: 1.0, maxSpeed: 25, reverseSpeed: 6.2, accel: 14.5, brake: 26, turnRate: 3.0, grip: 0.9, fuelType: 'petrol', fuelCapacity: 14, fuelBurnPerSec: 0.22, soundProfile: 'bike', price: 1900, color: '#a8d5a2', neon: '#ffb347', desc: 'Town scooter with a top box' },
+  chopper: { model: 'chopper', name: 'Long Rider 1200', category: 'bike', mass: 310, radius: 1.2, maxSpeed: 39, reverseSpeed: 9.8, accel: 19.5, brake: 28, turnRate: 2.2, grip: 0.88, fuelType: 'petrol', fuelCapacity: 34, fuelBurnPerSec: 0.6, soundProfile: 'bike', price: 11800, color: '#1f3f8f', neon: '#ffb347', desc: 'Low cruiser with a stretched fork' },
+  jetski: { model: 'jetski', name: 'Wavejet', category: 'boat', mass: 300, radius: 1.4, maxSpeed: 30, reverseSpeed: 7.5, accel: 19, brake: 20, turnRate: 2.6, grip: 0.82, fuelType: 'petrol', fuelCapacity: 35, fuelBurnPerSec: 0.5, soundProfile: 'boat', price: 6800, color: '#ffd21f', neon: '#00f0ff', desc: 'Water scooter, the quickest turn on the bay' },
+  trawler: { model: 'trawler', name: 'Old Pelican', category: 'boat', mass: 9000, radius: 3.6, maxSpeed: 17, reverseSpeed: 4.2, accel: 5.6, brake: 11, turnRate: 1.0, grip: 0.86, fuelType: 'diesel', fuelCapacity: 240, fuelBurnPerSec: 0.8, soundProfile: 'boat', price: 21000, color: '#2f6f8f', neon: '#ffb347', desc: 'Fishing boat with a wheelhouse, slow and steady' },
 };
 
 export function getVehicleSpec(model) {
@@ -416,11 +433,29 @@ export function getVehicleSpec(model) {
   return VEHICLE_SPECS[key] || VEHICLE_SPECS.admiral;
 }
 
+export const isBikeModel = (model) => VEHICLE_SPECS[model]?.category === 'bike';
+export const isBoatModel = (model) => VEHICLE_SPECS[model]?.category === 'boat';
+
 export function getFuelTypeInfo(fuelType) {
   return FUEL_TYPES[fuelType] || FUEL_TYPES.petrol;
 }
 
 export const DEALERSHIP_CATALOG = [
+  'scooter',
+  'hatch',
+  'wagon',
+  'jetski',
+  'van',
+  'pickup',
+  'buggy',
+  'icecream',
+  'chopper',
+  'camper',
+  'boxtruck',
+  'hotrod',
+  'trawler',
+  'bus',
+  'limo',
   'taxi',
   'oceanic',
   'admiral',

@@ -8,6 +8,7 @@ import {
   PAY_N_SPRAY,
   ROADS,
 } from '../config/worldData';
+import { isBoatModel } from '../config/vehicleSpecs';
 import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
 
 const SIZE = 176;
@@ -541,7 +542,7 @@ export default function Minimap({ radarData }) {
           ctx.strokeStyle = '#6e6357';
           ctx.lineWidth = shorelineW;
           ctx.stroke();
-        } else if (poly.id === 'south-vice-keys') {
+        } else if (['south-vice-keys', 'windward-key', 'mangrove-cay', 'harvest-island'].includes(poly.id)) {
           traceWorldPolygon(ctx, poly.points);
           ctx.fillStyle = '#4ea654';
           ctx.fill();
@@ -677,6 +678,7 @@ export default function Minimap({ radarData }) {
       ctx.fillStyle = 'rgba(218, 206, 190, 0.72)';
       for (let i = 0; i < CITY_FILLER_BUILDINGS.length; i++) {
         const fb = CITY_FILLER_BUILDINGS[i];
+        if (Math.abs(fb.x - self.x) > 330 || Math.abs(fb.z - self.z) > 330) continue;
         ctx.fillRect(fb.x - fb.w / 2, fb.z - fb.d / 2, fb.w, fb.d);
       }
 
@@ -716,7 +718,7 @@ export default function Minimap({ radarData }) {
         const isMaverick =
           v.model === 'maverick' || (typeof v.id === 'string' && v.id.startsWith('heli-'));
         const isSqualo =
-          v.model === 'squalo' || (typeof v.id === 'string' && v.id.startsWith('boat-'));
+          isBoatModel(v.model) || (typeof v.id === 'string' && v.id.startsWith('boat-'));
         if (isMaverick) {
           ctx.save();
           ctx.translate(v.x, v.z);
