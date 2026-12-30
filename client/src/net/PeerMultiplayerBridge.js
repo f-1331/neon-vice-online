@@ -7,6 +7,7 @@
 import { playBlackjack } from './blackjack.js';
 import { serializeHotPackage, tickHotPackage } from './hotPackage.js';
 import Peer from 'peerjs';
+import { loadRelay, rtcConfig } from './relay.js';
 import * as worldDataModule from '../config/worldData.js';
 import {
   BUILDING_AABBS,
@@ -799,10 +800,11 @@ export class P2PHostSocket {
     }
   }
 
-  start() {
+  async start() {
+    await loadRelay();
     return new Promise((resolve, reject) => {
       const peerId = `${PEER_PREFIX}${this.roomCode}`;
-      const peer = new Peer(peerId, { debug: 0 });
+      const peer = new Peer(peerId, { debug: 0, config: rtcConfig });
       this.peer = peer;
 
       const timer = setTimeout(() => reject(new Error('Could not launch online server. Please try again.')), 10000);
@@ -887,7 +889,7 @@ export class P2PHostSocket {
   // Invite links point at the room code, which the broker frees up to a minute after a host crashed
   _claimRoomCode() {
     if (this._destroyed) return;
-    this.peer = new Peer(`${PEER_PREFIX}${this.roomCode}`, { debug: 0 });
+    this.peer = new Peer(`${PEER_PREFIX}${this.roomCode}`, { debug: 0, config: rtcConfig });
     this.peer.on('connection', (conn) => this._handleIncomingConnection(conn));
     this.peer.on('error', (err) => {
       if (err.type !== 'unavailable-id' && err.type !== 'network') return;
@@ -3376,9 +3378,10 @@ export class P2PClientSocket {
     this.reqCounter = 1;
   }
 
-  connect() {
+  async connect() {
+    await loadRelay();
     return new Promise((resolve, reject) => {
-      const peer = new Peer({ debug: 0 });
+      const peer = new Peer({ debug: 0, config: rtcConfig });
       this.peer = peer;
       const timeout = setTimeout(() => {
         this.destroy();
