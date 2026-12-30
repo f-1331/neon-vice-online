@@ -850,7 +850,8 @@ export class P2PHostSocket {
 
     this.id = selfId;
     this.roomCode = roomCode;
-    Object.assign(this, secrets);
+    this.roomKey = String(secrets.roomKey);
+    this.password = String(secrets.password || '');
     this.listeners = listeners;
     this.roomMeta = { ...state.room, hostId: selfId, hostName: this.hostName };
     this.vehicles = new Map(state.vehicles.map((v) => [v.id, local(v)]));
@@ -915,7 +916,7 @@ export class P2PHostSocket {
   }
 
   _secrets() {
-    return { roomKey: this.roomKey, password: this.password };
+    return { roomKey: this.roomKey, password: this.roomMeta.isPrivate ? this.password : '' };
   }
 
   _shareSecrets() {
@@ -924,9 +925,15 @@ export class P2PHostSocket {
     }
   }
 
-  // `hostProof` is set only for a friend who proved to be admitted before
-  _handleGuestJoin(conn, msg, hostProof = null) {
-    if (hostProof && this.players.has(conn.peer) && conn.peer !== this.id) {
+  // `isMember`: a friend who proved to be admitted before
+  _handleGuestJoin(conn, msg, isMember = false) {
+    // Peer ids are chosen by the visitor: nobody may arrive under the host's or another player's id
+    if (conn.peer === this.id || (this.players.has(conn.peer) && !isMember)) {
+      conn.send({ type: 'p2p:welcome', ok: false, error: 'Could not join this room. Please reload the page.' });
+      setTimeout(() => conn.close(), 200);
+      return null;
+    }
+    if (this.players.has(conn.peer)) {
       const old = this.connections.get(conn.peer);
       this.connections.set(conn.peer, conn);
       old?.close();
@@ -936,7 +943,6 @@ export class P2PHostSocket {
         selfId: conn.peer,
         snapshot: this.getSnapshot(true),
         secrets: this._secrets(),
-        hostProof,
       });
       return conn.peer;
     }
@@ -946,7 +952,7 @@ export class P2PHostSocket {
       return null;
     }
     const passwordOk = this.password && String(msg.password || '').trim() === this.password;
-    if (this.roomMeta.isPrivate && !hostProof && !passwordOk) {
+    if (this.roomMeta.isPrivate && !isMember && !passwordOk) {
       conn.send({ type: 'p2p:welcome', ok: false, error: 'Incorrect room password.', code: 'BAD_PASSWORD' });
       setTimeout(() => conn.close(), 200);
       return null;
@@ -984,7 +990,6 @@ export class P2PHostSocket {
       selfId: guestId,
       snapshot: this.getSnapshot(true),
       secrets: this._secrets(),
-      hostProof,
     });
 
     this._broadcastAll('chat:system', {
@@ -998,17 +1003,25 @@ export class P2PHostSocket {
 
   _handleIncomingConnection(conn, hello = null) {
     let guestId = null;
-    let greeted = false;
+    let greeting = null;
+    const nonce = generateHostToken();
     const greet = async (msg) => {
-      if (greeted) return;
-      greeted = true;
-      let hostProof = null;
-      if (msg.proof) {
-        const valid = msg.proof === (await proveMember(this.roomKey, `guest|${conn.peer}`));
-        if (valid) hostProof = await proveMember(this.roomKey, `host|${msg.nonce}`);
-        if (!conn.open || this._destroyed) return;
+      if (greeting) return;
+      greeting = msg;
+      if (!msg.nonce) {
+        guestId = this._handleGuestJoin(conn, msg);
+        return;
       }
-      guestId = this._handleGuestJoin(conn, msg, hostProof);
+      // A friend coming back: both sides prove they know the room key. Proofs name the guest, so they cannot be passed on
+      const proof = await proveMember(this.roomKey, `host|${conn.peer}|${msg.nonce}`);
+      if (conn.open) conn.send({ type: 'p2p:challenge', proof, nonce });
+    };
+    const checkProof = async (msg) => {
+      if (guestId || !greeting?.nonce) return;
+      const hello = greeting;
+      greeting = {}; // one try per connection
+      const isMember = msg.proof === (await proveMember(this.roomKey, `guest|${conn.peer}|${nonce}`));
+      if (conn.open && !this._destroyed) guestId = this._handleGuestJoin(conn, hello, isMember);
     };
     if (hello) greet(hello);
 
@@ -1017,6 +1030,10 @@ export class P2PHostSocket {
 
       if (msg.type === 'p2p:hello') {
         greet(msg);
+        return;
+      }
+      if (msg.type === 'p2p:proof') {
+        checkProof(msg);
         return;
       }
 
@@ -2909,6 +2926,7 @@ export class P2PHostSocket {
       if (payload?.maxPlayers) this.roomMeta.maxPlayers = Math.max(2, Math.min(20, Number(payload.maxPlayers)));
       if (payload?.isPrivate !== undefined) this.roomMeta.isPrivate = Boolean(payload.isPrivate);
       if (payload?.password) this.password = String(payload.password).trim();
+      this.roomKey = generateHostToken(); // friends who left before the change need the new password
       this._shareSecrets();
       this._registerDirectory();
       this._broadcastAll('room:metaUpdated', { room: this.roomMeta });
@@ -3519,10 +3537,10 @@ export class P2PClientSocket {
   async _askHost(peerId) {
     const { roomKey } = this._secrets;
     const nonce = generateHostToken();
-    const proof = await proveMember(roomKey, `guest|${this.id}`);
-    const expected = await proveMember(roomKey, `host|${nonce}`);
+    const expected = await proveMember(roomKey, `host|${this.id}|${nonce}`);
     return new Promise((resolve) => {
       let timer = null;
+      let verified = false;
       const finish = (answer) => {
         clearTimeout(timer);
         this.peer.off('error', onPeerError);
@@ -3535,11 +3553,21 @@ export class P2PClientSocket {
       this.peer.on('error', onPeerError);
       const conn = this._openConnection(peerId, (msg) => {
         if (!msg.ok || this._destroyed) return finish('wait');
-        if (msg.hostProof !== expected) return finish('gone');
+        if (!verified) return finish('gone');
         this._attach(conn, msg);
         finish('joined');
-      }, { proof, nonce });
+      }, { nonce });
       if (!conn) return finish('gone');
+      conn.on('data', async (msg) => {
+        if (msg?.type !== 'p2p:challenge' || verified) return;
+        if (msg.proof !== expected) {
+          finish('gone');
+          return;
+        }
+        verified = true;
+        const proof = await proveMember(roomKey, `guest|${this.id}|${msg.nonce}`);
+        if (conn.open) conn.send({ type: 'p2p:proof', proof });
+      });
       conn.on('close', () => finish('gone'));
       timer = setTimeout(() => finish('gone'), 5000);
       // Once connected, the other side may itself still be looking for the host

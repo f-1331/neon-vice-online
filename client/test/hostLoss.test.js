@@ -85,25 +85,30 @@ test('A returning friend proves membership; strangers and kicked players do not 
   state.room.isPrivate = true;
   state.players[2].cash = 55;
   const next = takeOver(t, state);
-  const come = async (peer, hello) => {
+  const come = async (peer, hello, key) => {
     const conn = fakeConn(peer);
     next._handleIncomingConnection(conn);
-    conn.fire('data', { type: 'p2p:hello', nickname: 'Gama', ...hello });
+    conn.fire('data', { type: 'p2p:hello', nickname: 'Gama', ...hello, ...(key && { nonce: 'n' }) });
     await settle();
+    if (key) {
+      const challenge = conn.sent.shift();
+      if (key === next.roomKey) assert.equal(challenge.proof, prove(`host|${peer}|n`, key));
+      conn.fire('data', { type: 'p2p:proof', proof: prove(`guest|${peer}|${challenge.nonce}`, key) });
+      await settle();
+    }
     return conn;
   };
 
-  const fake = await come('gama', { proof: prove('guest|gama', 'guess'), nonce: 'n' });
-  assert.equal(fake.sent[0].code, 'BAD_PASSWORD');
+  const fake = await come('gama', {}, 'guess');
+  assert.equal(fake.sent[0].ok, false);
   assert.equal(JSON.stringify(fake.sent).includes('roomKey'), false);
 
-  const back = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
+  const back = await come('gama', {}, 'key');
   assert.equal(back.sent[0].ok, true);
-  assert.equal(back.sent[0].hostProof, prove('host|n'));
   assert.equal(next.players.get('gama').cash, 55);
 
   // reconnects before the old line is noticed as dead
-  const again = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
+  const again = await come('gama', {}, 'key');
   assert.ok(next.players.has('gama') && next.connections.get('gama') === again);
 
   // a changed password reaches the friends already inside
@@ -112,8 +117,14 @@ test('A returning friend proves membership; strangers and kicked players do not 
 
   next.emit('room:kick', { targetId: 'gama' });
   assert.equal(next.players.has('gama'), false);
-  const kicked = await come('gama', { proof: prove('guest|gama'), nonce: 'n' });
+  const kicked = await come('gama', {}, 'key');
   assert.equal(kicked.sent[0].code, 'BAD_PASSWORD');
+
+  // someone choosing the host's own id must not get the host's rights
+  const asHost = await come('beta', { nickname: 'Eve', password: 'new' });
+  assert.equal(asHost.sent[0].ok, false);
+  asHost.fire('data', { type: 'p2p:event', event: 'room:updateSettings', payload: { roomName: 'Hacked' } });
+  assert.equal(next.roomMeta.name, 'Test city');
 
   next.password = '';
   const empty = await come('x', { nickname: 'Eve', password: '' });
@@ -134,7 +145,8 @@ test('A guest never gives the password to whoever answers, nor accepts a host wi
       setTimeout(() => {
         conn.fire('open');
         assert.equal('password' in conn.sent[0], false);
-        conn.fire('data', { type: 'p2p:welcome', ok: true, selfId: 'gama', snapshot: state, secrets: {}, hostProof: answer(conn.sent[0]) });
+        conn.fire('data', { type: 'p2p:challenge', nonce: 'h', proof: answer(conn.sent[0]) });
+        conn.fire('data', { type: 'p2p:welcome', ok: true, selfId: 'gama', snapshot: state, secrets: {} });
       });
       return conn;
     },
@@ -142,7 +154,7 @@ test('A guest never gives the password to whoever answers, nor accepts a host wi
   answer = () => 'made up';
   assert.equal(await guest._askHost('squatter'), 'gone');
   assert.equal(guest.conn, null);
-  answer = (hello) => prove(`host|${hello.nonce}`);
+  answer = (hello) => prove(`host|gama|${hello.nonce}`);
   assert.equal(await guest._askHost('beta'), 'joined');
   clearInterval(guest._hostWatch);
 });
