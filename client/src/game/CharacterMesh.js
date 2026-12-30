@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticMeshes } from './renderCost.js';
 import { getOutfitById } from '../config/outfits.js';
 
 // ============================================================================
@@ -2816,6 +2817,8 @@ export class CharacterRig {
     blobShadow.rotation.x = -Math.PI / 2;
     blobShadow.position.y = 0.025;
     this.group.add(blobShadow);
+
+    mergeStaticMeshes(this, this.group);
 
     this.nameTag = null;
     if (!isLocal && role !== 'citizen') {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticMeshes } from './renderCost.js';
 import {
   BRIDGES,
   BUILDINGS,
@@ -2312,6 +2313,7 @@ export class ViceCityWorld {
     this._buildEasterEggs();
     this._buildFireHydrants();
     this._buildOceanViewSaveCassette();
+    mergeStaticMeshes(this, this.group, 160);
     this.setTimeOfDay(this.timeOfDay);
   }
 

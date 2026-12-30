@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { copyRig, mergeStaticMeshes } from './renderCost.js';
 import { CharacterRig } from './CharacterMesh';
 import { createLicensePlateTexture } from './ProceduralTextures';
 
@@ -674,8 +675,22 @@ function createSwatBodyGeo() {
 
 // Procedural 3D SPD 1986 Miami-Dade Mint-Green & White Police Cruiser, Armored SWAT Enforcer,
 // Iconic SPD "Barracuda" Police Boat & Khaki Officer
+const policeTemplates = new Map();
+
 export class PoliceUnitRig {
-  constructor({ id, kind = 'cruiser' }) {
+  constructor({ id, kind = 'cruiser', isTemplate = false }) {
+    if (kind !== 'officer' && !isTemplate) {
+      if (!policeTemplates.has(kind)) {
+        const template = new PoliceUnitRig({ kind, isTemplate: true });
+        mergeStaticMeshes(template, template.group);
+        policeTemplates.set(kind, template);
+      }
+      copyRig(policeTemplates.get(kind), this);
+      this.id = id;
+      this.waveClock = Math.random() * Math.PI * 2;
+      this.flashClock = Math.random() * 10;
+      return;
+    }
     this.id = id;
     this.kind = kind; // 'cruiser' | 'swat' | 'boat' | 'officer'
     this.disposables = [];

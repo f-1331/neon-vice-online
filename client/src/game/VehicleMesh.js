@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { copyRig, mergeStaticMeshes } from './renderCost.js';
 import { createLicensePlateTexture, createOutfitFabricTexture } from './ProceduralTextures';
 
 // 100% Procedural Sculpted 1986 Solmar Iconic Vehicle Fleet (10 Classics):
@@ -2042,8 +2043,21 @@ function getDefaultModelColor(model) {
   }
 }
 
+// Sculpting one vehicle takes far longer than copying it, so each model is sculpted once.
+const vehicleTemplates = new Map();
+
 export class VehicleRig {
-  constructor({ id, model = 'infernus', name = 'Vulcano GT', color, neon = '#00f0ff' }) {
+  constructor({ id, model = 'infernus', name = 'Vulcano GT', color, neon = '#00f0ff', isTemplate = false }) {
+    if (!isTemplate) {
+      if (!vehicleTemplates.has(model)) vehicleTemplates.set(model, new VehicleRig({ model, isTemplate: true }));
+      copyRig(vehicleTemplates.get(model), this);
+      this.id = id;
+      this.name = name;
+      this._waveTime = Math.random() * Math.PI * 2;
+      this._roadPhase = Math.random() * Math.PI * 2;
+      this.setColors(color, neon);
+      return;
+    }
     this.id = id;
     this.model = model;
     this.name = name;
@@ -9077,6 +9091,7 @@ export class VehicleRig {
   }
 
   _registerLightMeshes() {
+    mergeStaticMeshes(this, this.group);
     this.headlightMeshes = [];
     this.beamMeshes = [];
     this.group.traverse((obj) => {
