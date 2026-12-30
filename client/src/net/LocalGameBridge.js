@@ -44,15 +44,15 @@ import { loadSaveData, writeSaveData } from './SaveManager.js';
 const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
 
 const TACTICAL_SHOP_ITEMS = {
-  medkit: { id: 'medkit', cost: 120, name: 'Hospital Medkit', desc: 'Restores 100 HP' },
-  armor: { id: 'armor', cost: 220, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
-  heavy_armor: { id: 'heavy_armor', cost: 480, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
-  ammo: { id: 'ammo', cost: 140, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
-  jerrycan: { id: 'jerrycan', cost: 60, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
-  nitro: { id: 'nitro', cost: 110, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
-  bribe: { id: 'bribe', cost: 350, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
-  energy_drink: { id: 'energy_drink', cost: 95, name: '1986 Solmar Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
-  bodyguard_pager: { id: 'bodyguard_pager', cost: 650, name: 'Bodyguard Pager', desc: 'Summons armed Bram Okafor bodyguard for 90s', durationSec: 90 },
+  medkit: { id: 'medkit', cost: 360, name: 'Hospital Medkit', desc: 'Restores 100 HP' },
+  armor: { id: 'armor', cost: 660, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
+  heavy_armor: { id: 'heavy_armor', cost: 1440, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
+  ammo: { id: 'ammo', cost: 420, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
+  jerrycan: { id: 'jerrycan', cost: 180, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
+  nitro: { id: 'nitro', cost: 330, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
+  bribe: { id: 'bribe', cost: 1050, name: 'Police Bribe Star', desc: 'Clears all Wanted Stars' },
+  energy_drink: { id: 'energy_drink', cost: 285, name: '1986 Solmar Cola', desc: '+25% Sprint & Infinite Stamina for 30s!', durationSec: 30 },
+  bodyguard_pager: { id: 'bodyguard_pager', cost: 1950, name: 'Bodyguard Pager', desc: 'Summons armed Bram Okafor bodyguard for 90s', durationSec: 90 },
 };
 
 const OUTFIT_SHOP_ITEMS = Object.fromEntries(
@@ -76,20 +76,20 @@ const VALID_HAIR_COLORS = new Set(HAIR_COLORS_SHOP.map((c) => c.hairColor.toLowe
 const VALID_ACCESSORIES = new Set(ACCESSORIES_SHOP.map((a) => a.accessoryId));
 
 const PERK_SHOP_ITEMS = {
-  perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 600, name: 'Marathon Stamina' },
-  perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 850, name: 'Gunsmith Reloads' },
-  perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 900, name: 'Street Racer Nitro' },
-  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 1400, name: 'Solmar Hustler' },
+  perk_stamina: { id: 'perk_stamina', perkId: 'perk_stamina', cost: 3000, name: 'Marathon Stamina' },
+  perk_gunsmith: { id: 'perk_gunsmith', perkId: 'perk_gunsmith', cost: 4250, name: 'Gunsmith Reloads' },
+  perk_driver: { id: 'perk_driver', perkId: 'perk_driver', cost: 4500, name: 'Street Racer Nitro' },
+  perk_hustler: { id: 'perk_hustler', perkId: 'perk_hustler', cost: 7000, name: 'Solmar Hustler' },
 };
 
 const VALID_PERK_IDS = new Set(Object.keys(PERK_SHOP_ITEMS));
 
 const WEAPON_SHOP_ITEMS = {
-  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
-  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
-  'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 1150, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
-  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
-  'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 4200, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 500, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 3250, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 5750, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 11000, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 21000, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
 };
 
 const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
@@ -97,11 +97,11 @@ const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23,
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VEHICLE_CUSTOMS_COSTS = {
-  respray: 150,
-  underglow: 250,
-  bulletproof_tires: 600,
-  armor: 750,
-  turbo: 900,
+  respray: 750,
+  underglow: 1250,
+  bulletproof_tires: 3000,
+  armor: 3750,
+  turbo: 4500,
 };
 
 function getVehicleMaxHp(model, fallback = 100) {
@@ -114,10 +114,10 @@ function getVehicleMaxHp(model, fallback = 100) {
 const DEALERSHIP_BY_MODEL = new Map(DEALERSHIP_CATALOG.map((spec) => [spec.model, spec]));
 
 function computeRefuelCost(fuelType, missing) {
-  if (fuelType === 'gas') return Math.max(12, Math.round(missing * 0.28));
-  if (fuelType === 'diesel') return Math.max(20, Math.round(missing * 0.52));
-  if (fuelType === 'avfuel') return Math.max(30, Math.round(missing * 0.85));
-  return Math.max(18, Math.round(missing * 0.45));
+  if (fuelType === 'gas') return Math.max(24, Math.round(missing * 0.56));
+  if (fuelType === 'diesel') return Math.max(40, Math.round(missing * 1.04));
+  if (fuelType === 'avfuel') return Math.max(60, Math.round(missing * 1.7));
+  return Math.max(36, Math.round(missing * 0.9));
 }
 
 function resolveCasinoBet(player, payload = {}) {
@@ -861,7 +861,7 @@ export class LocalSoloSocket {
 
     this.pickups = new Map();
     for (const pk of INITIAL_PICKUPS) {
-      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 125;
+      const value = pk.type === 'health' ? 50 : pk.type === 'armor' ? 100 : 25;
       this.pickups.set(pk.id, { ...pk, value, active: true, respawnAt: 0 });
     }
 
@@ -966,7 +966,7 @@ export class LocalSoloSocket {
     const now = Date.now();
     const victim = this.player;
     const currentCash = Math.max(0, victim.cash || 0);
-    const medFee = Math.min(currentCash, 50);
+    const medFee = Math.min(currentCash, 150);
     victim.cash = Math.max(0, currentCash - medFee);
     writeSaveData({ cash: victim.cash });
 
@@ -1384,7 +1384,7 @@ export class LocalSoloSocket {
       if (!this.player.alive) return ack?.({ ok: false, error: 'Cannot relax while downed.' });
       const kind = payload?.kind === 'bar' ? 'bar' : 'sofa';
       const ownsMalibu = this.player.ownedProperties?.has('prop-malibu');
-      const cost = kind === 'bar' && !ownsMalibu ? 25 : 0;
+      const cost = kind === 'bar' && !ownsMalibu ? 75 : 0;
       if (this.player.cash < cost) {
         return ack?.({ ok: false, error: `Need $${cost} for a VIP Tropical Mocktail.` });
       }
@@ -1736,7 +1736,7 @@ export class LocalSoloSocket {
           cop.sirenOn = false;
           cop.chasingId = null;
           cop.respawnAt = now + (cop.kind === 'boat' ? 20000 : 14000);
-          this.player.cash += cop.kind === 'boat' ? 45 : 15;
+          this.player.cash += cop.kind === 'boat' ? 20 : 5;
           this.player.kills += 1;
           this._applyCrimeHeat({ deltaHeat: 4, minStars: 2 });
           killed = true;
@@ -1848,7 +1848,7 @@ export class LocalSoloSocket {
     if (event === 'world:payNSpray') {
       const hadHeat = this.player.wantedStars > 0;
       const freeSunshine = this.player.ownedProperties.has('prop-sunshine');
-      const cost = freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 50;
+      const cost = freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 150;
       this.player.cash = Math.max(0, this.player.cash - cost);
       this.player.wantedStars = 0;
       this.player.crimeHeat = 0;
@@ -1882,9 +1882,9 @@ export class LocalSoloSocket {
         isEmpire ||
         isBonus;
       const maxCap = id.startsWith('pkg-')
-        ? 20
+        ? 10
         : id.startsWith('stunt-')
-          ? 35
+          ? 15
           : isBonus
             ? 250
             : isEmpire
@@ -2135,8 +2135,8 @@ export class LocalSoloSocket {
       const item = TACTICAL_SHOP_ITEMS[itemId] || SHOP_ITEMS.find((i) => i.id === itemId);
       if (!item) return ack?.({ ok: false, error: 'Unknown item.' });
       if (item.id === 'jerrycan') {
-        if (this.player.cash < 60) {
-          const msg = 'Need $60.';
+        if (this.player.cash < item.cost) {
+          const msg = `Need $${item.cost}.`;
           this._dispatch('shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
           return ack?.({ ok: false, error: msg, message: msg });
         }
@@ -2158,13 +2158,13 @@ export class LocalSoloSocket {
           this._dispatch('shop:result', { ok: false, itemId: 'jerrycan', error: msg, message: msg });
           return ack?.({ ok: false, error: msg, message: msg });
         }
-        this.player.cash -= 60;
+        this.player.cash -= item.cost;
         targetVeh.fuel = Math.min(100, Math.round(((targetVeh.fuel ?? 100) + 45) * 10) / 10);
         writeSaveData({ cash: this.player.cash });
         const refuelEvent = {
           vehicleId: targetVeh.id,
           fuel: targetVeh.fuel,
-          cost: 60,
+          cost: item.cost,
           jerrycan: true,
           playerCash: this.player.cash,
         };

@@ -1414,7 +1414,7 @@ export default function HUD({
               boxShadow: '0 0 22px rgba(0, 240, 255, 0.55)',
             }}
           >
-            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer The Operator&apos;s Payphone (+$650 Contract)
+            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer The Operator&apos;s Payphone (+$40 Contract)
           </div>
         </div>
       )}
@@ -1617,7 +1617,7 @@ export default function HUD({
               boxShadow: '0 0 20px rgba(74, 222, 128, 0.45)',
             }}
           >
-            🍕 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearHealKiosk.name} (Full HP &bull; $200)
+            🍕 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearHealKiosk.name} (Full HP &bull; $360)
           </div>
         </div>
       )}

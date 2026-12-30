@@ -476,7 +476,7 @@ test('LocalSoloSocket: Ocean View spawn (288, 148), vehicle HP combat, Quick Coa
     // Package & stunt rewards grant cash without inflating storyChapter
     const cashBefore = solo.player.cash;
     solo.emit('story:reward', { chapterId: 'pkg-01', rewardCash: 9999 }, () => {});
-    assert.equal(solo.player.cash, cashBefore + 20, 'Package reward capped at $20');
+    assert.equal(solo.player.cash, cashBefore + 10, 'Package reward capped at $10');
     assert.equal(solo.player.storyChapter, 0, 'Side-activity does not bump storyChapter');
   } finally {
     solo.destroy();
@@ -725,7 +725,7 @@ test('Strict water-only boats: clampToNearestWater & LocalSoloSocket boat-1 reje
     solo.emit('vehicle:exit', {}, () => {});
     solo.player.x = 288;
     solo.player.z = 148;
-    solo.player.cash = 10000;
+    solo.player.cash = 100000;
     let vipRes = null;
     solo.emit('shop:buyVipVehicle', { vipId: 'vip-squalo' }, (r) => { vipRes = r; });
     assert.equal(vipRes.ok, true);
@@ -866,7 +866,7 @@ test('120-tick SPD Land & Barracuda Boat invariants across Solo & P2P Online (wa
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     solo.emit('combat:fire', { weapon: 'rpg', policeTargetId: 'vcpd-boat-1' }, () => {});
     assert.equal(solo.police.get('vcpd-boat-1').alive, false);
-    assert.equal(solo.player.cash, cashBefore + 45, 'Destroying SPD Barracuda Boat must award +$45');
+    assert.equal(solo.player.cash, cashBefore + 20, 'Destroying SPD Barracuda Boat must award +$20');
     assert.equal(killEvents[killEvents.length - 1]?.victimName, 'SPD Barracuda Boat');
   } finally {
     solo.destroy();
@@ -905,6 +905,7 @@ test('Regression: Full $25,000 Ch.7 Boss reward is not capped & 2.5km open ocean
     assert.equal(p2pHost.health, hpBefore - 6, 'P2P combat:selfDamage must apply SPD Air 1 damage');
 
     // 4. P2P Online Empire Shop supports Ammo, Property & VIP Vehicle deliveries
+    p2pHost.cash = 200000;
     let ammoRes = null;
     p2p._handleAction(p2p.id, 'shop:buy', { itemId: 'ammo' }, (r) => { ammoRes = r; });
     assert.equal(ammoRes?.ok, true, 'P2P shop:buy ammo must succeed');
@@ -1271,7 +1272,7 @@ test('Hardcore Economy ($0 & Fists-Only), Weapon Shop, Mission Buy-In, Casino RN
   }
 });
 
-test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 HP, Twin-Turbo) & $50 Hospital/Bail Fee on Knocked Out', () => {
+test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160 HP, Twin-Turbo) & $150 Hospital/Bail Fee on Knocked Out', () => {
   assert.equal(VEHICLE_CUSTOMS_UPGRADES.length, 5);
   assert.equal(CUSTOMS_PAINT_SWATCHES.length, 8);
 
@@ -1289,7 +1290,7 @@ test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160
     assert.equal(brokeRes?.ok, false);
 
     // Give cash and install all 5 upgrades
-    solo.player.cash = 4000;
+    solo.player.cash = 20000;
     let res1 = null;
     solo.emit('vehicle:customize', { upgradeId: 'respray', color: '#ff2a85' }, (r) => { res1 = r; });
     assert.equal(res1?.ok, true);
@@ -1316,14 +1317,14 @@ test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160
     solo.emit('vehicle:customize', { upgradeId: 'turbo' }, (r) => { res5 = r; });
     assert.equal(res5?.ok, true);
     assert.equal(car.turbo, true);
-    assert.equal(solo.player.cash, 4000 - (150 + 250 + 600 + 750 + 900));
+    assert.equal(solo.player.cash, 20000 - 5 * (150 + 250 + 600 + 750 + 900));
 
     // Duplicate turbo install is rejected cleanly
     let dupTurbo = null;
     solo.emit('vehicle:customize', { upgradeId: 'turbo' }, (r) => { dupTurbo = r; });
     assert.equal(dupTurbo?.ok, false);
 
-    // Classic $50 Hospital/Bail fee deducted on elimination (never negative)
+    // $150 Hospital/Bail fee deducted on elimination (never negative)
     const cashBeforeDeath = solo.player.cash;
     const killEvents = [];
     solo.on('combat:kill', (ev) => killEvents.push(ev));
@@ -1331,8 +1332,8 @@ test('Solmar Customs Vehicle Tuning (Respray, Underglow, Kevlar Tires, Armor 160
     solo.player.armor = 0;
     solo.player.spawnShieldUntil = 0;
     solo.emit('combat:selfDamage', { damage: 95, source: 'Explosion', explosive: true });
-    assert.equal(solo.player.cash, cashBeforeDeath - 50, 'Knocked Out must deduct $50 hospital fee');
-    assert.equal(killEvents[killEvents.length - 1]?.medicalFee, 50);
+    assert.equal(solo.player.cash, cashBeforeDeath - 150, 'Knocked Out must deduct $150 hospital fee');
+    assert.equal(killEvents[killEvents.length - 1]?.medicalFee, 150);
   } finally {
     solo.destroy();
   }
@@ -1368,7 +1369,7 @@ test('Solid FENCE_AABBS (Fort Calder fences & 14 bridge guardrails) stop vehicle
   resetSaveData();
   const solo = new LocalSoloSocket({ nickname: 'MegaShopTommy', outfit: 'tommy-hawaiian' });
   try {
-    solo.player.cash = 5000;
+    solo.player.cash = 50000;
     let rArmor = null;
     solo.emit('shop:buy', { itemId: 'heavy_armor' }, (r) => { rArmor = r; });
     assert.equal(rArmor?.ok, true);
@@ -1398,7 +1399,7 @@ test('Solid FENCE_AABBS (Fort Calder fences & 14 bridge guardrails) stop vehicle
     assert.ok(solo.player.ownedPerks.has('perk_hustler'));
 
     // 4. 1986 Barber Shop: buy hairstyle, hair dye, accessory, new tuxedo outfit & live player:appearance swap
-    solo.player.cash = 4000;
+    solo.player.cash = 40000;
     let rHair = null;
     solo.emit('shop:buy', { itemId: 'hair-afro' }, (r) => { rHair = r; });
     assert.equal(rHair?.ok, true);
@@ -1544,15 +1545,15 @@ test('1986 Club Meridian VIP Penthouse Lounge: rooftop walkability at y=20.05 & 
     assert.equal(solo.player.hp, 100);
     assert.ok(solo.player.armor >= 50);
 
-    // 3. VIP Tropical Bar mocktail restores 100 HP ($25 if not owner, $0 if Meridian owner)
+    // 3. VIP Tropical Bar mocktail restores 100 HP ($75 if not owner, $0 if Meridian owner)
     solo.player.hp = 60;
     solo.player.cash = 100;
     let barRes = null;
     solo.emit('vip:refresh', { kind: 'bar' }, (r) => { barRes = r; });
     assert.equal(barRes?.ok, true);
-    assert.equal(barRes?.cost, 25);
+    assert.equal(barRes?.cost, 75);
     assert.equal(solo.player.hp, 100);
-    assert.equal(solo.player.cash, 75);
+    assert.equal(solo.player.cash, 25);
   } finally {
     solo.destroy();
   }
@@ -1654,7 +1655,7 @@ test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan 
   // 3. Solo Bridge: vehicle:refuel, jerrycan ($60), and dealership:buy end-to-end
   const solo = new LocalSoloSocket({ nickname: 'FuelTester', outfit: 'tommy-hawaiian' });
   try {
-    solo.player.cash = 10000;
+    solo.player.cash = 100000;
     const car = solo.vehicles.get('car-1');
     assert.ok(car, 'car-1 must exist');
     assert.equal(car.fuel, 100);
@@ -1670,16 +1671,16 @@ test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan 
     solo.emit('vehicle:refuel', { vehicleId: car.id, stationId: GAS_STATIONS[0].id }, (r) => { refuelRes = r; });
     assert.equal(refuelRes?.ok, true, 'Refuel at gas station must succeed');
     assert.equal(car.fuel, 100, 'Tank must refill to 100%');
-    assert.ok(refuelRes.cost > 0 && solo.player.cash < 10000, 'Refueling must charge cash');
+    assert.ok(refuelRes.cost > 0 && solo.player.cash < 100000, 'Refueling must charge cash');
 
-    // Jerrycan adds +45% fuel for $60
+    // Jerrycan adds +45% fuel for $180
     car.fuel = 30;
     const cashBeforeJerry = solo.player.cash;
     let jerryRes = null;
     solo.emit('shop:buy', { itemId: 'jerrycan' }, (r) => { jerryRes = r; });
     assert.equal(jerryRes?.ok, true, 'Jerrycan purchase must succeed');
     assert.equal(car.fuel, 75, 'Jerrycan must add +45% fuel');
-    assert.equal(solo.player.cash, cashBeforeJerry - 60);
+    assert.equal(solo.player.cash, cashBeforeJerry - 180);
 
     // Buy a Brawler Turbo V8 at Gulfside Motors Dealership
     const beforeCount = solo.vehicles.size;

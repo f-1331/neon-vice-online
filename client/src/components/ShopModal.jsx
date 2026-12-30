@@ -35,36 +35,36 @@ const {
 
 const FALLBACK_HAIR_STYLES = [
   { id: 'pompadour', name: '1986 Solmar Pompadour', cost: 0, desc: 'Classic high-volume Ocean Drive sweep.' },
-  { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 180, desc: 'Sharp Miami kingpin swept-back finish.' },
-  { id: 'miami-mullet', name: 'Ocean Drive Mullet', cost: 220, desc: 'Business up front, 1986 party in the back.' },
-  { id: 'flat-top', name: '80s Hi-Top Fade', cost: 260, desc: 'Precision geometric fade straight off Orchid Key.' },
-  { id: 'curly-fro', name: 'Orchid Afro', cost: 280, desc: 'Full retro curls with downtown club attitude.' },
-  { id: 'mohawk', name: 'Downtown Punk Mohawk', cost: 340, desc: 'Rebellious spiked ridge for midnight street raids.' },
-  { id: 'buzz', name: 'SPD Buzz Cut', cost: 150, desc: 'Clean tactical close-cropped trim.' },
+  { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 900, desc: 'Sharp Miami kingpin swept-back finish.' },
+  { id: 'miami-mullet', name: 'Ocean Drive Mullet', cost: 1100, desc: 'Business up front, 1986 party in the back.' },
+  { id: 'flat-top', name: '80s Hi-Top Fade', cost: 1300, desc: 'Precision geometric fade straight off Orchid Key.' },
+  { id: 'curly-fro', name: 'Orchid Afro', cost: 1400, desc: 'Full retro curls with downtown club attitude.' },
+  { id: 'mohawk', name: 'Downtown Punk Mohawk', cost: 1700, desc: 'Rebellious spiked ridge for midnight street raids.' },
+  { id: 'buzz', name: 'SPD Buzz Cut', cost: 750, desc: 'Clean tactical close-cropped trim.' },
 ];
 
 const FALLBACK_HAIR_COLORS = [
   { id: 'espresso', name: 'Espresso Black', color: '#1c1512', cost: 0 },
-  { id: 'chestnut', name: 'Havana Chestnut', color: '#5c3317', cost: 90 },
-  { id: 'platinum', name: 'Meridian Platinum', color: '#e5e7eb', cost: 140 },
-  { id: 'sunset-gold', name: 'Miami Sun Blonde', color: '#facc15', cost: 120 },
-  { id: 'neon-pink', name: 'Starlight Pink', color: '#ff2a85', cost: 180 },
-  { id: 'miami-cyan', name: 'Ocean Electric Cyan', color: '#00f0ff', cost: 180 },
+  { id: 'chestnut', name: 'Havana Chestnut', color: '#5c3317', cost: 450 },
+  { id: 'platinum', name: 'Meridian Platinum', color: '#e5e7eb', cost: 700 },
+  { id: 'sunset-gold', name: 'Miami Sun Blonde', color: '#facc15', cost: 600 },
+  { id: 'neon-pink', name: 'Starlight Pink', color: '#ff2a85', cost: 900 },
+  { id: 'miami-cyan', name: 'Ocean Electric Cyan', color: '#00f0ff', cost: 900 },
 ];
 
 const FALLBACK_ACCESSORIES = [
   { id: 'aviators', name: 'Solmar Aviators', cost: 0, desc: 'Iconic 1986 mirrored gold-rim sunglasses.' },
-  { id: 'gold-chain', name: '24K Gold Chain', cost: 450, desc: 'Heavy Cuban-link gold chain for Orchid bosses.' },
-  { id: 'fedora', name: 'Panama Fedora', cost: 320, desc: 'Breezy cream resort fedora with dark band.' },
-  { id: 'neon-visor', name: 'Neon Visor', cost: 380, desc: 'Glowing synthwave cyber-visor for night cruises.' },
+  { id: 'gold-chain', name: '24K Gold Chain', cost: 2250, desc: 'Heavy Cuban-link gold chain for Orchid bosses.' },
+  { id: 'fedora', name: 'Panama Fedora', cost: 1600, desc: 'Breezy cream resort fedora with dark band.' },
+  { id: 'neon-visor', name: 'Neon Visor', cost: 1900, desc: 'Glowing synthwave cyber-visor for night cruises.' },
   { id: 'none', name: 'Clean (No Accessory)', cost: 0, desc: 'Remove eyewear, hats, and jewelry.' },
 ];
 
 const FALLBACK_EXTRA_OUTFITS = [
-  { id: 'outfit-pastel-mint', outfitId: 'pastel-mint', name: 'Palmetto Beach Pastel Mint', cost: 520, color: '#34d399', desc: '1986 pastel mint blazer & white tee.' },
-  { id: 'outfit-cuban-guayabera', outfitId: 'cuban-guayabera', name: 'Tamarind Heights Guayabera', cost: 580, color: '#fb923c', desc: 'Classic pleated coral resort button-down.' },
-  { id: 'outfit-crimson-mob', outfitId: 'crimson-mob', name: 'Starlight Crimson Blazer', cost: 790, color: '#ef4444', desc: 'High-stakes red tailored velvet evening jacket.' },
-  { id: 'outfit-vcpd-undercover', outfitId: 'vcpd-undercover', name: 'SPD Undercover Crockett', cost: 1100, color: '#38bdf8', desc: 'Rolled-sleeve slate detective suit.' },
+  { id: 'outfit-pastel-mint', outfitId: 'pastel-mint', name: 'Palmetto Beach Pastel Mint', cost: 2600, color: '#34d399', desc: '1986 pastel mint blazer & white tee.' },
+  { id: 'outfit-cuban-guayabera', outfitId: 'cuban-guayabera', name: 'Tamarind Heights Guayabera', cost: 2900, color: '#fb923c', desc: 'Classic pleated coral resort button-down.' },
+  { id: 'outfit-crimson-mob', outfitId: 'crimson-mob', name: 'Starlight Crimson Blazer', cost: 3950, color: '#ef4444', desc: 'High-stakes red tailored velvet evening jacket.' },
+  { id: 'outfit-vcpd-undercover', outfitId: 'vcpd-undercover', name: 'SPD Undercover Crockett', cost: 5500, color: '#38bdf8', desc: 'Rolled-sleeve slate detective suit.' },
 ];
 
 const HAIR_STYLES_SHOP =
@@ -96,28 +96,28 @@ const SIDE_JOBS_GUIDE = [
     id: 'job-courier',
     title: 'Pizza & Express Street Courier (No Mission Needed)',
     key: '[G] on foot or in any car/bike',
-    pay: '+$35 – $65 / delivery',
+    pay: '+$9 – $19 / delivery',
     desc: 'Press G anywhere on foot or in a regular car/bike to deliver hot orders across Palmetto Beach, Orchid & Downtown for steady honest pay.',
   },
   {
     id: 'job-taxi',
     title: 'Bluebird Cabs Taxi Driver',
     key: '[G] inside yellow Bluebird Cab',
-    pay: '+$45 – $90 / fare',
+    pay: '+$11 – $25 / fare',
     desc: 'Pick up fares around Solmar and drop them off fast for speed bonuses. Owning Bluebird Cabs boosts fare pay by 1.5x.',
   },
   {
     id: 'job-vigilante',
     title: 'SPD Vigilante Patrol',
     key: '[G] inside SPD Cruiser or Bulwark',
-    pay: '+$65+ / suspect',
+    pay: '+$17+ / suspect',
     desc: 'Hunt down wanted street criminals across Miami to earn clean escalating bounty payouts.',
   },
   {
     id: 'job-payphone',
     title: 'The Operator Payphone Contracts',
     key: '[F / E] at ringing cyan ☎ booths',
-    pay: '+$180 / contract',
+    pay: '+$40 / contract',
     desc: 'Answer ringing neon payphones on Ocean Drive, Flamingo Row, Tamarind Heights & Downtown for targeted side contracts.',
   },
   {
@@ -131,7 +131,7 @@ const SIDE_JOBS_GUIDE = [
     id: 'job-empire',
     title: 'Solmar Businesses & Real Estate',
     key: 'Buy in PROPERTIES tab',
-    pay: '+$25 – $280 / 45s',
+    pay: '+$12 – $140 / 60s',
     desc: 'Invest earned cash in Club Meridian, Bluebird Cabs, Boatyard, Gulfside Motors & Casinos for continuous passive income.',
   },
 ];

@@ -804,7 +804,7 @@ export const PAY_N_SPRAY = {
   x: 170,
   z: 185,
   radius: 6.5,
-  cost: 150,
+  cost: 450,
 };
 
 // 10 Solmar Petrol, Metan-Gaz, Diesel & Avia-Kerosen Refueling Stations across ALL 10 Islands!
@@ -848,10 +848,10 @@ export const CAR_DEALERSHIPS = [
 ];
 
 export const SHOP_ITEMS = [
-  { id: 'armor', cost: 300, name: 'Body Armor Vest', desc: 'Restores 100 Blue Armor Shield' },
-  { id: 'medkit', cost: 200, name: 'Hospital Medkit', desc: 'Restores 100% Health immediately' },
-  { id: 'bribe', cost: 400, name: 'Police Bribe Star', desc: 'Removes 2 SPD Wanted Stars instantly' },
-  { id: 'nitro', cost: 250, name: 'Turbo Nitro Refill', desc: 'Refills 100% Vehicle Nitro boost' },
+  { id: 'armor', cost: 900, name: 'Body Armor Vest', desc: 'Restores 100 Blue Armor Shield' },
+  { id: 'medkit', cost: 600, name: 'Hospital Medkit', desc: 'Restores 100% Health immediately' },
+  { id: 'bribe', cost: 1200, name: 'Police Bribe Star', desc: 'Removes 2 SPD Wanted Stars instantly' },
+  { id: 'nitro', cost: 750, name: 'Turbo Nitro Refill', desc: 'Refills 100% Vehicle Nitro boost' },
 ];
 
 // Expansive Multi-Avenue 3.2km Solmar Road Network across ALL 10 Islands & 14 Bridges!

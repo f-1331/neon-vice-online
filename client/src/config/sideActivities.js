@@ -1,8 +1,8 @@
 // 1986 Solmar Side Activities (3.2km 10-Island Mega-Archipelago):
 // 12 Unique Stunt Jumps, 30 Hidden Packages, 5 Neon Skull Rampage Missions & 5 AI Supercar Street Races
 
-export const STUNT_REWARD = 35;
-export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$35!';
+export const STUNT_REWARD = 15;
+export const STUNT_BONUS_TEXT = 'UNIQUE STUNT BONUS +$15!';
 export const PACKAGE_PICKUP_RADIUS = 2.6;
 
 export const STUNT_RAMPS = [
@@ -21,45 +21,45 @@ export const STUNT_RAMPS = [
 ];
 
 export const HIDDEN_PACKAGES = [
-  { id: 'pkg-01', x: 332, z: 396, area: 'Palmetto Beach Lighthouse Cape', reward: 20 },
-  { id: 'pkg-02', x: 366, z: -315, area: 'North Solmar Beach Sand', reward: 20 },
-  { id: 'pkg-03', x: 374, z: -102, area: 'Lantern Point Lifeguard Tower', reward: 20 },
-  { id: 'pkg-04', x: 372, z: 148, area: 'Palmetto Beach Palms', reward: 20 },
-  { id: 'pkg-05', x: 360, z: 280, area: 'South Palmetto Beach', reward: 20 },
-  { id: 'pkg-06', x: 114, z: 256, area: "Marina Yacht Pier 2", reward: 20 },
-  { id: 'pkg-07', x: 286, z: -355, area: 'Northgate Mall Entrance', reward: 20 },
-  { id: 'pkg-08', x: 284, z: -102, area: 'Club Meridian Sidewalk', reward: 20 },
-  { id: 'pkg-09', x: 284, z: 180, area: 'Ocean View South Alley', reward: 20 },
-  { id: 'pkg-10', x: 278, z: 356, area: 'Gulf Outfitters Palmetto Beach', reward: 20 },
-  { id: 'pkg-11', x: 0, z: 62, area: 'Marlow House Fountain', reward: 20 },
-  { id: 'pkg-12', x: 0, z: 132, area: 'Orchid Key South Point', reward: 20 },
-  { id: 'pkg-13', x: 28, z: -85, area: 'Fairway Cay Putting Green', reward: 20 },
-  { id: 'pkg-14', x: 0, z: -338, area: 'Studio Cay North Dock', reward: 20 },
-  { id: 'pkg-15', x: -322, z: -355, area: 'Gulfstream Memorial Stadium Plaza', reward: 20 },
-  { id: 'pkg-16', x: -216, z: -355, area: 'SPD Downtown HQ Steps', reward: 20 },
-  { id: 'pkg-17', x: -216, z: -102, area: 'Banco Marisol', reward: 20 },
-  { id: 'pkg-18', x: -324, z: -102, area: 'Bluebird Cabs Yard', reward: 20 },
-  { id: 'pkg-19', x: -324, z: 148, area: 'Gulfside Motors Lot', reward: 20 },
-  { id: 'pkg-20', x: -395, z: 392, area: "Halloran Int'l Runway End", reward: 20 },
+  { id: 'pkg-01', x: 332, z: 396, area: 'Palmetto Beach Lighthouse Cape', reward: 10 },
+  { id: 'pkg-02', x: 366, z: -315, area: 'North Solmar Beach Sand', reward: 10 },
+  { id: 'pkg-03', x: 374, z: -102, area: 'Lantern Point Lifeguard Tower', reward: 10 },
+  { id: 'pkg-04', x: 372, z: 148, area: 'Palmetto Beach Palms', reward: 10 },
+  { id: 'pkg-05', x: 360, z: 280, area: 'South Palmetto Beach', reward: 10 },
+  { id: 'pkg-06', x: 114, z: 256, area: "Marina Yacht Pier 2", reward: 10 },
+  { id: 'pkg-07', x: 286, z: -355, area: 'Northgate Mall Entrance', reward: 10 },
+  { id: 'pkg-08', x: 284, z: -102, area: 'Club Meridian Sidewalk', reward: 10 },
+  { id: 'pkg-09', x: 284, z: 180, area: 'Ocean View South Alley', reward: 10 },
+  { id: 'pkg-10', x: 278, z: 356, area: 'Gulf Outfitters Palmetto Beach', reward: 10 },
+  { id: 'pkg-11', x: 0, z: 62, area: 'Marlow House Fountain', reward: 10 },
+  { id: 'pkg-12', x: 0, z: 132, area: 'Orchid Key South Point', reward: 10 },
+  { id: 'pkg-13', x: 28, z: -85, area: 'Fairway Cay Putting Green', reward: 10 },
+  { id: 'pkg-14', x: 0, z: -338, area: 'Studio Cay North Dock', reward: 10 },
+  { id: 'pkg-15', x: -322, z: -355, area: 'Gulfstream Memorial Stadium Plaza', reward: 10 },
+  { id: 'pkg-16', x: -216, z: -355, area: 'SPD Downtown HQ Steps', reward: 10 },
+  { id: 'pkg-17', x: -216, z: -102, area: 'Banco Marisol', reward: 10 },
+  { id: 'pkg-18', x: -324, z: -102, area: 'Bluebird Cabs Yard', reward: 10 },
+  { id: 'pkg-19', x: -324, z: 148, area: 'Gulfside Motors Lot', reward: 10 },
+  { id: 'pkg-20', x: -395, z: 392, area: "Halloran Int'l Runway End", reward: 10 },
   // 10 NEW Expansion Island Hidden Packages across Paradise, West Industrial, North Bay Keys & South Solmar Keys!
-  { id: 'pkg-21', x: 936, z: -275, area: 'Solmar Grand Casino Steps', reward: 20 },
-  { id: 'pkg-22', x: 1148, z: 0, area: 'Paradise Beach Palms', reward: 20 },
-  { id: 'pkg-23', x: 798, z: 300, area: 'Dolphin Beach Club Pier', reward: 20 },
-  { id: 'pkg-24', x: -1194, z: 85, area: 'Sunshine Speedway Grandstand', reward: 20 },
-  { id: 'pkg-25', x: -996, z: -390, area: 'Westside SPD Courtyard', reward: 20 },
-  { id: 'pkg-26', x: -996, z: 350, area: 'Westside Megaport Wharf', reward: 20 },
-  { id: 'pkg-27', x: 305, z: -1115, area: 'North Bay Marina Boardwalk', reward: 20 },
-  { id: 'pkg-28', x: -290, z: -1115, area: 'Sunset Arena Plaza', reward: 20 },
-  { id: 'pkg-29', x: 305, z: 1120, area: 'Tropicana Palms Patio', reward: 20 },
-  { id: 'pkg-30', x: -290, z: 1120, area: 'Solmar Keys Naval Atoll', reward: 20 },
+  { id: 'pkg-21', x: 936, z: -275, area: 'Solmar Grand Casino Steps', reward: 10 },
+  { id: 'pkg-22', x: 1148, z: 0, area: 'Paradise Beach Palms', reward: 10 },
+  { id: 'pkg-23', x: 798, z: 300, area: 'Dolphin Beach Club Pier', reward: 10 },
+  { id: 'pkg-24', x: -1194, z: 85, area: 'Sunshine Speedway Grandstand', reward: 10 },
+  { id: 'pkg-25', x: -996, z: -390, area: 'Westside SPD Courtyard', reward: 10 },
+  { id: 'pkg-26', x: -996, z: 350, area: 'Westside Megaport Wharf', reward: 10 },
+  { id: 'pkg-27', x: 305, z: -1115, area: 'North Bay Marina Boardwalk', reward: 10 },
+  { id: 'pkg-28', x: -290, z: -1115, area: 'Sunset Arena Plaza', reward: 10 },
+  { id: 'pkg-29', x: 305, z: 1120, area: 'Tropicana Palms Patio', reward: 10 },
+  { id: 'pkg-30', x: -290, z: 1120, area: 'Solmar Keys Naval Atoll', reward: 10 },
 ];
 
 export const RAMPAGE_MISSIONS = [
-  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 70, area: 'Flamingo Row' },
-  { id: 'rampage-downtown', name: 'Downtown RPG Chaos', x: -216, z: -490, weapon: 'rpg', targetKills: 6, timeLimitSec: 50, reward: 110, area: 'Financial District' },
-  { id: 'rampage-north', name: 'Northgate SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 85, area: 'North Lantern Point' },
-  { id: 'rampage-royal-casino', name: 'Royal Casino Shootout', x: 292, z: -1010, weapon: 'smg', targetKills: 8, timeLimitSec: 50, reward: 120, area: 'North Bay Resort Keys' },
-  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 135, area: 'South Solmar Keys' },
+  { id: 'rampage-beach', name: 'Ocean Drive Frenzy', x: 326, z: 18, weapon: 'shotgun', targetKills: 6, timeLimitSec: 45, reward: 35, area: 'Flamingo Row' },
+  { id: 'rampage-downtown', name: 'Downtown RPG Chaos', x: -216, z: -490, weapon: 'rpg', targetKills: 6, timeLimitSec: 50, reward: 55, area: 'Financial District' },
+  { id: 'rampage-north', name: 'Northgate SMG Sweep', x: 288, z: -490, weapon: 'smg', targetKills: 7, timeLimitSec: 45, reward: 43, area: 'North Lantern Point' },
+  { id: 'rampage-royal-casino', name: 'Royal Casino Shootout', x: 292, z: -1010, weapon: 'smg', targetKills: 8, timeLimitSec: 50, reward: 60, area: 'North Bay Resort Keys' },
+  { id: 'rampage-south-keys', name: "Smuggler's Cove Ambush", x: 145, z: 1020, weapon: 'shotgun', targetKills: 7, timeLimitSec: 50, reward: 68, area: 'South Solmar Keys' },
 ];
 
 export const STREET_RACES = [
@@ -75,7 +75,7 @@ export const STREET_RACES = [
     gridZ: -20,
     gridYaw: Math.PI,
     gridLabel: 'Ocean Drive Grand Prix Grid',
-    reward: 120,
+    reward: 60,
     entryFee: 35,
     checkpoints: [
       { x: 305, z: -165 },
@@ -99,7 +99,7 @@ export const STREET_RACES = [
     gridZ: 392,
     gridYaw: 0,
     gridLabel: 'South Ocean Coastal Grid',
-    reward: 140,
+    reward: 70,
     entryFee: 45,
     checkpoints: [
       { x: 305, z: 560 },
@@ -122,7 +122,7 @@ export const STREET_RACES = [
     gridZ: -65,
     gridYaw: 0,
     gridLabel: 'Paradise Casino Strip Grid',
-    reward: 165,
+    reward: 83,
     entryFee: 60,
     checkpoints: [
       { x: 950, z: 222 },
@@ -146,7 +146,7 @@ export const STREET_RACES = [
     gridZ: -195,
     gridYaw: 0,
     gridLabel: 'Sunshine Speedway Grid',
-    reward: 185,
+    reward: 93,
     entryFee: 70,
     checkpoints: [
       { x: -1210, z: 222 },
@@ -170,7 +170,7 @@ export const STREET_RACES = [
     gridZ: -792,
     gridYaw: Math.PI,
     gridLabel: 'Mt. Solmar Foothills Rally Grid',
-    reward: 95,
+    reward: 48,
     entryFee: 30,
     checkpoints: [
       { x: -450, z: -830 },

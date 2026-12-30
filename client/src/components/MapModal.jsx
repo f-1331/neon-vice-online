@@ -1932,7 +1932,7 @@ export default function MapModal({
                 <span className="w-3.5 h-3.5 rotate-45 bg-emerald-500 border border-[#fde047] text-[8px] font-black text-emerald-950 inline-flex items-center justify-center">
                   <span className="-rotate-45">$</span>
                 </span>{' '}
-                Vaultline ($2k)
+                Vaultline
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#00f0ff] rotate-45" /> Ramps ({STUNT_RAMPS.length})

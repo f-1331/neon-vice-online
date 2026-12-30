@@ -9,7 +9,7 @@ export const EASTER_EGGS = [
     x: -224,
     z: -230,
     radius: 7.5,
-    reward: 1000,
+    reward: 200,
     trigger: 'proximity',
   },
   {
@@ -20,7 +20,7 @@ export const EASTER_EGGS = [
     x: 24,
     z: -325,
     radius: 9.5,
-    reward: 1000,
+    reward: 200,
     trigger: 'proximity',
   },
   {
@@ -31,7 +31,7 @@ export const EASTER_EGGS = [
     x: 112,
     z: 246,
     radius: 12.0,
-    reward: 750,
+    reward: 150,
     trigger: 'proximity',
   },
   {
@@ -42,7 +42,7 @@ export const EASTER_EGGS = [
     x: 356,
     z: 148,
     radius: 7.5,
-    reward: 750,
+    reward: 150,
     trigger: 'beachball',
   },
   {
@@ -53,7 +53,7 @@ export const EASTER_EGGS = [
     x: 282,
     z: 200,
     radius: 6.5,
-    reward: 750,
+    reward: 150,
     trigger: 'proximity',
   },
   {
@@ -64,7 +64,7 @@ export const EASTER_EGGS = [
     x: 0,
     z: 14,
     radius: 7.5,
-    reward: 900,
+    reward: 180,
     trigger: 'proximity',
   },
   {
@@ -75,7 +75,7 @@ export const EASTER_EGGS = [
     x: 305,
     z: 148,
     radius: 0,
-    reward: 1000,
+    reward: 200,
     trigger: 'shoot_moon',
   },
 ];

@@ -12007,7 +12007,7 @@ export class ViceCityWorld {
       if (np.light) {
         np.light.intensity = np.baseIntensity * neonMult;
       } else if (np.mat) {
-        np.mat.opacity = Math.min(0.85, np.baseOpacity * neonMult);
+        np.mat.opacity = Math.min(0.2, np.baseOpacity * neonMult); // a tint on the ground, not paint
       }
     }
     if (this.lampGlobeMat) {
@@ -12028,7 +12028,7 @@ export class ViceCityWorld {
     const roughness =
       THREE.MathUtils.lerp(0.86, 0.16, mirrorBlend) + 7 * Math.max(0, 1 - mirrorBlend * 4);
     const metalness = THREE.MathUtils.lerp(0.05, 0.58, mirrorBlend);
-    const envMapIntensity = THREE.MathUtils.lerp(0.7, 2.4, mirrorBlend);
+    const envMapIntensity = THREE.MathUtils.lerp(0.7, 0.35 + 0.9 * (1 - this.nightFactor), mirrorBlend); // the reflected sky is a sunset, too bright for night
 
     for (let i = 0; i < this.roadMaterials.length; i++) {
       const mat = this.roadMaterials[i];

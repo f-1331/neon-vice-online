@@ -2328,12 +2328,12 @@ export class GameEngine {
           missing < 2
             ? 0
             : fuelType === 'gas'
-              ? Math.max(12, Math.round(missing * 0.28))
+              ? Math.max(24, Math.round(missing * 0.56))
               : fuelType === 'diesel'
-                ? Math.max(20, Math.round(missing * 0.52))
+                ? Math.max(40, Math.round(missing * 1.04))
                 : fuelType === 'avfuel'
-                  ? Math.max(30, Math.round(missing * 0.85))
-                  : Math.max(18, Math.round(missing * 0.45));
+                  ? Math.max(60, Math.round(missing * 1.7))
+                  : Math.max(36, Math.round(missing * 0.9));
         this.nearGasStation = {
           id: closestGas.id,
           name: closestGas.name,
@@ -2881,8 +2881,8 @@ export class GameEngine {
       const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
       const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
       const reward = isHit
-        ? Math.round(80 * malibuMult * hustlerMult)
-        : Math.round((28 + Math.min(36, level * 6)) * malibuMult * hustlerMult);
+        ? Math.round(40 * malibuMult * hustlerMult)
+        : Math.round((14 + Math.min(18, level * 3)) * malibuMult * hustlerMult);
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: isHit
@@ -2948,9 +2948,9 @@ export class GameEngine {
       );
       if (dist <= 8.5) {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(8, Math.round(this.sideJob.timeLeft * 0.12));
+        const speedBonus = Math.min(4, Math.round(this.sideJob.timeLeft * 0.06));
         const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
-        const reward = Math.round((16 + Math.min(14, level * 2) + speedBonus) * hustlerMult);
+        const reward = Math.round((8 + Math.min(7, level) + speedBonus) * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-courier-${Date.now().toString(36)}-${level}`,
@@ -2977,10 +2977,10 @@ export class GameEngine {
       const activeVeh = this.localState.vehicleId ? this.vehicles.get(this.localState.vehicleId) : null;
       if (dist <= 10 && activeVeh?.meta?.model === 'taxi') {
         const level = this.sideJob.level;
-        const speedBonus = Math.min(12, Math.round(this.sideJob.timeLeft * 0.18));
+        const speedBonus = Math.min(6, Math.round(this.sideJob.timeLeft * 0.09));
         const kaufmanMult = this.ownedProperties?.has('prop-kaufman') ? 1.5 : 1;
         const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
-        const reward = Math.round((20 + Math.min(18, level * 3) + speedBonus) * kaufmanMult * hustlerMult);
+        const reward = Math.round((10 + Math.min(9, level) + speedBonus) * kaufmanMult * hustlerMult);
         this.sfx.playMissionChime();
         this.socket.emit('story:reward', {
           chapterId: `sidejob-taxi-${Date.now().toString(36)}-${level}`,
@@ -4702,7 +4702,7 @@ export class GameEngine {
     this._streetRaceCooldownUntil = performance.now() + 15000;
     this._restoreStoryMarker();
 
-    const rawReward = place === 1 ? sr.reward : place <= 3 ? 800 : 0;
+    const rawReward = place === 1 ? sr.reward : place <= 3 ? sr.entryFee || 0 : 0;
     const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
     const totalReward = Math.round(rawReward * malibuMult);
     const ordinal = place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`;
@@ -5238,7 +5238,7 @@ export class GameEngine {
           this.onToast?.(`🍸 Solmar Sunset Mocktail! Full 100 HP + 25s Speed Boost${costTag}`);
           this.lastHudEmit = 0;
         } else {
-          this.onToast?.(res?.error || 'Need $25 for a VIP Tropical Mocktail.');
+          this.onToast?.(res?.error || 'Need $75 for a VIP Tropical Mocktail.');
         }
       });
       return;
@@ -5318,9 +5318,9 @@ export class GameEngine {
         if (res?.ok) {
           this.sfx.playHeal?.();
           this.effects?.spawnFloatingText?.(this.localState.x, 2.2, this.localState.z, '+100 HP 🍕', '#4ade80');
-          this.onToast?.(`🍕 ${kiosk.name}: Full 100 HP restored! (-$200)`);
+          this.onToast?.(`🍕 ${kiosk.name}: Full 100 HP restored! (-$${res.item?.cost ?? 360})`);
         } else {
-          this.onToast?.(res?.error || `${kiosk.name}: Already at full health or need $200.`);
+          this.onToast?.(res?.error || `${kiosk.name}: Already at full health or need $360.`);
         }
       });
       return;
@@ -6039,7 +6039,7 @@ export class GameEngine {
         this.cameraDirector?.addShake(0.55);
         this._reportCrime(2);
         if (tcShot.isSecuricar || ex.isSecuricar) {
-          this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+          this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the cash bundles on the road!');
           this._registerCombo('Vaultline Heist');
         }
       }
@@ -6649,7 +6649,7 @@ export class GameEngine {
           this.cameraDirector.addShake(0.55);
           this._reportCrime(2);
           if (tcShot.isSecuricar || ex.isSecuricar) {
-            this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+            this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the cash bundles on the road!');
             this._registerCombo('Vaultline Heist');
           }
         }
@@ -8163,7 +8163,7 @@ export class GameEngine {
               else this.effects?.spawnWallSparks?.(ex.x, 0.8, ex.z);
               this._applyExplosionDamageToPlayer(ex.x, 0.8, ex.z, 10.5, 82, 'Vehicle Explosion');
               if (ex.isSecuricar) {
-                this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the $2,000 cash bundles on the road!');
+                this.onToast?.('💰 SOLMAR VAULTLINE BREACHED! Grab the cash bundles on the road!');
                 this._registerCombo('Vaultline Heist');
               }
             }
@@ -8819,6 +8819,7 @@ export class GameEngine {
     // 1. Collect dropped pedestrian cash stacks (on foot or driving!)
     const cashHit = this.traffic?.collectDroppedCash?.(px, pz, 2.7);
     if (cashHit && cashHit.amount > 0) {
+      cashHit.amount = Math.min(STUNT_REWARD, cashHit.amount); // the host never pays more for street cash
       this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: `stunt-ped-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`,
@@ -10087,7 +10088,7 @@ export class GameEngine {
     this.comboCount = Math.min(20, (this.comboCount || 0) + 1);
     this.comboTimer = 9.0;
     if (this.comboCount >= 2) {
-      const bonus = Math.min(60, this.comboCount * 12);
+      const bonus = Math.min(20, this.comboCount * 3);
       this.sfx.playComboChime?.(this.comboCount);
       this.socket.emit('story:reward', {
         chapterId: `combo-${this.comboCount}-${Date.now()}`,
@@ -10109,9 +10110,9 @@ export class GameEngine {
       this.cameraDirector?.addShake?.(0.65);
       this.socket.emit('story:reward', {
         chapterId: `vcpd-air1-${Date.now()}`,
-        rewardCash: 1000,
+        rewardCash: 250,
       });
-      this.onToast?.('🚁 SPD AIR 1 SHOT DOWN! +$1,000!');
+      this.onToast?.('🚁 SPD AIR 1 SHOT DOWN! +$250!');
       this._registerCombo('SPD Air 1');
     }
     return true;
