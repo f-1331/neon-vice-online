@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VehicleRig } from './VehicleMesh.js';
-import { CharacterRig } from './CharacterMesh.js';
+import { CharacterRig, streetLook } from './CharacterMesh.js';
 import { BUILDING_AABBS, ROADS, clampToNearestLand, getTerrainHeight, isPointOnLand } from '../config/worldData.js';
 import { getVehicleSpec } from '../config/vehicleSpecs.js';
 
@@ -488,6 +488,7 @@ export class TrafficSystem {
       outfitId: gangKey ? 'vice-white' : cfg.outfit,
       isLocal: false,
       role: 'citizen',
+      look: gangKey ? null : streetLook(cfg.id),
     });
     if (gangKey && TURF_GANGS[gangKey]) {
       const gang = TURF_GANGS[gangKey];
@@ -658,24 +659,26 @@ export class TrafficSystem {
     this._nearZ = pz;
     // Nobody appears or vanishes in front of the player's eyes, unless too far off to notice
     const look = this.camera ? this.camera.getWorldDirection(_look) : null;
-    const inView = (x, z, d) => d < 175 && (!look || (x - px) * look.x + (z - pz) * look.z > d * 0.3);
-    const gather = (list, lanes, wanted, reach, closest, gap, movable, place) => {
+    const ahead = (x, z, d) => !look || (x - px) * look.x + (z - pz) * look.z > d * 0.3;
+    const inView = (x, z, d) => d < 175 && ahead(x, z, d);
+    const gather = (list, lanes, wanted, reach, behind, closest, gap, movable, place) => {
       let around = 0;
       const away = [];
       for (const o of list) {
         const d = Math.hypot(o.x - px, o.z - pz);
-        if (d < reach + 10) around++;
-        else if (movable(o) && (arrived || !inView(o.x, o.z, d))) away.push(o);
+        if (d < (ahead(o.x, o.z, d) ? reach : behind) + 10) around++;
+        // Only what is far on every side may move, or turning the camera would reshuffle the street
+        else if (d >= reach + 10 && movable(o) && (arrived || !inView(o.x, o.z, d))) away.push(o);
       }
-      let left = arrived ? wanted : 2;
+      let left = arrived ? wanted * 2 : 2;
       while (around < wanted && left-- > 0 && away.length) {
-        const spot = this._findSpot(lanes, list, px, pz, arrived ? 28 : closest, reach, gap);
+        const spot = this._findSpot(lanes, list, px, pz, arrived ? 28 : closest, Math.random() < 0.6 ? behind : reach, gap);
         if (!spot || (!arrived && inView(spot.x, spot.z, Math.hypot(spot.x - px, spot.z - pz)))) continue;
         place(away.pop(), spot);
         around++;
       }
     };
-    gather(this.cars, this.lanes, CARS_AROUND_PLAYER, 185, 45, 15,
+    gather(this.cars, this.lanes, CARS_AROUND_PLAYER, 205, 115, 45, 12,
       (c) => !c.isSecuricar && !(c.hijackedTimer > 0) && c.wreckedTimer <= 0 && c.stunnedTimer <= 0,
       (c, spot) => {
         this._setLane(c, spot.lane, spot.at);
@@ -685,7 +688,7 @@ export class TrafficSystem {
         c.yaw = getRouteYaw(c.axis, c.dir);
         c.curSpeed = c.speed;
       });
-    gather(this.pedestrians, this.pavements, PEOPLE_AROUND_PLAYER, 110, 30, 5,
+    gather(this.pedestrians, this.pavements, PEOPLE_AROUND_PLAYER, 110, 70, 30, 4,
       (p) => p.state === 'walking' && !p.angry,
       (p, spot) => {
         this._setLane(p, spot.lane, spot.at);
@@ -891,6 +894,7 @@ export class TrafficSystem {
       outfitId,
       isLocal: false,
       role: 'citizen',
+      look: streetLook(String(Math.random())),
     });
 
     const awayDx = spawnPos.x - car.x;

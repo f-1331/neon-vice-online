@@ -245,6 +245,15 @@ test('Streets stay busy wherever the player goes, and cars turn at crossings', (
       assert.ok(isPointOnLand(c.x, c.z) && !overlapsBuilding(c.x, c.z, 1.2), `car placed badly at ${c.x}, ${c.z}`);
     }
   }
+  // Looking the other way must not carry off the cars that were just on screen
+  let side = 1;
+  city.camera = { getWorldDirection: (v) => v.set(side, 0, 0) };
+  for (let i = 0; i < 200; i++) city._gatherAround(-980, 300);
+  const seen = city.cars.filter((c) => Math.hypot(c.x + 980, c.z - 300) < 200).map((c) => [c, c.x, c.z]);
+  side = -1;
+  for (let i = 0; i < 200; i++) city._gatherAround(-980, 300);
+  for (const [c, x, z] of seen) assert.deepEqual([c.x, c.z], [x, z], 'a car jumped away when the camera turned');
+
   const car = city.cars.find((c) => c.onLane);
   const axes = new Set();
   for (let i = 0; i < 40000; i++) {

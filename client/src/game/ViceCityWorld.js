@@ -3267,11 +3267,9 @@ export class ViceCityWorld {
         ctx.fillStyle = '#8a8782';
         ctx.fillRect(0, 0, 512, 512);
 
-        for (let i = 0; i < 7500; i++) {
-          const x = (i * 73 + (i % 13) * 19) % 512;
-          const y = (i * 137 + (i % 7) * 29) % 512;
-          ctx.fillStyle = i % 3 === 0 ? 'rgba(255,244,224,0.045)' : 'rgba(8,10,15,0.22)';
-          ctx.fillRect(x, y, 2, 2);
+        for (let i = 0; i < 9000; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(255,244,224,0.07)' : 'rgba(8,10,15,0.1)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
         }
 
         // Subtle weathered tire tracks

@@ -529,7 +529,26 @@ function createAthleticTorsoGeometry() {
     new THREE.Vector2(0.070, 0.526), // Sleek collar opening
     new THREE.Vector2(0.01, 0.528),
   ];
-  const geo = new THREE.LatheGeometry(pts, 20);
+  return sculptChest(new THREE.LatheGeometry(pts, 20));
+}
+
+// A stripe that follows the chest of the torso above
+function createChestStripeGeometry() {
+  return sculptChest(new THREE.LatheGeometry([new THREE.Vector2(0.195, 0.29), new THREE.Vector2(0.212, 0.355), new THREE.Vector2(0.215, 0.39)], 20));
+}
+
+function createSkirtGeometry() {
+  const geo = new THREE.LatheGeometry([
+    new THREE.Vector2(0.262, -0.46),
+    new THREE.Vector2(0.236, -0.3),
+    new THREE.Vector2(0.2, -0.12),
+    new THREE.Vector2(0.152, 0.06),
+  ], 20);
+  geo.scale(1.1, 1, 0.95);
+  return geo;
+}
+
+function sculptChest(geo) {
   geo.scale(1.15, 1.0, 0.72);
 
   const pos = geo.attributes.position;
@@ -1338,6 +1357,10 @@ function getSharedCharacterGeometries() {
     torso: createAthleticTorsoGeometry(),
     swatVest: createSwatVestGeometry(),
     blazerHem: createBlazerHemGeometry(),
+    chestStripe: createChestStripeGeometry(),
+    skirt: createSkirtGeometry(),
+    neckline: new THREE.TorusGeometry(0.076, 0.013, 8, 18),
+    longHair: new THREE.SphereGeometry(1, 16, 12),
     shoulderYoke: new THREE.CapsuleGeometry(0.066, 0.33, 6, 12),
     deltoidCap: new THREE.SphereGeometry(0.066, 12, 10),
     shoulderSeam: createShoulderSeamGeometry(),
@@ -1566,6 +1589,34 @@ function hashString(str = '') {
   return h >>> 0;
 }
 
+// Passers-by each get their own height, skin, hair and clothes; the same name always looks the same.
+export function streetLook(name) {
+  let seed = hashString(name);
+  const pick = (list) => {
+    seed = Math.imul(seed ^ (seed >>> 15), 2246822519) >>> 0;
+    return list[(seed >>> 8) % list.length];
+  };
+  const female = pick([true, false]);
+  const skirt = female && pick([true, false]);
+  const pants = pick(['#2f4a73', '#e9e2d0', '#23262f', '#8a6f4d', '#6f8fae', '#f2f2ee']);
+  return {
+    female,
+    skirt,
+    top: female ? pick(['tee', 'plain']) : pick(['tee', 'plain', 'open', 'open']),
+    jacket: pick(['#ff7d9c', '#38b6c4', '#ffd35c', '#f5f1e6', '#7d6bd6', '#ff8a4c', '#5fbf8a', '#d8433f', '#2f5d9b', '#c9b18a']),
+    shirt: pick(['#ffffff', '#1f2430', '#ffe08a', '#ff6fa3', '#79d8de']),
+    pants,
+    accent: pick(['#ff2a85', '#00b8c4', '#ffb020', '#2f5d9b']),
+    skin: pick(['#f3cba8', '#e2ab80', '#c68b5f', '#9a6440', '#6f452c']),
+    hair: pick(['#17120f', '#2e1d13', '#5a3820', '#a9702f', '#dcb468', '#8a8580']),
+    hairStyle: female ? 'long' : pick(['buzz', 'slickback', 'afro', 'pompadour', 'bald', 'buzz']),
+    shorts: !skirt && pick([true, false, false]),
+    longSleeve: pick([true, false, false]),
+    shades: pick([true, false, false]),
+    height: pick([0.95, 0.98, 1, 1.03, 1.06]) * (female ? 0.95 : 1),
+  };
+}
+
 // 100% Procedural Stylized 1986 Solmar Human Character Rig
 // Sculpted anatomical LatheGeometry limbs, Night Courier tucked Hawaiian shirt & open V-collar,
 // Bram Okafor / Augustin Thorne pastel 80s linen blazer, SPD khaki uniform & SWAT tactical armor,
@@ -1581,9 +1632,10 @@ export class CharacterRig {
     isLocal = false,
     isHost = false,
     role = 'player',
+    look = null, // a passer-by's own build and clothes, from streetLook()
   }) {
     this.outfit = getOutfitById(outfitId);
-    this.hairStyle = typeof hairStyle === 'string' && hairStyle ? hairStyle : 'pompadour';
+    this.hairStyle = look?.hairStyle || (typeof hairStyle === 'string' && hairStyle ? hairStyle : 'pompadour');
     this.hairColor = typeof hairColor === 'string' && hairColor ? hairColor : null;
     this.accessory = typeof accessory === 'string' && accessory ? accessory : 'aviators';
     this.isLocal = isLocal;
@@ -1613,7 +1665,9 @@ export class CharacterRig {
     const isCrimsonSuit = outfitId === 'crimson-suit';
 
     // Role & iconic 1986 outfit palette resolution
-    const palette = isSwat
+    const palette = look
+      ? { ...this.outfit, ...look }
+      : isSwat
       ? {
           jacket: '#141b29',
           shirt: '#1e293b',
@@ -1693,27 +1747,29 @@ export class CharacterRig {
 
     const resolvedHairStyle = this.hairStyle;
     const resolvedAccessory = this.accessory;
-    const wearsShades = isSwat
+    const wearsShades = look
+      ? look.shades
+      : isSwat
       ? false
       : resolvedAccessory === 'none' || resolvedAccessory === 'neon-visor'
       ? false
       : role !== 'citizen' || hashString(nickname || effectiveOutfitId || 'vc') % 3 !== 0;
 
     // Shared cached CanvasTextures (do NOT track in rig.disposables since cached globally!)
-    const fabricTex = getCachedOutfitTexture(effectiveOutfitId, {
+    const fabricTex = look ? null : getCachedOutfitTexture(effectiveOutfitId, {
       jacketHex: palette.jacket,
       shirtHex: palette.shirt,
       style: textureStyle,
     });
-    const isJeans = effectiveOutfitId === 'sunset-gold' || isBiker;
-    const denimTex = getCachedDenimTexture(palette.pants, isJeans);
+    const isJeans = look ? palette.pants === '#2f4a73' : effectiveOutfitId === 'sunset-gold' || isBiker;
+    const denimTex = look && !isJeans ? null : getCachedDenimTexture(palette.pants, isJeans);
 
     const jacketMat = track(
       new THREE.MeshStandardMaterial({
         color: fabricTex ? '#ffffff' : palette.jacket,
         map: fabricTex || null,
-        roughness: isBiker ? 0.26 : isCourier || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
-        metalness: isBiker ? 0.24 : isCourier || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
+        roughness: look ? 0.8 : isBiker ? 0.26 : isCourier || isPolice ? 0.58 : isSwat ? 0.72 : 0.42,
+        metalness: look ? 0 : isBiker ? 0.24 : isCourier || isPolice ? 0.04 : isSwat ? 0.14 : 0.10,
       })
     );
     const oliveBrownMat = isPolice
@@ -1842,6 +1898,10 @@ export class CharacterRig {
 
     // Keep references for subtle hit-flash feedback
     this._flashMaterials = [jacketMat, pantsMat, skinMat];
+    const legMat = look?.skirt ? skinMat : pantsMat;
+    const calfMat = look?.skirt || look?.shorts ? skinMat : pantsMat;
+    const slim = look?.female ? 0.86 : 1;
+    if (look) this.group.scale.setScalar(look.height);
 
     // === SCULPTED PELVIS & BELTED WAIST ===
     const pelvis = new THREE.Mesh(g.pelvis, pantsMat);
@@ -1855,7 +1915,8 @@ export class CharacterRig {
     const buckleMat = isCourier || isViceWhite || isPolice ? goldMat : silverMat;
     const buckle = new THREE.Mesh(g.buckle, buckleMat);
     buckle.position.set(0, 1.028, 0.122);
-    this.bodyPivot.add(buckle);
+    // Under an untucked top the buckle would stick out through the cloth
+    if (isCourier || isPolice || isSwat || (look?.female && !look.skirt)) this.bodyPivot.add(buckle);
 
     // Belt keepers around waist
     for (const [lx, lz, ry] of [
@@ -1885,20 +1946,22 @@ export class CharacterRig {
     // === SCULPTED ATHLETIC TORSO & SHOULDER CAPS ===
     const torso = new THREE.Mesh(g.torso, jacketMat);
     torso.position.y = 1.020;
+    torso.scale.set(slim, 1, look?.female ? 0.93 : 1);
     torso.receiveShadow = true;
     this.bodyPivot.add(torso);
 
     const shoulderYoke = new THREE.Mesh(g.shoulderYoke, jacketMat);
     shoulderYoke.rotation.z = Math.PI / 2;
     shoulderYoke.position.set(0, 1.472, -0.004);
+    shoulderYoke.scale.set(slim, slim, slim);
     this.bodyPivot.add(shoulderYoke);
 
     const seamMat = isPolice ? oliveBrownMat : jacketMat;
     const seamL = new THREE.Mesh(g.shoulderSeam, seamMat);
-    seamL.position.set(-0.208, 1.470, -0.004);
+    seamL.position.set(-0.208 * slim, 1.470, -0.004);
     seamL.scale.x = -1;
     const seamR = new THREE.Mesh(g.shoulderSeam, seamMat);
-    seamR.position.set(0.208, 1.470, -0.004);
+    seamR.position.set(0.208 * slim, 1.470, -0.004);
     this.bodyPivot.add(seamL, seamR);
 
     if (isSwat) {
@@ -1983,6 +2046,20 @@ export class CharacterRig {
         badgeCore,
         namePlate
       );
+    } else if (look && look.top !== 'open') {
+      const hem = new THREE.Mesh(look.skirt ? g.skirt : g.blazerHem, look.skirt || !look.female ? jacketMat : pantsMat);
+      hem.position.y = look.skirt ? 0.99 : 0.93;
+      hem.scale.x = look.skirt ? 1 : slim;
+      const neckline = new THREE.Mesh(g.neckline, look.top === 'tee' ? shirtMat : jacketMat);
+      neckline.rotation.x = Math.PI / 2 + 0.2;
+      neckline.position.set(0, 1.536, 0.008);
+      this.bodyPivot.add(hem, neckline);
+      if (look.top === 'tee') {
+        const stripe = new THREE.Mesh(g.chestStripe, shirtMat);
+        stripe.position.y = 1.02;
+        stripe.scale.copy(torso.scale);
+        this.bodyPivot.add(stripe);
+      }
     } else if (isCourier) {
       // Night courier jacket: high closed collar, full amber zip and a dispatch radio on the shoulder
       const collar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.1, 0.075, 16, 1, true)), jacketMat);
@@ -2003,19 +2080,19 @@ export class CharacterRig {
 
       const innerShirt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.064, 0.43, 12)), shirtMat);
       innerShirt.scale.set(1.12, 1, 0.48);
-      innerShirt.position.set(0, 1.275, 0.118);
+      innerShirt.position.set(0, 1.275, 0.132);
 
       const chestSkin = new THREE.Mesh(track(new THREE.ConeGeometry(0.062, 0.125, 10)), skinMat);
       chestSkin.rotation.x = Math.PI - 0.24;
       chestSkin.scale.set(1.0, 1.0, 0.42);
-      chestSkin.position.set(0, 1.488, 0.122);
+      chestSkin.position.set(0, 1.488, 0.132);
 
       // Sculpted notched 80s blazer lapels (zero BoxGeometry slabs!)
       const lapelL = new THREE.Mesh(g.blazerLapelL, jacketMat);
-      lapelL.position.set(-0.036, 1.365, 0.142);
+      lapelL.position.set(-0.036, 1.365, 0.156);
       lapelL.rotation.set(-0.08, -0.20, 0.06);
       const lapelR = new THREE.Mesh(g.blazerLapelR, jacketMat);
-      lapelR.position.set(0.036, 1.365, 0.142);
+      lapelR.position.set(0.036, 1.365, 0.156);
       lapelR.rotation.set(-0.08, 0.20, -0.06);
 
       const backCollar = new THREE.Mesh(
@@ -2027,7 +2104,7 @@ export class CharacterRig {
 
       const pocketSq = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.0085, 0.036, 4, 6)), shirtMat);
       pocketSq.rotation.z = Math.PI / 2 + 0.08;
-      pocketSq.position.set(-0.118, 1.395, 0.152);
+      pocketSq.position.set(-0.118, 1.395, 0.158);
 
       const chain = new THREE.Mesh(track(new THREE.TorusGeometry(0.068, 0.007, 8, 18, Math.PI)), goldMat);
       chain.rotation.set(0.24, 0, Math.PI);
@@ -2104,27 +2181,28 @@ export class CharacterRig {
 
     const browL = new THREE.Mesh(g.brow, hairMat);
     browL.rotation.z = Math.PI / 2 - 0.10;
-    browL.position.set(-0.034, 0.038, 0.090);
+    browL.position.set(-0.034, 0.036, 0.097);
     const browR = new THREE.Mesh(g.brow, hairMat);
     browR.rotation.z = Math.PI / 2 + 0.10;
-    browR.position.set(0.034, 0.038, 0.090);
+    browR.position.set(0.034, 0.036, 0.097);
 
     const eyeWL = new THREE.Mesh(g.eyeWhite, eyeWhiteMat);
-    eyeWL.scale.set(1.12, 0.68, 0.62);
-    eyeWL.position.set(-0.033, 0.016, 0.086);
+    eyeWL.scale.set(1.25, 0.8, 0.62);
+    eyeWL.position.set(-0.033, 0.014, 0.095);
     const eyeWR = eyeWL.clone();
     eyeWR.position.x = 0.033;
 
     const pupilL = new THREE.Mesh(g.eyePupil, eyePupilMat);
     pupilL.scale.set(1.0, 1.0, 0.6);
-    pupilL.position.set(-0.033, 0.016, 0.092);
+    pupilL.position.set(-0.033, 0.014, 0.1025);
     const pupilR = pupilL.clone();
     pupilR.position.x = 0.033;
 
     const mouthShadow = new THREE.Mesh(g.mouth, mouthShadowMat);
     mouthShadow.rotation.z = Math.PI / 2;
-    mouthShadow.position.set(0, -0.060, 0.086);
-    this.headGroup.add(browL, browR, eyeWL, eyeWR, pupilL, pupilR, mouthShadow);
+    mouthShadow.position.set(0, -0.058, 0.092);
+    this.headGroup.add(browL, browR, mouthShadow);
+    if (!wearsShades) this.headGroup.add(eyeWL, eyeWR, pupilL, pupilR);
 
     for (const side of [-1, 1]) {
       const ear = new THREE.Mesh(g.ear, skinMat);
@@ -2187,6 +2265,19 @@ export class CharacterRig {
       sbR.scale.set(0.85, 0.55, 0.85);
       sbR.position.set(0.082, 0.014, 0.014);
       this.headGroup.add(buzzCap, sbL, sbR);
+    } else if (resolvedHairStyle === 'long') {
+      const hairShell = new THREE.Mesh(g.hairShell, hairMat);
+      hairShell.position.set(0, 0.016, -0.006);
+      const back = new THREE.Mesh(g.longHair, hairMat);
+      back.scale.set(0.108, 0.175, 0.062);
+      back.position.set(0, -0.045, -0.062);
+      this.headGroup.add(hairShell, back, new THREE.Mesh(g.hairLockFront, hairMat), new THREE.Mesh(g.hairLockTempleR, hairMat));
+      for (const side of [-1, 1]) {
+        const fall = new THREE.Mesh(g.longHair, hairMat);
+        fall.scale.set(0.026, 0.135, 0.05);
+        fall.position.set(side * 0.086, -0.045, -0.012);
+        this.headGroup.add(fall);
+      }
     } else if (resolvedHairStyle === 'slickback') {
       const hairShell = new THREE.Mesh(g.hairShell, hairMat);
       hairShell.position.set(0, 0.014, -0.008);
@@ -2419,13 +2510,13 @@ export class CharacterRig {
       const elbow = new THREE.Group();
       elbow.position.set(0, -0.285, 0);
 
-      const forearmMat = isSwat ? swatArmorMat : skinMat;
+      const forearmMat = isSwat ? swatArmorMat : look?.longSleeve ? jacketMat : skinMat;
       const elbowCap = new THREE.Mesh(g.elbowJoint, forearmMat);
       const forearm = new THREE.Mesh(g.forearm, forearmMat);
       elbow.add(elbowCap, forearm);
 
       // Gleaming Gold 1986 Wristwatch on left wrist
-      if (isLeft && !isSwat) {
+      if (isLeft && !isSwat && !look) {
         const watchBand = new THREE.Mesh(g.watchBand, goldMat);
         watchBand.position.y = -0.214;
         const watchBezel = new THREE.Mesh(g.watchBezel, goldMat);
@@ -2459,8 +2550,8 @@ export class CharacterRig {
       return shoulder;
     };
 
-    this.leftArm = buildArm(-0.236, true);
-    this.rightArm = buildArm(0.236, false);
+    this.leftArm = buildArm(-0.236 * slim, true);
+    this.rightArm = buildArm(0.236 * slim, false);
     this.bodyPivot.add(this.leftArm, this.rightArm);
 
     // === DETAILED 3D WEAPONS IN RIGHT HAND ===
@@ -2765,17 +2856,18 @@ export class CharacterRig {
       const hip = new THREE.Group();
       hip.position.set(xOffset, 0.925, 0);
 
-      const thigh = new THREE.Mesh(g.thigh, pantsMat);
+      const thigh = new THREE.Mesh(g.thigh, legMat);
 
       const knee = new THREE.Group();
       knee.position.set(0, -0.425, 0);
 
-      const kneeCap = new THREE.Mesh(g.kneeJoint, pantsMat);
+      const kneeCap = new THREE.Mesh(g.kneeJoint, calfMat);
       kneeCap.scale.set(0.96, 1.0, 1.05);
-      const calf = new THREE.Mesh(g.calf, pantsMat);
+      const calf = new THREE.Mesh(g.calf, calfMat);
 
-      const hemCuff = new THREE.Mesh(g.pantHemCuff, pantsMat);
-      hemCuff.position.y = -0.365;
+      const hemCuff = new THREE.Mesh(g.pantHemCuff, legMat);
+      hemCuff.position.y = look?.shorts ? 0.02 : -0.365;
+      if (look?.shorts) hemCuff.scale.set(1.3, 1, 1.3);
 
       if (isSwat) {
         const pad = new THREE.Mesh(g.kneePad, swatArmorMat);

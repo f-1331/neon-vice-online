@@ -187,7 +187,16 @@ export function drawSeen(groups, camera, draw) {
     if (!g?.visible) continue;
     _ball.center.copy(g.position);
     const far = g.position.y < 3 && Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z) > FAR_ON_GROUND;
-    if (!far && _frustum.intersectsSphere(_ball)) continue;
+    if (!far && _frustum.intersectsSphere(_ball)) {
+      if (g._unseen) {
+        // Its small parts were last judged at some old place, so wheels could be missing for a moment
+        g._unseen = false;
+        g.updateMatrixWorld();
+        hideTinyMeshes(g, camera);
+      }
+      continue;
+    }
+    g._unseen = true;
     g.visible = false;
     hidden.push(g);
   }
