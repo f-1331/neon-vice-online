@@ -9,6 +9,8 @@ import {
   ROADS,
 } from '../config/worldData';
 import { isBoatModel } from '../config/vehicleSpecs';
+import { CITY_PLACES } from '../config/cityPlaces';
+import { OUTER_ISLAND_FILLS, drawPlaceIcon } from './mapPlaces';
 import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
 
 const SIZE = 176;
@@ -544,7 +546,7 @@ export default function Minimap({ radarData }) {
           ctx.stroke();
         } else if (['south-vice-keys', 'windward-key', 'mangrove-cay', 'harvest-island'].includes(poly.id)) {
           traceWorldPolygon(ctx, poly.points);
-          ctx.fillStyle = '#4ea654';
+          ctx.fillStyle = OUTER_ISLAND_FILLS[poly.id] || '#4ea654';
           ctx.fill();
           traceWorldPolygon(ctx, poly.points);
           ctx.strokeStyle = '#2c6a32';
@@ -705,6 +707,41 @@ export default function Minimap({ radarData }) {
           ctx.strokeStyle = '#0369a1';
           ctx.stroke();
           ctx.strokeStyle = '#2d2638';
+        }
+      }
+
+      // Named places: an upright icon each, and the name of the closest one
+      {
+        let closest = null;
+        let closestDist = 110;
+        for (const p of CITY_PLACES) {
+          const dist = Math.hypot(p.x - self.x, p.z - self.z);
+          if (dist > RADIUS / scale) continue;
+          if (dist < closestDist) {
+            closest = p;
+            closestDist = dist;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.z);
+          ctx.rotate(-camYaw);
+          ctx.scale(1 / scale, 1 / scale);
+          drawPlaceIcon(ctx, p.kind, 0, 0, 11);
+          ctx.restore();
+        }
+        if (closest) {
+          ctx.save();
+          ctx.translate(closest.x, closest.z);
+          ctx.rotate(-camYaw);
+          ctx.scale(1 / scale, 1 / scale);
+          ctx.font = '700 9px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(9, 6, 22, 0.9)';
+          ctx.strokeText(closest.name, 0, 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(closest.name, 0, 14);
+          ctx.restore();
         }
       }
 

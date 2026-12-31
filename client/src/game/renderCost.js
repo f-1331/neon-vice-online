@@ -179,15 +179,17 @@ const FAR_ON_GROUND = 280;
 
 // Draws with the cars and people that are behind the camera or far away left out.
 // Each has dozens of parts, so skipping them whole is much cheaper than letting three test every part.
-export function drawSeen(groups, camera, draw) {
+// standIns (FarCars, FarPeople) draw the ones that are some way off as light copies instead.
+export function drawSeen(groups, camera, draw, ...standIns) {
   camera.updateMatrixWorld();
   _frustum.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const hidden = [];
+  for (const s of standIns) s.begin();
   for (const g of groups) {
     if (!g?.visible) continue;
     _ball.center.copy(g.position);
     const far = g.position.y < 3 && Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z) > FAR_ON_GROUND;
-    if (!far && _frustum.intersectsSphere(_ball)) {
+    if (!far && _frustum.intersectsSphere(_ball) && !standIns.some((s) => s.take(g, camera))) {
       if (g._unseen) {
         // Its small parts were last judged at some old place, so wheels could be missing for a moment
         g._unseen = false;
@@ -200,6 +202,7 @@ export function drawSeen(groups, camera, draw) {
     g.visible = false;
     hidden.push(g);
   }
+  for (const s of standIns) s.end();
   draw();
   for (const g of hidden) g.visible = true;
 }
@@ -216,8 +219,9 @@ export function hideTinyMeshes(root, camera) {
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const { center, radius } = o.geometry.boundingSphere;
     _pos.copy(center).applyMatrix4(o.matrixWorld);
-    const size = radius * o.matrixWorld.getMaxScaleOnAxis();
-    if (size < _pos.distanceTo(_camPos) * MIN_SIZE_RATIO) o.layers.disable(0);
+    const size = Math.max(radius * o.matrixWorld.getMaxScaleOnAxis(), o.userData.minSize ?? 0);
+    const away = _pos.distanceTo(_camPos);
+    if (size < away * MIN_SIZE_RATIO || away - size > (o.userData.reach ?? Infinity)) o.layers.disable(0);
     else o.layers.enable(0);
   });
 }

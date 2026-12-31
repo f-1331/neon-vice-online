@@ -742,6 +742,8 @@ export function getDistrictAt(x, z) {
   if (x >= 600 && z <= -600) return 'Windward Key';
   if (x >= 600 && z >= 600) return 'Mangrove Cay';
   if (x <= -640 && z >= 680) return 'Harvest Island';
+  // The two outer bridges start where Paradise Island's coast ends
+  if (Math.abs(x - 950) <= 9 && Math.abs(z) > 486) return z > 0 ? 'Lagoon Bridge' : 'Trade Wind Bridge';
   if (x >= 685) {
     if (x >= 1110) return 'Paradise Beach';
     if (z < -120) return 'Paradise Casino Strip';
@@ -868,6 +870,13 @@ export const PAY_N_SPRAY = {
   radius: 6.5,
   cost: 450,
 };
+
+// Weapon and ammo stores, on land and clear of roads and buildings
+export const GUN_SHOPS = [
+  { id: 'ammu-ocean', name: 'Palmetto Beach Gulf Outfitters', x: 278, z: 186, rotY: Math.PI / 2 },
+  { id: 'ammu-downtown', name: 'Downtown Gulf Outfitters', x: -214, z: -195, rotY: Math.PI / 2 },
+  { id: 'ammu-vicepoint', name: 'Lantern Point Gulf Outfitters', x: 284, z: -345, rotY: Math.PI / 2 },
+];
 
 // 10 Solmar Petrol, Metan-Gaz, Diesel & Avia-Kerosen Refueling Stations across ALL 10 Islands!
 export const GAS_STATIONS = [
@@ -1031,7 +1040,7 @@ export const BUILDINGS = [
   { id: 'ei-collins-hotel', x: 360, z: -490, w: 38, d: 36, h: 30, color: '#fce2ef', trim: '#00e5ff', neon: '#ff6ec7', sign: 'COLLINS GRAND', deco: 'stepped', district: 'North Lantern Point' },
   { id: 'ei-south-marina', x: 250, z: 505, w: 46, d: 34, h: 22, color: '#d8f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'SOUTH MARINA CLUB', deco: 'club', district: 'South Marina' },
   { id: 'ei-cape-hotel', x: 250, z: 625, w: 44, d: 34, h: 26, color: '#fff3e4', trim: '#ff70a6', neon: '#ffb347', sign: 'CAPE SOLMAR HOTEL', deco: 'oceanview', district: 'South Marina' },
-  { id: 'kv-resort', x: 0, z: 525, w: 44, d: 26, h: 18, color: '#fff4eb', trim: '#00e5ff', neon: '#ffd84d', sign: 'KEY SOLMAR RESORT', deco: 'mansion', district: 'Key Solmar Island' },
+  { id: 'kv-resort', x: 0, z: 525, w: 48, d: 30, h: 18, color: '#fff4eb', trim: '#00e5ff', neon: '#ffd84d', sign: 'KEY SOLMAR RESORT', deco: 'mansion', district: 'Key Solmar Island' },
   { id: 'wi-fin-tower1', x: -250, z: -490, w: 44, d: 40, h: 78, color: '#3b4d63', trim: '#00f0ff', neon: '#00f0ff', sign: 'SOLMAR FINANCIAL', deco: 'skyscraper', district: 'Financial District' },
   { id: 'wi-fin-tower2', x: -250, z: -630, w: 44, d: 40, h: 88, color: '#334155', trim: '#ff2a85', neon: '#ff4d94', sign: 'MIAMI APEX TOWER', deco: 'skyscraper', district: 'Financial District' },
   { id: 'wi-west-mall', x: -382, z: -490, w: 52, d: 40, h: 28, color: '#f1e4dc', trim: '#ff2a85', neon: '#00f0ff', sign: 'DOWNTOWN PLAZA', deco: 'mall', district: 'Financial District' },
@@ -1164,6 +1173,14 @@ export const INITIAL_PICKUPS = [
   { id: 'pk-outfit-2', type: 'outfit', x: 284, z: -92, active: true },
   { id: 'pk-outfit-3', type: 'outfit', x: 18, z: 68, active: true },
   { id: 'pk-outfit-4', type: 'outfit', x: -216, z: -248, active: true },
+  // Something to pick up at the named places (cityPlaces.js); cash stays rare so money is still earned
+  ...[
+    ['windfarm', 'health', 813, -845], ['telescope', 'armor', 1050, -895], ['camp', 'health', 848, -1072], ['fair', 'cash', 902, 865],
+    ['boardwalk', 'health', 1049, 956], ['stilts', 'health', 843, 1103], ['waterpark', 'armor', 1048, 1088], ['farm', 'health', -1125, 929],
+    ['millpond', 'armor', -1035, 1065], ['orchard', 'cash', -915, 1115], ['market', 'health', 833, -31], ['palmhouse', 'health', 876, -16],
+    ['drivein', 'cash', 362, -984], ['skatepark', 'health', 456, 310], ['slides', 'health', 467, 92], ['containers', 'armor', -941, -167],
+    ['courts', 'health', -703, -570], ['koi', 'health', -452, 1102], ['bandshell', 'armor', 366, -1066],
+  ].map(([place, type, x, z]) => ({ id: `pk-${place}`, type, x, z, active: true })),
 ];
 
 export const POLICE_PATROL_SPAWNS = [
@@ -1272,7 +1289,18 @@ const afloat = [
   ['trawler', -752, 330], ['trawler', 1243, 960], ['trawler', -645, 960],
 ].map(([model, x, z], i) => ({ id: `boat-new-${i + 1}`, model, name: VEHICLE_SPECS[model].name, color: VEHICLE_SPECS[model].color, neon: VEHICLE_SPECS[model].neon, x, z, yaw: 0 }));
 
-INITIAL_VEHICLES.push(...PARKED_VEHICLES.map(([model, x, z, yaw, color], i) => ({ id: `park-${i + 1}`, model, name: VEHICLE_SPECS[model].name, color, neon: VEHICLE_SPECS[model].neon, x, z, yaw })), ...afloat);
+// Cars left at the named places, each one fitting where it stands
+const atPlaces = [
+  ['windfarm', 'van', 863, -818, 0], ['telescope', 'wagon', 1012, -821, 0], ['camp', 'camper', 864, -1076, 1.5708],
+  ['lookout', 'buggy', 1052, -1046, 0], ['fair', 'icecream', 815, 965, 1.5708], ['stilts', 'pickup', 773, 1102, 0],
+  ['waterpark', 'bus', 1012, 1135, 1.5708], ['farm', 'pickup', -1085, 919, 1.5708], ['farm2', 'rancher', -1048, 920, 0],
+  ['sunflowers', 'buggy', -912, 988, 0], ['millpond', 'wagon', -1145, 1125, 0], ['orchard', 'boxtruck', -784, 1077, 0],
+  ['market', 'van', 840, -14, 1.5708], ['drivein', 'hotrod', 338, -962, 3.1416], ['skatepark', 'scooter', 466, 326, 0],
+  ['containers', 'boxtruck', -922, -156, 0], ['courts', 'chopper', -684, -550, 0], ['clock', 'scooter', -707, 10, 0],
+  ['kart', 'buggy', 420, 1141, 1.5708], ['bandshell', 'limo', 369, -1041, 1.5708],
+].map(([place, model, x, z, yaw]) => ({ id: `car-${place}`, model, name: VEHICLE_SPECS[model].name, color: VEHICLE_SPECS[model].color, neon: VEHICLE_SPECS[model].neon, x, z, yaw }));
+
+INITIAL_VEHICLES.push(...atPlaces, ...PARKED_VEHICLES.map(([model, x, z, yaw, color], i) => ({ id: `park-${i + 1}`, model, name: VEHICLE_SPECS[model].name, color, neon: VEHICLE_SPECS[model].neon, x, z, yaw })), ...afloat);
 
 function generateFenceAabbs() {
   const fences = [

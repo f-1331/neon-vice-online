@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CITY_PLACES } from '../config/cityPlaces';
+import { OUTER_ISLAND_FILLS, drawPlaceIcon } from './mapPlaces';
 import { Compass, Crosshair, MapPin, Navigation, Trash2, X } from 'lucide-react';
 import {
   BRIDGES,
@@ -7,6 +8,7 @@ import {
   CAR_DEALERSHIPS,
   CITY_FILLER_BUILDINGS,
   GAS_STATIONS,
+  GUN_SHOPS,
   INITIAL_PICKUPS,
   ISLAND_POLYGONS,
   OCEAN_BOUNDS,
@@ -67,6 +69,7 @@ const QUICK_LANDMARKS = [
   { id: 'escobar-airport', label: "Halloran Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
   { id: 'fort-baxter', label: 'Fort Calder Air Base', x: -540, z: 324, color: '#a3e635' },
   { id: 'cape-lighthouse', label: 'Cape Solmar Lighthouse', x: 404, z: 642, color: '#fb7185' },
+  ...GUN_SHOPS.map((g) => ({ id: g.id, label: `🎯 ${g.name}`, x: g.x, z: g.z, color: '#fb923c' })),
   ...CITY_PLACES.map((p) => ({ id: `place-${p.id}`, label: p.name, x: p.x, z: p.z, color: '#34d399' })),
 ];
 
@@ -542,7 +545,7 @@ export default function MapModal({
           ctx.stroke();
         } else if (['south-vice-keys', 'windward-key', 'mangrove-cay', 'harvest-island'].includes(poly.id)) {
           tracePolygon(poly.points);
-          ctx.fillStyle = '#4ea654';
+          ctx.fillStyle = OUTER_ISLAND_FILLS[poly.id] || '#4ea654';
           ctx.fill();
           tracePolygon(poly.points);
           ctx.strokeStyle = '#2c6a32';
@@ -929,23 +932,21 @@ export default function MapModal({
 
       // Named places
       ctx.save();
-      ctx.font = '700 7px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
       for (const p of CITY_PLACES) {
         const pt = worldToCanvas(p.x, p.z);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#34d399';
-        ctx.fill();
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = '#08231a';
-        ctx.stroke();
-        if (!zoomed) continue; // the names only fit in the 2x view; the list beside the map has them all
+        // The canvas is shown at about half size: big icons at 1x, names once zoomed in
+        drawPlaceIcon(ctx, p.kind, pt.x, pt.y, zoomed ? 10 : 14);
+        if (!zoomed) continue;
+        ctx.font = '700 8px system-ui, sans-serif';
         ctx.lineWidth = 2.4;
         ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
-        ctx.strokeText(p.name, pt.x, pt.y + 11);
-        ctx.fillStyle = '#d1fae5';
-        ctx.fillText(p.name, pt.x, pt.y + 11);
+        ctx.fillStyle = '#ffffff';
+        // Two lines, or neighbours' names run into each other
+        const [first, ...rest] = p.name.split(' ');
+        [first, rest.join(' ')].forEach((line, i) => {
+          ctx.strokeText(line, pt.x, pt.y + 13 + i * 8);
+          ctx.fillText(line, pt.x, pt.y + 13 + i * 8);
+        });
       }
       ctx.restore();
 
@@ -975,8 +976,8 @@ export default function MapModal({
         { label: "HALLORAN INT'L", x: -346, z: 432 },
         { label: 'FORT CALDER AIR BASE', x: -570, z: 625 },
         { label: 'WINDWARD KEY', x: 940, z: -1215 },
-        { label: 'MANGROVE CAY', x: 940, z: 1215 },
-        { label: 'HARVEST ISLAND', x: -960, z: 1215 },
+        { label: 'MANGROVE CAY', x: 940, z: 1255 },
+        { label: 'HARVEST ISLAND', x: -960, z: 1255 },
       ];
       ctx.save();
       ctx.font = '900 8px Orbitron, sans-serif';
@@ -1287,6 +1288,23 @@ export default function MapModal({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('⛽', 0, 0.6);
+        ctx.restore();
+      }
+      for (const shop of GUN_SHOPS) {
+        const sp = worldToCanvas(shop.x, shop.z);
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(48, 22, 8, 0.94)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#fb923c';
+        ctx.stroke();
+        ctx.font = '8.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🎯', 0, 0.6);
         ctx.restore();
       }
       for (const dl of CAR_DEALERSHIPS) {
@@ -1887,6 +1905,7 @@ export default function MapModal({
                 />{' '}
                 Street Races ({STREET_RACES.length})
               </span>
+              <span>🎯 Weapon Shops ({GUN_SHOPS.length})</span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-[9px] font-black text-emerald-300 inline-flex items-center justify-center">
                   $

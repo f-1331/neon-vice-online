@@ -4120,7 +4120,7 @@ export class VehicleRig {
     noseHub.rotation.z = Math.PI / 2;
     noseWheelGroup.add(noseTire, noseHub);
     nosePivot.add(noseWheelGroup);
-    this.group.add(nosePivot);
+    this.chassisGroup.add(nosePivot);
     this.wheelMeshes.push(noseWheelGroup);
     this.frontWheelPivots.push(nosePivot);
 
@@ -4135,7 +4135,7 @@ export class VehicleRig {
       mainHub.rotation.z = Math.PI / 2;
       mainWheelGroup.add(mainTire, mainHub);
       mainPivot.add(mainWheelGroup);
-      this.group.add(mainPivot);
+      this.chassisGroup.add(mainPivot);
       this.wheelMeshes.push(mainWheelGroup);
 
       const pant = new THREE.Mesh(wheelPantGeo, paintMat);
@@ -4762,8 +4762,11 @@ export class VehicleRig {
         this._prevAltitude = altitude;
       }
 
-      const targetRoll =
-        occupied || isAirborne
+      // The Puffin stays level on its wheels while it taxis, or a turn would push one into the ground
+      const taxiing = isDodo && !isAirborne && !(altitude > 0.65);
+      const targetRoll = taxiing
+        ? 0
+        : occupied || isAirborne
           ? THREE.MathUtils.clamp(-steer * 0.34, -0.38, 0.38)
           : isDodo
             ? 0
@@ -4783,7 +4786,8 @@ export class VehicleRig {
       suspTarget.rotation.x = this._suspPitch;
       suspTarget.position.y = this._suspBounce;
     } else if (isBike) {
-      const targetRoll = -steer * 0.28;
+      // The whole bike leans as one piece; the engine already leans the local rider's group by some of it
+      const targetRoll = -steer * 0.32 * Math.min(1, Math.abs(speed) / 6.5) - this.group.rotation.z;
       const targetPitch = isAirborne
         ? 0
         : THREE.MathUtils.clamp(
@@ -4804,6 +4808,14 @@ export class VehicleRig {
       suspTarget.rotation.z = this._suspRoll;
       suspTarget.rotation.x = this._suspPitch;
       suspTarget.position.y = this._suspBounce;
+      for (const pivot of [this.frontWheelPivots[0], this.rearWheelPivot]) {
+        if (!pivot) continue;
+        pivot.userData.axle ??= pivot.position.y;
+        pivot.rotation.order = 'ZYX';
+        pivot.rotation.z = this._suspRoll;
+        pivot.position.x = -Math.sin(this._suspRoll) * pivot.userData.axle;
+        pivot.position.y = Math.cos(this._suspRoll) * pivot.userData.axle;
+      }
     } else {
       const speedFactor = THREE.MathUtils.clamp(speed / 26, -1.1, 1.15);
       const targetPitch = isAirborne
@@ -4971,6 +4983,7 @@ export class VehicleRig {
     rvY = 1.26,
     rvZ = 0.28,
     isSUV = false,
+    kx = 1,
   }) {
     const interior = new THREE.Group();
 
@@ -5015,6 +5028,7 @@ export class VehicleRig {
       seat.position.set(sx, seatY - 0.12, seatZ);
       interior.add(seat);
     }
+    interior.scale.x = kx;
     this.chassisGroup.add(interior);
 
     // Seated 1986 Night Courier Driver Bust
@@ -5057,6 +5071,7 @@ export class VehicleRig {
 
     this.seatedDriver.add(torso, this.driverHeadGroup, this.driverArmsGroup);
     this.seatedDriver.visible = false;
+    this.seatedDriver.scale.x = kx;
     this.chassisGroup.add(this.seatedDriver);
     this._registerLightMeshes();
   }

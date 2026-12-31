@@ -5,6 +5,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { drawSeen, hideTinyMeshes } from './renderCost.js';
+import { FarCars } from './FarCars.js';
+import { FarPeople } from './FarPeople.js';
 
 // 1986 Miami Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
 const VICE_CINEMA_LUT_SHADER = {
@@ -47,8 +49,8 @@ const VICE_CINEMA_LUT_SHADER = {
   `,
 };
 import { ViceCityWorld } from './ViceCityWorld';
-import { CollisionSystem } from './CollisionSystem';
-import { CharacterRig } from './CharacterMesh';
+import { CollisionSystem, resolveVehicleBody } from './CollisionSystem';
+import { CharacterRig, getSharedCharacterShadowMaterial } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
 import { PoliceUnitRig } from './PoliceMesh';
 import { TrafficSystem } from './TrafficSystem';
@@ -117,7 +119,6 @@ const SEND_INTERVAL_MS = 33; // Silky 30Hz velocity-synced multiplayer updates
 
 const CAR_MAX_SPEED = 35.0;
 const CAR_NITRO_SPEED = 47.0; // ~169 km/h with Turbo Nitro!
-const CAR_MAX_REVERSE = -12.0;
 const CAR_ACCEL = 22.5;
 const CAR_BRAKE = 34.0;
 const CAR_DRAG = 6.2;
@@ -195,6 +196,7 @@ export class GameEngine {
     onToast,
     onOpenShop,
     onOpenCasino,
+    onCycleRadio,
     onReady,
   }) {
     this.container = container;
@@ -207,6 +209,7 @@ export class GameEngine {
     this.onToast = onToast;
     this.onOpenShop = onOpenShop;
     this.onOpenCasino = onOpenCasino;
+    this.onCycleRadio = onCycleRadio;
 
     this.destroyed = false;
     this.inputEnabled = true;
@@ -505,11 +508,6 @@ export class GameEngine {
     this.ownedProperties = this._loadOwnedProperties(saved);
     this.completedChapters = new Set(Array.isArray(saved.completedChapters) ? saved.completedChapters : []);
     this.completedRampages = new Set(Array.isArray(saved.completedRampages) ? saved.completedRampages : []);
-    // Backward-compat: seed completedChapters from legacy storyIndex so previously passed chapters stay locked!
-    const legacyDoneCount = Math.max(0, Math.min(STORY_CHAPTERS.length, Number(saved.storyIndex) || 0));
-    for (let i = 0; i < legacyDoneCount; i++) {
-      if (STORY_CHAPTERS[i]?.id) this.completedChapters.add(STORY_CHAPTERS[i].id);
-    }
     this._syncCompletedWorldMarkers();
     this.stuntCount = saved.stuntsCompleted || 0;
     this.stunts = new StuntSystem(this.scene);
@@ -517,6 +515,8 @@ export class GameEngine {
     this.cameraDirector = new CameraDirector(this.camera, this.collision);
     this.traffic = new TrafficSystem(this.scene);
     this.traffic.camera = this.camera;
+    this.farCars = new FarCars(this.scene);
+    this.farPeople = new FarPeople(this.scene, getSharedCharacterShadowMaterial());
     this.effects = new CombatEffects(this.scene);
     this.sfx = new SoundFX();
 
@@ -573,6 +573,7 @@ export class GameEngine {
     this.world.setTimeOfDay?.(this.timeOfDay);
     this._updateCamera(0.016);
     this._emitHudSnapshot(performance.now() + 100);
+    this.farCars.prebuild([...this.vehicles.values(), ...this.traffic.cars]);
     // Compile shaders in parallel off the main thread so the tab keeps answering the server while loading
     // The composer draws into its own target, which needs different shader variants than the screen
     if (this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
@@ -1011,6 +1012,11 @@ export class GameEngine {
   syncCoopStoryIndex(ev) {
     if (!ev || this.missionMode !== 'coop') return;
     const nextIdx = Math.max(0, Math.min(STORY_CHAPTERS.length, Number(ev.storyIndex) || 0));
+    if (ev.completed && ev.chapterId && !this.completedChapters.has(ev.chapterId)) {
+      this.completedChapters.add(ev.chapterId);
+      this._syncCompletedWorldMarkers();
+      this._saveProgress({ completedChapters: [...this.completedChapters] }, Number(ev.rewardCash) || 0);
+    }
     if (nextIdx > this.storyIndex) {
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.onToast?.(
@@ -1018,7 +1024,7 @@ export class GameEngine {
           ev.rewardCash ? ` +$${ev.rewardCash.toLocaleString()}` : ''
         }`
       );
-      writeSaveData({ storyIndex: nextIdx });
+      this._saveProgress({ storyIndex: nextIdx });
       this._startStoryChapter(nextIdx);
     }
   }
@@ -1217,6 +1223,12 @@ export class GameEngine {
     return agl <= maxAgl;
   }
 
+  // Online money lasts only for the session, so a reward that is ticked off for good is also paid into the save
+  _saveProgress(patch, reward = 0) {
+    if (this.socket?.isSolo) writeSaveData(patch);
+    else writeSaveData({ ...patch, cash: loadSaveData().cash + reward });
+  }
+
   selectStoryChapter(idx) {
     const safeIdx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Math.floor(Number(idx) || 0)));
     const chapter = STORY_CHAPTERS[safeIdx];
@@ -1231,12 +1243,13 @@ export class GameEngine {
       clearTimeout(this._chapterNextTimer);
       this._chapterNextTimer = null;
       this.storyCompletedAll = false;
-      writeSaveData({ storyIndex: safeIdx });
+      this._saveProgress({ storyIndex: safeIdx });
       this._startStoryChapter(safeIdx);
       this.lastHudEmit = 0;
       this._emitHudSnapshot(performance.now());
     };
-    if (entryCost > 0) {
+    const restarting = !this.storyCompletedAll && safeIdx === this.storyIndex; // already paid for
+    if (entryCost > 0 && !restarting) {
       this.socket.emit('story:payEntry', { chapterId: chapter.id, entryCost }, (res) => {
         if (res && res.ok === false) {
           this.sfx.playSwitchClick?.();
@@ -1365,17 +1378,23 @@ export class GameEngine {
     this.nitroCharge = 100;
   }
 
+  addPistolAmmo() {
+    this.reserveAmmo.pistol = Math.min(240, (this.reserveAmmo.pistol || 0) + 48);
+    this.sfx.playHitmarker();
+    this.lastHudEmit = 0;
+  }
+
   refillAllAmmo() {
     this.ammo.pistol = WEAPON_STATS.pistol.magSize;
     this.ammo.smg = WEAPON_STATS.smg.magSize;
     this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
     this.ammo.rpg = WEAPON_STATS.rpg.magSize;
     this.ammo.sniper = WEAPON_STATS.sniper.magSize;
-    this.reserveAmmo.pistol = 72;
-    this.reserveAmmo.smg = 160;
-    this.reserveAmmo.shotgun = 40;
-    this.reserveAmmo.rpg = 10;
-    this.reserveAmmo.sniper = 30;
+    this.reserveAmmo.pistol = Math.max(72, this.reserveAmmo.pistol || 0);
+    this.reserveAmmo.smg = Math.max(160, this.reserveAmmo.smg || 0);
+    this.reserveAmmo.shotgun = Math.max(40, this.reserveAmmo.shotgun || 0);
+    this.reserveAmmo.rpg = Math.max(10, this.reserveAmmo.rpg || 0);
+    this.reserveAmmo.sniper = Math.max(30, this.reserveAmmo.sniper || 0);
     this.reloadingUntil = 0;
     this.sfx.playHitmarker();
     this.lastHudEmit = 0;
@@ -2297,8 +2316,14 @@ export class GameEngine {
     };
     this._setSideJobMarkerStyle(0x00f0ff, safe.x, safe.z);
     this.sfx.playMissionChime();
-    this.onToast?.(`☎ THE OPERATOR ("${picked.codename}"): Eliminate ${picked.name} for +$650! (${booth?.name || 'Payphone'})`);
+    this.onToast?.(`☎ THE OPERATOR ("${picked.codename}"): Eliminate ${picked.name} for +$${this._jobReward(40)}! (${booth?.name || 'Payphone'})`);
     this.lastHudEmit = 0;
+  }
+
+  _jobReward(base) {
+    const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
+    const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+    return Math.round(base * malibuMult * hustlerMult);
   }
 
   _updatePayphoneProximity(now) {
@@ -2584,7 +2609,7 @@ export class GameEngine {
       if (now - this._lastEmptyFuelToastAt > 4200) {
         this._lastEmptyFuelToastAt = now;
         const fi = getFuelTypeInfo(spec.fuelType);
-        this.onToast?.(`⛽ OUT OF ${fi.label || fi.short || 'FUEL'}! Refuel at any ⛽ Gas Station or buy a $60 Jerrycan in Shop [B]!`);
+        this.onToast?.(`⛽ OUT OF ${fi.label || fi.short || 'FUEL'}! Refuel at any ⛽ Gas Station or buy a $180 Jerrycan in Shop [B]!`);
       }
     }
     return isEmpty;
@@ -2879,11 +2904,7 @@ export class GameEngine {
       const isHit = this.sideJob.kind === 'hit';
       const level = this.sideJob.level;
       const codename = this.sideJob.codename || 'Contract';
-      const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-      const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
-      const reward = isHit
-        ? Math.round(40 * malibuMult * hustlerMult)
-        : Math.round((14 + Math.min(18, level * 3)) * malibuMult * hustlerMult);
+      const reward = this._jobReward(isHit ? 40 : 14 + Math.min(18, level * 3));
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.socket.emit('story:reward', {
         chapterId: isHit
@@ -3143,10 +3164,10 @@ export class GameEngine {
     if (!egg || this.discoveredEggs.has(egg.id)) return false;
 
     this.discoveredEggs.add(egg.id);
-    writeSaveData({
+    this._saveProgress({
       discoveredEggs: [...this.discoveredEggs],
       storyIndex: this.storyIndex,
-    });
+    }, egg.reward);
     this.sfx.playCheatChime();
     this.socket.emit('story:reward', {
       chapterId: egg.id,
@@ -3915,7 +3936,8 @@ export class GameEngine {
     this._syncCompletedWorldMarkers();
 
     const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-    const totalReward = alreadyDone ? 0 : Math.round((chapter.rewardCash || 0) * malibuMult);
+    const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+    const totalReward = alreadyDone ? 0 : Math.round((chapter.rewardCash || 0) * malibuMult * hustlerMult);
     this.sfx.playMissionChime();
     if (totalReward > 0) {
       this.socket.emit('story:reward', {
@@ -3935,10 +3957,10 @@ export class GameEngine {
         completed: true,
       });
     }
-    writeSaveData({
+    this._saveProgress({
       storyIndex: Math.min(STORY_CHAPTERS.length, nextIdx),
       completedChapters: [...this.completedChapters],
-    });
+    }, totalReward);
 
     this.onStoryEvent?.({
       type: 'completed',
@@ -4432,6 +4454,8 @@ export class GameEngine {
     this.selectWeapon(weaponId);
     if (WEAPON_STATS[weaponId]?.magSize > 0) {
       this.ammo[weaponId] = WEAPON_STATS[weaponId].magSize;
+      // Lend enough to finish the frenzy, now that reloading really spends the reserve
+      this.reserveAmmo[weaponId] = Math.max(this.reserveAmmo[weaponId] || 0, WEAPON_STATS[weaponId].magSize * 2);
     }
     this.reloadingUntil = 0;
 
@@ -4495,10 +4519,11 @@ export class GameEngine {
     this._rampageCooldownUntil = performance.now() + 15000;
     this.completedRampages.add(rm.id);
     this._syncCompletedWorldMarkers();
-    writeSaveData({ completedRampages: [...this.completedRampages] });
+    this._saveProgress({ completedRampages: [...this.completedRampages] }, rm.reward);
 
     const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-    const totalReward = Math.round(rm.reward * malibuMult);
+    const hustlerMult = this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+    const totalReward = Math.round(rm.reward * malibuMult * hustlerMult);
     this.sfx.playMissionChime();
     this.socket.emit('story:reward', {
       chapterId: `rampage-${rm.id}-${Date.now().toString(36)}`,
@@ -4705,7 +4730,9 @@ export class GameEngine {
 
     const rawReward = place === 1 ? sr.reward : place <= 3 ? sr.entryFee || 0 : 0;
     const malibuMult = this.ownedProperties?.has('prop-malibu') ? 1.5 : 1.0;
-    const totalReward = Math.round(rawReward * malibuMult);
+    // Second and third place only get their stake back
+    const hustlerMult = place === 1 && this.ownedPerks?.has('perk_hustler') ? 1.25 : 1.0;
+    const totalReward = Math.round(rawReward * malibuMult * hustlerMult);
     const ordinal = place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`;
 
     if (totalReward > 0) {
@@ -5073,6 +5100,7 @@ export class GameEngine {
     }
     const reloadMult = this.ownedPerks?.has('perk_gunsmith') ? 0.65 : 1.0;
     this.reloadingUntil = now + Math.round(stats.reloadMs * reloadMult);
+    this.sfx.playReload?.();
   }
 
   _finishReload(stats) {
@@ -5158,12 +5186,13 @@ export class GameEngine {
   }
 
   _computeBoatExitPosition(boatX, boatZ, boatYaw) {
-    // If a pier or shore is within 4m, step cleanly onto land; otherwise swim beside the boat!
+    // If a pier or shore is near, step cleanly onto land; otherwise swim beside the boat!
+    // The reach covers a trawler nosed in to the shore, its centre a bow's length out
     const nearestShore = clampToNearestLand(boatX, boatZ, 0.7);
     const shoreDist = Math.hypot(nearestShore.x - boatX, nearestShore.z - boatZ);
-    if (shoreDist <= 4.0 && isPointOnLand(nearestShore.x, nearestShore.z, 0.45)) {
+    if (shoreDist <= 5.6 && isPointOnLand(nearestShore.x, nearestShore.z, 0.45)) {
       const safeShore = this.collision.resolvePlayerCircle(nearestShore.x, nearestShore.z, 0.6);
-      if (Math.hypot(safeShore.x - boatX, safeShore.z - boatZ) <= 4.6) {
+      if (Math.hypot(safeShore.x - boatX, safeShore.z - boatZ) <= 6.2) {
         return { x: safeShore.x, y: 0, z: safeShore.z, swimming: false };
       }
     }
@@ -5258,7 +5287,7 @@ export class GameEngine {
     }
 
     if (action.id === 'jukebox') {
-      this._cycleRadioStation?.();
+      this.onCycleRadio?.();
       this.malibuVip?.triggerStrobeBoost?.(5.0);
       this.sfx.playPackagePickup?.();
       this.onToast?.('🎧 Meridian DJ Synthwave Deck — Track Switched & Disco Strobe Boost!');
@@ -5341,10 +5370,13 @@ export class GameEngine {
       const savedBoatYaw = this.carState.yaw;
       const isHeliExit = isAircraftModel(prevVehicle?.meta?.model);
       let heliLandY = 0;
+      let heliRestY = 0; // where an abandoned aircraft ends up
       let heliParachuteBail = false;
       if (isHeliExit) {
-        const rooftopY = this._getRooftopHeightAt(this.carState.x, this.carState.z, this.carState.y);
+        const groundY = this._getTerrainY(this.carState.x, this.carState.z);
+        const rooftopY = Math.max(groundY, this._getRooftopHeightAt(this.carState.x, this.carState.z, this.carState.y));
         const agl = Math.max(0, this.carState.y - rooftopY);
+        heliRestY = groundY;
         const onSafeSurface = rooftopY > 0 || isPointOnLand(this.carState.x, this.carState.z, 0.5);
         if (agl > 2.8) {
           // Mid-air Heron Bailout -> Deploy 3D 1986 Neon Parachute!
@@ -5388,7 +5420,7 @@ export class GameEngine {
           prevVehicle.target.speed = 0;
           prevVehicle.target.drifting = false;
           prevVehicle.target.nitro = false;
-          const settledHeliY = isHeliExit && !heliParachuteBail ? heliLandY : 0;
+          const settledHeliY = !isHeliExit ? 0 : heliParachuteBail ? heliRestY : heliLandY;
           prevVehicle.current.y = settledHeliY;
           prevVehicle.rig.group.position.y = settledHeliY;
           prevVehicle.rig.group.rotation.x = 0;
@@ -5441,7 +5473,7 @@ export class GameEngine {
         this.vehicleToggleBusy = false;
         if (res?.ok && res.player) {
           if (prevVehicle) {
-            const settledY = isHeliExit && !heliParachuteBail ? heliLandY : 0;
+            const settledY = !isHeliExit ? 0 : heliParachuteBail ? heliRestY : heliLandY;
             prevVehicle.current.y = settledY;
             prevVehicle.rig.group.position.y = settledY;
             prevVehicle.rig.group.rotation.x = 0;
@@ -5675,10 +5707,10 @@ export class GameEngine {
       this.cameraDirector?.addShake(fireRocket ? 0.25 : 0.06);
 
       const dmg = fireRocket ? 110 : 22;
-      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, range);
+      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, wallD);
       if (barrelShot) this._detonateExplosiveBarrel(barrelShot.x, barrelShot.z);
       this._tryHitVcpdHelicopter(camPos, aimDir, range, dmg);
-      const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, range, dmg);
+      const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, wallD, dmg);
       if (tcShot?.exploded) {
         const ex = typeof tcShot.exploded === 'object' ? tcShot.exploded : hitPoint;
         this.effects?.spawnExplosion?.(ex.x, 0.85, ex.z);
@@ -5929,6 +5961,16 @@ export class GameEngine {
       return null;
     };
 
+    for (const [id, entry] of this.remotePlayers.entries()) {
+      // Own passengers sit on the camera ray
+      if (entry.meta.alive === false || entry.meta.vehicleId === this.localState.vehicleId) continue;
+      const t = checkRayHit(entry.current.x, entry.current.y + 1.05, entry.current.z, 0.72, 1.15);
+      if (t !== null) {
+        bestHitT = t;
+        hitTargetId = id;
+      }
+    }
+
     for (const [id, cop] of this.policeUnits.entries()) {
       if (!cop.meta.alive) continue;
       const isOfficer = cop.meta.kind === 'officer';
@@ -6015,7 +6057,8 @@ export class GameEngine {
       this._unlockEasterEgg('egg-shoot-moon');
     }
 
-    const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, aimDir, stats.range, stats.damage);
+    const clearRange = Math.min(stats.range, wallDist);
+    const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, aimDir, clearRange, stats.damage);
     if (pedShot?.hit) {
       this.sfx.playPedHit();
       this.onHitmarker?.(Boolean(pedShot.knockedOut || pedShot.killed));
@@ -6025,7 +6068,7 @@ export class GameEngine {
       this._reportCrime(1);
     }
 
-    const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, stats.range, stats.damage);
+    const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, clearRange, stats.damage);
     if (tcShot?.hit) {
       const sp = tcShot.point || tcShot.hitPos || hitPoint;
       this.sfx.playHitmarker();
@@ -6114,6 +6157,7 @@ export class GameEngine {
         this.ammo[stats.id] -= 1;
         if (this.ammo[stats.id] <= 0 && (this.reserveAmmo[stats.id] || 0) > 0) {
           this.reloadingUntil = now + stats.reloadMs;
+          this.sfx.playReload?.();
         }
       }
     }
@@ -6258,6 +6302,20 @@ export class GameEngine {
 
     const muzzleOrigin = this.localRig.getMuzzleWorldPosition();
 
+    // Only people have heads, and the height counts from their own feet (roofs, balconies)
+    const headTarget = policeTargetId ? this.policeUnits.get(policeTargetId) : null;
+    const feetY = hitTargetId
+      ? this.remotePlayers.get(hitTargetId).current.y
+      : headTarget?.meta.kind === 'officer'
+        ? headTarget.current.y || 0
+        : guardHit
+          ? guardHit.rig.group.position.y
+          : vigilanteHit
+            ? this.sideJob.target.y || 0
+            : null;
+    const isHeadHit =
+      stats.id !== 'fists' && feetY !== null && camPos.y + aimDir.y * bestHitT - feetY >= 1.38;
+
     // === CHROME SHOTGUN (5-pellet tight cone spread + heavy close-range blast!) ===
     if (isShotgun) {
       const hitPoint = camPos.clone().addScaledVector(aimDir, Math.min(bestHitT, stats.range + 2));
@@ -6295,7 +6353,7 @@ export class GameEngine {
         const pEnd = camPos.clone().addScaledVector(pDir, pDist);
         this.effects.spawnTracer(muzzleOrigin, pEnd, 'pistol');
 
-        const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, pDir, stats.range, pelletDmg);
+        const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, pDir, Math.min(stats.range, pWall), pelletDmg);
         if (pedShot?.hit) {
           pedHitAny = true;
           const sp = pedShot.point || pedShot.hitPos || pEnd;
@@ -6303,7 +6361,7 @@ export class GameEngine {
           else this.effects?.spawnWallSparks?.(sp.x, sp.y ?? 1.0, sp.z);
         }
 
-        const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, pDir, stats.range, pelletDmg);
+        const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, pDir, Math.min(stats.range, pWall), pelletDmg);
         if (tcShot?.hit) {
           tcHitAny = true;
           const sp = tcShot.point || tcShot.hitPos || pEnd;
@@ -6337,12 +6395,12 @@ export class GameEngine {
         this._unlockEasterEgg('egg-shoot-moon');
       }
 
-      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, stats.range);
+      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, Math.min(stats.range, wallDist));
       if (barrelShot) {
         this._detonateExplosiveBarrel(barrelShot.x, barrelShot.z);
       }
 
-      const isHeadshotSg = hitPoint.y >= 1.38;
+      const isHeadshotSg = isHeadHit;
       const guardDmg = Math.round(stats.damage * closeBoost * (isHeadshotSg ? 2 : 1));
       if (guardHit) {
         if (isHeadshotSg) {
@@ -6615,7 +6673,8 @@ export class GameEngine {
       }
 
       // 2. Shootable Sidewalk Pedestrians (cash drop + panic + SPD heat)
-      const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, aimDir, stats.range, stats.damage);
+      const clearRange = Math.min(stats.range, wallDist);
+      const pedShot = this.traffic?.hitPedestriansByShot?.(camPos, aimDir, clearRange, stats.damage);
       if (pedShot?.hit) {
         this.sfx.playPedHit();
         this.onHitmarker?.(Boolean(pedShot.knockedOut || pedShot.killed));
@@ -6635,7 +6694,7 @@ export class GameEngine {
       }
 
       // 3. Shootable Traffic Cars (metallic sparks + chain-reaction explosion)
-      const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, stats.range, stats.damage);
+      const tcShot = this.traffic?.hitTrafficCarByShot?.(camPos, aimDir, clearRange, stats.damage);
       if (tcShot?.hit) {
         const sp = tcShot.point || tcShot.hitPos || hitPoint;
         this.sfx.playHitmarker();
@@ -6658,13 +6717,13 @@ export class GameEngine {
 
       this._tryHitVcpdHelicopter(camPos, aimDir, stats.range, stats.damage);
 
-      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, stats.range);
+      const barrelShot = this.world?.hitExplosiveBarrelByRay?.(camPos, aimDir, clearRange);
       if (barrelShot) {
         this._detonateExplosiveBarrel(barrelShot.x, barrelShot.z);
       }
     }
 
-    const isHeadshot = stats.id !== 'fists' && hitPoint.y >= 1.38;
+    const isHeadshot = isHeadHit;
     const hitDmg = isHeadshot ? stats.damage * 2 : stats.damage;
     if (guardHit) {
       if (isHeadshot) {
@@ -6790,8 +6849,13 @@ export class GameEngine {
       shotEvent.origin.x - this.localState.x,
       shotEvent.origin.z - this.localState.z
     );
-    if (dist < 75) {
-      this.sfx.playShot(shotEvent.weapon);
+    this.sfx.playScaled(1 - dist / 90, () => this.sfx.playShot(shotEvent.weapon));
+    if (shotEvent.weapon === 'rpg') {
+      const blastDist = Math.hypot(
+        shotEvent.hitPoint.x - this.localState.x,
+        shotEvent.hitPoint.z - this.localState.z
+      );
+      this.sfx.playScaled(1 - blastDist / 90, () => this.sfx.playExplosion());
     }
   }
 
@@ -6810,6 +6874,7 @@ export class GameEngine {
     this.localRig.group.visible = false;
     this.mouseDown = false;
     this.sfx.stopEngine();
+    this.sfx.stopHelicopterAudio?.();
     this._cancelSideJob(false);
     this._cancelRampage(true);
     this._cancelStreetRace(false);
@@ -6877,16 +6942,8 @@ export class GameEngine {
     this.localState.vehicleId = null;
     this.carState.id = null;
     this.camYaw = ryaw + Math.PI;
-    this.ammo.pistol = WEAPON_STATS.pistol.magSize;
-    this.ammo.smg = WEAPON_STATS.smg.magSize;
-    this.ammo.shotgun = WEAPON_STATS.shotgun.magSize;
-    this.ammo.rpg = WEAPON_STATS.rpg.magSize;
-    this.ammo.sniper = WEAPON_STATS.sniper.magSize;
-    this.reserveAmmo.pistol = 48;
-    this.reserveAmmo.smg = 96;
-    this.reserveAmmo.shotgun = 24;
-    this.reserveAmmo.rpg = 6;
-    this.reserveAmmo.sniper = 18;
+    // Bought ammo survives death; only a pistol floor so a broke player is never stuck
+    this.reserveAmmo.pistol = Math.max(this.reserveAmmo.pistol, 48);
     this.sniperScopeToggle = false;
     this.playerSirenOn = false;
     this._playerSirenTimer = 0;
@@ -7288,7 +7345,7 @@ export class GameEngine {
 
     if (this.reloadingUntil > 0 && performance.now() >= this.reloadingUntil) {
       const stats = WEAPON_STATS[this.localState.weapon];
-      if (stats && stats.magSize > 0) this.ammo[stats.id] = stats.magSize;
+      if (stats) this._finishReload(stats);
       this.reloadingUntil = 0;
     }
 
@@ -7336,7 +7393,9 @@ export class GameEngine {
         this._sprintStepTimer = (this._sprintStepTimer || 0) - dt;
         if (this._sprintStepTimer <= 0) {
           this._sprintStepTimer = isSuperSprint ? 0.22 : 0.30;
-          this.sfx.playSprintStep?.(isSuperSprint);
+          if (this.localState.onGround && !this.localState.swimming && !this.parachuteActive) {
+            this.sfx.playSprintStep?.(isSuperSprint);
+          }
         }
       }
     } else {
@@ -7863,6 +7922,12 @@ export class GameEngine {
       if (this.mouseDown && this.inputEnabled && !this.introActive) {
         this._tryDriveByOrTankFire();
       }
+      const ride = getVehicleSpec(entry.meta.model);
+      const isHeliRide = isHeliModel(entry.meta.model);
+      const profile = isHeliRide ? 'heli' : isPlaneModel(entry.meta.model) ? 'prop' : ride.soundProfile || 'sedan';
+      const revs = Math.min(1, Math.abs(this.carState.speed) / Math.max(12, ride.maxSpeed || 32));
+      this.sfx.updateEngine(true, revs, false, profile);
+      if (isHeliRide) this.sfx.updateHelicopterAudio?.(true, 1, 0, this.carState.speed);
       return;
     }
 
@@ -7906,6 +7971,7 @@ export class GameEngine {
     const brakeRate = spec.brake || CAR_BRAKE;
     const baseMaxSpd = outOfFuel ? 3.5 : (spec.maxSpeed || CAR_MAX_SPEED) * turboMult;
     const nitroMaxSpd = outOfFuel ? 3.5 : (spec.nitroSpeed || (spec.maxSpeed || CAR_MAX_SPEED) * 1.18) * turboMult;
+    const maxRev = outOfFuel ? 3.5 : (spec.reverseSpeed || 12) * turboMult;
     const steerRate = spec.turnRate || CAR_STEER_RATE;
     const vehicleRadius = spec.radius || (isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85);
     const minSepCar = vehicleRadius + 1.55;
@@ -7937,7 +8003,7 @@ export class GameEngine {
     }
 
     const maxSpd = (wantNitro ? nitroMaxSpd : baseMaxSpd) * (this.flatTireTimer > 0 && !isBoat ? 0.66 : 1.0);
-    this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, CAR_MAX_REVERSE, maxSpd);
+    this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, -maxRev, maxSpd);
 
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
     // Speed-sensitive high-speed steering damping so 180+ km/h supercars carve highways crisply without spinning out!
@@ -7969,11 +8035,14 @@ export class GameEngine {
     const prevSpeed = Math.abs(this.carState.speed);
     const candX = this.carState.x + this.carState.vx * dt;
     const candZ = this.carState.z + this.carState.vz * dt;
-    const res = isBoat
-      ? this.collision.resolveBoatCircle(candX, candZ, 2.6)
-      : this.cheats.seaways
-        ? this._resolveSeawaysCircle(candX, candZ, vehicleRadius)
-        : this.collision.resolveVehicleBuildingOnly(candX, candZ, vehicleRadius);
+    const solid = (x, z, r) =>
+      isBoat
+        ? this.collision.resolveBoatCircle(x, z, r)
+        : this.cheats.seaways
+          ? this._resolveSeawaysCircle(x, z, r)
+          : this.collision.resolveVehicleBuildingOnly(x, z, r);
+    const bodyRadius = isBoat ? 2.6 : vehicleRadius;
+    const res = resolveVehicleBody(entry.meta.model, candX, candZ, this.carState.yaw, bodyRadius, solid);
     let nextX = res.x;
     let nextZ = res.z;
 
@@ -8080,7 +8149,7 @@ export class GameEngine {
     }
 
     if (isBoat) {
-      const waterGuard = this.collision.resolveBoatCircle(nextX, nextZ, 2.6);
+      const waterGuard = resolveVehicleBody(entry.meta.model, nextX, nextZ, this.carState.yaw, bodyRadius, solid);
       nextX = waterGuard.x;
       nextZ = waterGuard.z;
     }
@@ -8523,7 +8592,7 @@ export class GameEngine {
       slopeRoll = THREE.MathUtils.clamp(Math.atan2(yRight - yLeft, 2.4), -0.26, 0.26);
       this.carState.speed = THREE.MathUtils.clamp(
         this.carState.speed - Math.sin(slopePitch) * 9.5 * dt,
-        CAR_MAX_REVERSE,
+        -maxRev,
         maxSpd
       );
     }
@@ -8715,7 +8784,7 @@ export class GameEngine {
     }
 
     // Police Units + Distant Siren Pulse
-    let sirenNearby = false;
+    let sirenDist = Infinity;
     for (const cop of this.policeUnits.values()) {
       if (!cop.meta.alive) continue;
       const c = cop.current;
@@ -8745,20 +8814,20 @@ export class GameEngine {
         sirenOn: Boolean(cop.meta.sirenOn),
       });
 
-      if (cop.meta.sirenOn && Math.hypot(c.x - this.localState.x, c.z - this.localState.z) < 65) {
-        sirenNearby = true;
+      if (cop.meta.sirenOn) {
+        sirenDist = Math.min(sirenDist, Math.hypot(c.x - this.localState.x, c.z - this.localState.z));
       }
     }
 
-    if (sirenNearby && now - this.lastSirenPulseAt > 1100) {
+    if (sirenDist < 65 && now - this.lastSirenPulseAt > 1100) {
       this.lastSirenPulseAt = now;
-      this.sfx.playSirenPulse();
+      this.sfx.playScaled(1 - sirenDist / 65, () => this.sfx.playSirenPulse());
     }
   }
 
   _awardStuntBonus(rampName, x, z) {
     this.stuntCount += 1;
-    writeSaveData({ stuntsCompleted: this.stuntCount });
+    this._saveProgress({ stuntsCompleted: this.stuntCount });
     this.sfx.playMissionChime();
     this._registerCombo('Unique Stunt');
     this.effects.spawnFloatingText(x, 2.6, z, `+$${STUNT_REWARD} STUNT!`, '#ffb347');
@@ -8778,7 +8847,7 @@ export class GameEngine {
       this.collectedPackages
     );
     if (!pkg) return;
-    writeSaveData({ collectedPackages: [...this.collectedPackages] });
+    this._saveProgress({ collectedPackages: [...this.collectedPackages] }, pkg.reward);
     this.sfx.playMissionChime();
     this.effects.spawnFloatingText(
       this.localState.x,
@@ -8841,7 +8910,7 @@ export class GameEngine {
     if (savePos && now - this.lastSaveCassetteAt > 12000) {
       if (Math.hypot(px - savePos.x, pz - savePos.z) <= 2.6) {
         this.lastSaveCassetteAt = now;
-        writeSaveData({
+        this._saveProgress({
           storyIndex: this.storyIndex,
           collectedPackages: [...this.collectedPackages],
           stuntsCompleted: this.stuntCount,
@@ -8916,6 +8985,7 @@ export class GameEngine {
         const mk = MISSION_START_MARKERS[i];
         const targetCh = STORY_CHAPTERS[mk.chapterIndex];
         if (targetCh && this.completedChapters?.has(targetCh.id)) continue;
+        if (!this.storyCompletedAll && mk.chapterIndex === this.storyIndex) continue; // already being played
         if (Math.hypot(px - mk.x, pz - mk.z) < 3.2) {
           if (this.localState.vehicleId) {
             if (now - this._lastFootMissionHintAt > 3500) {
@@ -9170,7 +9240,7 @@ export class GameEngine {
         seaways: this.cheats.seaways,
         fuel: Number((drivenEntry?.meta?.fuel ?? 100).toFixed(1)),
       });
-    } else if (!this.localState.vehicleId) {
+    } else if (!this.localState.vehicleId || this._isLocalOnlyVehicle(this.localState.vehicleId)) {
       const vx = (this.localState.x - this._lastLocalX) / stepSec;
       const vz = (this.localState.z - this._lastLocalZ) / stepSec;
       this._lastLocalX = this.localState.x;
@@ -9179,9 +9249,9 @@ export class GameEngine {
         x: Number(this.localState.x.toFixed(3)),
         y: Number(this.localState.y.toFixed(3)),
         z: Number(this.localState.z.toFixed(3)),
-        vx: Number(THREE.MathUtils.clamp(vx, -20, 20).toFixed(2)),
-        vz: Number(THREE.MathUtils.clamp(vz, -20, 20).toFixed(2)),
-        yaw: Number(this.localState.yaw.toFixed(3)),
+        vx: Number(THREE.MathUtils.clamp(vx, -80, 80).toFixed(2)),
+        vz: Number(THREE.MathUtils.clamp(vz, -80, 80).toFixed(2)),
+        yaw: Number((this.localState.vehicleId ? this.carState : this.localState).yaw.toFixed(3)),
         anim: this.localState.anim,
         weapon: this.localState.weapon,
         inRhino: this._isDrivingRhino(),
@@ -9652,7 +9722,9 @@ export class GameEngine {
       if (active) this.keys.add(code);
       else this.keys.delete(code);
     };
-    if (Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1) {
+    const stick = Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1;
+    if (stick || this._padStick) {
+      this._padStick = stick;
       setVirtual('ArrowUp', ly < -0.25);
       setVirtual('ArrowDown', ly > 0.25);
       setVirtual('ArrowLeft', lx < -0.25);
@@ -9708,7 +9780,7 @@ export class GameEngine {
           if (this.graphicsQuality === 'high') {
             this._lowFpsSec = 0;
             this.setGraphicsQuality('balanced', false);
-            this.onToast?.('⚡ Auto-switched to Balanced (60 FPS) mode!');
+            this.onToast?.('⚡ Switched to Balanced graphics so the game runs smoother.');
           }
         }
       } else if (this.currentFps >= 42) {
@@ -9920,9 +9992,14 @@ export class GameEngine {
 
     const rigs = [];
     for (const list of [this.vehicles.values(), this.remotePlayers.values(), this.traffic.cars, this.traffic.pedestrians]) {
-      for (const o of list) if (o.rig?.group?.parent === this.scene) rigs.push(o.rig.group);
+      for (const o of list) {
+        if (o.rig?.group?.parent !== this.scene) continue;
+        this.farCars.offer(o);
+        this.farPeople.offer(o);
+        rigs.push(o.rig.group);
+      }
     }
-    drawSeen(rigs, this.camera, () => (this.composer ? this.composer.render() : this.renderer.render(this.scene, this.camera)));
+    drawSeen(rigs, this.camera, () => (this.composer ? this.composer.render() : this.renderer.render(this.scene, this.camera)), this.farCars, this.farPeople);
   };
 
   _clearSpikeStrips() {
@@ -10309,7 +10386,8 @@ export class GameEngine {
   _tryHitVcpdHelicopter(origin, dir, range, damage) {
     const h = this.landmarks?.getHelicopterState?.();
     if (!h || !h.alive) return false;
-    const maxR = Math.max(range || 120, 175);
+    // Long reach for looking up, but never through a wall
+    const maxR = this.collision.raycastBuildings(origin, dir, Math.max(range || 120, 175));
     const meshes = this.landmarks?.getHelicopterHitMeshes?.();
     if (meshes && meshes.length > 0) {
       const rc = new THREE.Raycaster(origin, dir, 0.5, maxR);
@@ -10413,7 +10491,7 @@ export class GameEngine {
     const list = this._getChallengeList();
     if (!list.length) return;
     const c = list[this.challengeIndex % list.length];
-    if (!c || c.kind !== kind) return;
+    if (!c || (c.type || c.kind) !== kind) return;
     this.challengeProgress = absolute
       ? Math.max(this.challengeProgress || 0, amount)
       : (this.challengeProgress || 0) + amount;
@@ -10544,11 +10622,10 @@ export class GameEngine {
       this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 2.5);
       return;
     }
+    const { x: px, y: py, z: pz } = this.localState.vehicleId ? this.carState : this.localState;
     const stoppedOrOnFoot = !this.localState.vehicleId || Math.abs(this.carState.speed) < 2.2;
     let copGrabbing = false;
-    if (stoppedOrOnFoot) {
-      const px = this.localState.vehicleId ? this.carState.x : this.localState.x;
-      const pz = this.localState.vehicleId ? this.carState.z : this.localState.z;
+    if (stoppedOrOnFoot && (py || 0) - this._getTerrainY(px, pz) <= 2.5) {
       for (const cop of this.policeUnits.values()) {
         if (!cop.meta.alive || cop.meta.kind === 'boat') continue;
         const reach = cop.meta.kind === 'officer' || cop.meta.kind === 'swat' ? 2.85 : 3.2;
@@ -10563,7 +10640,7 @@ export class GameEngine {
       if (this.bustProgress >= 1) {
         this.bustProgress = 0;
         this.onToast?.('🚨 ARRESTED BY SPD! Released at Flamingo Row Precinct.');
-        this.socket.emit('combat:selfDamage', { damage: 100, source: 'SPD Arrest (Arrested)', explosive: true });
+        this.socket.emit('combat:selfDamage', { damage: 100, source: 'SPD Arrest (Arrested)', explosive: true, arrest: true });
       }
     } else {
       this.bustProgress = Math.max(0, (this.bustProgress || 0) - dt * 1.6);
@@ -10673,6 +10750,8 @@ export class GameEngine {
       this.gpsArrow = null;
     }
     this.traffic.dispose();
+    this.farCars.dispose();
+    this.farPeople.dispose();
     this.landmarks?.dispose();
     this.malibuVip?.dispose?.();
     this.atmosphereFX?.dispose();
@@ -10694,6 +10773,7 @@ export class GameEngine {
     this.policeUnits.clear();
     this.world.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss(); // shared shapes still point at it, so the browser would keep its memory
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }

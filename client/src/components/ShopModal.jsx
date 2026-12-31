@@ -261,7 +261,7 @@ export default function ShopModal({
     setBusyId(null);
     if (res?.ok) {
       setMsg({
-        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString()} / 45s`,
+        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString()} / 60s`,
         ok: true,
       });
     } else {
@@ -353,10 +353,10 @@ export default function ShopModal({
             <div
               className="hidden sm:flex items-center gap-1.5 font-mono text-xs font-bold text-[#ffd84d] px-2.5 py-1 rounded-lg border border-[#ffd84d]/40"
               style={{ backgroundColor: 'rgba(20, 14, 6, 0.80)' }}
-              title="Passive Solmar Empire Income paid every 45 seconds"
+              title="Passive Solmar Empire Income paid every 60 seconds"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
-              <span>Empire +${totalEmpireIncome.toLocaleString()}/45s</span>
+              <span>Empire +${totalEmpireIncome.toLocaleString()}/60s</span>
             </div>
             <span
               className="flex items-center gap-1 font-mono text-sm font-bold text-emerald-400 px-2.5 py-1 rounded-lg border border-emerald-400/40"
@@ -382,7 +382,7 @@ export default function ShopModal({
           style={{ backgroundColor: 'rgba(20, 14, 6, 0.65)' }}
         >
           <span>Empire Passive Income</span>
-          <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 45s</span>
+          <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 60s</span>
         </div>
 
         {/* 7-Tab Switcher */}
@@ -1025,7 +1025,7 @@ export default function ShopModal({
                           {prop.district}
                         </span>
                         <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                          +${prop.incomePerCycle.toLocaleString()} / 45s
+                          +${prop.incomePerCycle.toLocaleString()} / 60s
                         </span>
                       </div>
                       <div className="text-xs text-white/70 mt-0.5">{prop.perk}</div>

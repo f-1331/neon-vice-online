@@ -46,6 +46,10 @@ import {
   PROPERTIES,
   VIP_DELIVERIES,
 } from '../config/economy.js';
+import { STORY_CHAPTERS } from '../config/storyMissions.js';
+import { loadSaveData } from './SaveManager.js';
+import { EASTER_EGGS } from '../config/easterEggs.js';
+import { HIDDEN_PACKAGES, STUNT_REWARD } from '../config/sideActivities.js';
 
 const FENCE_AABBS = Array.isArray(worldDataModule.FENCE_AABBS) ? worldDataModule.FENCE_AABBS : [];
 
@@ -53,6 +57,7 @@ const TACTICAL_SHOP_ITEMS = {
   medkit: { id: 'medkit', cost: 360, name: 'Hospital Medkit', desc: 'Restores 100 HP' },
   armor: { id: 'armor', cost: 660, name: 'Body Armor Vest', desc: 'Grants 100 Body Armor' },
   heavy_armor: { id: 'heavy_armor', cost: 1440, name: 'Heavy Tactical Armor', desc: 'Upgrades Armor to 150' },
+  pistol_ammo: { id: 'pistol_ammo', cost: 45, name: 'Box of Pistol Rounds', desc: '48 pistol rounds' },
   ammo: { id: 'ammo', cost: 420, name: 'Full 6-Weapon Ammo Pack', desc: 'Refills all weapon magazines' },
   jerrycan: { id: 'jerrycan', cost: 180, name: '20L Emergency Fuel Jerrycan', desc: 'Refills active or nearest vehicle by +45% fuel' },
   nitro: { id: 'nitro', cost: 330, name: 'Turbo Nitro Refill', desc: 'Refills vehicle nitro boost' },
@@ -100,6 +105,21 @@ const WEAPON_SHOP_ITEMS = {
 
 const SLOTS_SYMBOLS = ['🍒', '🌴', '💎', '🚗', '👑', '7️⃣'];
 const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+// What a friend's claim can be worth (the host's own game is trusted)
+const STORY_BONUS = 1.5 * 1.25; // Malibu house and hustler perk
+const CHAPTER_GAP_MS = 30000;
+const REPEATABLE_REWARDS = [
+  ['stunt-', STUNT_REWARD],
+  ['combo-', 250],
+  ['vcpd-air1-', 250],
+  ['empire-income-', 600],
+  ['sidejob-', 600],
+  ['payphone-hit-', 600],
+  ['rampage-', 600],
+  ['race-', 600],
+];
+const LIMITED_EVENT_RE = /^(chat:send$|story:|shop:|casino:|world:payNSpray$)/;
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VEHICLE_CUSTOMS_COSTS = {
@@ -197,6 +217,28 @@ function resolveCasinoBet(player, payload = {}) {
 
 const PEER_PREFIX = 'neonvice86-room-';
 const ROOMS_API_URL = '/api/rooms';
+
+// A hidden tab slows its own timers to once a second or less; a worker's timer keeps going,
+// so friends see no stutter while the host is in another tab
+function startTicker(fn, ms) {
+  if (typeof Worker === 'undefined') {
+    const handle = setInterval(fn, ms);
+    return () => clearInterval(handle);
+  }
+  const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }));
+  const worker = new Worker(url);
+  let last = 0;
+  worker.onmessage = () => {
+    // On a busy page messages pile up; run once instead of catching up
+    if (performance.now() - last < ms / 2) return;
+    fn();
+    last = performance.now();
+  };
+  return () => {
+    worker.terminate();
+    URL.revokeObjectURL(url);
+  };
+}
 const DIRECTORY_HEARTBEAT_MS = 10000;
 const REJOIN_WINDOW_MS = 45000;
 const PLAYER_SET_FIELDS = [
@@ -619,6 +661,42 @@ function computeHeatStars(crimeHeat) {
   return 0;
 }
 
+// Police need range in 3D and no building between them and their target
+function copCanSee(cop, gunHeight, target, range) {
+  const ay = worldDataModule.getTerrainHeight(cop.x, cop.z) + gunHeight;
+  const by = Math.max(target.y || 0, worldDataModule.getTerrainHeight(target.x, target.z)) + 1.2;
+  const dx = target.x - cop.x;
+  const dy = by - ay;
+  const dz = target.z - cop.z;
+  if (Math.hypot(dx, dy, dz) > range) return false;
+  // Thousands of boxes per ray: drop those nowhere near it before the slab test
+  const lowX = Math.min(cop.x, target.x);
+  const highX = Math.max(cop.x, target.x);
+  const lowZ = Math.min(cop.z, target.z);
+  const highZ = Math.max(cop.z, target.z);
+  return !BUILDING_AABBS.some((b) => {
+    if (b.minX > highX || b.maxX < lowX || b.minZ > highZ || b.maxZ < lowZ) return false;
+    let t0 = 0;
+    let t1 = 1;
+    for (const [from, step, min, max] of [
+      [cop.x, dx, b.minX, b.maxX],
+      [cop.z, dz, b.minZ, b.maxZ],
+      [ay, dy, 0, b.maxY ?? Infinity],
+    ]) {
+      if (step === 0) {
+        if (from < min || from > max) return false;
+        continue;
+      }
+      const near = (min - from) / step;
+      const far = (max - from) / step;
+      t0 = Math.max(t0, Math.min(near, far));
+      t1 = Math.min(t1, Math.max(near, far));
+      if (t0 > t1) return false;
+    }
+    return true;
+  });
+}
+
 function computeCopHitChance(cop, target) {
   const baseHit = cop.kind === 'swat' ? 0.27 : 0.19;
   const penalty = target.vehicleId ? 0.10 : 0;
@@ -658,6 +736,9 @@ export class P2PHostSocket {
     this._tickCount = 0;
     this._pickupsDirty = false;
     this.completedCoopChapters = new Set();
+    this.buckets = new Map(); // rate limits, keyed by player
+    this.badPasswordTimes = [];
+    this.lastGuestChapterAt = 0;
 
     const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
     const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
@@ -739,7 +820,8 @@ export class P2PHostSocket {
     }
 
     this.peer = null;
-    this.tickHandle = null;
+    this.stopTicker = null;
+    this.leftPlayers = new Map();
     this.heartbeatHandle = null;
     this.respawnTimers = new Map();
     this.lastTick = Date.now();
@@ -831,7 +913,7 @@ export class P2PHostSocket {
   }
 
   _run() {
-    this.tickHandle = setInterval(() => this._tick(), 33);
+    this.stopTicker = startTicker(() => this._tick(), 33);
     this.heartbeatHandle = setInterval(() => this._registerDirectory(), DIRECTORY_HEARTBEAT_MS);
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', this._onBeforeUnload);
@@ -909,6 +991,7 @@ export class P2PHostSocket {
     }
     clearTimeout(this.respawnTimers.get(playerId));
     this.players.delete(playerId);
+    this.leftPlayers.set(playerId, p);
     this.roomMeta.playerCount = this.players.size;
     this._registerDirectory();
     this._broadcastAll('room:playerLeft', { playerId, room: this.roomMeta });
@@ -955,14 +1038,22 @@ export class P2PHostSocket {
       setTimeout(() => conn.close(), 200);
       return null;
     }
-    const passwordOk = this.password && String(msg.password || '').trim() === this.password;
+    const offered = String(msg.password || '').trim();
+    const now = Date.now();
+    this.badPasswordTimes = this.badPasswordTimes.filter((t) => now - t < 60000);
+    const guessing = this.badPasswordTimes.length >= 10;
+    const passwordOk = !guessing && this.password && offered === this.password;
     if (this.roomMeta.isPrivate && !isMember && !passwordOk) {
-      conn.send({ type: 'p2p:welcome', ok: false, error: 'Incorrect room password.', code: 'BAD_PASSWORD' });
+      if (offered && !guessing) this.badPasswordTimes.push(now);
+      const error = guessing ? 'Too many wrong passwords. Try again in a minute.' : 'Incorrect room password.';
+      conn.send({ type: 'p2p:welcome', ok: false, error, code: 'BAD_PASSWORD' });
       setTimeout(() => conn.close(), 200);
       return null;
     }
 
-    const cleanNick = String(msg.nickname || 'Guest').trim().slice(0, 18) || 'Guest';
+    // Chat screens clear on this phrase, so a name may not carry it
+    const cleanNick =
+      String(msg.nickname || 'Guest').replace(/cleared the chat/gi, '').trim().slice(0, 18) || 'Guest';
     const lowerNick = cleanNick.toLowerCase();
     for (const existing of this.players.values()) {
       if (existing.nickname.trim().toLowerCase() === lowerNick) {
@@ -978,11 +1069,18 @@ export class P2PHostSocket {
     }
 
     const guestId = conn.peer;
-    const player = this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white', {
-      hairStyle: msg.hairStyle,
-      hairColor: msg.hairColor,
-      accessory: msg.accessory,
-    });
+    // A friend whose connection dropped gets the same money, weapons and place back
+    const returning = isMember ? this.leftPlayers.get(guestId) : null;
+    this.leftPlayers.delete(guestId);
+    const player =
+      returning ||
+      this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white', {
+        hairStyle: msg.hairStyle,
+        hairColor: msg.hairColor,
+        accessory: msg.accessory,
+      });
+    player.lastActivityAt = Date.now();
+    if (returning && !player.alive) this._scheduleRespawn(player);
     this.players.set(guestId, player);
     this.connections.set(guestId, conn);
     this.roomMeta.playerCount = this.players.size;
@@ -1044,6 +1142,15 @@ export class P2PHostSocket {
       if (!guestId) return;
 
       if (msg.type === 'p2p:event') {
+        // Excess is ignored, never a kick: the limits sit far above what play produces
+        const event = String(msg.event);
+        if (LIMITED_EVENT_RE.test(event)) {
+          const chat = event === 'chat:send';
+          if (!this._takeToken(`${guestId}:${event}`, chat ? 10 : 30, chat ? 0.002 : 0.01)) {
+            if (msg.reqId) conn.send({ type: 'p2p:ack', reqId: msg.reqId, res: { ok: false, error: 'Too fast. Try again.' } });
+            return;
+          }
+        }
         this._handleAction(guestId, msg.event, msg.payload, (res) => {
           if (msg.reqId) {
             conn.send({ type: 'p2p:ack', reqId: msg.reqId, res });
@@ -1056,6 +1163,39 @@ export class P2PHostSocket {
       // A friend who already reconnected keeps the place
       if (guestId && this.connections.get(guestId) === conn) this._dropPlayer(guestId);
     });
+  }
+
+  _takeToken(key, capacity, perMs, amount = 1) {
+    const now = Date.now();
+    const b = this.buckets.get(key) || { left: capacity, at: now };
+    b.left = Math.min(capacity, b.left + (now - b.at) * perMs);
+    b.at = now;
+    this.buckets.set(key, b);
+    if (b.left < amount) return false;
+    b.left -= amount;
+    return true;
+  }
+
+  // Credits a story:reward claim; a friend's claim is held to what the game can really pay
+  _payReward(player, id, rewardCash) {
+    const asked = Math.max(0, Math.round(Number(rewardCash) || 0));
+    let cap = 25000;
+    let repeatable = false;
+    if (player.id !== this.id) {
+      const chapter = STORY_CHAPTERS.find((c) => c.id === id);
+      const fixed = EASTER_EGGS.find((e) => e.id === id) || HIDDEN_PACKAGES.find((p) => p.id === id);
+      const rule = REPEATABLE_REWARDS.find(([prefix]) => id.startsWith(prefix));
+      repeatable = !chapter && !fixed && Boolean(rule);
+      cap = chapter ? Math.round(chapter.rewardCash * STORY_BONUS) : fixed ? fixed.reward : rule ? rule[1] : 0;
+    } else {
+      const rule = REPEATABLE_REWARDS.find(([prefix]) => id.startsWith(prefix));
+      cap = id.startsWith('pkg-') ? 10 : rule ? rule[1] : 25000;
+    }
+    const cash = Math.min(cap, asked);
+    if (!id || cash <= 0 || player.completedChapters.has(id)) return;
+    if (repeatable && !this._takeToken(`${player.id}:cash`, 4000, 2000 / 60000, cash)) return;
+    player.completedChapters.add(id);
+    player.cash += cash;
   }
 
   _makePlayer(id, nickname, outfit, { hairStyle, hairColor, accessory } = {}) {
@@ -1170,13 +1310,15 @@ export class P2PHostSocket {
           if (b.maxY > rooftopY) rooftopY = b.maxY;
         }
       }
+      const groundY = worldDataModule.getTerrainHeight(v.x, v.z);
+      rooftopY = Math.max(rooftopY, groundY);
       const agl = v.y - rooftopY;
       const safeAir = resolveOpenWorldCollision(exitX, exitZ, 0.6, v.y);
       player.x = safeAir.x;
       player.y = agl <= 2.6 ? rooftopY : v.y;
       player.z = safeAir.z;
       if (adjustVehicle) {
-        v.y = agl <= 2.6 ? rooftopY : (rooftopY > 0 ? rooftopY : 0);
+        v.y = rooftopY;
         if (agl > 2.6 && rooftopY === 0 && !isPointOnLand(v.x, v.z, 1.5) && v.model !== 'skimmer') {
           const landSpot = clampToNearestLand(v.x, v.z, 2.4);
           v.x = landSpot.x;
@@ -1374,7 +1516,7 @@ export class P2PHostSocket {
       player.yaw = rawYaw;
       player.vx = Number(Math.max(-80, Math.min(80, vx)).toFixed(2));
       player.vz = Number(Math.max(-80, Math.min(80, vz)).toFixed(2));
-      player.anim = payload.anim || 'idle';
+      player.anim = String(payload.anim || 'idle').slice(0, 16);
       player.inRhino = inRhino;
       player.lastUpdate = now;
       if (Math.hypot(safe.x - prevX, safe.z - prevZ) > 0.08 || Math.abs(rawYaw - prevYaw) > 0.06) {
@@ -1878,13 +2020,13 @@ export class P2PHostSocket {
         return ack?.({ ok: false, error: `Need $${cost} for a VIP Tropical Mocktail.` });
       }
       player.cash = Math.max(0, (player.cash || 0) - cost);
-      player.hp = 100;
+      player.health = 100;
       if (kind === 'sofa') {
         player.armor = Math.max(player.armor || 0, 50);
       }
       player.lastActivityAt = now;
-      this._broadcastState();
-      ack?.({ ok: true, kind, cost, hp: player.hp, armor: player.armor, cash: player.cash });
+      this._broadcastAll('room:state', this.getSnapshot());
+      ack?.({ ok: true, kind, cost, hp: player.health, armor: player.armor, cash: player.cash });
       return;
     }
 
@@ -2235,12 +2377,28 @@ export class P2PHostSocket {
       if (!this._canUseWeapon(player, weaponId)) {
         return ack?.({ ok: false, error: 'Buy this weapon at Gulf Outfitters [B] first!' });
       }
+      const guest = actorId !== this.id;
+      if (guest) {
+        // Room for the rapid-fire cheat, a tank's extra splash message and 1.5 s of network bunching
+        const interval = stats.cooldownMs / 1.6;
+        const burst = Math.max(3, Math.ceil(1500 / interval));
+        if (!this._takeToken(`${actorId}:fire:${stats.id}`, burst, 1 / interval)) {
+          return ack?.({ ok: true, hit: false, killed: false, vehicleHit: null });
+        }
+      }
+      // Margin for the camera standing behind the shooter and for lag
+      const from = (player.vehicleId && this.vehicles.get(player.vehicleId)) || player;
+      const inReach = (t) =>
+        !guest || Math.hypot(t.x - from.x, t.z - from.z) <= stats.range + 15 + Math.hypot(t.vx || 0, t.vz || 0) * 0.5;
+      const point = (p) => p && { x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 };
+      const hitPoint = point(payload.hitPoint);
+      const headDamage = payload.headshot && stats.id !== 'fists' ? stats.damage * 2 : stats.damage;
       player.lastActivityAt = now;
       this._broadcastAll('combat:shot', {
         shooterId: actorId,
         weapon: stats.id,
-        origin: payload.origin,
-        hitPoint: payload.hitPoint,
+        origin: point(payload.origin),
+        hitPoint,
         ts: now,
       }, actorId);
 
@@ -2283,13 +2441,17 @@ export class P2PHostSocket {
       };
 
       const damagedCops = new Set();
-      if (payload?.policeTargetId) {
+      const aimedCop = this.police.get(payload?.policeTargetId);
+      if (aimedCop && inReach(aimedCop)) {
         damagedCops.add(payload.policeTargetId);
-        applyPoliceDamage(payload.policeTargetId, stats.damage);
+        const onFoot = aimedCop.kind === 'officer' || aimedCop.kind === 'swat';
+        applyPoliceDamage(payload.policeTargetId, onFoot ? headDamage : stats.damage);
       }
       if (stats.explosive && Array.isArray(payload?.splashPoliceIds)) {
         for (const spId of payload.splashPoliceIds) {
-          if (damagedCops.has(spId)) continue;
+          const cop = this.police.get(spId);
+          if (!cop || damagedCops.has(spId)) continue;
+          if (guest && !(hitPoint && inReach(hitPoint) && Math.hypot(cop.x - hitPoint.x, cop.z - hitPoint.z) <= 20)) continue;
           damagedCops.add(spId);
           applyPoliceDamage(spId, stats.damage);
         }
@@ -2303,8 +2465,8 @@ export class P2PHostSocket {
           victimVeh?.model === 'rhino' ||
           String(victim?.vehicleId || '').startsWith('panzer-')
         );
-        if (victim && victim.alive && now >= victim.spawnShieldUntil && (!victimInRhino || stats.explosive)) {
-          let rem = stats.damage;
+        if (victim && victim.alive && now >= victim.spawnShieldUntil && (!victimInRhino || stats.explosive) && inReach(victimVeh || victim)) {
+          let rem = headDamage;
           if (victim.armor > 0) {
             const abs = Math.min(victim.armor, rem);
             victim.armor -= abs;
@@ -2313,7 +2475,7 @@ export class P2PHostSocket {
           victim.health = Math.max(0, victim.health - rem);
           this._applyCrimeHeat(player, { deltaHeat: victim.health <= 0 ? 3 : 1, minStars: 1 });
           hit = true;
-          this._broadcastAll('combat:hit', { victimId: victim.id, damage: stats.damage });
+          this._broadcastAll('combat:hit', { victimId: victim.id, damage: headDamage });
           if (victim.health <= 0) {
             player.kills += 1;
             player.cash += 30;
@@ -2324,7 +2486,7 @@ export class P2PHostSocket {
       } else if (!payload?.policeTargetId && payload?.vehicleTargetId) {
         const v = this.vehicles.get(payload.vehicleTargetId);
         const isRhinoTarget = v && (v.model === 'rhino' || String(v.id || '').startsWith('panzer-'));
-        if (v && v.hp > 0 && (!isRhinoTarget || stats.explosive)) {
+        if (v && v.hp > 0 && (!isRhinoTarget || stats.explosive) && inReach(v)) {
           v.hp = Math.max(0, v.hp - stats.damage);
           hit = true;
           let ejectedPlayerId = null;
@@ -2373,9 +2535,12 @@ export class P2PHostSocket {
     }
 
     if (event === 'world:payNSpray') {
+      // The spray shop itself waits 5 s; a little less here for jitter
+      if (actorId !== this.id && !this._takeToken(`${actorId}:spray`, 1, 1 / 4000)) return ack?.({ ok: false });
       player.lastActivityAt = now;
       const hadHeat = player.wantedStars > 0;
-      player.cash = Math.max(0, player.cash - (hadHeat ? PAY_N_SPRAY.cost : 150));
+      const freeSunshine = Boolean(player.ownedProperties?.has('prop-sunshine'));
+      player.cash = Math.max(0, player.cash - (freeSunshine ? 0 : hadHeat ? PAY_N_SPRAY.cost : 150));
       player.wantedStars = 0;
       player.crimeHeat = 0;
       player.lastCrimeAt = 0;
@@ -2391,7 +2556,7 @@ export class P2PHostSocket {
         }
       }
       this._broadcastAll('room:state', this.getSnapshot());
-      return ack?.({ ok: true, clearedHeat: hadHeat });
+      return ack?.({ ok: true, clearedHeat: hadHeat, freeSunshine });
     }
 
     if (event === 'combat:selfDamage') {
@@ -2401,6 +2566,11 @@ export class P2PHostSocket {
         activeVeh?.model === 'rhino' || String(player.vehicleId || '').startsWith('panzer-')
       );
       if (inBulletproofRhino) return ack?.({ ok: true, absorbed: true });
+      if (payload?.arrest) {
+        this._eliminatePlayer(player, 'npc-hostile', 'SPD', 'Arrested', true);
+        this._broadcastAll('room:state', this.getSnapshot());
+        return ack?.({ ok: true });
+      }
       const maxDmg = payload?.explosive ? 100 : 35;
       const rawDmg = Math.max(1, Math.min(maxDmg, Math.round(Number(payload?.damage) || 7)));
       let rem = rawDmg;
@@ -2420,25 +2590,7 @@ export class P2PHostSocket {
 
     if (event === 'story:reward') {
       player.lastActivityAt = now;
-      const id = String(payload?.chapterId || '').slice(0, 48);
-      const isBonus = id.startsWith('combo-') || id.startsWith('vcpd-air1-');
-      const isSide = id.startsWith('sidejob-') || id.startsWith('rampage-') || id.startsWith('race-');
-      const maxCap = id.startsWith('pkg-')
-        ? 10
-        : id.startsWith('stunt-')
-          ? 15
-          : isBonus
-            ? 250
-            : id.startsWith('empire-income-')
-              ? 600
-              : isSide
-                ? 600
-                : 25000;
-      const safeCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
-      if (id && safeCash > 0 && !player.completedChapters.has(id)) {
-        player.completedChapters.add(id);
-        player.cash += safeCash;
-      }
+      this._payReward(player, String(payload?.chapterId || '').slice(0, 48), payload?.rewardCash);
       this._broadcastAll('room:state', this.getSnapshot());
       return ack?.({ ok: true });
     }
@@ -2482,12 +2634,6 @@ export class P2PHostSocket {
       if (this.roomMeta.missionMode !== 'coop') {
         return ack?.({ ok: false, error: 'Co-Op story sync is only active in Co-Op mission mode.' });
       }
-      const rawIdx = Number(payload?.storyIndex);
-      const clampedIdx = Number.isFinite(rawIdx)
-        ? Math.max(0, Math.min(8, Math.round(rawIdx)))
-        : (this.roomMeta.sharedStoryIndex || 0);
-      this.roomMeta.sharedStoryIndex = Math.max(this.roomMeta.sharedStoryIndex || 0, clampedIdx);
-
       const chapterId = String(payload?.chapterId || '').slice(0, 48);
       const chapterTitle = String(payload?.chapterTitle || '')
         .replace(/[\u0000-\u001F\u007F<>]/g, '')
@@ -2495,21 +2641,36 @@ export class P2PHostSocket {
         .trim()
         .slice(0, 64);
       const completed = Boolean(payload?.completed);
+      const chapter = STORY_CHAPTERS.find((c) => c.id === chapterId);
+      const shared = this.roomMeta.sharedStoryIndex || 0;
+      let nextIdx = Number(payload?.storyIndex);
+      let maxCash = 25000;
+      if (completed && !chapter) return ack?.({ ok: false, error: 'Unknown mission.' });
+      if (actorId !== this.id) {
+        // A friend may only finish the mission the room is on, so the host's story cannot be skipped
+        // The room's mission is the first one from the shared index that the host has not done, saved games included
+        const done = new Set([
+          ...this.completedCoopChapters,
+          ...(this.players.get(this.id)?.completedChapters || []),
+          ...(loadSaveData().completedChapters || []),
+        ]);
+        const openFrom = (i) => {
+          while (i < STORY_CHAPTERS.length && done.has(STORY_CHAPTERS[i].id)) i += 1;
+          return i;
+        };
+        const current = openFrom(shared);
+        if (!completed || STORY_CHAPTERS[current]?.id !== chapterId || now - this.lastGuestChapterAt < CHAPTER_GAP_MS) {
+          return ack?.({ ok: false, error: 'The room is on another mission.' });
+        }
+        this.lastGuestChapterAt = now;
+        nextIdx = openFrom(current + 1);
+        maxCash = Math.round(chapter.rewardCash * STORY_BONUS);
+      }
+      if (Number.isFinite(nextIdx)) {
+        this.roomMeta.sharedStoryIndex = Math.max(shared, Math.min(STORY_CHAPTERS.length, Math.round(nextIdx)));
+      }
 
-      const isBonus = chapterId.startsWith('combo-') || chapterId.startsWith('vcpd-air1-');
-      const isSide = chapterId.startsWith('sidejob-') || chapterId.startsWith('rampage-') || chapterId.startsWith('race-');
-      const maxCap = chapterId.startsWith('pkg-')
-        ? 10
-        : chapterId.startsWith('stunt-')
-          ? 15
-          : isBonus
-            ? 250
-            : chapterId.startsWith('empire-income-')
-              ? 600
-              : isSide
-                ? 600
-                : 25000;
-      const requestedCash = Math.max(0, Math.min(maxCap, Math.round(Number(payload?.rewardCash) || 0)));
+      const requestedCash = Math.max(0, Math.min(maxCash, Math.round(Number(payload?.rewardCash) || 0)));
 
       let awardedCash = 0;
       if (!this.completedCoopChapters) this.completedCoopChapters = new Set();
@@ -3184,10 +3345,10 @@ export class P2PHostSocket {
           } else {
             cop.yaw = Math.atan2(dx, dz);
           }
-          if (d < 48) {
+          if (copCanSee(cop, 1.15, target, 48)) {
             target.lastCrimeAt = Math.max(target.lastCrimeAt, now - 16000);
           }
-          if (d <= 44 && (target.wantedStars >= 2 || d <= 22) && now - cop.lastAttackAt >= 2200) {
+          if (d <= 44 && (target.wantedStars >= 2 || d <= 22) && now - cop.lastAttackAt >= 2200 && copCanSee(cop, 1.15, target, 44)) {
             cop.lastAttackAt = now;
             const targetVeh = target.vehicleId ? this.vehicles.get(target.vehicleId) : null;
             const inBulletproofRhino = Boolean(
@@ -3272,12 +3433,12 @@ export class P2PHostSocket {
         } else {
           cop.yaw = Math.atan2(dx, dz);
         }
-        if (d < 42) {
+        if (copCanSee(cop, 1.45, target, 42)) {
           target.lastCrimeAt = Math.max(target.lastCrimeAt, now - 16000);
         }
         const fireRange = cop.kind === 'swat' ? 38 : 30;
         const fireCooldown = cop.kind === 'swat' ? 1550 : 2100;
-        if (d <= fireRange && (target.wantedStars >= 2 || d < 13) && now - cop.lastAttackAt >= fireCooldown) {
+        if (d <= fireRange && (target.wantedStars >= 2 || d < 13) && now - cop.lastAttackAt >= fireCooldown && copCanSee(cop, 1.45, target, fireRange)) {
           cop.lastAttackAt = now;
           const targetVeh = target.vehicleId ? this.vehicles.get(target.vehicleId) : null;
           const inBulletproofRhino = Boolean(
@@ -3345,7 +3506,7 @@ export class P2PHostSocket {
 
   destroy() {
     this._destroyed = true;
-    clearInterval(this.tickHandle);
+    this.stopTicker?.();
     clearInterval(this.heartbeatHandle);
     clearTimeout(this.graceHandle);
     clearTimeout(this.claimHandle);
@@ -3525,6 +3686,10 @@ export class P2PClientSocket {
       for (const peerId of order) {
         if (this._destroyed) return false;
         if (peerId === this.id) {
+          // Our own internet may be the one that failed: then keep looking for the room, not a copy of it
+          const online = await fetch(ROOMS_API_URL, { cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(() => true, () => false);
+          if (!online) break;
+          if (this._destroyed) return false;
           this._promote();
           return true;
         }

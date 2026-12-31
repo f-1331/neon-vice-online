@@ -16,7 +16,7 @@ const CARS = {
   oceanic: { z: [2.55, -2.65], w: 1.0, belt: [[-2.65, 0.94], [-1.8, 0.97], [-0.7, 0.93], [0.8, 0.96], [2.3, 0.92], [2.55, 0.84]], axles: [1.55, -1.55], cab: [-1.5, 0.85, -0.95, 0.3, 1.45], wheel: 0.38, rim: 'white', lamps: 'round2', tail: 'round', chrome: true, two: '#f6f1e3', fins: true, seat: 0.12 },
   admiral: { z: [2.4, -2.4], w: 0.94, belt: [[-2.4, 0.9], [-1.5, 0.95], [-0.5, 0.93], [0.9, 0.94], [2.2, 0.88], [2.4, 0.82]], axles: [1.46, -1.42], cab: [-1.55, 0.92, -0.95, 0.3, 1.42], doors: 4, wheel: 0.36, rim: 'dish', lamps: 'square2', tail: 'bar', chrome: true, seat: 0.1 },
   taxi: { like: 'admiral', chrome: false, rim: 'steel', lamps: 'square', checker: true, sign: 'TAXI' },
-  vcpd: { like: 'admiral', chrome: false, rim: 'steel', lamps: 'square', police: true },
+  vcpd: { like: 'admiral', chrome: false, rim: 'steel', lamps: 'square', police: true, letters: ['SOLMAR PD', '#f8fafc', -0.75, 0.75, 0.42, 0.59] },
   rancher: { z: [2.2, -2.2], w: 1.0, sill: 0.5, belt: [[-2.2, 1.18], [0.7, 1.18], [0.95, 1.18], [2.05, 1.13], [2.2, 1.07]], axles: [1.38, -1.34], cab: [-2.12, 0.92, -2.0, 0.42, 1.82], doors: 4, wheel: 0.46, rim: 'steel', flare: 0.08, lamps: 'round', tail: 'tall', rack: true, bull: true, spare: true, seat: 0.42, boxy: true },
   hatch: { z: [1.72, -1.72], w: 0.83, belt: [[-1.72, 0.9], [-0.6, 0.93], [0.6, 0.92], [1.3, 0.85], [1.72, 0.72]], axles: [1.12, -1.12], cab: [-1.62, 0.85, -1.15, 0.25, 1.42], wheel: 0.31, rim: 'steel', lamps: 'round', tail: 'tall', seat: 0.09, seatZ: -0.15 },
   wagon: { z: [2.3, -2.4], w: 0.94, belt: [[-2.4, 0.94], [-0.5, 0.95], [0.9, 0.95], [2.1, 0.89], [2.3, 0.82]], axles: [1.42, -1.36], cab: [-2.3, 0.92, -2.05, 0.3, 1.45], doors: 4, wheel: 0.36, rim: 'dish', lamps: 'square', tail: 'tall', wood: true, rack: true, seat: 0.12 },
@@ -27,11 +27,11 @@ const CARS = {
   // Tall vehicles: the whole body is the shell and its windows are glass panels laid on it.
   van: { tall: true, z: [2.35, -2.5], w: 1.02, sill: 0.38, belt: [[-2.5, 2.12], [1.0, 2.14], [1.85, 1.2], [2.3, 1.05], [2.35, 0.8]], axles: [1.6, -1.55], wheel: 0.38, rim: 'steel', lamps: 'square', tail: 'tall', wind: [1.02, 1.8], side: [[0.35, 1.25]] },
   camper: { like: 'van', two: '#fff7e6', side: [[0.35, 1.25], [-1.0, 0.1], [-2.3, -1.2]], pop: true, surf: true },
-  icecream: { like: 'van', two: '#ffd6e7', side: [[0.35, 1.25]], hatch: [-1.6, 0.05], cone: true },
-  ambulance: { like: 'van', z: [2.45, -2.9], belt: [[-2.9, 2.38], [0.7, 2.4], [0.95, 2.14], [1.1, 2.1], [1.95, 1.2], [2.4, 1.05], [2.45, 0.8]], axles: [1.7, -1.75], wind: [1.14, 1.9], side: [[0.5, 1.35]], band: '#dc2626', cross: true, bar: '#ef4444' },
-  bus: { tall: true, z: [5.2, -5.2], w: 1.28, sill: 0.42, belt: [[-5.2, 2.9], [4.85, 2.92], [5.12, 1.5], [5.2, 0.9]], axles: [3.3, -3.0], wheel: 0.5, rim: 'steel', lamps: 'square', tail: 'tall', wind: [4.88, 5.1], side: [[3.95, 4.8], [2.75, 3.8], [1.55, 2.6], [0.35, 1.4], [-0.85, 0.2], [-2.05, -1.0], [-3.25, -2.2], [-4.45, -3.4]], winY: [1.5, 2.45], band: '#0ea5e9', roofPod: true, sign: 'SOLMAR 7' },
+  icecream: { like: 'van', two: '#ffd6e7', side: [[0.35, 1.25]], hatch: [-1.6, 0.05], cone: true, letters: ['FROSTY CONE', '#b0214f', -1.3, 0.3, 0.72, 0.96] },
+  ambulance: { like: 'van', z: [2.45, -2.9], belt: [[-2.9, 2.38], [0.7, 2.4], [0.95, 2.14], [1.1, 2.1], [1.95, 1.2], [2.4, 1.05], [2.45, 0.8]], axles: [1.7, -1.75], wind: [1.14, 1.9], side: [[0.5, 1.35]], band: '#dc2626', cross: true, bar: '#ef4444', letters: ['AMBULANCE', '#dc2626', -2.4, -0.1, 2.05, 2.3] },
+  bus: { tall: true, z: [5.2, -5.2], w: 1.28, sill: 0.42, belt: [[-5.2, 2.9], [4.85, 2.92], [5.12, 1.5], [5.2, 0.9]], axles: [3.3, -3.0], wheel: 0.5, rim: 'steel', lamps: 'square', tail: 'tall', wind: [4.88, 5.1], side: [[3.95, 4.8], [2.75, 3.8], [1.55, 2.6], [0.35, 1.4], [-0.85, 0.2], [-2.05, -1.0], [-3.25, -2.2], [-4.45, -3.4]], winY: [1.5, 2.45], doorsAt: [0, 4], band: '#0ea5e9', roofPod: true, sign: 'SOLMAR 7' },
   boxtruck: { tall: true, z: [3.4, -0.0], w: 1.12, sill: 0.5, belt: [[-0.0, 2.25], [2.3, 2.28], [2.95, 1.4], [3.35, 1.25], [3.4, 0.9]], axles: [2.45, -2.3], wheel: 0.48, rim: 'steel', lamps: 'square', tail: 'tall', wind: [2.34, 2.9], side: [[1.2, 2.4]], box: [-3.7, 0.55, 3.3, 1.24], archs: 1 },
-  firetruck: { tall: true, z: [4.4, 1.6], w: 1.2, sill: 0.5, belt: [[1.6, 2.4], [4.0, 2.42], [4.3, 1.45], [4.4, 0.9]], axles: [3.2, -2.5], wheel: 0.52, rim: 'steel', lamps: 'square', tail: 'tall', wind: [4.02, 4.28], side: [[2.9, 3.85], [1.8, 2.7]], box: [-4.2, 1.5, 2.35, 1.2], painted: true, ladder: true, bar: '#ef4444', band: '#f8fafc', archs: 1 },
+  firetruck: { tall: true, z: [4.4, 1.6], w: 1.2, sill: 0.5, belt: [[1.6, 2.4], [4.0, 2.42], [4.3, 1.45], [4.4, 0.9]], axles: [3.2, -2.5], wheel: 0.52, rim: 'steel', lamps: 'square', tail: 'tall', wind: [4.02, 4.28], side: [[2.9, 3.85], [1.8, 2.7]], box: [-4.2, 1.5, 2.35, 1.2], painted: true, ladder: true, bar: '#ef4444', band: '#f8fafc', archs: 1, letters: ['ENGINE 9', '#ffd84d', 1.72, 2.62, 0.8, 1.04] },
 };
 
 export const isLandVehicle = (model) => model in CARS;
@@ -221,7 +221,12 @@ function wheelGeometries(r, width, rim) {
   else if (rim === 'wire') spoke(18, 0.012, 0.03);
   else metal.push(lathe([[0.001, h * 0.7], [ri * 0.45, h * 0.68], [ri * 0.62, h * 0.42], [ri * 0.92, h * 0.5]]));
   metal.push(lathe([[0.001, h * 0.92], [ri * 0.2, h * 0.88], [ri * 0.24, h * 0.5]], 16));
-  const out = { tire, metal: mergeGeometries(metal.map((g) => g.toNonIndexed())), dark: dark[0], white: rim === 'white' ? lathe([[ri * 1.02, h * 0.93], [r * 0.84, h * 1.02]]) : null };
+  const holes = rim === 'steel' ? 8 : rim === 'dish' ? 12 : 0;
+  for (let i = 0; i < holes; i++) {
+    const a = (i * Math.PI * 2) / holes;
+    dark.push(new THREE.CircleGeometry(ri * (rim === 'dish' ? 0.07 : 0.1), 8).rotateY(Math.PI / 2).translate(h * 0.5, ri * 0.75 * Math.cos(a), ri * 0.75 * Math.sin(a)));
+  }
+  const out = { tire, metal: mergeGeometries(metal.map((g) => g.toNonIndexed())), dark: mergeGeometries(dark), white: rim === 'white' ? lathe([[ri * 1.02, h * 0.93], [r * 0.84, h * 1.02]]) : null };
   wheelCache.set(key, out);
   return out;
 }
@@ -261,7 +266,17 @@ export function buildLandVehicle(rig, m, tex) {
   };
   const both = (fn) => { fn(-1); fn(1); };
   const rbox = (w, h, d, r = 0.04) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
-  const flat = (color, extra) => track(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...extra }));
+  const mats = new Map();
+  const flat = (color, extra) => {
+    const key = color + JSON.stringify(extra || {});
+    if (!mats.has(key)) mats.set(key, track(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...extra })));
+    return mats.get(key);
+  };
+  const lettering = (text, color) => {
+    if (!mats.has(text)) mats.set(text, track(new THREE.MeshStandardMaterial({ map: textTexture(text, color, 'rgba(0,0,0,0)', 512, 80), transparent: true, alphaTest: 0.4, roughness: 0.5 })));
+    return mats.get(text);
+  };
+  const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
   const shine = s.chrome ? m.chromeMat : m.darkTrimMat;
   const wind = track(new THREE.MeshStandardMaterial({ color: '#16293a', roughness: 0.08, metalness: 0.75, envMapIntensity: 1.7 }));
   const second = s.two ? flat(s.two, { roughness: 0.28, metalness: 0.2 }) : m.paintMat;
@@ -282,6 +297,26 @@ export function buildLandVehicle(rig, m, tex) {
     }
   }
 
+  const sporty = !s.tall && !s.chrome && !['steel', 'white'].includes(s.rim);
+  // Lip around every wheel arch
+  const boxW = s.box ? s.box[3] : 0;
+  const lip = (sd, az, xAt) => {
+    const rows = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = Math.PI * (1 - i / 16);
+      rows.push([sh.arch - 0.01, sh.arch + 0.05].map((r) => {
+        const z = az + r * Math.cos(t);
+        const y = Math.min(s.wheel + r * Math.sin(t), xAt ? Infinity : sh.top(z) - 0.07);
+        return [sd * (xAt || sh.sideX(z, y) + 0.014), y, z];
+      }));
+    }
+    add(gridGeometry(rows, sd > 0), sporty ? m.paintMat : shine);
+  };
+  if (!s.noArch) both((sd) => s.axles.forEach((az, i) => {
+    if (i < (s.archs ?? 2)) lip(sd, az);
+    else if (boxW) lip(sd, az, boxW + 0.006);
+  }));
+
   const zN = sh.zF;
   const zT = s.box ? s.box[0] : sh.zR;
   const noseW = sh.plan(zN);
@@ -289,8 +324,16 @@ export function buildLandVehicle(rig, m, tex) {
   const bumpY = sh.sill + (s.tall ? 0.12 : 0.13);
 
   // Bumpers, grille, lamps and plates
-  add(rbox(noseW * 2 + 0.1, s.tall ? 0.24 : 0.15, 0.2, 0.06), shine, 0, bumpY, zN + 0.02);
-  add(rbox(tailW * 2 + 0.06, s.tall ? 0.22 : 0.15, 0.2, 0.06), shine, 0, bumpY, zT - 0.02);
+  const bumper = sporty ? m.paintMat : shine;
+  add(rbox(noseW * 2 + 0.1, s.tall ? 0.24 : 0.15, 0.2, 0.06), bumper, 0, bumpY, zN + 0.02);
+  add(rbox(tailW * 2 + 0.06, s.tall ? 0.22 : 0.15, 0.2, 0.06), bumper, 0, bumpY, zT - 0.02);
+  if (sporty) {
+    box(noseW * 2 + 0.12, 0.025, 0.012, m.darkTrimMat, 0, bumpY + 0.02, zN + 0.121);
+    box(tailW * 2 + 0.08, 0.025, 0.012, m.darkTrimMat, 0, bumpY + 0.02, zT - 0.121);
+    box(noseW * 1.1, 0.05, 0.02, m.wheelWellMat, 0, bumpY - 0.035, zN + 0.115);
+    box(noseW * 1.7, 0.03, 0.12, m.darkTrimMat, 0, bumpY - 0.085, zN);
+  }
+  if (s.tail === 'bar' && !s.box) box(tailW * 1.9, 0.15, 0.02, m.darkTrimMat, 0, Math.min(sh.top(zT) - 0.15, bumpY + 0.32), zT - 0.006);
   const hN = sh.top(zN);
   const lampY = Math.min(hN - 0.12, bumpY + (s.tall ? 0.33 : 0.22));
   const lampH = Math.min(0.17, hN - bumpY - 0.14);
@@ -305,7 +348,11 @@ export function buildLandVehicle(rig, m, tex) {
     const mount = (geo, x, y, z) => {
       add(geo, rig.headlightMat, sd * x, y, z);
     };
-    if (s.lamps === 'slim' || low) mount(rbox(0.36, 0.055, 0.06, 0.02), lx - 0.06, Math.max(hN - 0.09, bumpY + 0.105), zN + 0.02);
+    if (s.lamps === 'slim' || low) {
+      const y = Math.max(hN - 0.09, bumpY + 0.105);
+      box(0.39, 0.078, 0.04, m.chromeMat, sd * (lx - 0.06), y, zN + 0.012);
+      mount(rbox(0.36, 0.055, 0.06, 0.02), lx - 0.06, y, zN + 0.02);
+    }
     else if (s.lamps.startsWith('round')) {
       const r = Math.min(0.085, lampH * 0.62);
       for (const dx of s.lamps === 'round2' ? [0, 0.2] : [0]) {
@@ -317,7 +364,10 @@ export function buildLandVehicle(rig, m, tex) {
         mount(lens, lx - dx, lampY, zN + 0.02);
       }
     } else {
-      for (const dx of s.lamps === 'square2' ? [0, 0.21] : [0]) mount(rbox(0.19, lampH * 0.85, 0.06, 0.025), lx - dx, lampY, zN + 0.02);
+      for (const dx of s.lamps === 'square2' ? [0, 0.21] : [0]) {
+        box(0.215, lampH * 0.85 + 0.028, 0.04, m.chromeMat, sd * (lx - dx), lampY, zN + 0.014);
+        mount(rbox(0.19, lampH * 0.85, 0.06, 0.025), lx - dx, lampY, zN + 0.022);
+      }
     }
     add(rbox(0.07, 0.05, 0.05, 0.015), m.amberMat, sd * (noseW - 0.06), bumpY + (low ? 0.02 : 0), zN + 0.11);
     const ty = Math.min((s.box ? 1.05 : sh.top(zT)) - 0.15, bumpY + 0.32);
@@ -336,12 +386,15 @@ export function buildLandVehicle(rig, m, tex) {
     glow.castShadow = false;
   });
   const plate = track(new THREE.MeshStandardMaterial({ map: tex.plate, roughness: 0.5 }));
-  add(new THREE.PlaneGeometry(0.34, 0.12), plate, 0, bumpY, zN + 0.125);
-  add(new THREE.PlaneGeometry(0.34, 0.12), plate, 0, bumpY, zT - 0.125).rotation.y = Math.PI;
+  box(0.47, 0.155, 0.012, shine, 0, bumpY, zN + 0.121);
+  box(0.47, 0.155, 0.012, shine, 0, bumpY, zT - 0.121);
+  add(new THREE.PlaneGeometry(0.43, 0.125), plate, 0, bumpY, zN + 0.129);
+  add(new THREE.PlaneGeometry(0.43, 0.125), plate, 0, bumpY, zT - 0.129).rotation.y = Math.PI;
   both((sd) => {
     const pipe = new THREE.CylinderGeometry(0.04, 0.04, 0.24, 12);
     pipe.rotateX(Math.PI / 2);
     add(pipe, m.chromeMat, sd * tailW * 0.55, sh.sill - 0.02, zT - 0.04);
+    add(new THREE.CircleGeometry(0.028, 10), m.wheelWellMat, sd * tailW * 0.55, sh.sill - 0.02, zT - 0.162).rotation.y = Math.PI;
   });
 
   // Glass house
@@ -416,7 +469,7 @@ export function buildLandVehicle(rig, m, tex) {
     }
     const sy = s.seat || 0;
     rig._registerLightMeshes = () => {}; // the caller registers once, when every part is on
-    rig._addSeatedCarInteriorAndDriver({ ...m, seatY: 0.72 + sy, seatZ, dashY: Math.max(cy + 0.02, 0.92 + sy * 0.8), dashZ: Math.min(b1 - 0.42, seatZ + 0.72), driverYOffset: sy, rvY: roofY - 0.12, rvZ: r1 + 0.02 });
+    rig._addSeatedCarInteriorAndDriver({ ...m, seatY: 0.72 + sy, seatZ, dashY: Math.max(cy + 0.02, 0.92 + sy * 0.8), dashZ: Math.min(b1 - 0.42, seatZ + 0.72), driverYOffset: sy, rvY: roofY - 0.12, rvZ: r1 + 0.02, kx: Math.min(1, s.w / 0.92) });
     delete rig._registerLightMeshes;
   }
 
@@ -443,7 +496,8 @@ export function buildLandVehicle(rig, m, tex) {
     if (s.vents) for (let i = 0; i < 4; i++) add(sidePanel(sh, sd, aR + sh.arch + 0.05, aR + sh.arch + 0.42, 0.5 + i * 0.065, 0.525 + i * 0.065, 0.008), m.wheelWellMat);
     if (s.band) add(sidePanel(sh, sd, sh.zR + 0.03, sh.zF - 0.2, 1.08, s.tall && s.winY ? 1.36 : 1.2, 0.006), flat(s.band));
     if (s.checker) {
-      const ck = track(new THREE.MeshStandardMaterial({ map: tex.checker, roughness: 0.5 }));
+      if (!mats.has('checker')) mats.set('checker', track(new THREE.MeshStandardMaterial({ map: tex.checker, roughness: 0.5 })));
+      const ck = mats.get('checker');
       add(sidePanel(sh, sd, z0, z1, 0.45, 0.83, 0.008), ck);
     }
     if (s.police) {
@@ -462,19 +516,32 @@ export function buildLandVehicle(rig, m, tex) {
 
   if (s.tall) {
     const glass = (g) => add(g, wind);
+    add(topPanel(sh, s.wind[0] - 0.05, s.wind[1] + 0.04, -1, 1, 0.007), m.darkTrimMat);
     glass(topPanel(sh, s.wind[0], s.wind[1], -0.97, 0.97, 0.012));
     const [w0, w1] = s.winY || [1.28, 1.86];
     both((sd) => {
-      for (const [z0, z1] of s.side) {
+      const doors = sd > 0 ? s.doorsAt || [] : [];
+      s.side.forEach(([z0, z1], i) => {
+        if (doors.includes(i)) {
+          const mid = (z0 + z1) / 2;
+          add(sidePanel(sh, sd, z0 - 0.05, z1 + 0.05, sh.sill + 0.06, w1 + 0.05, 0.008), m.darkTrimMat);
+          glass(sidePanel(sh, sd, z0, mid - 0.025, 0.74, w1, 0.015));
+          glass(sidePanel(sh, sd, mid + 0.025, z1, 0.74, w1, 0.015));
+          return;
+        }
         add(sidePanel(sh, sd, z0 - 0.03, z1 + 0.03, w0 - 0.03, w1 + 0.03, 0.006), m.darkTrimMat);
         glass(sidePanel(sh, sd, z0, z1, w0, w1, 0.012));
-      }
+      });
+      add(sidePanel(sh, sd, sh.zR + 0.1, s.wind[0] - 0.7, sh.top(0) - 0.165, sh.top(0) - 0.14, 0.01), m.darkTrimMat);
+      box(0.3, 0.3, 0.025, m.darkTrimMat, sd * (trackX - 0.02), sh.sill - 0.01, s.axles[1] - s.wheel - 0.11);
       const wiper = add(new THREE.BoxGeometry(0.02, 0.02, 0.5), seam, sd * 0.4, sh.top(s.wind[1]) + 0.05, s.wind[1] - 0.1);
       wiper.rotation.y = sd * 1.1;
       if (s.two) add(sidePanel(sh, sd, sh.zR + 0.03, sh.zF - 0.32, 1.02, 1.1, 0.008), m.chromeMat);
     });
     if (s.two) both((sd) => add(sidePanel(sh, sd, sh.zR + 0.05, 1.0, w1 + 0.04, sh.top(0) - 0.13, 0.007), second));
     if (!s.box) {
+      add(new THREE.PlaneGeometry(tailW * 1.5 + 0.09, 0.64), m.darkTrimMat, 0, (w0 + w1) / 2, zT - 0.016).rotation.y = Math.PI;
+      for (const sd of [-1, 1]) box(0.14, 0.035, 0.03, shine, sd * 0.13, 1.05, zT - 0.02);
       const back = new THREE.PlaneGeometry(tailW * 1.5, 0.55);
       add(back, wind, 0, (w0 + w1) / 2, zT - 0.02).rotation.y = Math.PI;
       add(new THREE.BoxGeometry(0.02, sh.top(zT) - sh.sill - 0.4, 0.02), seam, 0, (sh.top(zT) + sh.sill) / 2, zT - 0.012);
@@ -488,18 +555,35 @@ export function buildLandVehicle(rig, m, tex) {
   if (s.box) {
     const [z0, z1, h, w] = s.box;
     const skin = s.painted ? m.paintMat : flat('#eef1f4', { roughness: 0.42, metalness: 0.25 });
-    add(rbox(w * 2, h - 0.75, z1 - z0, 0.06), skin, 0, (h + 0.75) / 2, (z0 + z1) / 2);
+    const half = Math.acos(THREE.MathUtils.clamp((0.75 - s.wheel) / sh.arch, -1, 1));
+    const side = new THREE.Shape();
+    side.moveTo(z0, 0.75);
+    side.lineTo(aR - sh.arch * Math.sin(half), 0.75); // absarc joins on only after a first line
+    side.absarc(aR, s.wheel, sh.arch, Math.PI / 2 + half, Math.PI / 2 - half, true);
+    side.lineTo(z1, 0.75);
+    side.lineTo(z1, h);
+    side.lineTo(z0, h);
+    const body3 = new THREE.ExtrudeGeometry(side, { depth: w * 2, curveSegments: 14, bevelEnabled: false });
+    add(body3.rotateY(-Math.PI / 2).translate(w, 0, 0), skin);
     both((sd) => {
       if (s.painted) {
-        for (let i = 0; i < 4; i++) add(rbox(0.03, 0.95, 1.12, 0.012), m.alloyMat, sd * (w + 0.005), 1.5, z0 + 0.8 + i * 1.3);
-        add(rbox(0.03, 0.12, z1 - z0 - 0.1, 0.01), flat('#f8fafc'), sd * (w + 0.008), 0.88, (z0 + z1) / 2);
+        for (let i = 0; i < 4; i++) {
+          const z = z0 + 0.8 + i * 1.3;
+          add(rbox(0.03, 0.95, 1.12, 0.012), m.alloyMat, sd * (w + 0.005), 1.73, z);
+          for (let k = 0; k < 5; k++) box(0.008, 0.012, 1.02, m.darkTrimMat, sd * (w + 0.022), 1.5 + k * 0.15, z);
+          box(0.03, 0.04, 0.24, m.chromeMat, sd * (w + 0.028), 1.34, z);
+        }
+        box(0.02, 0.1, z1 - z0 - 0.1, flat(s.band), sd * (w + 0.008), 1.18, (z0 + z1) / 2);
       } else {
         const sign = add(new THREE.PlaneGeometry(3.4, 0.85), track(new THREE.MeshStandardMaterial({ map: textTexture('MULE & SONS', '#ff5f8d', '#eef1f4'), roughness: 0.5 })), sd * (w + 0.012), 2.05, (z0 + z1) / 2);
         sign.rotation.y = (sd * Math.PI) / 2;
       }
-      add(rbox(0.06, 0.16, z1 - z0 - 1.4, 0.02), m.darkTrimMat, sd * (w - 0.04), 0.62, (z0 + z1) / 2 + 0.4);
+      const front = aR + sh.arch + 0.08;
+      add(rbox(0.06, 0.16, z1 - front - 0.1, 0.02), m.darkTrimMat, sd * (w - 0.04), 0.62, (front + z1 - 0.1) / 2);
     });
-    add(new THREE.BoxGeometry(w * 1.8, h - 1.0, 0.02), m.alloyMat, 0, (h + 0.8) / 2, z0 - 0.012);
+    box(w * 1.8, h - 1.0, 0.02, m.alloyMat, 0, (h + 0.8) / 2, z0 - 0.012);
+    box(0.02, h - 1.0, 0.012, m.darkTrimMat, 0, (h + 0.8) / 2, z0 - 0.026);
+    for (const x of [-0.14, 0.14]) box(0.035, 0.5, 0.03, m.chromeMat, x, 1.35, z0 - 0.034);
   }
   if (s.ladder) {
     const parts = [];
@@ -569,6 +653,11 @@ export function buildLandVehicle(rig, m, tex) {
     add(rbox(0.5, 0.12, 0.2, 0.04), rig.policeBeaconLMat, -0.3, y, z);
     add(rbox(0.5, 0.12, 0.2, 0.04), rig.policeBeaconRMat, 0.3, y, z);
   }
+  if (s.letters) {
+    const [text, color, z0, z1, y0, y1] = s.letters;
+    // Both sides in one mesh, and transparent so that FarCars leaves it out instead of painting it black
+    add(mergeGeometries([-1, 1].map((sd) => sidePanel(sh, sd, z0, z1, y0, y1, 0.016))), lettering(text, color)).castShadow = false;
+  }
   if (s.cross) both((sd) => {
     for (const [a, b] of [[0.62, 0.2], [0.2, 0.62]]) add(sidePanel(sh, sd, -1.1 - a / 2, -1.1 + a / 2, 1.72 - b / 2, 1.72 + b / 2, 0.01), flat('#16a3a3'));
   });
@@ -589,7 +678,7 @@ export function buildLandVehicle(rig, m, tex) {
     const c = new THREE.ConeGeometry(0.26, 0.75, 16);
     c.rotateX(Math.PI);
     add(c, flat('#d99a4e', { roughness: 0.8 }), 0, 2.62, 0.2);
-    [['#ffd6e7', 0.3, 3.05], ['#fff6e0', 0.24, 3.3], ['#a7f3d0', 0.17, 3.52]].forEach(([c2, r, y]) => add(new THREE.SphereGeometry(r, 16, 12), flat(c2), 0, y, 0.2));
+    [[second, 0.3, 3.05], [flat('#fff6e0'), 0.24, 3.3], [flat('#a7f3d0'), 0.17, 3.52]].forEach(([mat, r, y]) => add(new THREE.SphereGeometry(r, 16, 12), mat, 0, y, 0.2));
   }
 
   // Wheels
@@ -614,10 +703,21 @@ export function buildLandVehicle(rig, m, tex) {
     if (front) rig.frontWheelPivots.push(pivot);
   };
   both((sd) => { wheelAt(sd, aF, true); wheelAt(sd, aR, false); });
+  if (s.noArch) for (const az of s.axles) add(new THREE.CylinderGeometry(0.045, 0.045, trackX * 2, 8).rotateZ(Math.PI / 2), shine, 0, s.wheel, az);
+  if (s.cage) both((sd) => {
+    for (const az of s.axles) {
+      const g = new THREE.TorusGeometry(s.wheel + 0.06, 0.07, 5, 16, Math.PI * 0.6).rotateZ(Math.PI * 0.2).rotateY(Math.PI / 2).scale(2, 1, 1);
+      add(g, m.paintMat, sd * trackX, s.wheel, az);
+      box(trackX - s.w * 0.7, 0.04, 0.05, shine, sd * (trackX + s.w * 0.7) / 2, s.wheel + 0.22, az);
+    }
+  });
   if (s.spare) {
     const g = add(wg.tire.clone(), tireMat, 0, 1.1, sh.zR - 0.16);
     g.rotation.y = Math.PI / 2;
     g.scale.set(0.8, 0.8, 0.8);
+    const hubcap = add(wg.metal.clone(), m.chromeMat, 0, 1.1, sh.zR - 0.16);
+    hubcap.rotation.y = Math.PI / 2;
+    hubcap.scale.set(0.8, 0.8, 0.8);
   }
 
   addGroundEffects(rig, m, tex, { width: s.w * 2 + 0.5, front: zN, rear: zT, lampX: noseW - 0.2, lampY });
@@ -700,7 +800,7 @@ export function buildSmallCraft(rig, m, tex) {
       rows.push(row);
     }
     const deck = rows.map((r) => [r[8], [0, r[0][1] + 0.03, r[0][2]], r[0]]);
-    const stern = rows[0];
+    const stern = [...rows[0], rows[0][0]]; // closed, or the transom is open under the deck
     return { shell: mergeGeometries([gridGeometry(rows, true), gridGeometry([stern, stern.map((p) => [0, (y0 + y1) / 2, p[2]])], true)]), deck: gridGeometry(deck, true) };
   };
 
@@ -719,8 +819,10 @@ export function buildSmallCraft(rig, m, tex) {
     mesh(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), m.paintMat, 0, 0.025, -0.01, rig.driverHeadGroup);
     rig.driverArmsGroup = new THREE.Group();
     for (const sd of [-1, 1]) {
-      tube([[sd * 0.19, y + 0.5, z + lean * 0.35], [sd * 0.3, (y + 0.5 + reachY) / 2 - 0.05, (z + reachZ) / 2], [sd * 0.26, reachY, reachZ]], 0.045, skin, rig.driverArmsGroup);
+      tube([[sd * 0.19, y + 0.5, z + lean * 0.35], [sd * 0.3, (y + 0.5 + reachY) / 2 - 0.05, (z + reachZ) / 2], [sd * 0.31, reachY, reachZ]], 0.045, skin, rig.driverArmsGroup);
       tube([[sd * 0.1, y + 0.06, z], [sd * 0.2, y + 0.02, z + 0.42], [sd * 0.2, y - 0.38, z + 0.34]], 0.07, jeans, g);
+      mesh(new THREE.SphereGeometry(0.075, 6, 4).scale(1, 0.75, 1.7), jeans, sd * 0.2, y - 0.4, z + 0.38, g);
+      mesh(new THREE.SphereGeometry(0.052, 6, 5), skin, sd * 0.31, reachY, reachZ, rig.driverArmsGroup);
     }
     g.add(rig.driverHeadGroup, rig.driverArmsGroup);
     g.visible = false;
@@ -762,12 +864,15 @@ export function buildSmallCraft(rig, m, tex) {
     back.position.set(0, r, zb);
     rig.group.add(back);
     wheel(back);
+    rig.rearWheelPivot = back;
     const bz = big ? -0.72 : -0.32;
     const by = big ? 0.86 : sport ? 0.6 : 0.8;
     for (const sd of [-1, 1]) {
       tube([[sd * 0.09, 0, 0], [sd * 0.08, by * 0.6, bz * 0.55], [sd * 0.07, by, bz * 0.9]], 0.022, m.chromeMat, steer);
       tube([[0, by, bz * 0.92], [sd * 0.2, by + (sport ? 0.02 : 0.12), bz - 0.05], [sd * 0.34, by + (sport ? 0 : 0.06), bz - 0.2]], 0.017, m.chromeMat, steer);
       mesh(new THREE.CapsuleGeometry(0.024, 0.1, 4, 8).rotateZ(Math.PI / 2), m.darkTrimMat, sd * 0.36, by + (sport ? 0 : 0.055), bz - 0.21, steer);
+      mesh(new THREE.BoxGeometry(0.014, 0.21, 0.014), m.chromeMat, sd * 0.28, by + 0.11, bz - 0.09, steer).rotation.z = -sd * 0.39;
+      mesh(new THREE.SphereGeometry(0.045, 10, 6).scale(1.3, 0.8, 0.5), m.chromeMat, sd * 0.33, by + 0.22, bz - 0.08, steer);
     }
     if (!sport) lamp(by - 0.02, bz + 0.12, big ? 0.1 : 0.075, steer);
     const guard = new THREE.TorusGeometry(r + 0.05, 0.05, 8, 20, Math.PI * 0.75);
@@ -777,8 +882,8 @@ export function buildSmallCraft(rig, m, tex) {
     const guardF = mesh(guard.clone(), m.paintMat, 0, 0, 0, steer);
     guardF.scale.setScalar(0.97);
     if (big) {
-      tube([[0, 0.95, 0.38], [0, 0.5, 0.42], [0, 0.32, -0.1], [0, 0.4, -0.55]], 0.035, m.darkTrimMat);
-      tube([[0, 0.95, 0.36], [0, 0.78, 0], [0, 0.55, -0.6]], 0.035, m.darkTrimMat);
+      tube([[0, 0.95, 0.66], [0, 0.5, 0.42], [0, 0.32, -0.1], [0, 0.4, -0.55]], 0.035, m.darkTrimMat);
+      tube([[0, 0.95, 0.66], [0, 0.82, 0.05], [0, 0.55, -0.6]], 0.035, m.darkTrimMat);
       const tank = new THREE.SphereGeometry(0.2, 20, 14);
       tank.scale(0.85, 0.75, 1.5);
       mesh(tank, m.paintMat, 0, 0.88, 0.14);
@@ -792,7 +897,7 @@ export function buildSmallCraft(rig, m, tex) {
       for (const y of [0.3, 0.4]) tube([[0.16, 0.5, 0.12], [0.2, y, 0], [0.2, y, -1.0]], 0.035, m.chromeMat);
       for (const sd of [-1, 1]) mesh(rbox(0.16, 0.28, 0.44, 0.06), seatMat, sd * 0.24, 0.52, -0.72);
       mesh(rbox(0.12, 0.08, 0.05), rig.taillightMat, 0, 0.72, -1.08);
-      rider(0.78, -0.35, 0.02, 0.98, 0.18);
+      rider(0.78, -0.35, 0.02, 1.26, 0.19);
     } else if (sport) {
       const blob = (sx, sy, sz, x, y, z, mat, tilt = 0) => { mesh(new THREE.SphereGeometry(1, 24, 16).scale(sx, sy, sz), mat, x, y, z).rotation.x = tilt; };
       const pale = flat('#f4f6f8', { roughness: 0.3 });
@@ -825,7 +930,7 @@ export function buildSmallCraft(rig, m, tex) {
       mesh(rbox(0.3, 0.12, 0.62, 0.06), seatMat, 0, 0.74, -0.36);
       mesh(rbox(0.12, 0.07, 0.05), rig.taillightMat, 0, 0.56, -0.82);
       mesh(rbox(0.3, 0.26, 0.26, 0.05), flat('#f6efe0'), 0, 0.86, -0.78);
-      rider(0.8, -0.3, 0.05, 0.92, 0.18);
+      rider(0.8, -0.3, 0.05, 1.09, 0.16);
     }
     addGroundEffects(rig, m, tex, { width: 0.5, front: zf + 0.3, rear: zb - 0.35, lampX: 0, lampY: sport ? 0.84 : r + by });
     return;
@@ -842,6 +947,8 @@ export function buildSmallCraft(rig, m, tex) {
     tube([[-0.4, 1.02, 0.1], [0, 0.98, 0.24], [0.4, 1.02, 0.1]], 0.025, m.darkTrimMat);
     tube([[0, 0.75, 0.42], [0, 0.99, 0.24]], 0.05, m.darkTrimMat);
     lamp(0.6, 1.08, 0.08);
+    const rail = (pts, r, mat) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 10, r, 4), mat, 0, 0, 0);
+    for (const sd of [-1, 1]) rail([[sd * 0.57, 0.43, -1.45], [sd * 0.58, 0.44, -0.2], [sd * 0.45, 0.5, 0.75], [0, 0.66, 1.46]], 0.035, seatMat);
     rider(0.86, -0.42, 0.18, 1.02, 0.1);
   } else {
     const h = hull(9.4, 1.65, 0.0, 1.35, 0.45);
@@ -862,6 +969,16 @@ export function buildSmallCraft(rig, m, tex) {
     const boom = mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 8), white, 0, 3.5, -2.4);
     boom.rotation.x = 1.0;
     mesh(rbox(1.3, 0.5, 0.9, 0.05), flat('#7fb7c4'), 0, 1.6, -2.8);
+    for (const sd of [-1, 1]) {
+      // Follows the hull's own curve, just outside the planking
+      const strake = [0, 0.3, 0.5, 0.65, 0.78, 0.88, 0.95, 1].map((t) => {
+        const k = t < 0.45 ? 1 : Math.max(0.02, Math.sqrt(1 - ((t - 0.45) / 0.55) ** 2.3));
+        return new THREE.Vector3(sd * (1.02 * 1.65 * k + 0.03), 1.08 + Math.max(0, t - 0.5) ** 2 * 0.983, -4.7 + 9.4 * t);
+      });
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(strake), 16, 0.05, 4), white, 0, 0, 0);
+      mesh(new THREE.TorusGeometry(0.14, 0.028, 5, 12).rotateY(Math.PI / 2), m.chromeMat, sd * 0.985, 1.95, 0.5);
+      mesh(new THREE.CircleGeometry(0.13, 12).rotateY((sd * Math.PI) / 2), glass, sd * 0.962, 1.95, 0.5);
+    }
     lamp(3.4, 1.86, 0.12);
     rig.seatedDriver = new THREE.Group();
     rig.seatedDriver.visible = false;

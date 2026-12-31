@@ -112,8 +112,14 @@ test('A returning friend proves membership; strangers and kicked players do not 
   assert.equal(next.players.get('gama').cash, 55);
 
   // reconnects before the old line is noticed as dead
-  const again = await come('gama', {}, 'key');
+  let again = await come('gama', {}, 'key');
   assert.ok(next.players.has('gama') && next.connections.get('gama') === again);
+
+  // the line was noticed as dead: the same money is waiting on return
+  again.close();
+  assert.equal(next.players.has('gama'), false);
+  again = await come('gama', {}, 'key');
+  assert.equal(next.players.get('gama').cash, 55);
 
   // a changed password reaches the friends already inside
   next.emit('room:updateSettings', { password: 'new' });
@@ -175,4 +181,11 @@ test('A guest waits for the one ahead, and takes over only when nobody ahead ans
   guest._promote = () => { asked.push('ME'); };
   assert.equal(await guest._findHost(), true);
   assert.deepEqual(asked, ['neonvice86-room-ABC123', 'beta', 'neonvice86-room-ABC123', 'beta', 'ME']);
+
+  // Without internet of its own it must not start a copy of the room
+  asked.length = 0;
+  answers.push('gone', 'gone', 'joined');
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  assert.equal(await guest._findHost(), true);
+  assert.equal(asked.includes('ME'), false);
 });

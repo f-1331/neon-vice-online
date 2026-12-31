@@ -70,7 +70,7 @@ import {
 } from '../src/config/vehicleSpecs.js';
 import { TRAFFIC_ROUTES, TrafficSystem, buildLanes } from '../src/game/TrafficSystem.js';
 import { CITY_PLACES, PLACE_AABBS } from '../src/config/cityPlaces.js';
-import { CollisionSystem } from '../src/game/CollisionSystem.js';
+import { CollisionSystem, resolveVehicleBody } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
 import { StuntSystem } from '../src/game/StuntRamps.js';
@@ -229,17 +229,50 @@ test('24 named places and the street houses stay on land, off the roads and off 
   }
 });
 
+test('Cars queue behind a car that stands, and drive round a parked one on its other side', () => {
+  const car = (id, pos, speed) => ({
+    id, axis: 'z', dir: -1, laneX: 302.5, laneZ: 302.5, min: -600, max: 600, pos, x: 302.5, z: pos, yaw: Math.PI, speed, curSpeed: speed,
+    offsetLat: 0, wreckedTimer: 0, stunnedTimer: 0, hijackedTimer: 0,
+    rig: { group: new THREE.Group(), updateVisuals() {}, setHeadlights() {} },
+  });
+  const [leader, follower] = [car('a', 0, 0), car('b', 40, 12)];
+  const street = Object.assign(Object.create(TrafficSystem.prototype), {
+    cars: [leader, follower], pedestrians: [], ejectedDrivers: [], droppedCash: [], impactRings: [], _aggroHits: [], _elapsed: 0, _frameCount: 0, _gatherAround() {},
+  });
+  for (let i = 0; i < 600; i++) street.update(1 / 30, 340, 0, []);
+  const gap = follower.z - leader.z;
+  assert.ok(gap > 4.5 && gap < 10, `queued ${gap} m behind`);
+
+  // Two cars nearly on top of each other (one turned into the other) must not wait for each other
+  street.cars = [car('a', 0.5, 10), car('b', 0, 10)];
+  for (let i = 0; i < 150; i++) street.update(1 / 30, 340, 0, []);
+  for (const c of street.cars) assert.ok(c.z < -20, `${c.id} is stuck at ${c.z}`);
+
+  // A parked car a little to the west of the lane: pass it on the east
+  street.cars = [follower];
+  follower.pos = follower.z = 30;
+  follower.curSpeed = 12;
+  let side = 0;
+  for (let i = 0; i < 150; i++) {
+    street.update(1 / 30, 340, 0, [{ x: 301, z: 10, parked: true }]);
+    if (Math.abs(follower.z - 10) < 2) side = follower.x - 302.5;
+  }
+  assert.ok(side > 1.5, `passed at ${side}`);
+  assert.ok(follower.z < 0, 'never got past');
+});
+
 test('Streets stay busy wherever the player goes, and cars turn at crossings', () => {
   const city = Object.assign(Object.create(TrafficSystem.prototype), {
     lanes: buildLanes(() => 2.5, { pad: 1.3, minLength: 60 }),
     pavements: [],
     pedestrians: [],
-    cars: Array.from({ length: 82 }, (_, i) => ({ id: `c${i}`, x: 9e3, z: 9e3, speed: 10, curSpeed: 10, wreckedTimer: 0, stunnedTimer: 0, hijackedTimer: 0 })),
+    cars: Array.from({ length: TRAFFIC_ROUTES.length }, (_, i) => ({ id: `c${i}`, x: 9e3, z: 9e3, speed: 10, curSpeed: 10, wreckedTimer: 0, stunnedTimer: 0, hijackedTimer: 0 })),
   });
+  assert.equal(TRAFFIC_ROUTES.length, 150);
   for (const [x, z] of [[288, 148], [-460, -300], [950, 900], [-980, 300]]) {
     city._gatherAround(x, z);
     const around = city.cars.filter((c) => Math.hypot(c.x - x, c.z - z) < 250);
-    assert.ok(around.length >= 14, `only ${around.length} cars around ${x}, ${z}`);
+    assert.ok(around.length >= 30, `only ${around.length} cars around ${x}, ${z}`);
     for (const c of around) {
       assert.ok(Math.hypot(c.x - x, c.z - z) >= 28, 'a car appears on top of the player');
       assert.ok(isPointOnLand(c.x, c.z) && !overlapsBuilding(c.x, c.z, 1.2), `car placed badly at ${c.x}, ${c.z}`);
@@ -1421,7 +1454,7 @@ test('Solid FENCE_AABBS (Fort Calder fences & 14 bridge guardrails) stop vehicle
   assert.equal(baxterGateOpen.collided, false, 'Fort Calder North Gate entrance must remain open');
 
   // 2. Mega-Shop catalogs populated
-  assert.equal(TACTICAL_GEAR_ITEMS.length, 9);
+  assert.equal(TACTICAL_GEAR_ITEMS.length, 10);
   assert.equal(DESIGNER_OUTFITS_SHOP.length, 10);
   assert.equal(HAIR_STYLES_SHOP.length, 7);
   assert.equal(HAIR_COLORS_SHOP.length, 6);
@@ -1606,23 +1639,23 @@ test('1986 Club Meridian VIP Penthouse Lounge: rooftop walkability at y=20.05 & 
     assert.ok(solo.player.y >= 20, `Expected penthouse floor y >= 20, got ${solo.player.y}`);
 
     // 2. Velvet VIP Sofa rest restores 100 HP & 50+ Armor for $0 free
-    solo.player.hp = 42;
+    solo.player.health = 42;
     solo.player.armor = 10;
     let sofaRes = null;
     solo.emit('vip:refresh', { kind: 'sofa' }, (r) => { sofaRes = r; });
     assert.equal(sofaRes?.ok, true);
     assert.equal(sofaRes?.cost, 0);
-    assert.equal(solo.player.hp, 100);
+    assert.equal(solo.player.health, 100);
     assert.ok(solo.player.armor >= 50);
 
     // 3. VIP Tropical Bar mocktail restores 100 HP ($75 if not owner, $0 if Meridian owner)
-    solo.player.hp = 60;
+    solo.player.health = 60;
     solo.player.cash = 100;
     let barRes = null;
     solo.emit('vip:refresh', { kind: 'bar' }, (r) => { barRes = r; });
     assert.equal(barRes?.ok, true);
     assert.equal(barRes?.cost, 75);
-    assert.equal(solo.player.hp, 100);
+    assert.equal(solo.player.health, 100);
     assert.equal(solo.player.cash, 25);
   } finally {
     solo.destroy();
@@ -1778,4 +1811,53 @@ test('Vehicle specs, mass physics, 10 Gas Stations, 2 Car Dealerships, Jerrycan 
   } finally {
     solo.destroy();
   }
+});
+
+test('bought cars, upgrades and old story progress survive a reload', async () => {
+  resetSaveData();
+  writeSaveData({ cash: 900000 });
+  let solo = new LocalSoloSocket({ nickname: 'Owner', outfit: 'tommy-hawaiian' });
+  let bought;
+  solo.emit('dealership:buy', { model: DEALERSHIP_CATALOG[0].model, color: '#123456' }, (r) => { bought = r.vehicle; });
+  solo.player.vehicleId = bought.id;
+  solo.emit('vehicle:customize', { upgradeId: 'turbo' }, () => {});
+  solo.emit('story:reward', { chapterId: 'payphone-hit-x-1', rewardCash: 40 }, () => {});
+  solo.destroy();
+  assert.equal(loadSaveData().storyIndex, 0, 'a payphone job is not a story chapter');
+
+  solo = new LocalSoloSocket({ nickname: 'Owner', outfit: 'tommy-hawaiian' });
+  const again = solo.vehicles.get(bought.id);
+  solo.destroy();
+  assert.equal(again?.color, '#123456');
+  assert.equal(again.turbo, true);
+
+  assert.deepEqual(importSaveJson('{"storyIndex":2}').completedChapters, STORY_CHAPTERS.slice(0, 2).map((c) => c.id));
+  assert.deepEqual(importSaveJson('{"storyIndex":5,"completedChapters":[]}').completedChapters, []);
+  assert.deepEqual(importSaveJson('{"ownedVehicles":[{"id":"bought-x-1","model":"__proto__","x":1,"z":1,"yaw":0}]}').ownedVehicles, []);
+  resetSaveData();
+});
+
+test('an arrest works through armour', () => {
+  const solo = new LocalSoloSocket({ nickname: 'Busted', outfit: 'tommy-hawaiian' });
+  solo.player.armor = 150;
+  solo.emit('combat:selfDamage', { damage: 100, explosive: true, arrest: true }, () => {});
+  assert.equal(solo.player.alive, false);
+  solo.destroy();
+});
+
+test('Long vehicles stop at walls by nose and tail, not by one middle circle', () => {
+  const wall = (x, z, r) => (z + r > 10 ? { x, z: 10 - r, collided: true } : { x, z, collided: false });
+  const bus = resolveVehicleBody('bus', 0, 8, 0, 3, wall);
+  assert.ok(bus.collided && Math.abs(bus.z + 5.2 - 10) < 1e-6);
+  assert.ok(Math.abs(resolveVehicleBody('bus', 0, 9, Math.PI / 2, 3, wall).z - (10 - 1.48)) < 1e-6);
+  assert.equal(resolveVehicleBody('sedan', 0, 8, 0, 1.85, wall).z, 8);
+});
+
+test('SoundFX has the reload and pickup sounds, and far sounds with no gain stay silent', () => {
+  const sfx = new SoundFX();
+  assert.equal(typeof sfx.playReload, 'function');
+  assert.equal(typeof sfx.playPackagePickup, 'function');
+  let played = 0;
+  sfx.playScaled(0, () => played++);
+  assert.equal(played, 0);
 });

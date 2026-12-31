@@ -190,7 +190,8 @@ function toPublicEntry(entry) {
     description: entry.description,
     nickname: entry.nickname,
     diagnostics: entry.diagnostics,
-    attachments: entry.attachments,
+    // Anyone can send a picture and nobody checks it, so other players only see that there is one
+    attachments: entry.attachments?.map(({ dataUrl, ...rest }) => rest),
     votes: entry.votes,
     createdAt: entry.createdAt,
   };

@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 
 export const SERVER_URL = (
-  import.meta.env.VITE_SERVER_URL || 'http://localhost:3001'
+  import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? 'http://localhost:3001' : '')
 ).replace(/\/$/, '');
 
 let socketInstance = null;
@@ -10,7 +10,7 @@ export function getSocket() {
   if (!socketInstance) {
     socketInstance = io(SERVER_URL, {
       transports: ['websocket', 'polling'],
-      autoConnect: true,
+      autoConnect: Boolean(SERVER_URL),
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
@@ -18,7 +18,7 @@ export function getSocket() {
     });
     // A closed tab leaves at once; a dropped connection keeps its seat for the server's grace period
     window.addEventListener('pagehide', () => socketInstance.disconnect());
-    window.addEventListener('pageshow', (e) => e.persisted && socketInstance.connect());
+    window.addEventListener('pageshow', (e) => SERVER_URL && e.persisted && socketInstance.connect());
   }
   return socketInstance;
 }
@@ -27,6 +27,7 @@ export function getSocket() {
 export async function waitForServer() {
   const socket = getSocket();
   if (socket.connected) return true;
+  if (!SERVER_URL) return false;
   try {
     const res = await fetch(`${SERVER_URL}/health`, { signal: AbortSignal.timeout(60000) });
     if (!res.ok) return false;

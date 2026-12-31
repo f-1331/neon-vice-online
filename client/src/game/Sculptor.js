@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Collects thousands of small coloured shapes into a few big meshes, one set per map square.
 // 'solid' is painted surfaces, 'glass' is windows (some light up at night), 'glow' is neon.
 const CELL = 200;
+// Small extras ('near: true') go into smaller squares that are only drawn from close by
+const NEAR_CELL = 80;
+const NEAR_REACH = 110;
 
 function template(geometry, keep = () => true) {
   const g = geometry.index ? geometry : geometry.clone();
@@ -42,9 +46,20 @@ function hip() {
 }
 
 function blob() {
-  const g = new THREE.IcosahedronGeometry(0.5, 1);
+  // Three gives every triangle its own corners; shared ones are 42 instead of 240 for each of thousands of trees
+  let g = new THREE.IcosahedronGeometry(0.5, 1);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = mergeVertices(g);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) g.attributes.normal.setXYZ(i, p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2);
+  g.setAttribute('normal', p.clone());
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    g.attributes.normal.setXYZ(i, x * 2, y * 2, z * 2);
+    // Uneven like a real treetop
+    const bump = 1 + 0.13 * Math.sin(Math.round(x * 100) * 1.7 + Math.round(y * 100) * 2.3 + Math.round(z * 100) * 3.1);
+    p.setXYZ(i, x * bump, y * bump, z * bump);
+  }
   return g;
 }
 
@@ -131,11 +146,12 @@ export class Sculptor {
     return this;
   }
 
-  add(shape, x, y, z, sx, sy, sz, color, { ry = 0, rx = 0, rz = 0, kind = 'solid', lit = 1, shade = 0.84 } = {}) {
+  add(shape, x, y, z, sx, sy, sz, color, { ry = 0, rx = 0, rz = 0, kind = 'solid', lit = 1, shade = 0.84, leaf = shape === 'blob', near = false } = {}) {
     const t = SHAPES[shape];
     const wx = this.x + x * this.cos + z * this.sin;
     const wz = this.z - x * this.sin + z * this.cos;
-    const cell = this.spread ? `${Math.floor(wx / CELL)},${Math.floor(wz / CELL)}` : this.cell;
+    let cell = this.spread ? `${Math.floor(wx / CELL)},${Math.floor(wz / CELL)}` : this.cell;
+    if (near) cell = `near ${Math.floor(wx / NEAR_CELL)},${Math.floor(wz / NEAR_CELL)}`;
     if (!this.cells.has(cell)) this.cells.set(cell, {});
     const buckets = this.cells.get(cell);
     const b = (buckets[kind] ||= new Bucket());
@@ -167,7 +183,7 @@ export class Sculptor {
       b.col[v * 4] = c.r * f;
       b.col[v * 4 + 1] = c.g * f;
       b.col[v * 4 + 2] = c.b * f;
-      b.col[v * 4 + 3] = lit * 255;
+      b.col[v * 4 + 3] = kind === 'solid' ? (leaf ? 0 : 255) : lit * 255;
     }
     for (let i = 0; i < t.index.length; i++) b.index[b.count + i] = b.verts + t.index[i];
     b.verts += n;
@@ -178,10 +194,11 @@ export class Sculptor {
   // materials: { solid, glass, glow }
   build(materials, track = (o) => o) {
     const group = new THREE.Group();
-    for (const buckets of this.cells.values()) {
+    for (const [cell, buckets] of this.cells) {
       for (const [kind, bucket] of Object.entries(buckets)) {
         const mesh = new THREE.Mesh(track(bucket.geometry()), materials[kind]);
         mesh.receiveShadow = kind === 'solid';
+        if (cell.startsWith('near')) mesh.userData.reach = NEAR_REACH;
         group.add(mesh);
       }
     }
@@ -192,6 +209,26 @@ export class Sculptor {
 
 export function createCityMaterials() {
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
+  // On painted surfaces the fourth colour channel marks leaves: they get light and dark tufts
+  solid.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vLeafAt;
+float leafHash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float leafNoise(vec3 p) {
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(leafHash(i), leafHash(i + vec3(1, 0, 0)), f.x), mix(leafHash(i + vec3(0, 1, 0)), leafHash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(leafHash(i + vec3(0, 0, 1)), leafHash(i + vec3(1, 0, 1)), f.x), mix(leafHash(i + vec3(0, 1, 1)), leafHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  if (vColor.a < 0.5) {
+    float fine = clamp(1.4 - length(vViewPosition) * 0.02, 0.0, 1.0); // no shimmer far away
+    diffuseColor.rgb *= 0.55 + 0.6 * leafNoise(vLeafAt * 2.6) + fine * 0.75 * (leafNoise(vLeafAt * 11.0) - 0.4);
+  }`);
+  };
   const glass = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.16, metalness: 0.55, emissive: '#ffc878', emissiveIntensity: 0,
   });

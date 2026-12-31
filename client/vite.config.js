@@ -33,12 +33,12 @@ export default defineConfig({
           }
           if (
             norm.includes('/src/game/ViceCityWorld') ||
-            norm.includes('/src/game/CityLandmarks') ||
-            norm.includes('/src/game/ProceduralTextures')
+            norm.includes('/src/game/CityLandmarks')
           ) {
             return 'world';
           }
           if (
+            norm.includes('/src/game/ProceduralTextures') ||
             norm.includes('/src/game/VehicleMesh') ||
             norm.includes('/src/game/CharacterMesh') ||
             norm.includes('/src/game/PoliceMesh')

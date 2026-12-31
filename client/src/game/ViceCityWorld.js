@@ -9,6 +9,7 @@ import {
   CITY_FILLER_BUILDINGS,
   FENCE_AABBS,
   GAS_STATIONS,
+  GUN_SHOPS,
   INITIAL_PICKUPS,
   INITIAL_VEHICLES,
   ISLAND_POLYGONS,
@@ -20,9 +21,12 @@ import {
 } from '../config/worldData';
 import { CITY_PLACES } from '../config/cityPlaces.js';
 import { KEEP_CLEAR } from '../config/keepClear.js';
-import { buildHouse, buildLamp, buildTree, buildYard, rnd } from './CityHouses.js';
+import { buildHouse, buildLamp, buildTree, rnd } from './CityHouses.js';
+import { buildYard } from './Yards.js';
 import { buildCityPlaces } from './CityPlaces.js';
 import { Sculptor, createCityMaterials } from './Sculptor.js';
+import { furnishStreets } from './StreetFurniture.js';
+import { decorateLandmarks } from './LandmarkDetails.js';
 import { RAMPAGE_MISSIONS, STREET_RACES } from '../config/sideActivities';
 import { MISSION_START_MARKERS } from '../config/economy';
 import {
@@ -1446,6 +1450,61 @@ function showOnlyRingWhenClose(marker, ring, dx, dz) {
   for (const part of marker.children) if (part !== ring) part.visible = far;
 }
 
+// Loading asks this for tens of thousands of spots, so the buildings are sorted into squares first
+const BOX_CELL = 32;
+let boxGrid = null;
+function touchesBuilding(x, z, pad) {
+  const cell = (v) => Math.floor(v / BOX_CELL);
+  if (!boxGrid) {
+    boxGrid = new Map();
+    for (const b of BUILDING_AABBS) {
+      for (let i = cell(b.minX); i <= cell(b.maxX); i++) {
+        for (let k = cell(b.minZ); k <= cell(b.maxZ); k++) {
+          const key = `${i},${k}`;
+          if (!boxGrid.has(key)) boxGrid.set(key, []);
+          boxGrid.get(key).push(b);
+        }
+      }
+    }
+  }
+  for (let i = cell(x - pad); i <= cell(x + pad); i++) {
+    for (let k = cell(z - pad); k <= cell(z + pad); k++) {
+      for (const b of boxGrid.get(`${i},${k}`) || []) {
+        if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Copies spread over the whole map are always partly in view, so all of them would be drawn: one mesh per square instead
+const SPREAD_CELL = 260;
+function splitBySquare(mesh) {
+  const squares = new Map();
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m);
+    const key = `${Math.floor(m.elements[12] / SPREAD_CELL)},${Math.floor(m.elements[14] / SPREAD_CELL)}`;
+    if (!squares.has(key)) squares.set(key, []);
+    squares.get(key).push(i);
+  }
+  const color = new THREE.Color();
+  return [...squares.values()].map((ids) => {
+    const part = new THREE.InstancedMesh(mesh.geometry, mesh.material, ids.length);
+    part.castShadow = mesh.castShadow;
+    part.receiveShadow = mesh.receiveShadow;
+    ids.forEach((id, i) => {
+      mesh.getMatrixAt(id, m);
+      part.setMatrixAt(i, m);
+      if (mesh.instanceColor) {
+        mesh.getColorAt(id, color);
+        part.setColorAt(i, color);
+      }
+    });
+    return part;
+  });
+}
+
 export class ViceCityWorld {
   constructor(scene) {
     this.scene = scene;
@@ -1594,12 +1653,7 @@ export class ViceCityWorld {
   }
 
   _isClearOfStructures(x, z, pad = 1.6, { checkRoads = true } = {}) {
-    for (let i = 0; i < BUILDING_AABBS.length; i++) {
-      const b = BUILDING_AABBS[i];
-      if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) {
-        return false;
-      }
-    }
+    if (touchesBuilding(x, z, pad)) return false;
     for (let i = 0; i < FENCE_AABBS.length; i++) {
       const f = FENCE_AABBS[i];
       if (x >= f.minX - pad && x <= f.maxX + pad && z >= f.minZ - pad && z <= f.maxZ + pad) {
@@ -2065,18 +2119,30 @@ export class ViceCityWorld {
 
     const makeLawnTex = () => {
       const c = document.createElement('canvas');
-      c.width = c.height = 256;
+      c.width = c.height = 512;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#6f9f52';
-      ctx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 5200; i++) {
-        ctx.fillStyle = ['#5f8f47', '#7dab5b', '#86b062', '#648f4a'][i % 4];
-        ctx.fillRect((i * 73.7) % 256, (i * 41.3 + (i % 17) * 9) % 256, 2, 3);
+      ctx.fillRect(0, 0, 512, 512);
+      // Soft patches first, then single blades; each is drawn again across the edge so tiles join up
+      for (let i = 0; i < 90; i++) {
+        const [x, y, r] = [Math.random() * 512, Math.random() * 512, 30 + Math.random() * 60];
+        for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+          const spot = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          spot.addColorStop(0, i % 2 ? 'rgba(70,112,48,0.16)' : 'rgba(150,186,98,0.14)');
+          spot.addColorStop(1, 'rgba(110,160,80,0)');
+          ctx.fillStyle = spot;
+          ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+        }
+      }
+      for (let i = 0; i < 16000; i++) {
+        ctx.fillStyle = ['rgba(74,118,52,0.5)', 'rgba(140,184,98,0.45)', 'rgba(158,196,112,0.35)', 'rgba(84,126,58,0.5)'][i % 4];
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1, 3 + Math.random() * 5);
       }
       const tex = this._track(new THREE.CanvasTexture(c));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(0.06, 0.06);
+      tex.repeat.set(0.09, 0.09);
+      tex.anisotropy = 8;
       return tex;
     };
     const miamiTileTex = typeof document === 'undefined' ? null : makeLawnTex();
@@ -3258,6 +3324,7 @@ export class ViceCityWorld {
   // =========================================================================
   _buildRoadsAndSidewalks() {
     let roadTex;
+    let crossingTex = null; // the same asphalt before any lines are painted on it
     if (typeof document !== 'undefined') {
       const c = document.createElement('canvas');
       c.width = 512;
@@ -3271,6 +3338,13 @@ export class ViceCityWorld {
           ctx.fillStyle = i % 2 ? 'rgba(255,244,224,0.07)' : 'rgba(8,10,15,0.1)';
           ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
         }
+
+        const plain = document.createElement('canvas');
+        plain.width = plain.height = 512;
+        plain.getContext('2d').drawImage(c, 0, 0);
+        crossingTex = this._track(new THREE.CanvasTexture(plain));
+        crossingTex.anisotropy = 8;
+        crossingTex.colorSpace = THREE.SRGBColorSpace;
 
         // Subtle weathered tire tracks
         ctx.fillStyle = 'rgba(30, 28, 26, 0.1)';
@@ -3345,7 +3419,8 @@ export class ViceCityWorld {
     interBump.repeat.set(1.2, 1.2);
     const intersectionMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#838079',
+        color: crossingTex ? '#ffffff' : '#838079',
+        map: crossingTex,
         roughnessMap: interRough,
         bumpMap: interBump,
         bumpScale: 0.08,
@@ -3913,9 +3988,8 @@ export class ViceCityWorld {
           bg.add(wing);
 
           // Terracotta pitched Spanish-tile hipped roofs over wings
-          const wingRoof = new THREE.Mesh(this._track(new THREE.ConeGeometry(10.6, 4.4, 4)), terracottaMat);
+          const wingRoof = new THREE.Mesh(this._track(new THREE.ConeGeometry(10.6, 4.4, 4).rotateY(Math.PI / 4)), terracottaMat);
           wingRoof.position.set(side * 17.8, 16.7, -0.4);
-          wingRoof.rotation.y = Math.PI / 4;
           wingRoof.scale.set(0.95, 1, 1.52);
           bg.add(wingRoof);
 
@@ -4019,7 +4093,7 @@ export class ViceCityWorld {
           )
         );
         jet.position.set(0, 2.85, 18.0);
-        this.fountainWater = jet;
+        this.fountainWater ||= jet;
         bg.add(basinOuter, waterDisc, tierPed, tierBowl, jet);
 
         addNeonSign(bg, b.sign, b.neon, 14.0, 2.4, 0, 18.2, 15.85, 0, '#1f102b');
@@ -4089,26 +4163,30 @@ export class ViceCityWorld {
         porch.position.set(b.w / 2 + 0.5, 0.28, 0);
         bg.add(canopy, porch);
 
-        // ICONIC TALL VERTICAL HOT-PINK "OCEAN VIEW" NEON BLADE FIN projecting toward Ocean Drive!
-        const bladeTex = this._track(createVerticalBladeSignTexture('OCEAN', 'VIEW', '#ff2a85', '#00f0ff'));
-        const bladeFaceMat = this._track(
-          new THREE.MeshStandardMaterial({
-            map: bladeTex,
-            emissiveMap: bladeTex,
-            emissive: new THREE.Color('#ffffff'),
-            emissiveIntensity: 1.75,
-            side: THREE.DoubleSide,
-          })
-        );
-        this.neonAccentMats.push({ mat: bladeFaceMat, base: 1.75 });
-        const bladeBody = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.9, 17.5, 0.45)), steelMat);
-        bladeBody.position.set(b.w / 2 + 1.3, 16.0, 0);
-        const bladeL = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.75, 17.0)), bladeFaceMat);
-        bladeL.position.set(b.w / 2 + 1.3, 16.0, 0.26);
-        const bladeR = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.75, 17.0)), bladeFaceMat);
-        bladeR.rotation.y = Math.PI;
-        bladeR.position.set(b.w / 2 + 1.3, 16.0, -0.26);
-        bg.add(bladeBody, bladeL, bladeR);
+        // The other hotels of this shape show their own name instead of the fin
+        if (b.id !== 'ei-oceanview') addNeonSign(bg, b.sign, b.neon, 16, 2.6, b.w / 2 - 0.45, 8.5, 0, Math.PI / 2);
+        else {
+          // ICONIC TALL VERTICAL HOT-PINK "OCEAN VIEW" NEON BLADE FIN projecting toward Ocean Drive!
+          const bladeTex = this._track(createVerticalBladeSignTexture('OCEAN', 'VIEW', '#ff2a85', '#00f0ff'));
+          const bladeFaceMat = this._track(
+            new THREE.MeshStandardMaterial({
+              map: bladeTex,
+              emissiveMap: bladeTex,
+              emissive: new THREE.Color('#ffffff'),
+              emissiveIntensity: 1.75,
+              side: THREE.DoubleSide,
+            })
+          );
+          this.neonAccentMats.push({ mat: bladeFaceMat, base: 1.75 });
+          const bladeBody = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.9, 17.5, 0.45)), steelMat);
+          bladeBody.position.set(b.w / 2 + 1.3, 16.0, 0);
+          const bladeL = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.75, 17.0)), bladeFaceMat);
+          bladeL.position.set(b.w / 2 + 1.3, 16.0, 0.26);
+          const bladeR = new THREE.Mesh(this._track(new THREE.PlaneGeometry(2.75, 17.0)), bladeFaceMat);
+          bladeR.rotation.y = Math.PI;
+          bladeR.position.set(b.w / 2 + 1.3, 16.0, -0.26);
+          bg.add(bladeBody, bladeL, bladeR);
+        }
       }
 
       // ---------------------------------------------------------------------
@@ -4126,8 +4204,9 @@ export class ViceCityWorld {
         bg.add(core);
 
         // Curved pink/cream Art Deco front turret facing Ocean Drive (+X)
-        const turret = new THREE.Mesh(this._track(new THREE.CylinderGeometry(5.6, 5.6, b.h + 2.4, 18)), bodyMat);
-        turret.position.set(b.w / 2 - 2.6, (b.h + 2.4) / 2, 0);
+        // Starts above the sign (y 12.6), so it hides neither the name nor the door arch
+        const turret = new THREE.Mesh(this._track(new THREE.CylinderGeometry(5.6, 5.6, b.h - 10.6, 18)), bodyMat);
+        turret.position.set(b.w / 2 - 2.6, (13 + b.h + 2.4) / 2, 0);
         bg.add(turret);
 
         // Glowing hot-pink & cyan neon entrance arch facing Ocean Drive (+X)
@@ -4172,9 +4251,8 @@ export class ViceCityWorld {
         bg.add(core);
 
         // Pitched Spanish Terracotta Tile Roof
-        const roof = new THREE.Mesh(this._track(new THREE.ConeGeometry(b.w * 0.78, 4.6, 4)), terracottaMat);
+        const roof = new THREE.Mesh(this._track(new THREE.ConeGeometry(b.w * 0.78, 4.6, 4).rotateY(Math.PI / 4)), terracottaMat);
         roof.position.y = b.h + 2.3;
-        roof.rotation.y = Math.PI / 4;
         roof.scale.set(1.0, 1.0, b.d / b.w);
         roof.castShadow = true;
         bg.add(roof);
@@ -4190,6 +4268,9 @@ export class ViceCityWorld {
           col.position.set(px, 2.4, porchDir * (b.d / 2 + 0.55));
           bg.add(col);
         }
+        const door = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.4, 3.0, 0.16)), trimMat);
+        door.position.set(0, 1.5, porchDir * (b.d / 2 + 0.08));
+        bg.add(door);
         // Golden lit villa windows
         for (const wx of [-5.4, 0, 5.4]) {
           for (const side of [-1, 1]) {
@@ -4489,7 +4570,7 @@ export class ViceCityWorld {
         roofBandPink.position.y = b.h + 0.1;
         bg.add(glassBay, roofBandCyan, roofBandPink);
 
-        addNeonSign(bg, 'GULFSIDE MOTORS', '#ff2a85', 16.5, 3.0, b.w / 2 + 0.45, b.h - 2.6, 0, Math.PI / 2, '#1f0b2e');
+        addNeonSign(bg, 'GULFSIDE MOTORS', '#ff2a85', 16.5, 3.0, b.w / 2 + 0.45, b.h - 3.5, 0, Math.PI / 2, '#1f0b2e');
       }
 
       // ---------------------------------------------------------------------
@@ -4731,6 +4812,8 @@ export class ViceCityWorld {
       }
     }
 
+    furnishStreets(s, { free });
+    decorateLandmarks(s);
     this.placeMovers = buildCityPlaces(s, this.group, materials, (o) => this._track(o));
     this.group.add(s.build(materials, (o) => this._track(o)));
   }
@@ -5973,12 +6056,8 @@ export class ViceCityWorld {
   }
 
   _buildAmmuNationStores() {
-    // 3 verified on-land, non-road, non-building sidewalk weapon storefronts (ZERO PointLights)
-    const shopDefs = [
-      { id: 'ammu-ocean', name: 'Palmetto Beach Gulf Outfitters', x: 278, z: 186, rotY: Math.PI / 2 },
-      { id: 'ammu-downtown', name: 'Downtown Gulf Outfitters', x: -214, z: -195, rotY: Math.PI / 2 },
-      { id: 'ammu-vicepoint', name: 'Lantern Point Gulf Outfitters', x: 284, z: -345, rotY: Math.PI / 2 },
-    ];
+    // ZERO PointLights
+    const shopDefs = GUN_SHOPS;
 
     const darkSteelMat = this._track(
       new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.42, metalness: 0.65 })
@@ -8135,7 +8214,7 @@ export class ViceCityWorld {
     const canopyMat = this._track(
       new THREE.MeshStandardMaterial({
         map: frondTex,
-        alphaTest: 0.42,
+        alphaTest: 0.2, // low, or the leaves thin out to threads with distance
         roughness: 0.58,
         side: THREE.DoubleSide,
       })
@@ -8162,6 +8241,11 @@ export class ViceCityWorld {
         transformed.x += cos(uPalmTime * 1.15 + palmPhase) * 0.11 * swayFactor;
         transformed.z += sin(uPalmTime * 1.3 + palmPhase * 0.85) * 0.09 * swayFactor;`
       );
+      // Light shines through the leaves, so the crown is not black from below
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.7));'
+      );
     };
 
     const trunks = this._track(new THREE.InstancedMesh(trunkGeo, trunkMat, count));
@@ -8179,9 +8263,7 @@ export class ViceCityWorld {
       trunks.setMatrixAt(i, dummy.matrix);
       canopies.setMatrixAt(i, dummy.matrix);
     });
-    trunks.instanceMatrix.needsUpdate = true;
-    canopies.instanceMatrix.needsUpdate = true;
-    this.group.add(trunks, canopies);
+    this.group.add(...[trunks, canopies].flatMap(splitBySquare).map((part) => this._track(part)));
   }
 
   _buildTropicalPromenadeHedgesAndSurf() {
@@ -8326,13 +8408,7 @@ export class ViceCityWorld {
         flowerInst.setColorAt(i, tmpColor);
       });
 
-      bushInst.instanceMatrix.needsUpdate = true;
-      if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
-      bushInst.computeBoundingSphere();
-      flowerInst.instanceMatrix.needsUpdate = true;
-      if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-      flowerInst.computeBoundingSphere();
-      this.group.add(bushInst, flowerInst);
+      this.group.add(...[bushInst, flowerInst].flatMap(splitBySquare).map((part) => this._track(part)));
     }
 
     // 2. Animated Translucent White Ocean Surf Foam Waves along Solmar Beach's Golden Atlantic Shoreline

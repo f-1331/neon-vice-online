@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen, Bug, Crown, Download, Globe, Lightbulb, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
-import { exportSaveJson, importSaveJson, resetSaveData, saveServerProfile } from '../net/SaveManager';
+import { exportSaveJson, importSaveJson, saveServerProfile } from '../net/SaveManager';
 import FeedbackModal from './FeedbackModal';
 
 export default function PauseModal({
@@ -10,6 +10,8 @@ export default function PauseModal({
   storyIndex = 0,
   graphics = 'balanced',
   onChangeGraphics,
+  volume = 1,
+  onChangeVolume,
   onOpenMap,
   onOpenStory,
   onOpenFeedback,
@@ -184,6 +186,19 @@ export default function PauseModal({
 
             {/* Graphics Quality & Save Manager */}
             <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-2.5">
+              <label className="flex items-center gap-3 text-xs font-semibold text-white/80">
+                <span className="shrink-0">Volume</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(volume * 100)}
+                  onChange={(e) => onChangeVolume?.(Number(e.target.value) / 100)}
+                  className="flex-1 accent-[#00f0ff]"
+                />
+                <span className="w-9 text-right font-mono text-cyan-300">{Math.round(volume * 100)}%</span>
+              </label>
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-white/80 font-semibold">
@@ -231,16 +246,6 @@ export default function PauseModal({
                   className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold"
                 >
                   <Upload className="w-3 h-3" /> Import Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetSaveData();
-                    setSaveNotice('Save reset (re-enter to start Ch.1)');
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-semibold"
-                >
-                  Reset
                 </button>
                 <input
                   ref={fileRef}

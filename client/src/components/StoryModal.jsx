@@ -238,7 +238,7 @@ export default function StoryModal({
         {activeTab === 'story' ? (
           <div className="p-4 overflow-y-auto space-y-2.5">
             {STORY_CHAPTERS.map((ch, idx) => {
-              const isCompleted = storyCompletedAll || completedSet.has(ch.id) || idx < currentChapterIndex;
+              const isCompleted = storyCompletedAll || completedSet.has(ch.id);
               const isActive = !storyCompletedAll && !isCompleted && idx === currentChapterIndex;
               const entryCost = Number(ch.entryCost || 0);
               const needsMoreCash = !isCompleted && entryCost > 0 && cash < entryCost;

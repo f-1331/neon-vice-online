@@ -13,6 +13,22 @@ import CasinoModal from './CasinoModal';
 import FeedbackModal from './FeedbackModal';
 import { getDistrictAt } from '../config/worldData';
 
+const AUDIO_KEY = 'solmar-audio';
+const loadAudioPrefs = () => {
+  try {
+    return JSON.parse(localStorage.getItem(AUDIO_KEY)) || {};
+  } catch {
+    return {};
+  }
+};
+const saveAudioPrefs = (patch) => {
+  try {
+    localStorage.setItem(AUDIO_KEY, JSON.stringify({ ...loadAudioPrefs(), ...patch }));
+  } catch {
+    // storage blocked: the settings last for this visit only
+  }
+};
+
 export default function GameView({ session, connected, onExitToMenu }) {
   const mountRef = useRef(null);
   const engineRef = useRef(null);
@@ -40,8 +56,11 @@ export default function GameView({ session, connected, onExitToMenu }) {
   const [hitmarker, setHitmarker] = useState(null);
   const [wastedState, setWastedState] = useState({ seconds: 0, busted: false });
   const [cinematicBanner, setCinematicBanner] = useState(null);
-  const [muted, setMuted] = useState(false);
-  const [radioIdx, setRadioIdx] = useState(0);
+  const [audioPrefs] = useState(loadAudioPrefs);
+  const savedStation = RADIO_STATIONS[audioPrefs.station] ? audioPrefs.station : null;
+  const [muted, setMuted] = useState(Boolean(audioPrefs.muted));
+  const [volume, setVolume] = useState(Number.isFinite(audioPrefs.volume) ? audioPrefs.volume : 1);
+  const [radioIdx, setRadioIdx] = useState(savedStation ?? 0);
   const [radioBanner, setRadioBanner] = useState(null);
   const [graphics, setGraphics] = useState(() => loadSaveData().graphics || 'balanced');
   const [ownedProperties, setOwnedProperties] = useState(() => loadSaveData().ownedProperties || []);
@@ -61,10 +80,13 @@ export default function GameView({ session, connected, onExitToMenu }) {
   const toastTimerRef = useRef(null);
   const cinematicBannerTimerRef = useRef(null);
   const radioInitializedRef = useRef(false);
-  const radioIdxRef = useRef(0);
-  const mutedRef = useRef(false);
+  const radioIdxRef = useRef(radioIdx);
+  const mutedRef = useRef(muted);
+  const volumeRef = useRef(volume);
+  const feedbackOpenRef = useRef(false);
   const wasDrivingRef = useRef(false);
-  const autoTunedOnceRef = useRef(false);
+  // A remembered choice, Off included, is never auto-tuned over
+  const autoTunedOnceRef = useRef(savedStation !== null);
 
   const showToast = (text) => {
     setToastText(text);
@@ -104,18 +126,28 @@ export default function GameView({ session, connected, onExitToMenu }) {
     mapOpenRef.current = mapOpen;
     storyOpenRef.current = storyOpen;
     casinoOpenRef.current = casinoOpen;
-    const anyModal = chatOpen || paused || shopOpen || mapOpen || storyOpen;
+    feedbackOpenRef.current = Boolean(feedbackTab);
+    const anyModal = chatOpen || paused || shopOpen || mapOpen || storyOpen || casinoOpen || Boolean(feedbackTab);
     engineRef.current?.setPaused?.(anyModal);
     engineRef.current?.setInputEnabled?.(!anyModal);
-  }, [chatOpen, paused, shopOpen, mapOpen, storyOpen]);
+  }, [chatOpen, paused, shopOpen, mapOpen, storyOpen, casinoOpen, feedbackTab]);
 
   useEffect(() => {
     mutedRef.current = muted;
     engineRef.current?.setMuted(muted);
+    saveAudioPrefs({ muted });
   }, [muted]);
 
   useEffect(() => {
+    volumeRef.current = volume;
+    engineRef.current?.sfx?.setVolume(volume);
+    saveAudioPrefs({ volume });
+  }, [volume]);
+
+  useEffect(() => {
     radioIdxRef.current = radioIdx;
+    if (radioIdx !== 0) autoTunedOnceRef.current = true;
+    if (autoTunedOnceRef.current) saveAudioPrefs({ station: radioIdx });
     const station = engineRef.current?.setRadioStation(radioIdx) || RADIO_STATIONS[radioIdx];
     if (!radioInitializedRef.current) {
       radioInitializedRef.current = true;
@@ -153,6 +185,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
       selfId: session.selfId,
       initialSnapshot: session.snapshot,
       socket: activeSocket,
+      onCycleRadio: () => setRadioIdx((p) => (p % (RADIO_STATIONS.length - 1)) + 1),
       onPointerLockChange: (locked) => {
         if (
           locked &&
@@ -160,6 +193,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
             shopOpenRef.current ||
             mapOpenRef.current ||
             storyOpenRef.current ||
+            casinoOpenRef.current ||
             pausedRef.current)
         ) {
           engineRef.current?.exitPointerLock();
@@ -172,6 +206,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
           !shopOpenRef.current &&
           !mapOpenRef.current &&
           !storyOpenRef.current &&
+          !casinoOpenRef.current &&
           performance.now() - modalClosedAtRef.current > 350
         ) {
           setPaused(true);
@@ -189,8 +224,12 @@ export default function GameView({ session, connected, onExitToMenu }) {
             setRadioIdx(1);
           } else {
             autoTunedOnceRef.current = true;
+            engineRef.current?.setRadioStation(radioIdxRef.current);
             showRadioBanner(RADIO_STATIONS[radioIdxRef.current] || RADIO_STATIONS[0]);
           }
+        } else if (wasDrivingRef.current && !nowDriving) {
+          // The car radio stays in the car; J and the jukebox still play on foot
+          engineRef.current?.setRadioStation(0);
         }
         wasDrivingRef.current = nowDriving;
         if (Array.isArray(frame?.ownedProperties)) {
@@ -280,6 +319,8 @@ export default function GameView({ session, connected, onExitToMenu }) {
       },
     });
     engineRef.current = engine;
+    engine.sfx?.setVolume(volumeRef.current);
+    engine.setMuted(mutedRef.current);
     }, 60);
 
     return () => {
@@ -459,6 +500,9 @@ export default function GameView({ session, connected, onExitToMenu }) {
   // Global shortcuts: T (chat), M (map), Q (story), B (shop), Tab (scoreboard), N (mute), J (radio), ESC (close modal / pause)
   useEffect(() => {
     const onKeyDown = (e) => {
+      // The feedback form owns the keyboard, Escape included
+      if (feedbackOpenRef.current) return;
+
       if (e.code === 'Tab') {
         e.preventDefault();
         if (
@@ -720,6 +764,9 @@ export default function GameView({ session, connected, onExitToMenu }) {
     const res = await emitRoomAck('shop:buy', { itemId });
     if (res?.ok && itemId === 'nitro') {
       engineRef.current?.refillNitro?.();
+    }
+    if (res?.ok && itemId === 'pistol_ammo') {
+      engineRef.current?.addPistolAmmo?.();
     }
     if (res?.ok && itemId === 'ammo') {
       engineRef.current?.refillAllAmmo?.();
@@ -1008,6 +1055,8 @@ export default function GameView({ session, connected, onExitToMenu }) {
           storyIndex={radarData?.storyIndex ?? 0}
           graphics={graphics}
           onChangeGraphics={setGraphics}
+          volume={volume}
+          onChangeVolume={setVolume}
           onOpenMap={handleOpenMap}
           onOpenStory={handleOpenStory}
           onOpenFeedback={handleOpenFeedback}

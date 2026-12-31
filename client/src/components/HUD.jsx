@@ -31,6 +31,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Minimap from './Minimap';
+import FirstSteps from './FirstSteps';
 import { CharacterPortrait } from './StoryModal';
 import { CAR_DEALERSHIPS, GAS_STATIONS, getDistrictAt } from '../config/worldData';
 import { isBoatModel } from '../config/vehicleSpecs';
@@ -465,16 +466,19 @@ export default function HUD({
   const [showKeys, setShowKeys] = useState(true);
   const [missionBannerTitle, setMissionBannerTitle] = useState('');
 
-  // Chat and key hints fade out once read, so the city stays visible
+  // Chat and key hints fade out once read, so the city stays visible; loading and the intro don't count
+  const feedOnScreen = Boolean(radarData && !radarData.introActive);
   useEffect(() => {
     setFeedFresh(true);
+    if (!feedOnScreen) return undefined;
     const t = setTimeout(() => setFeedFresh(false), 9000);
     return () => clearTimeout(t);
-  }, [messages.length]);
+  }, [messages.length, feedOnScreen]);
   useEffect(() => {
+    if (!feedOnScreen) return undefined;
     const t = setTimeout(() => setShowKeys(false), 45000);
     return () => clearTimeout(t);
-  }, []);
+  }, [feedOnScreen]);
 
   const inputRef = useRef(null);
   const feedRef = useRef(null);
@@ -703,6 +707,9 @@ export default function HUD({
             >
               <MessageSquare className="w-3 h-3 text-[#00f0ff] shrink-0" />
               <span>
+                <span className="font-mono font-bold text-[#7ee8fa]">WASD</span> Move &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">Click</span> Look/Hit &bull;{' '}
+                <span className="font-mono font-bold text-[#7ee8fa]">Shift</span> Run &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">M</span> Map &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">Q</span> Story &bull;{' '}
                 <span className="font-mono font-bold text-[#7ee8fa]">B</span> Shop &bull;{' '}
@@ -1071,7 +1078,7 @@ export default function HUD({
       {/* TOP-CENTER: Toast Notification Only (zero overlap with GPS bar, VIP header, or top-right server bar!) */}
       {toastText && (
         <div
-          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${
+          className={`absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none flex flex-col items-center ${
             radioBanner && !introActive && !anyModalOpen
               ? 'top-3'
               : (customWaypoint && radarData?.gpsRoute) || radarData?.inMalibuVip
@@ -1320,6 +1327,12 @@ export default function HUD({
             Click to Lock Mouse &bull; Right-Drag Look
           </button>
         </div>
+      )}
+
+      {radarData && (
+        <FirstSteps
+          hidden={introActive || Boolean(driving || radarData.cutscene) || anyModalOpen || chatOpen || wastedState.seconds > 0 || Boolean(missionBannerTitle || cinematicBanner)}
+        />
       )}
 
       {/* CLASSIC arcade SOLMAR UPPER-CENTER MISSION TITLE BANNER */}
@@ -2416,7 +2429,15 @@ export default function HUD({
 
       {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
       {nearbyVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div className={`absolute inset-x-0 ${storyDialogue ? 'bottom-48' : 'bottom-20'} flex justify-center`}>
+        <div
+          className={`absolute inset-x-0 ${
+            storyDialogue
+              ? 'bottom-48'
+              : radarData?.nearGasStation || radarData?.nearDealership || radarData?.nearCasino || radarData?.nearPayphone
+                ? 'bottom-32'
+                : 'bottom-20'
+          } flex justify-center`}
+        >
           <div
             className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-medium text-white backdrop-blur-md ${
               nearbyVehicle.isTraffic

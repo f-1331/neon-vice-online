@@ -2,6 +2,7 @@
 // to localStorage and supports JSON Export / Import like classic Solmar Save Managers!
 
 import { STORY_CHAPTERS } from '../config/storyMissions.js';
+import { VEHICLE_SPECS } from '../config/vehicleSpecs.js';
 import {
   ACCESSORIES_SHOP,
   DESIGNER_OUTFITS_SHOP,
@@ -42,6 +43,7 @@ export const DEFAULT_SAVE = {
   ownedHairStyles: ['pompadour'],
   ownedAccessories: ['aviators', 'none'],
   ownedPerks: [],
+  ownedVehicles: [],
   stuntsCompleted: 0,
   graphics: 'balanced', // 'low' | 'balanced' | 'high'
   updatedAt: 0,
@@ -77,6 +79,30 @@ function sanitizePackages(list) {
     }
   }
   return [...seen];
+}
+
+// Vehicles the player paid for or upgraded, with where they are parked
+function sanitizeVehicles(list) {
+  if (!Array.isArray(list)) return [];
+  const color = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
+  return list
+    .filter((v) => v && typeof v.id === 'string' && Object.hasOwn(VEHICLE_SPECS, v.model))
+    .filter((v) => [v.x, v.z, v.yaw].every(Number.isFinite))
+    .slice(-24)
+    .map((v) => ({
+      id: v.id.slice(0, 48),
+      model: v.model,
+      name: String(v.name || VEHICLE_SPECS[v.model].name || v.model).slice(0, 40),
+      color: color(v.color, '#ff2a85'),
+      neon: color(v.neon, '#00f0ff'),
+      x: v.x,
+      z: v.z,
+      yaw: v.yaw,
+      armored: Boolean(v.armored),
+      turbo: Boolean(v.turbo),
+      bulletproofTires: Boolean(v.bulletproofTires),
+      customUnderglow: Boolean(v.customUnderglow),
+    }));
 }
 
 function sanitizeIdList(list, maxLen = 20) {
@@ -263,7 +289,10 @@ export function loadSaveData() {
       accessory: sanitizeAccessory(parsed.accessory),
       collectedPackages: sanitizePackages(parsed.collectedPackages),
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
-      completedChapters: sanitizeIdList(parsed.completedChapters, 16),
+      // Saves from before this list existed only know how far the story got
+      completedChapters: Array.isArray(parsed.completedChapters)
+        ? sanitizeIdList(parsed.completedChapters, 16)
+        : STORY_CHAPTERS.slice(0, sanitizeStoryIndex(parsed.storyIndex)).map((c) => c.id),
       completedRampages: sanitizeIdList(parsed.completedRampages, 12),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
       ownedWeapons: sanitizeWeapons(parsed.ownedWeapons),
@@ -271,6 +300,7 @@ export function loadSaveData() {
       ownedHairStyles: sanitizeOwnedHairStyles(parsed.ownedHairStyles),
       ownedAccessories: sanitizeOwnedAccessories(parsed.ownedAccessories),
       ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
+      ownedVehicles: sanitizeVehicles(parsed.ownedVehicles),
       stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
       // Older versions dropped slow laptops to the blurry 'low' and saved that; only a player's own choice counts
       graphics: parsed.graphicsChosen ? sanitizeGraphics(parsed.graphics) : 'balanced',
@@ -301,6 +331,7 @@ export function writeSaveData(patch) {
   next.ownedHairStyles = sanitizeOwnedHairStyles(next.ownedHairStyles);
   next.ownedAccessories = sanitizeOwnedAccessories(next.ownedAccessories);
   next.ownedPerks = sanitizeOwnedPerks(next.ownedPerks);
+  next.ownedVehicles = sanitizeVehicles(next.ownedVehicles);
   next.graphics = sanitizeGraphics(next.graphics);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
@@ -401,6 +432,11 @@ export function importSaveJson(text) {
     ownedHairStyles: sanitizeOwnedHairStyles(parsed.ownedHairStyles),
     ownedAccessories: sanitizeOwnedAccessories(parsed.ownedAccessories),
     ownedPerks: sanitizeOwnedPerks(parsed.ownedPerks),
+    ownedVehicles: sanitizeVehicles(parsed.ownedVehicles),
+    completedChapters: Array.isArray(parsed.completedChapters)
+      ? parsed.completedChapters
+      : STORY_CHAPTERS.slice(0, sanitizeStoryIndex(parsed.storyIndex)).map((c) => c.id),
+    completedRampages: sanitizeIdList(parsed.completedRampages, 12),
     stuntsCompleted: Math.max(0, Math.min(9999, Number(parsed.stuntsCompleted) || 0)),
     graphics: sanitizeGraphics(parsed.graphics),
     graphicsChosen: Boolean(parsed.graphicsChosen),

@@ -172,6 +172,21 @@ export const TRAFFIC_ROUTES = [
   { id: 'ai-81', axis: 'x', laneZ: 802.5, min: -1185, max: -735, pos: -900, dir: 1, speed: 10, model: 'pickup', name: "Bracero Pickup", color: '#9d4edd', neon: '#00f0ff' },
 ];
 
+// Busier streets: more vehicles of more kinds on the same lanes, each starting half a lane further on
+const EXTRA_MODELS = ['hatch', 'wagon', 'comet', 'pickup', 'taxi', 'van', 'sabre', 'oceanic', 'scooter', 'rancher', 'limo', 'deluxo',
+  'camper', 'bus', 'hotrod', 'stinger', 'buggy', 'icecream', 'admiral', 'chopper', 'boxtruck', 'banshee', 'cheetah', 'infernus', 'ambulance', 'firetruck'];
+const EXTRA_COLORS = ['#ff5f8d', '#22c1c3', '#f6ae2d', '#f7f7f2', '#38bdf8', '#9d4edd', '#e4572e', '#7cb518', '#2e86ab', '#33415c', '#fde047', '#2a9d8f'];
+
+const halfWayOn = (r) => r.min + ((r.pos - r.min + (r.max - r.min) / 2) % (r.max - r.min));
+
+const PLAIN_ROUTES = TRAFFIC_ROUTES.filter((r) => !r.isSecuricar);
+for (let i = 0; TRAFFIC_ROUTES.length < 150; i++) {
+  const r = PLAIN_ROUTES[i % PLAIN_ROUTES.length];
+  const model = EXTRA_MODELS[i % EXTRA_MODELS.length];
+  const color = model === 'taxi' ? '#facc15' : EXTRA_COLORS[(i * 5) % EXTRA_COLORS.length];
+  TRAFFIC_ROUTES.push({ ...r, id: `ai-x${i + 1}`, pos: halfWayOn(r), speed: 11 + (i % 7) * 0.5, model, name: getVehicleSpec(model).name, color });
+}
+
 export const PEDESTRIAN_ROUTES = [
   // === 1. OCEAN VIEW HOTEL & OCEAN DRIVE SIDEWALKS (6) ===
   { id: 'ped-ov-1', axis: 'z', laneX: 283.5, min: 105, max: 195, pos: 136, dir: 1, speed: 2.1, outfit: 'neon-pink' },
@@ -235,6 +250,12 @@ export const PEDESTRIAN_ROUTES = [
   { id: 'ped-sk-2', axis: 'x', laneZ: 1036.0, min: -260, max: 260, pos: -60, dir: 1, speed: 2.2, outfit: 'sunset-gold' },
 ];
 
+const FIRST_WALKERS = [...PEDESTRIAN_ROUTES];
+for (let i = 0; PEDESTRIAN_ROUTES.length < 76; i++) {
+  const r = FIRST_WALKERS[(i * 2) % FIRST_WALKERS.length];
+  PEDESTRIAN_ROUTES.push({ ...r, id: `ped-x${i + 1}`, pos: halfWayOn(r), dir: -r.dir });
+}
+
 // Every stretch of road (or pavement) that can be used without obstacles, one entry per direction.
 // People keep to their pavement between two crossings; cars keep to the right.
 export function buildLanes(offsetFor, { pad, minLength, stopAtRoads = false }) {
@@ -264,8 +285,27 @@ export function buildLanes(offsetFor, { pad, minLength, stopAtRoads = false }) {
 }
 
 const _look = new THREE.Vector3();
-const CARS_AROUND_PLAYER = 46;
-const PEOPLE_AROUND_PLAYER = 26;
+const CARS_AROUND_PLAYER = 85;
+const PEOPLE_AROUND_PLAYER = 45;
+
+// Cars only look at what is in their own square of the city and the ones around it
+const CELL = 16; // further than any car looks ahead
+const cellKey = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
+
+function sortIntoCells(cells, list) {
+  for (const o of list) {
+    const key = cellKey(o.x, o.z);
+    const cell = cells.get(key);
+    if (cell) cell.push(o);
+    else cells.set(key, [o]);
+  }
+}
+
+function forEachNear(cells, x, z, visit) {
+  for (let dx = -CELL; dx <= CELL; dx += CELL) {
+    for (let dz = -CELL; dz <= CELL; dz += CELL) cells.get(cellKey(x + dx, z + dz))?.forEach(visit);
+  }
+}
 
 function getRouteYaw(axis, dir) {
   if (axis === 'z') return dir >= 0 ? 0 : Math.PI;
@@ -734,6 +774,8 @@ export class TrafficSystem {
       if (lane.axis === c.axis || (lane.lane - before) * (lane.lane - c.pos) > 0) continue;
       if ((lane.dir > 0 ? lane.max - line : line - lane.min) < 45 || line < lane.min || line > lane.max) continue;
       if (Math.random() > chance) continue;
+      const [x, z] = c.axis === 'z' ? [line, lane.lane] : [lane.lane, line];
+      if (left > 0 && this.cars.some((o) => o !== c && Math.hypot(o.x - x, o.z - z) < 8)) continue;
       this._setLane(c, lane, line);
       c.curSpeed *= 0.6;
       return;
@@ -1800,6 +1842,11 @@ export class TrafficSystem {
     const PED_CULL_DIST_SQ = 175 * 175;
     const PED_THROTTLE_DIST_SQ = 80 * 80;
 
+    const obstacleCells = new Map();
+    const carCells = new Map();
+    sortIntoCells(obstacleCells, obstacles);
+    sortIntoCells(carCells, this.cars);
+
     // 1. Traffic Cars (with distance culling & distant visual throttling for 60 FPS)
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
@@ -1932,41 +1979,48 @@ export class TrafficSystem {
       const fwdZ = Math.cos(routeYaw);
 
       let blocked = false;
+      let crossed = false; // held up by a car that is not simply queuing in the same lane
       let desiredOffset = 0;
+      let other = null;
+      const reach = c.radius || 2;
 
-      const checkObstacle = (ox, oz, isParkedCar) => {
+      const checkObstacle = (ox, oz, isParkedCar, size = 2) => {
         if (!Number.isFinite(ox) || !Number.isFinite(oz)) return;
         const dx = ox - baseX;
         const dz = oz - baseZ;
         const ahead = dx * fwdX + dz * fwdZ;
         const signedLat = dx * fwdZ - dz * fwdX;
         const latAbs = Math.abs(signedLat);
-        if (ahead > -2.5 && ahead < 11.5 && latAbs < 3.1) {
-          if (isParkedCar && ahead > 0.5) {
-            desiredOffset = signedLat >= 0 ? -2.2 : 2.2;
+        if (ahead > -2.5 && ahead < 14 && latAbs < 3.1) {
+          if (isParkedCar && ahead < 11.5) {
+            // The offset is along the map, not the car's own left and right: go to the side away from it
+            desiredOffset = (c.axis === 'z' ? ox - c.laneX : oz - c.laneZ) >= 0 ? -2.2 : 2.2;
           }
-          if (ahead > 0.2 && ahead < 8.8 && latAbs < 2.35) {
+          // Long vehicles need more room
+          if (ahead > 0.2 && ahead < Math.min(14, (reach + size) * 2.2) && latAbs < 2.35) {
             blocked = true;
+            if (other && (other.axis !== c.axis || other.dir !== c.dir)) crossed = true;
           }
         }
       };
 
       checkObstacle(playerX, playerZ, false);
-      for (let j = 0; j < obstacles.length; j++) {
-        const ob = obstacles[j];
-        checkObstacle(ob.x, ob.z, Boolean(ob.parked));
-      }
+      forEachNear(obstacleCells, baseX, baseZ, (ob) => checkObstacle(ob.x, ob.z, Boolean(ob.parked)));
       // Also brake for other active/wrecked traffic cars ahead in the same lane
       const blockedByPlayer = blocked;
       if (c.goAnyway > 0) c.goAnyway -= safeDt;
-      for (let j = 0; j < this.cars.length; j++) {
-        if (j === i) continue;
-        const other = this.cars[j];
-        if (other.hijackedTimer > 0 || (c.goAnyway > 0 && other.wreckedTimer <= 0)) continue;
-        checkObstacle(other.x, other.z, other.wreckedTimer > 0);
-      }
+      forEachNear(carCells, baseX, baseZ, (o) => {
+        if (o === c || o.hijackedTimer > 0 || (c.goAnyway > 0 && o.wreckedTimer <= 0 && (o.axis !== c.axis || o.dir !== c.dir))) return;
+        // Two cars on top of each other in one lane: only the later one waits, or both would for ever
+        if (o.wreckedTimer <= 0 && o.axis === c.axis && o.dir === c.dir && Math.hypot(o.x - c.x, o.z - c.z) < 2) {
+          if (c.id > o.id) blocked = true;
+          return;
+        }
+        other = o;
+        checkObstacle(o.x, o.z, o.wreckedTimer > 0, o.radius);
+      });
       // Two cars waiting for each other at a crossing: one of them goes
-      c.waited = blocked && !blockedByPlayer ? (c.waited || 0) + safeDt : 0;
+      c.waited = crossed && !blockedByPlayer ? (c.waited || 0) + safeDt : 0;
       if (c.waited > 1.5 + (i % 7) * 0.4) {
         c.waited = 0;
         c.goAnyway = 1.5;
@@ -2004,7 +2058,8 @@ export class TrafficSystem {
       c.yaw = lerpAngle(c.yaw, getRouteYaw(c.axis, c.dir), Math.min(1, safeDt * 6));
       c.rig.group.position.set(c.x, 0, c.z);
       c.rig.group.rotation.y = c.yaw;
-      if (carDistSq <= CAR_THROTTLE_DIST_SQ || !oddFrame) {
+      // A car drawn as a light copy has no wheels or lamps of its own to animate
+      if (!c.rig.group._far && (carDistSq <= CAR_THROTTLE_DIST_SQ || !oddFrame)) {
         c.rig.updateVisuals({
           speed: c.curSpeed,
           steer: (desiredOffset - c.offsetLat) * 0.2,

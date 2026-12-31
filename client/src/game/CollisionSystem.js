@@ -10,6 +10,37 @@ import {
 
 const CELL_SIZE = 24;
 
+// Nose and tail reach of the long bodies; one circle would let them sink into walls
+const LONG_BODIES = {
+  bus: { front: 5.2, rear: 5.2, r: 1.48 },
+  firetruck: { front: 4.4, rear: 4.2, r: 1.5 },
+  boxtruck: { front: 3.4, rear: 3.7, r: 1.45 },
+  limo: { front: 3.7, rear: 3.7, r: 1.3 },
+  trawler: { front: 4.7, rear: 4.7, r: 1.7 },
+};
+
+// `resolve(x, z, radius)` is the land, seaway or boat resolver that fits the vehicle
+export function resolveVehicleBody(model, x, z, yaw, radius, resolve) {
+  const body = LONG_BODIES[model];
+  if (!body) return resolve(x, z, radius);
+  const fwdX = Math.sin(yaw);
+  const fwdZ = Math.cos(yaw);
+  let nx = x;
+  let nz = z;
+  let collided = false;
+  for (const at of [body.front - body.r, body.r - body.rear, 0]) {
+    const px = nx + fwdX * at;
+    const pz = nz + fwdZ * at;
+    const res = resolve(px, pz, body.r);
+    if (res.collided) {
+      nx += res.x - px;
+      nz += res.z - pz;
+      collided = true;
+    }
+  }
+  return { x: nx, z: nz, collided };
+}
+
 export class CollisionSystem {
   constructor() {
     this.aabbs = BUILDING_AABBS;

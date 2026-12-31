@@ -29,7 +29,7 @@ export const PROPERTIES = [
     district: 'Saffron Quarter',
     cost: 30000,
     incomePerCycle: 28,
-    perk: '+$28 every 60s • 2x Taxi Driver Fare payouts',
+    perk: '+$28 every 60s • 1.5x Taxi Driver Fare payouts',
     x: -362,
     z: -102,
     color: '#facc15',
@@ -106,8 +106,9 @@ export const TACTICAL_GEAR_ITEMS = [
   { id: 'medkit', name: 'First Aid Medkit', cost: 360, desc: 'Restores full 100 HP immediately.' },
   { id: 'armor', name: 'Street Kevlar Vest', cost: 660, desc: 'Refills 100 Body Armor against gunfire.' },
   { id: 'heavy_armor', name: 'SWAT Titanium Plate', cost: 1440, desc: 'Overcharges Body Armor to 150 HP for heavy raids!' },
+  { id: 'pistol_ammo', name: 'Box of Pistol Rounds', cost: 45, desc: '48 rounds for the .45 pistol.' },
   { id: 'ammo', name: 'Full 6-Weapon Ammo Crate', cost: 420, desc: 'Refills full mag + reserve ammo for all owned guns.' },
-  { id: 'jerrycan', name: '20L Emergency Fuel Jerrycan', cost: 180, desc: 'Instantly refills your active or nearest vehicle to 100% fuel!' },
+  { id: 'jerrycan', name: '20L Emergency Fuel Jerrycan', cost: 180, desc: 'Adds 45% fuel to your active or nearest vehicle.' },
   { id: 'nitro', name: 'Twin-Bottle Nitrous Refill', cost: 330, desc: 'Instant 100% Turbo Nitro boost refill.' },
   { id: 'energy_drink', name: '1986 Solmar Cola Turbo', cost: 285, desc: '+25% Sprint & Infinite Stamina for 30s!' },
   { id: 'bribe', name: 'SPD Precinct Bribe Call', cost: 1050, desc: 'Clears all active Wanted Stars immediately.' },
@@ -166,7 +167,7 @@ export const VICE_CHALLENGES = [
   { id: 'ch_speed', title: 'Reach 150 km/h', desc: 'Blast past 150 km/h on any Solmar road.', goal: 150, unit: 'km/h', reward: 20, type: 'speed' },
   { id: 'ch_climb', title: 'Climb Mt. Solmar >35m', desc: 'Scale above 35m elevation in Mt. Solmar Highlands.', goal: 35, unit: 'm', reward: 33, type: 'altitude' },
   { id: 'ch_casino', title: 'Win 1 Casino Bet', desc: 'Score a winning bet at any 1986 Solmar Casino.', goal: 1, unit: 'win', reward: 25, type: 'casino' },
-  { id: 'ch_brawl', title: 'Knockout 3 Street Brawlers', desc: 'Take down 3 street brawlers or hostiles.', goal: 3, unit: 'KO', reward: 28, type: 'knockout' },
+  { id: 'ch_brawl', title: 'Knockout 3 Street Brawlers', desc: 'Take down 3 street brawlers or hostiles.', goal: 3, unit: 'KO', reward: 28, type: 'ko' },
 ];
 
 export const WEAPON_SHOP_ITEMS = [

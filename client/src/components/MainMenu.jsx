@@ -103,8 +103,8 @@ export default function MainMenu({
       setLocalError('Enter a room name (at least 2 characters).');
       return;
     }
-    if (isPrivate && password.trim().length < 2) {
-      setLocalError('Private rooms require a password (at least 2 characters).');
+    if (isPrivate && password.trim().length < 4) {
+      setLocalError('Private rooms require a password (at least 4 characters).');
       return;
     }
     const res = await onCreateRoom({

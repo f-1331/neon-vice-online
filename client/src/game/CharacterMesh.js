@@ -1543,7 +1543,7 @@ function getSharedCharacterGeometries() {
 
 // Shared cached soft radial ground contact shadow material (headless-safe!)
 let sharedCharShadowMat = null;
-function getSharedCharacterShadowMaterial() {
+export function getSharedCharacterShadowMaterial() {
   if (sharedCharShadowMat) return sharedCharShadowMat;
   if (typeof document === 'undefined') {
     sharedCharShadowMat = new THREE.MeshBasicMaterial({
@@ -1901,7 +1901,17 @@ export class CharacterRig {
     const legMat = look?.skirt ? skinMat : pantsMat;
     const calfMat = look?.skirt || look?.shorts ? skinMat : pantsMat;
     const slim = look?.female ? 0.86 : 1;
-    if (look) this.group.scale.setScalar(look.height);
+    if (look) {
+      this.group.scale.setScalar(look.height);
+      // What FarPeople needs to draw this one from far away
+      this.streetColors = {
+        top: jacketMat.color,
+        skin: skinMat.color,
+        hair: resolvedHairStyle === 'bald' ? skinMat.color : hairMat.color,
+        legs: new THREE.Color(palette.pants),
+        who: [look.skirt ? 2 : look.shorts ? 1 : 0, look.longSleeve ? 1 : 0, (look.female ? 1 : 0) + (look.skirt ? 2 : 0)],
+      };
+    }
 
     // === SCULPTED PELVIS & BELTED WAIST ===
     const pelvis = new THREE.Mesh(g.pelvis, pantsMat);
@@ -2923,6 +2933,12 @@ export class CharacterRig {
     this.group.add(blobShadow);
 
     mergeStaticMeshes(this, this.group);
+    // Head, torso and limbs leave the picture together, not one by one
+    this.group.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere.radius > 0.07) o.userData.minSize = 0.36;
+    });
 
     this.nameTag = null;
     if (!isLocal && role !== 'citizen') {

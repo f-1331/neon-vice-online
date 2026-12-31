@@ -164,6 +164,8 @@ export class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volume = 1;
+    this._master = null;
     this.stationIndex = 0; // 0 = Off
     this.radioTimer = null;
     this.radioStep = 0;
@@ -196,7 +198,14 @@ export class SoundFX {
     if (this.muted) return null;
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        // Every sound here connects to ctx.destination, so one gain standing in for it covers them all
+        this._master = this.ctx.createGain();
+        this._master.gain.value = this.volume;
+        this._master.connect(this.ctx.destination);
+        Object.defineProperty(this.ctx, 'destination', { value: this._master });
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -206,6 +215,26 @@ export class SoundFX {
 
   _ctx() {
     return this._ensureContext();
+  }
+
+  setVolume(volume) {
+    this.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    if (this._master) this._master.gain.value = this.volume;
+  }
+
+  // Runs one synchronous play call through a quieter bus (sounds that come from far away)
+  playScaled(gain, play) {
+    const ctx = gain > 0 ? this._ensureContext() : null;
+    if (!ctx) return;
+    const bus = ctx.createGain();
+    bus.gain.value = Math.min(1, gain);
+    bus.connect(ctx.destination);
+    this._out = bus;
+    try {
+      play();
+    } finally {
+      this._out = null;
+    }
   }
 
   setMuted(muted) {
@@ -534,7 +563,7 @@ export class SoundFX {
       osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
       gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this._out || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.12);
       return;
@@ -557,7 +586,7 @@ export class SoundFX {
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(isSmg ? 0.2 : 0.28, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(filter).connect(nGain).connect(ctx.destination);
+    noise.connect(filter).connect(nGain).connect(this._out || ctx.destination);
     noise.start(now);
 
     const punch = ctx.createOscillator();
@@ -567,7 +596,7 @@ export class SoundFX {
     punch.frequency.exponentialRampToValueAtTime(42, now + 0.07);
     pGain.gain.setValueAtTime(isSmg ? 0.14 : 0.22, now);
     pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-    punch.connect(pGain).connect(ctx.destination);
+    punch.connect(pGain).connect(this._out || ctx.destination);
     punch.start(now);
     punch.stop(now + 0.08);
   }
@@ -594,7 +623,7 @@ export class SoundFX {
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(0.42, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(lp).connect(nGain).connect(ctx.destination);
+    noise.connect(lp).connect(nGain).connect(this._out || ctx.destination);
     noise.start(now);
 
     // Layer 2: Crisp muzzle crack transient
@@ -612,7 +641,7 @@ export class SoundFX {
     const cGain = ctx.createGain();
     cGain.gain.setValueAtTime(0.24, now);
     cGain.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
-    crack.connect(hp).connect(cGain).connect(ctx.destination);
+    crack.connect(hp).connect(cGain).connect(this._out || ctx.destination);
     crack.start(now);
 
     // Layer 3: Deep chest-thumping low-end punch
@@ -623,7 +652,7 @@ export class SoundFX {
     punch.frequency.exponentialRampToValueAtTime(32, now + 0.16);
     pGain.gain.setValueAtTime(0.38, now);
     pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    punch.connect(pGain).connect(ctx.destination);
+    punch.connect(pGain).connect(this._out || ctx.destination);
     punch.start(now);
     punch.stop(now + 0.19);
 
@@ -645,7 +674,7 @@ export class SoundFX {
       const rGain = ctx.createGain();
       rGain.gain.setValueAtTime(0.16, t);
       rGain.gain.exponentialRampToValueAtTime(0.001, t + rDur);
-      rackNoise.connect(bp).connect(rGain).connect(ctx.destination);
+      rackNoise.connect(bp).connect(rGain).connect(this._out || ctx.destination);
       rackNoise.start(t);
 
       const click = ctx.createOscillator();
@@ -655,7 +684,7 @@ export class SoundFX {
       click.frequency.exponentialRampToValueAtTime(idx === 0 ? 280 : 410, t + 0.032);
       clGain.gain.setValueAtTime(0.07, t);
       clGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-      click.connect(clGain).connect(ctx.destination);
+      click.connect(clGain).connect(this._out || ctx.destination);
       click.start(t);
       click.stop(t + 0.04);
     });
@@ -674,7 +703,7 @@ export class SoundFX {
     thump.frequency.exponentialRampToValueAtTime(34, now + 0.24);
     tGain.gain.setValueAtTime(0.36, now);
     tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    thump.connect(tGain).connect(ctx.destination);
+    thump.connect(tGain).connect(this._out || ctx.destination);
     thump.start(now);
     thump.stop(now + 0.28);
 
@@ -700,7 +729,7 @@ export class SoundFX {
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(0.34, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(bp).connect(nGain).connect(ctx.destination);
+    noise.connect(bp).connect(nGain).connect(this._out || ctx.destination);
     noise.start(now);
 
     // Layer 3: Gritty rocket motor growl
@@ -715,7 +744,7 @@ export class SoundFX {
     mFilter.frequency.exponentialRampToValueAtTime(140, now + 0.45);
     mGain.gain.setValueAtTime(0.14, now);
     mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-    motor.connect(mFilter).connect(mGain).connect(ctx.destination);
+    motor.connect(mFilter).connect(mGain).connect(this._out || ctx.destination);
     motor.start(now);
     motor.stop(now + 0.5);
   }
@@ -798,7 +827,7 @@ export class SoundFX {
     osc.frequency.linearRampToValueAtTime(620, now + 0.7);
     gain.gain.setValueAtTime(0.036, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this._out || ctx.destination);
     osc.start(now);
     osc.stop(now + 0.74);
   }
@@ -877,7 +906,7 @@ export class SoundFX {
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(0.36, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(lp).connect(nGain).connect(ctx.destination);
+    noise.connect(lp).connect(nGain).connect(this._out || ctx.destination);
     noise.start(now);
 
     // Deep sub-bass rumbling boom
@@ -888,7 +917,7 @@ export class SoundFX {
     sub.frequency.exponentialRampToValueAtTime(24, now + 0.72);
     sGain.gain.setValueAtTime(0.42, now);
     sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
-    sub.connect(sGain).connect(ctx.destination);
+    sub.connect(sGain).connect(this._out || ctx.destination);
     sub.start(now);
     sub.stop(now + 0.78);
 
@@ -904,7 +933,7 @@ export class SoundFX {
     rFilter.frequency.exponentialRampToValueAtTime(65, now + 0.62);
     rGain.gain.setValueAtTime(0.18, now);
     rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-    rumble.connect(rFilter).connect(rGain).connect(ctx.destination);
+    rumble.connect(rFilter).connect(rGain).connect(this._out || ctx.destination);
     rumble.start(now);
     rumble.stop(now + 0.68);
   }
@@ -1114,6 +1143,42 @@ export class SoundFX {
     bubble.connect(bGain).connect(ctx.destination);
     bubble.start(now);
     bubble.stop(now + 0.18);
+  }
+
+  playReload() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [[0, 420], [0.14, 620]].forEach(([at, freq]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, now + at);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + at + 0.035);
+      gain.gain.setValueAtTime(0.07, now + at);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + at + 0.04);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + at);
+      osc.stop(now + at + 0.045);
+    });
+  }
+
+  playPackagePickup() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [659.25, 987.77].forEach((freq, i) => {
+      const t = now + i * 0.07;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.1, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    });
   }
 
   playSwitchClick() {
@@ -1940,7 +2005,7 @@ export class SoundFX {
     osc.frequency.exponentialRampToValueAtTime(38, now + 0.24);
     oGain.gain.setValueAtTime(0.22, now);
     oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    osc.connect(oGain).connect(ctx.destination);
+    osc.connect(oGain).connect(this._out || ctx.destination);
     osc.start(now);
     osc.stop(now + 0.28);
 
@@ -1957,7 +2022,7 @@ export class SoundFX {
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(0.18, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(hp).connect(nGain).connect(ctx.destination);
+    src.connect(hp).connect(nGain).connect(this._out || ctx.destination);
     src.start(now);
     src.stop(now + dur + 0.02);
   }
