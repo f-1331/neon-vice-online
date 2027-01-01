@@ -1,5 +1,6 @@
 // Everything that stands, lies or floats on the beaches. Drawn with the city's Sculptor, so it all ends up in a
 // few vertex-coloured meshes: 'far' up to about 650 m, 'mid' up to about 170 m, 'near' (small things) up to about 80 m.
+import { startedAhead } from './ahead.js';
 import * as THREE from 'three';
 import { PALM_BEND, Sculptor, SHAPES } from './Sculptor.js';
 import './GroundDetail.js'; // gTuft
@@ -944,11 +945,18 @@ function obstacles() {
 // The sea-side boardwalk branches that run down to the water
 export const BRANCHES = [-340, -276, -200, -116, -68, -10, 40, 130, 196, 244, 350];
 
-function layout() {
+export const drawBeach = startedAhead(function* () {
+  F = new Sculptor();
+  M = new Sculptor();
+  N = new Sculptor();
+  FIRE = new Sculptor();
+  pools = [];
+  flags = [];
   const open = obstacles();
   // each kind takes its colours in turn
   const nth = { rental: 1 };
   for (const [kind, x, z, name] of BEACH_STRUCTURES) {
+    yield;
     const i = nth[kind] ?? 0;
     if (kind === 'tower') {
       tower(x, z, i);
@@ -976,6 +984,7 @@ function layout() {
   ];
   const taken = [];
   for (const [draw, x, z, w, d] of places) {
+    yield;
     if (!open(x, z, Math.min(w, d))) continue;
     draw(x, z, Math.abs(Math.round(x + z)));
     taken.push([x, z, w, d]);
@@ -987,6 +996,7 @@ function layout() {
 
   // The front: two rows of umbrellas, one family of colours every 40 m, then the toys at the water's edge
   for (let z = -373, k = 0; z < 384; z += 5.4, k++) {
+    yield;
     if (BRANCHES.some((b) => Math.abs(z - b) < 3.4)) continue;
     const sx = shoreX(z);
     const shade = Math.abs(Math.floor(z / 40));
@@ -1022,6 +1032,7 @@ function layout() {
   for (let i = 0; i < 2; i++) afloat(catamaran, shoreX(300) + 5, 292 + i * 9, i + 4);
   for (const z of [-290, -60, 180, 300]) swimRaft(shoreX(z) + 27, z);
   for (let z = -380, k = 0; z < 390; z += 6, k++) {
+    yield;
     if (Math.abs(z + 165) < 14 || Math.abs(z - 222) < 14 || Math.abs(z + 216) < 6) continue;
     put(shoreX(z) + 36, z);
     F.add('nut', 0, -0.68, 0, 0.6, 0.55, 0.6, k % 2 ? '#ef4444' : WHITE, { shade: 1 });
@@ -1032,6 +1043,7 @@ function layout() {
   for (const z of BRANCHES) walk(431, z, shoreX(z) - 2, z, 2.2, free);
   fence(424.2, -376, 386, (x, z, p) => open(x, z, p) && !BRANCHES.some((b) => Math.abs(z - b) < 3) && Math.abs(z % 34) > 4);
   for (let z = -370, k = 0; z < 385; z += 8, k++) {
+    yield;
     if (open(425.6, z + 2, 0.6)) dune(425.6, z + 2);
     if (k % 2 === 0 && open(426, z + 6, 0.8)) palm(426, z + 6);
     if (k % 3 === 0 && open(432.2, z, 0.5)) lamp(432.2, z);
@@ -1043,6 +1055,7 @@ function layout() {
 
   // Town side: aisles of umbrellas between the walkers' lanes, a walkway, and palms along the boulevard
   for (const [n, x] of [339, 345, 352.4, 361].entries()) {
+    yield;
     for (let z = -372 + n * 2.3, k = 0; z < 384; z += 7.6, k++) {
       const r = hash(x, z);
       if (BRANCHES.some((b) => Math.abs(z - b) < 2) || [-230, -102, 20, 148, 274].some((s) => Math.abs(z - s) < 3) || !free(x, z, 1.9)) continue;
@@ -1057,6 +1070,7 @@ function layout() {
   walk(374, -230, 405, -230, 2.6, free);
   fence(405.6, -376, 386, (x, z, p) => open(x, z, p) && Math.abs(z % 30) > 4);
   for (let z = -371, k = 0; z < 385; z += 7, k++) {
+    yield;
     if (open(403.6, z, 0.8)) (k % 3 ? dune : palm)(403.6, z);
     if (k % 4 === 1 && open(374.6, z, 0.5)) lamp(374.6, z);
     if (k % 4 === 2 && open(375, z, 1)) bench(375, z, -Math.PI / 2);
@@ -1067,6 +1081,7 @@ function layout() {
   // The room left over is laid out in 24 m blocks, so it reads as planned: a club's umbrellas in straight ranks
   // of one colour, a row of cabanas, a lawn of towels, or a garden of palms and dune grass
   for (const [x0, x1] of [[375.5, 401], [436, 0]]) {
+    yield;
     for (let z0 = -372, n = 0; z0 < 370; z0 += 24, n++) {
       const kind = [0, 1, 3, 2][(n + (x1 ? 2 : 0)) % 4];
       const end = x1 || shoreX(z0 + 12) - 26;
@@ -1099,6 +1114,7 @@ function layout() {
 
   // The quieter ends of the long beach
   for (const [z0, z1] of [[-694, -388], [396, 640]]) {
+    yield;
     for (let z = z0, k = 0; z < z1; z += 8.5, k++) {
       const sx = shoreX(z);
       if (open(sx - 4.6, z, 1.6)) umbrella(sx - 4.6 + hash(z, 1), z, Math.abs(Math.floor(z / 50)));
@@ -1114,6 +1130,7 @@ function layout() {
   // Paradise Island: loungers over the sea wall
   walk(1196, -228, 1196, 304, 2.6, open);
   for (let z = -222, k = 0; z < 300; z += 8, k++) {
+    yield;
     for (const [x, n] of [[1216, 0], [1225, 1], [1237, 2]]) {
       const w = z + n * 2.6;
       if (!open(x, w, 1.8)) continue;
@@ -1131,6 +1148,7 @@ function layout() {
   for (const [x, z] of [[1208, -170], [1208, 90], [1208, 230]]) if (open(x, z, 7)) volleyball(x, z);
   // and families on the open sand between the walkway and the loungers
   for (let z = -214, k = 0; z < 296; z += 12, k++) {
+    yield;
     if ([-170, -40, 90, 230].some((c) => Math.abs(z - c) < 13) || !open(1208, z, 2.4)) continue;
     family(1208 + hash(z, 9) * 2 - 1, z, k);
   }
@@ -1146,7 +1164,8 @@ function layout() {
   put(8, 143.4);
   towel(0, 0, '#ffd23f', '#ff5d8f', 0.3);
   cooler(1.3, 0.3, '#2f7de1', 0.4);
-}
+  return true;
+});
 
 // Soft rings of light on the ground, added to what is there
 function poolMesh(material, track) {
@@ -1190,13 +1209,7 @@ function flicker(material) {
 // materials: the city's { solid, glass, glow }. Returns the meshes, the tower flags to hang
 // and setNight(0..1) for the flames and pools of light.
 export function buildBeach(materials, track = (o) => o) {
-  F = new Sculptor();
-  M = new Sculptor();
-  N = new Sculptor();
-  FIRE = new Sculptor();
-  pools = [];
-  flags = [];
-  layout();
+  drawBeach.take();
   const group = new THREE.Group();
   group.name = 'BeachLife';
   for (const [s, tier] of [[F, 'far'], [M, 'mid'], [N, 'near']]) {

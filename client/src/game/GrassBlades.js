@@ -104,6 +104,14 @@ function tiles(map, ax, bx, cx, az, bz, cz, make, put) {
   }
 }
 
+// Whether any chunk with lawn lies under the box: the rest of the city need not be read at all
+const overLawn = (map, x0, x1, z0, z1) => {
+  for (let x = Math.floor(x0 / CHUNK); x <= Math.floor(x1 / CHUNK); x++) {
+    for (let z = Math.floor(z0 / CHUNK); z <= Math.floor(z1 / CHUNK); z++) if (map.has((x + 512) * 1024 + z + 512)) return true;
+  }
+  return false;
+};
+
 const addSolid = (tile) => {
   if (tile.count === tile.solid.length) {
     const more = new Int16Array(tile.count * 2);
@@ -121,7 +129,8 @@ function readLow(map, mesh, matrix, wantLawn) {
   _box.copy(geometry.boundingBox).applyMatrix4(matrix);
   const hill = _box.max.x >= -690 && _box.min.x <= -210 && _box.max.z >= -1360 && _box.min.z <= -775;
   if (!hill && (_box.min.y > 0.9 || _box.max.y < -0.04)) return;
-  geometry = mesh.userData.packed?.low(hill ? Infinity : 0.9) ?? geometry;
+  if (!wantLawn && !overLawn(map, _box.min.x, _box.max.x, _box.min.z, _box.max.z)) return;
+  geometry = mesh.userData.packed?.low(hill ? Infinity : 0.9, (...box) => overLawn(map, ...box)) ?? geometry;
   const pos = geometry.attributes.position;
   const index = geometry.index?.array;
   const total = index ? index.length : pos.count;

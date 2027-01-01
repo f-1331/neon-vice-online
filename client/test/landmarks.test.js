@@ -117,7 +117,7 @@ test('the squares before landmarks stop at the next building and leave pickups i
     if (shape === 'box' && y === 0.3 && w === 3.2 && d === 2.2) beds.push(at);
     return add.call(this, shape, x, y, z, w, h, d, ...rest);
   };
-  decorateLandmarks(s);
+  for (const _ of decorateLandmarks(s));
   assert.ok(paving > 50 && beds.length > 20, `${paving} ${beds.length}`);
   for (const p of INITIAL_PICKUPS) for (const b of beds) assert.ok(Math.hypot(b.x - p.x, b.z - p.z) > 1.9, `a bed over ${p.id}`);
 });

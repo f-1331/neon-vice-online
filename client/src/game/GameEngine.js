@@ -501,6 +501,7 @@ export class GameEngine {
     this.collision = new CollisionSystem();
     this.world = new ViceCityWorld(this.scene);
     this._applyGraphicsPreset(this.graphicsQuality);
+    this._orderShaders(); // the graphics card works on the city's while the rest is being built here
     this._initSideJobMarker();
     this._initGpsArrow();
     this._initHeliLandingRing();
@@ -580,12 +581,7 @@ export class GameEngine {
     this._emitHudSnapshot(performance.now() + 100);
     this.farCars.prebuild([...this.vehicles.values(), ...this.traffic.cars]);
     this.sfx._ctx(); // opening the sound device takes half a second: now, not at the first sound of the first mission
-    // Compile shaders in parallel off the main thread so the tab keeps answering the server while loading
-    // The composer draws into its own target, which needs different shader variants than the screen
-    if (this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
-    const compiled = this.renderer.compileAsync(this.scene, this.camera);
-    this.renderer.setRenderTarget(null);
-    compiled
+    this._orderShaders('compileAsync')
       .catch((err) => console.warn('Shader precompile failed, compiling on first frame', err))
       .then(async () => {
         // Every passer-by's shapes are made now, one at a time, so none is built in the middle of play
@@ -596,6 +592,23 @@ export class GameEngine {
         this._loop();
         onReady?.();
       });
+  }
+
+  // Compiles shaders in parallel off the main thread so the tab keeps answering the server while loading
+  // (compileAsync asks at once whether they are done, and that question waits for the graphics card)
+  _orderShaders(how = 'compile') {
+    // The composer draws into its own target, which needs different shader variants than the screen
+    if (this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
+    const { materialHighPassFilter, separableBlurMaterials, compositeMaterial, blendMaterial } = this.bloomPass || {};
+    const passes = new THREE.Scene();
+    for (const m of [materialHighPassFilter, ...(separableBlurMaterials || []), compositeMaterial, blendMaterial, this.colorGradePass?.material]) {
+      if (m) passes.add(new THREE.Mesh(undefined, m));
+    }
+    this.renderer.compile(passes, this.camera);
+    const compiled = this.renderer[how](this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.getContext().flush();
+    return compiled;
   }
 
   _bindEvents() {

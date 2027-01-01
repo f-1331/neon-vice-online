@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Vector3 } from 'three';
+import { Box3, Color, Group, Texture, Vector3 } from 'three';
 import { VEHICLE_SPECS } from '../src/config/vehicleSpecs.js';
 
 const data = (a, b, c, d) => ({ data: new Uint8ClampedArray((c ?? a) * (d ?? b) * 4) });
@@ -99,4 +99,14 @@ test('a far copy keeps the glass house, or its roof floats over the body', async
   let found = 0;
   for (let i = 0; i < color.count; i++) if (Math.abs(color.getX(i) - dark.r) + Math.abs(color.getY(i) - dark.g) + Math.abs(color.getZ(i) - dark.b) < 1e-5) found++;
   assert.ok(found >= 36, `${found} glass corners`);
+});
+
+test('Materials are shared by what they are made of, without packing their pictures into files', async () => {
+  const { toolsFor } = await import('../src/game/VehicleParts.js');
+  const { flat } = toolsFor((o) => o, new Group());
+  const [one, two] = [new Texture(), new Texture()];
+  for (const t of [one, two]) t.toJSON = () => assert.fail('the picture was written out');
+  assert.equal(flat('#fff', { map: one, roughness: 0.2 }), flat('#fff', { map: one, roughness: 0.2 }));
+  assert.notEqual(flat('#fff', { map: one }), flat('#fff', { map: two }));
+  assert.notEqual(flat('#fff', { emissive: new Color('red') }), flat('#fff', { emissive: new Color('blue') }));
 });

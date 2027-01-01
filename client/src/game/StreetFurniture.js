@@ -627,9 +627,11 @@ function verges(s, road, free) {
   }
 }
 
-export function furnishStreets(s, { free }) {
+export function* furnishStreets(s, { free }) {
   for (const road of ROAD_LIST) {
+    yield;
     alongKerbs(s, road);
+    yield;
     kerbs(s, road);
     asphalt(s, road);
     strings(s, road);

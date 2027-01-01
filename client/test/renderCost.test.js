@@ -366,7 +366,8 @@ test('Close-range shapes stay packed until somebody is near, then look the same,
       assert.ok(made.every((v, k) => Math.abs(v - array[k]) <= most), name);
     }
     assert.deepEqual(mesh.geometry.index.array, plain[i].geometry.index.array);
-    assert.ok(mesh.geometry.boundingSphere.center.distanceTo(plain[i].geometry.boundingSphere.center) < 1e-4);
+    const [loose, tight] = [mesh.geometry.boundingSphere, plain[i].geometry.boundingSphere];
+    assert.ok(loose.center.distanceTo(tight.center) + tight.radius <= loose.radius + 1e-4 && loose.radius < tight.radius * 2); // a lone flat ball sits loosest in its box
   });
   look(2000);
   assert.ok(packed.every((mesh) => !mesh.userData.packed.here));

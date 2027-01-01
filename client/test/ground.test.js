@@ -48,7 +48,7 @@ test('the promenade leaves every cross street open', () => {
 
 test('ground extras stay under 60k near triangles within 110 m of any street corner', () => {
   const s = new Sculptor();
-  scatterGround(s, { free: (x, z, pad) => isPointOnLand(x, z, pad) && getTerrainHeight(x, z) < 0.05, taken: () => false });
+  for (const _ of scatterGround(s, { free: (x, z, pad) => isPointOnLand(x, z, pad) && getTerrainHeight(x, z) < 0.05, taken: () => false }));
   const mesh = s.build({}, (x) => x);
   const found = [];
   mesh.traverse((o) => {

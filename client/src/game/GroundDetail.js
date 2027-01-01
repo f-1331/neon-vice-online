@@ -413,7 +413,7 @@ export const PARKS = [
 
 // free(x, z, pad): the spot is open ground in town; taken(x, z): something else already lies there;
 // trees: [x, z, kind] of every tree, for what has fallen under it
-export function scatterGround(s, { free, taken, trees = [] }) {
+export function* scatterGround(s, { free, taken, trees = [] }) {
   s.at(0, 0);
   for (const [x, z, kind] of trees) {
     const colors = FALLEN[kind] || FALLEN.other;
@@ -427,6 +427,7 @@ export function scatterGround(s, { free, taken, trees = [] }) {
     }
   }
 
+  yield;
   // weeds in the joints where the cross-street pavements meet the grass
   for (const r of ROADS.horizontal) {
     for (const side of [-1, 1]) {
@@ -439,10 +440,14 @@ export function scatterGround(s, { free, taken, trees = [] }) {
     }
   }
 
-  for (const [x0, x1, z0, z1] of PARKS) lawn(s, x0, x1, z0, z1, 1.4, (x, z) => free(x, z, 0.4));
+  for (const [x0, x1, z0, z1] of PARKS) {
+    yield;
+    lawn(s, x0, x1, z0, z1, 1.4, (x, z) => free(x, z, 0.4));
+  }
 
   // The verges behind the pavements, denser in the middle of town
   for (const [r, vertical] of [...ROADS.vertical.map((v) => [v, true]), ...ROADS.horizontal.map((h) => [h, false])]) {
+    yield;
     const [from, to, line] = vertical ? [r.minZ, r.maxZ, r.x] : [r.minX, r.maxX, r.z];
     for (const side of [-1, 1]) {
       for (let at = from; at < to; at += 3) {
@@ -458,6 +463,7 @@ export function scatterGround(s, { free, taken, trees = [] }) {
     }
   }
 
+  yield;
   // The beaches: shells thick along the tide line, stones, dune grass and walkers' footprints
   const near = { near: true };
   const sandFree = (x, z) => free(x, z, 0.3);
@@ -511,6 +517,7 @@ export function scatterGround(s, { free, taken, trees = [] }) {
     }
   }
 
+  yield;
   // Loose rocks and clumps on the mountain, away from the road
   for (let x = -640; x < -260; x += 7.5) {
     for (let z = -1215; z < -800; z += 7.5) {

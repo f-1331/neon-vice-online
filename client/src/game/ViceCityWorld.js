@@ -24,6 +24,7 @@ import { CITY_PLACES } from '../config/cityPlaces.js';
 import { KEEP_CLEAR } from '../config/keepClear.js';
 import { buildHouse, buildLamp, buildTree, treeKind, rnd } from './CityHouses.js';
 import { buildYard } from './Yards.js';
+import { startedAhead } from './ahead.js';
 import { buildCityPlaces } from './CityPlaces.js';
 import { Sculptor, createCityMaterials, ownLeafPerKind } from './Sculptor.js';
 import { groundHaloGeometry, pickupGeometry } from './PickupModels.js';
@@ -1039,6 +1040,142 @@ function splitBySquare(mesh) {
   });
 }
 
+function isClearOfStructures(x, z, pad = 1.6, { checkRoads = true } = {}) {
+  if (touchesBuilding(x, z, pad)) return false;
+  for (let i = 0; i < FENCE_AABBS.length; i++) {
+    const f = FENCE_AABBS[i];
+    if (x >= f.minX - pad && x <= f.maxX + pad && z >= f.minZ - pad && z <= f.maxZ + pad) {
+      return false;
+    }
+  }
+  for (let i = 0; i < GAS_STATIONS.length; i++) {
+    const gs = GAS_STATIONS[i];
+    if (Math.hypot(x - gs.x, z - gs.z) < 10 + pad) return false;
+  }
+  for (let i = 0; i < CAR_DEALERSHIPS.length; i++) {
+    const cd = CAR_DEALERSHIPS[i];
+    if (Math.hypot(x - cd.x, z - cd.z) < 11 + pad) return false;
+  }
+  if (Math.hypot(x - PAY_N_SPRAY.x, z - PAY_N_SPRAY.z) < 8 + pad) {
+    return false;
+  }
+  if (checkRoads && isOnAnyRoad(x, z, pad)) {
+    return false;
+  }
+  return true;
+}
+
+// Draws everything that stands along the city's streets, a little at each step
+export const drawCity = startedAhead(function* () {
+  const s = new Sculptor({ packNear: true });
+  const lampHeads = [];
+  for (const b of CITY_FILLER_BUILDINGS) {
+    buildHouse(s, b.face ? b : { ...b, face: faceNearestRoad(b) });
+    yield;
+  }
+  const trees = []; // remembered for the leaves and petals under them
+  const tree = (x, z, seed) => {
+    trees.push([x, z, treeKind(x, z, seed)]);
+    buildTree(s, x, z, seed, touchesBuilding(x, z, 3.4));
+  };
+
+  const free = (x, z, pad) =>
+    isPointOnLand(x, z, 2.5) &&
+    getTerrainHeight(x, z) < 0.05 &&
+    !(x > 315 && x < 680 && z > -380 && z < 400) &&
+    !onSand(x, z) &&
+    isClearOfStructures(x, z, pad) &&
+    !CITY_PLACES.some((p) => Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 2) &&
+    !KEEP_CLEAR.some(([kx, kz]) => Math.hypot(x - kx, z - kz) < 5) &&
+    !inForecourt(x, z) &&
+    !SAFE_SPAWNS.some((p) => Math.hypot(x - p.x, z - p.z) < 6) &&
+    !INITIAL_VEHICLES.some((v) => Math.hypot(x - v.x, z - v.z) < 6);
+
+  const roads = [...ROADS.vertical.map((r) => [r, true]), ...ROADS.horizontal.map((r) => [r, false])];
+  for (const [r, vertical] of roads) {
+    yield;
+    const from = vertical ? r.minZ : r.minX;
+    const to = vertical ? r.maxZ : r.maxX;
+    const line = vertical ? r.x : r.z;
+    const point = (at, off) => (vertical ? [line + off, at] : [at, line + off]);
+    const hasLamps = vertical && [305, 195, -195, -305].includes(r.x);
+    for (const side of [-1, 1]) {
+      const kerb = side * (r.width / 2 + 1.6);
+      if (!vertical) {
+        // Cross streets had no pavement; joined into runs that stop at every crossing
+        let start = null;
+        for (let at = from; at <= to + 4; at += 4) {
+          const [x, z] = point(at, kerb);
+          const ok = at <= to && isPointOnLand(x, z, 1.7) && getTerrainHeight(x, z) < 0.05 && !BRIDGES.some((b) => !b.orientation && b.z === r.z && x > b.minX && x < b.maxX) && !ROADS.vertical.some((v) => Math.abs(v.x - x) < v.width / 2 + 2 && z > v.minZ - 2 && z < v.maxZ + 2);
+          if (ok && start === null) start = at;
+          if (start !== null && (!ok || at - start >= 60)) {
+            const end = ok ? at : at - 4;
+            if (end > start) s.at((start + end) / 2, z).add('box', 0, 0.07, 0, end - start, 0.14, 3.2, '#cdc1ad');
+            // slab joints and a darker kerb edge, seen from close by
+            for (let j = start + 1.6; j < end; j += 1.6) s.at(j, z).add('floor', 0, 0.142, 0, 0.05, 1, 3.2, '#998d7c', { near: true });
+            if (end > start) s.at((start + end) / 2, z).add('floor', 0, 0.143, -side * 1.45, end - start, 1, 0.26, '#aaa092', { near: true });
+            start = ok ? at : null;
+          }
+        }
+      }
+      for (let at = from + 12, i = 0; at < to - 8; at += 13, i++) {
+        const lamp = i % 3 === 0;
+        if (lamp && hasLamps && Math.abs(at) < 380) continue;
+        const [x, z] = point(at, side * (r.width / 2 + (lamp ? 2.6 : 4.4)));
+        if (!free(x, z, 1.1) && !(lamp && isPointOnLand(x, z, 1) && getTerrainHeight(x, z) < 0.05 && isClearOfStructures(x, z, 0.5) && !(x > 315 && x < 680 && z > -380 && z < 400))) continue;
+        if (lamp) {
+          const yaw = vertical ? (-side * Math.PI) / 2 : side > 0 ? Math.PI : 0;
+          buildLamp(s, x, z, yaw);
+          lampHeads.push({ x: x + Math.sin(yaw) * 1.72, y: 6.1, z: z + Math.cos(yaw) * 1.72 });
+        }
+        else tree(x, z, i);
+      }
+    }
+  }
+  // Back gardens
+  const paved = [[-480, -230, 230, 700], [-740, -460, 330, 700], [20, 116, -1215, -1030], [-70, 70, -220, -30]];
+  for (let x = -1350; x < 1250; x += 27) {
+    yield;
+    for (let z = -1330; z < 1320; z += 27) {
+      const tx = x + rnd(x, z) * 16;
+      const tz = z + rnd(z, x) * 16;
+      if (paved.some(([x0, x1, z0, z1]) => tx > x0 && tx < x1 && tz > z0 && tz < z1)) continue;
+      const town = Math.abs(tx) < 600 || Math.abs(tz) < 640;
+      if (!town && free(tx, tz, 3.4)) tree(tx, tz, x + z);
+    }
+  }
+  // Every open square between the houses gets something to look at
+  const yards = new Set();
+  for (let x = -1270; x < 1160; x += 9) {
+    yield;
+    for (let z = -1250; z < 1255; z += 9) {
+      if (Math.abs(x) > 600 && Math.abs(z) > 640) continue;
+      if (paved.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) continue;
+      if (!free(x, z, 3.6)) continue;
+      if (rnd(x + 7, z) > 0.7) tree(x, z, x + z);
+      else {
+        buildYard(s, x, z);
+        yards.add(`${(x + 1270) / 9},${(z + 1250) / 9}`);
+      }
+    }
+  }
+
+  yield* furnishStreets(s, { free });
+  yield* scatterGround(s, {
+    trees,
+    free: (x, z) =>
+      isPointOnLand(x, z, 1) && getTerrainHeight(x, z) < 0.05 && isClearOfStructures(x, z, 2.6) && !inForecourt(x, z) && // 2.6: houses pave their own doorstep
+      !CITY_PLACES.some((p) => Math.abs(x - p.x) < p.w / 2 + 1 && Math.abs(z - p.z) < p.d / 2 + 1),
+    // no verge grass through yards, paved blocks, the harbour works or the beach
+    taken: (x, z) =>
+      yards.has(`${Math.round((x + 1270) / 9)},${Math.round((z + 1250) / 9)}`) ||
+      paved.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ||
+      (x < -892 && Math.abs(z) < 575) || (x > 322 && x < 680 && z > -780 && z < 700),
+  });
+  yield* decorateLandmarks(s);
+  return { s, lampHeads };
+});
+
 export class ViceCityWorld {
   constructor(scene) {
     this.scene = scene;
@@ -1204,29 +1341,8 @@ export class ViceCityWorld {
     return isOnAnyRoad(x, z, pad);
   }
 
-  _isClearOfStructures(x, z, pad = 1.6, { checkRoads = true } = {}) {
-    if (touchesBuilding(x, z, pad)) return false;
-    for (let i = 0; i < FENCE_AABBS.length; i++) {
-      const f = FENCE_AABBS[i];
-      if (x >= f.minX - pad && x <= f.maxX + pad && z >= f.minZ - pad && z <= f.maxZ + pad) {
-        return false;
-      }
-    }
-    for (let i = 0; i < GAS_STATIONS.length; i++) {
-      const gs = GAS_STATIONS[i];
-      if (Math.hypot(x - gs.x, z - gs.z) < 10 + pad) return false;
-    }
-    for (let i = 0; i < CAR_DEALERSHIPS.length; i++) {
-      const cd = CAR_DEALERSHIPS[i];
-      if (Math.hypot(x - cd.x, z - cd.z) < 11 + pad) return false;
-    }
-    if (Math.hypot(x - PAY_N_SPRAY.x, z - PAY_N_SPRAY.z) < 8 + pad) {
-      return false;
-    }
-    if (checkRoads && isOnAnyRoad(x, z, pad)) {
-      return false;
-    }
-    return true;
+  _isClearOfStructures(...spot) {
+    return isClearOfStructures(...spot);
   }
 
   // =========================================================================
@@ -3090,7 +3206,6 @@ export class ViceCityWorld {
   // Houses, shops and towers along the streets, the named places, trees, pavements and lamps:
   // all collected into a few meshes per map square.
   _buildCity() {
-    const s = new Sculptor({ packNear: true });
     const materials = createCityMaterials();
     Object.values(materials).forEach((m) => this._track(m));
     lightCityAtNight(materials);
@@ -3099,104 +3214,8 @@ export class ViceCityWorld {
     this.cityGlassMat = materials.glass;
     this.cityMaterials = materials;
 
-    for (const b of CITY_FILLER_BUILDINGS) buildHouse(s, b.face ? b : { ...b, face: faceNearestRoad(b) });
-    const trees = []; // remembered for the leaves and petals under them
-    const tree = (x, z, seed) => {
-      trees.push([x, z, treeKind(x, z, seed)]);
-      buildTree(s, x, z, seed, touchesBuilding(x, z, 3.4));
-    };
-
-    const free = (x, z, pad) =>
-      isPointOnLand(x, z, 2.5) &&
-      getTerrainHeight(x, z) < 0.05 &&
-      !(x > 315 && x < 680 && z > -380 && z < 400) &&
-      !onSand(x, z) &&
-      !CITY_PLACES.some((p) => Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 2) &&
-      !KEEP_CLEAR.some(([kx, kz]) => Math.hypot(x - kx, z - kz) < 5) &&
-      !inForecourt(x, z) &&
-      !SAFE_SPAWNS.some((p) => Math.hypot(x - p.x, z - p.z) < 6) &&
-      !INITIAL_VEHICLES.some((v) => Math.hypot(x - v.x, z - v.z) < 6) &&
-      this._isClearOfStructures(x, z, pad);
-
-    const roads = [...ROADS.vertical.map((r) => [r, true]), ...ROADS.horizontal.map((r) => [r, false])];
-    for (const [r, vertical] of roads) {
-      const from = vertical ? r.minZ : r.minX;
-      const to = vertical ? r.maxZ : r.maxX;
-      const line = vertical ? r.x : r.z;
-      const point = (at, off) => (vertical ? [line + off, at] : [at, line + off]);
-      const hasLamps = vertical && [305, 195, -195, -305].includes(r.x);
-      for (const side of [-1, 1]) {
-        const kerb = side * (r.width / 2 + 1.6);
-        if (!vertical) {
-          // Cross streets had no pavement; joined into runs that stop at every crossing
-          let start = null;
-          for (let at = from; at <= to + 4; at += 4) {
-            const [x, z] = point(at, kerb);
-            const ok = at <= to && isPointOnLand(x, z, 1.7) && getTerrainHeight(x, z) < 0.05 && !BRIDGES.some((b) => !b.orientation && b.z === r.z && x > b.minX && x < b.maxX) && !ROADS.vertical.some((v) => Math.abs(v.x - x) < v.width / 2 + 2 && z > v.minZ - 2 && z < v.maxZ + 2);
-            if (ok && start === null) start = at;
-            if (start !== null && (!ok || at - start >= 60)) {
-              const end = ok ? at : at - 4;
-              if (end > start) s.at((start + end) / 2, z).add('box', 0, 0.07, 0, end - start, 0.14, 3.2, '#cdc1ad');
-              // slab joints and a darker kerb edge, seen from close by
-              for (let j = start + 1.6; j < end; j += 1.6) s.at(j, z).add('floor', 0, 0.142, 0, 0.05, 1, 3.2, '#998d7c', { near: true });
-              if (end > start) s.at((start + end) / 2, z).add('floor', 0, 0.143, -side * 1.45, end - start, 1, 0.26, '#aaa092', { near: true });
-              start = ok ? at : null;
-            }
-          }
-        }
-        for (let at = from + 12, i = 0; at < to - 8; at += 13, i++) {
-          const lamp = i % 3 === 0;
-          if (lamp && hasLamps && Math.abs(at) < 380) continue;
-          const [x, z] = point(at, side * (r.width / 2 + (lamp ? 2.6 : 4.4)));
-          if (!free(x, z, 1.1) && !(lamp && isPointOnLand(x, z, 1) && getTerrainHeight(x, z) < 0.05 && this._isClearOfStructures(x, z, 0.5) && !(x > 315 && x < 680 && z > -380 && z < 400))) continue;
-          if (lamp) {
-            const yaw = vertical ? (-side * Math.PI) / 2 : side > 0 ? Math.PI : 0;
-            buildLamp(s, x, z, yaw);
-            this.lampHeads.push({ x: x + Math.sin(yaw) * 1.72, y: 6.1, z: z + Math.cos(yaw) * 1.72 });
-          }
-          else tree(x, z, i);
-        }
-      }
-    }
-    // Back gardens
-    const paved = [[-480, -230, 230, 700], [-740, -460, 330, 700], [20, 116, -1215, -1030], [-70, 70, -220, -30]];
-    for (let x = -1350; x < 1250; x += 27) {
-      for (let z = -1330; z < 1320; z += 27) {
-        const tx = x + rnd(x, z) * 16;
-        const tz = z + rnd(z, x) * 16;
-        if (paved.some(([x0, x1, z0, z1]) => tx > x0 && tx < x1 && tz > z0 && tz < z1)) continue;
-        const town = Math.abs(tx) < 600 || Math.abs(tz) < 640;
-        if (!town && free(tx, tz, 3.4)) tree(tx, tz, x + z);
-      }
-    }
-    // Every open square between the houses gets something to look at
-    const yards = new Set();
-    for (let x = -1270; x < 1160; x += 9) {
-      for (let z = -1250; z < 1255; z += 9) {
-        if (Math.abs(x) > 600 && Math.abs(z) > 640) continue;
-        if (paved.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) continue;
-        if (!free(x, z, 3.6)) continue;
-        if (rnd(x + 7, z) > 0.7) tree(x, z, x + z);
-        else {
-          buildYard(s, x, z);
-          yards.add(`${(x + 1270) / 9},${(z + 1250) / 9}`);
-        }
-      }
-    }
-
-    furnishStreets(s, { free });
-    scatterGround(s, {
-      trees,
-      free: (x, z) =>
-        isPointOnLand(x, z, 1) && getTerrainHeight(x, z) < 0.05 && this._isClearOfStructures(x, z, 2.6) && !inForecourt(x, z) && // 2.6: houses pave their own doorstep
-        !CITY_PLACES.some((p) => Math.abs(x - p.x) < p.w / 2 + 1 && Math.abs(z - p.z) < p.d / 2 + 1),
-      // no verge grass through yards, paved blocks, the harbour works or the beach
-      taken: (x, z) =>
-        yards.has(`${Math.round((x + 1270) / 9)},${Math.round((z + 1250) / 9)}`) ||
-        paved.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ||
-        (x < -892 && Math.abs(z) < 575) || (x > 322 && x < 680 && z > -780 && z < 700),
-    });
-    decorateLandmarks(s);
+    const { s, lampHeads } = drawCity.take();
+    this.lampHeads.push(...lampHeads);
     this.placeMovers = buildCityPlaces(s, this.group, materials, (o) => this._track(o));
     this.group.add(s.build(materials, (o) => this._track(o)));
 

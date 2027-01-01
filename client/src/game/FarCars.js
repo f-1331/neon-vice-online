@@ -216,6 +216,18 @@ export function farShape(model, budget = TRIANGLES) {
   return { shape, shadow };
 }
 
+// Shapes made in the menu, for the next game to take
+const ready = new Map();
+export function* shapeFarCars() {
+  for (const model of Object.keys(VEHICLE_SPECS)) {
+    if (ready.has(model) || REAL_KINDS.has(VEHICLE_SPECS[model].category)) continue;
+    new VehicleRig({ model }).dispose(); // sculpts it, which is half the work
+    yield;
+    ready.set(model, farShape(model));
+    yield;
+  }
+}
+
 // Paint takes each copy's own colour; lamps shine on the copies whose lights are on
 function copyMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1.7 });
@@ -280,7 +292,8 @@ export class FarCars {
   }
 
   build(model) {
-    const { shape, shadow } = farShape(model);
+    const { shape, shadow } = ready.get(model) ?? farShape(model);
+    ready.delete(model); // this game's own now, and gone with it
     shape.setAttribute('lit', new THREE.InstancedBufferAttribute(new Float32Array(MAX_COPIES), 1));
     const body = instances(this.scene, shape, this.material);
     body.setColorAt(0, new THREE.Color()); // the shader must know from the start that copies have colours

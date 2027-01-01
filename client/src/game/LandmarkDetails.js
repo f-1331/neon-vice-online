@@ -613,8 +613,9 @@ const KINDS = {
   vcpd: police, villa, mansion, warehouse, showroom, airport, stadium,
 };
 
-export function decorateLandmarks(s) {
+export function* decorateLandmarks(s) {
   for (const b of BUILDINGS) {
+    yield;
     const yaw = facing(b);
     const turned = yaw === Math.PI / 2;
     // the same exceptions as the builders: a mall in a tower's clothes and a hangar in an airport's

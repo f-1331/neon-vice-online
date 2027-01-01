@@ -19,6 +19,7 @@ import { OUTFITS, getOutfitById } from '../config/outfits';
 import { STORY_CHAPTERS } from '../config/storyMissions';
 import { deleteSavedServer, loadSaveData, loadSavedServers } from '../net/SaveManager';
 import { SERVER_URL } from '../net/socketClient';
+import { getReadyAhead } from '../game/readyAhead';
 import CharacterPreview3D from './CharacterPreview3D';
 import FeedbackModal from './FeedbackModal';
 
@@ -63,6 +64,9 @@ export default function MainMenu({
       setLocalFeedbackTab(tab);
     }
   };
+
+  // The city is built here already, so that Play has less to wait for
+  useEffect(getReadyAhead, []);
 
   // Open password modal automatically if user arrived via ?room= link to a Private room
   useEffect(() => {

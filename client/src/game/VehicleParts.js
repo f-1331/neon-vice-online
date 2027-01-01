@@ -28,7 +28,8 @@ export const pipe = (pts, r, seg = 16, sides = 6) =>
 export function toolsFor(track, parent) {
   const mats = new Map();
   const flat = (color, extra) => {
-    const key = color + JSON.stringify(extra || {});
+    // a texture goes by its name: written out, it would be packed into a PNG first
+    const key = color + Object.entries(extra || {}).map(([k, v]) => k + (v?.isTexture ? v.uuid : JSON.stringify(v)));
     if (!mats.has(key)) mats.set(key, track(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...extra })));
     return mats.get(key);
   };

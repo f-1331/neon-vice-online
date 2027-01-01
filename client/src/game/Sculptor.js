@@ -439,6 +439,7 @@ class Bucket {
   }
 
   reserve(verts, indices) {
+    if ((this.verts + verts) * 3 <= this.pos.length && this.count + indices <= this.index.length) return;
     const grow = (a, need) => {
       if (need <= a.length) return a;
       const b = new a.constructor(Math.max(need, a.length * 2));
@@ -488,20 +489,30 @@ class Bucket {
 const FIELDS = 14;
 const shapeList = [];
 const colorList = [];
-const numbers = new Map();
-const numberIn = (list, o) => {
-  if (!numbers.has(o)) numbers.set(o, list.push(o) - 1);
-  return numbers.get(o);
-};
-// How far a shape reaches from its own middle along each axis
-const extents = new Map();
-const extentOf = (shape) => {
-  if (!extents.has(shape)) {
-    const most = [0, 0, 0];
-    for (let i = 0; i < shape.pos.length; i++) most[i % 3] = Math.max(most[i % 3], Math.abs(shape.pos[i]));
-    extents.set(shape, most);
+const numberIn = (list, o) => (o.number ??= list.push(o) - 1);
+// A shape's own bounding box: its middle, then half its size
+const boxOf = (shape) => {
+  if (!shape.bounds) {
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < shape.pos.length; i++) {
+      low[i % 3] = Math.min(low[i % 3], shape.pos[i]);
+      high[i % 3] = Math.max(high[i % 3], shape.pos[i]);
+    }
+    shape.bounds = [...low.map((v, i) => (v + high[i]) / 2), ...low.map((v, i) => (high[i] - v) / 2)];
   }
-  return extents.get(shape);
+  return shape.bounds;
+};
+// The box of a shape once placed by _m, as middle and half size again
+const _placed = new Float64Array(6);
+const placedBox = (shape) => {
+  const b = boxOf(shape);
+  const m = _m.elements;
+  for (let i = 0; i < 3; i++) {
+    _placed[i] = m[i] * b[0] + m[i + 4] * b[1] + m[i + 8] * b[2] + m[i + 12];
+    _placed[i + 3] = Math.abs(m[i]) * b[3] + Math.abs(m[i + 4]) * b[4] + Math.abs(m[i + 8]) * b[5];
+  }
+  return _placed;
 };
 const scratch = [new Bucket(false), new Bucket(true)];
 for (const b of scratch) b.packed = true;
@@ -526,21 +537,44 @@ class Packed {
   }
 
   // bare: corners only; top: leave out shapes that stay above this height
-  fill(bare = false, top = Infinity) {
+  fill(bare = false, top = Infinity, wanted = null) {
     const b = scratch[this.kind === 'leaf' ? 1 : 0];
     b.verts = b.count = 0;
+    const r = this.rows;
     for (let i = 0; i < this.length; i += FIELDS) {
-      const r = this.rows.subarray(i, i + FIELDS);
-      place(r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]);
-      const shape = shapeList[r[0]];
-      if (top < Infinity) {
-        const [x, y, z] = extentOf(shape);
-        const m = _m.elements;
-        if (m[13] - Math.abs(m[1]) * x - Math.abs(m[5]) * y - Math.abs(m[9]) * z > top) continue;
+      const shape = shapeList[r[i]];
+      place(r[i + 1], r[i + 2], r[i + 3], r[i + 4], r[i + 5], r[i + 6], r[i + 7], r[i + 8], r[i + 9]);
+      if (bare) {
+        const [x, y, z, hx, hy, hz] = placedBox(shape);
+        if (y - hy > top || (wanted && !wanted(x - hx, x + hx, z - hz, z + hz))) continue;
       }
-      write(b, shape, r[7], r[8], r[9], colorList[r[10]], this.kind, r[11], r[12], r[13] % 2 === 1, r[13] > 1, bare);
+      write(b, shape, r[i + 7], r[i + 8], r[i + 9], colorList[r[i + 10]], this.kind, r[i + 11], r[i + 12], r[i + 13] % 2 === 1, r[i + 13] > 1, bare);
     }
     return b;
+  }
+
+  // From the boxes of the shapes, without making a single corner: never too small, at most a little too large
+  bounds() {
+    const r = this.rows;
+    const all = new Float64Array((this.length / FIELDS) * 6);
+    const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    for (let i = 0, o = 0; i < this.length; i += FIELDS, o += 6) {
+      place(r[i + 1], r[i + 2], r[i + 3], r[i + 4], r[i + 5], r[i + 6], r[i + 7], r[i + 8], r[i + 9]);
+      placedBox(shapeList[r[i]]);
+      for (let k = 0; k < 3; k++) {
+        const mid = (all[o + k] = _placed[k]);
+        const half = (all[o + k + 3] = _placed[k + 3]);
+        if (mid - half < low[k]) low[k] = mid - half;
+        if (mid + half > high[k]) high[k] = mid + half;
+      }
+    }
+    const boundingBox = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
+    const center = boundingBox.getCenter(new THREE.Vector3());
+    let radius = 0;
+    for (let i = 0; i < all.length; i += 6) {
+      radius = Math.max(radius, Math.hypot(Math.abs(all[i] - center.x) + all[i + 3], Math.abs(all[i + 1] - center.y) + all[i + 4], Math.abs(all[i + 2] - center.z) + all[i + 5]));
+    }
+    return { boundingBox, boundingSphere: new THREE.Sphere(center, radius) };
   }
 
   mesh(material, track) {
@@ -548,11 +582,7 @@ class Packed {
     // the same kinds of data as the real shape, so the shader made for it while loading is the right one
     const stub = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'color', ...(this.kind === 'leaf' ? ['uv'] : [])]) stub.setAttribute(name, NOTHING[name]);
-    const b = this.fill(true);
-    const bounds = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(b.pos.subarray(0, b.verts * 3), 3));
-    bounds.computeBoundingBox();
-    bounds.computeBoundingSphere();
-    const { boundingBox, boundingSphere } = bounds;
+    const { boundingBox, boundingSphere } = this.bounds();
     Object.assign(stub, { boundingBox, boundingSphere });
     const mesh = new THREE.Mesh(track(stub), material);
     mesh.layers.disable(0);
@@ -562,9 +592,9 @@ class Packed {
       mesh.geometry = stub;
     };
     stub.addEventListener('dispose', drop);
-    // the corners and triangles of what reaches down below `top`, good until the next shape is made
-    const low = (top) => {
-      const { pos, verts, index, count } = this.fill(true, top);
+    // the corners and triangles of what reaches down below `top` in the wanted places, good until the next shape is made
+    const low = (top, wanted) => {
+      const { pos, verts, index, count } = this.fill(true, top, wanted);
       return { attributes: { position: new THREE.BufferAttribute(pos.subarray(0, verts * 3), 3) }, index: { array: index.subarray(0, count) } };
     };
     mesh.userData.packed = { low, drop, get here() { return mesh.geometry !== stub; }, load() { mesh.geometry = unpacked(); } };
@@ -602,7 +632,11 @@ function tierOf(shape, sx, sy, sz, m) {
   // anything tall and upright stays: trunks, posts and masts hold things up and stand against the sky
   const tall = Math.abs(m[1]) * dx + Math.abs(m[5]) * dy + Math.abs(m[9]) * dz;
   if (tall > 2.5 && tall > Math.hypot(m[0] * dx + m[4] * dy + m[8] * dz, m[2] * dx + m[6] * dy + m[10] * dz)) return TIERS.length;
-  const [, mid, long] = [dx * Math.abs(sx), dy * Math.abs(sy), dz * Math.abs(sz)].sort((a, b) => a - b);
+  const a = dx * Math.abs(sx);
+  const b = dy * Math.abs(sy);
+  const c = dz * Math.abs(sz);
+  const long = Math.max(a, b, c);
+  const mid = Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
   const size = Math.max(mid, long / 16);
   let tier = 0;
   while (tier < TIERS.length && size >= TIERS[tier][0]) tier++;
@@ -610,6 +644,12 @@ function tierOf(shape, sx, sy, sz, m) {
 }
 
 function place(x, y, z, rx, ry, rz, sx, sy, sz) {
+  if (!rx && !rz) {
+    // most of the city stands upright
+    const [c, s] = [Math.cos(ry), Math.sin(ry)];
+    _m.set(c * sx, 0, s * sz, x, 0, sy, 0, y, -s * sx, 0, c * sz, z, 0, 0, 0, 1);
+    return;
+  }
   _e.set(rx, ry, rz, 'YXZ');
   _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(sx, sy, sz));
 }
@@ -618,36 +658,41 @@ function place(x, y, z, rx, ry, rz, sx, sy, sz) {
 function write(b, t, sx, sy, sz, c, kind, shade, lit, leaf, bushy, bare = false) {
   const n = t.pos.length / 3;
   b.reserve(n, t.index.length);
-  const m = _m.elements;
+  // millions of corners pass through here, so nothing is looked up twice
+  const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , m12, m13, m14] = _m.elements;
+  const { pos, nor, col, uv } = b;
+  const xx = sx * sx;
+  const yy = sy * sy;
+  const zz = sz * sz;
   for (let i = 0; i < n; i++) {
     const px = t.pos[i * 3];
     const py = t.pos[i * 3 + 1];
     const pz = t.pos[i * 3 + 2];
     const v = b.verts + i;
-    b.pos[v * 3] = m[0] * px + m[4] * py + m[8] * pz + m[12];
-    b.pos[v * 3 + 1] = m[1] * px + m[5] * py + m[9] * pz + m[13];
-    b.pos[v * 3 + 2] = m[2] * px + m[6] * py + m[10] * pz + m[14];
+    pos[v * 3] = m0 * px + m4 * py + m8 * pz + m12;
+    pos[v * 3 + 1] = m1 * px + m5 * py + m9 * pz + m13;
+    pos[v * 3 + 2] = m2 * px + m6 * py + m10 * pz + m14;
     if (bare) continue;
-    const nx = t.nor[i * 3] / sx;
-    const ny = t.nor[i * 3 + 1] / sy;
-    const nz = t.nor[i * 3 + 2] / sz;
-    const ax = (m[0] / sx) * nx + (m[4] / sy) * ny + (m[8] / sz) * nz;
-    const ay = (m[1] / sx) * nx + (m[5] / sy) * ny + (m[9] / sz) * nz;
-    const az = (m[2] / sx) * nx + (m[6] / sy) * ny + (m[10] / sz) * nz;
-    const l = 127 / (Math.hypot(ax, ay, az) || 1);
-    b.nor[v * 4] = ax * l;
-    b.nor[v * 4 + 1] = ay * l;
-    b.nor[v * 4 + 2] = az * l;
+    const nx = t.nor[i * 3] / xx;
+    const ny = t.nor[i * 3 + 1] / yy;
+    const nz = t.nor[i * 3 + 2] / zz;
+    const ax = m0 * nx + m4 * ny + m8 * nz;
+    const ay = m1 * nx + m5 * ny + m9 * nz;
+    const az = m2 * nx + m6 * ny + m10 * nz;
+    const l = 127 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1);
+    nor[v * 4] = ax * l;
+    nor[v * 4 + 1] = ay * l;
+    nor[v * 4 + 2] = az * l;
     // darker towards the ground; old bush colours are lifted, the leaf picture darkens them
     const f = (kind === 'glass' || kind === 'glow' ? 255 : (py < 0 ? shade : 1) * (bushy ? 360 : 255)) * (t.tone ? t.tone[i] : 1);
-    b.col[v * 4] = c.r * f;
-    b.col[v * 4 + 1] = c.g * f;
-    b.col[v * 4 + 2] = c.b * f;
+    col[v * 4] = c.r * f;
+    col[v * 4 + 1] = c.g * f;
+    col[v * 4 + 2] = c.b * f;
     // the fourth channel: on painted surfaces leaf or not, on leaf pictures the sway, on glass and neon the light
-    b.col[v * 4 + 3] = kind === 'solid' ? (leaf ? 0 : 255) : kind === 'leaf' ? t.sway[i] * 255 : lit * 255;
-    if (b.uv) {
-      b.uv[v * 2] = t.uv[i * 2] * 65535;
-      b.uv[v * 2 + 1] = t.uv[i * 2 + 1] * 65535;
+    col[v * 4 + 3] = kind === 'solid' ? (leaf ? 0 : 255) : kind === 'leaf' ? t.sway[i] * 255 : lit * 255;
+    if (uv) {
+      uv[v * 2] = t.uv[i * 2] * 65535;
+      uv[v * 2 + 1] = t.uv[i * 2 + 1] * 65535;
     }
   }
   for (let i = 0; i < t.index.length; i++) b.index[b.count + i] = b.verts + t.index[i];
@@ -693,6 +738,16 @@ export function ownLeafPerKind(root, leaf, track = (o) => o) {
   });
 }
 
+// The name of a map square; every shape asks for one, so each is put together only once
+const names = [new Map(), new Map()];
+const cellName = (gx, gz, near = false) => {
+  const known = names[near ? 1 : 0];
+  const key = gx * 65536 + gz;
+  let name = known.get(key);
+  if (!name) known.set(key, (name = `${near ? 'near ' : ''}${gx},${gz}`));
+  return name;
+};
+
 export class Sculptor {
   // packNear: keep the close-range shapes packed until somebody is near them; only for meshes hideTinyMeshes judges
   constructor({ packNear = false } = {}) {
@@ -709,7 +764,7 @@ export class Sculptor {
     this.sin = Math.sin(yaw);
     this.cos = Math.cos(yaw);
     this.spread = spread; // large scenes: pick the map square per shape
-    this.cell = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    this.cell = cellName(Math.floor(x / CELL), Math.floor(z / CELL));
     return this;
   }
 
@@ -724,10 +779,14 @@ export class Sculptor {
     // windows and neon are few triangles: squares twice as wide save more calls than they cost
     const light = kind === 'glass' || kind === 'glow';
     const size = wide ? LEAF_CELL : light ? 2 * CELL : CELL;
-    let cell = this.spread ? `${Math.floor(wx / size)},${Math.floor(wz / size)}` : wide || light ? `${Math.floor(this.x / size)},${Math.floor(this.z / size)}` : this.cell;
-    if (near) cell = `near ${Math.floor(wx / (wide || light ? 2 * NEAR_CELL : NEAR_CELL))},${Math.floor(wz / (wide || light ? 2 * NEAR_CELL : NEAR_CELL))}`;
-    if (!this.cells.has(cell)) this.cells.set(cell, {});
-    const buckets = this.cells.get(cell);
+    let { cell } = this;
+    if (near) {
+      const side = wide || light ? 2 * NEAR_CELL : NEAR_CELL;
+      cell = cellName(Math.floor(wx / side), Math.floor(wz / side), true);
+    } else if (this.spread) cell = cellName(Math.floor(wx / size), Math.floor(wz / size));
+    else if (wide || light) cell = cellName(Math.floor(this.x / size), Math.floor(this.z / size));
+    let buckets = this.cells.get(cell);
+    if (!buckets) this.cells.set(cell, (buckets = {}));
     if (near && this.packNear) {
       (buckets[kind] ||= new Packed(kind)).push([numberIn(shapeList, t), wx, y, wz, rx, ry + this.yaw, rz, sx, sy, sz, numberIn(colorList, linear(color)), shade, lit, (leaf ? 1 : 0) + (bushy ? 2 : 0)]);
       return this;
