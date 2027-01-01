@@ -141,10 +141,10 @@ const PERK_SHOP_ITEMS = {
 };
 
 const WEAPON_SHOP_ITEMS = {
-  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
-  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 250, name: 'Harbor .45 Pistol', desc: 'Unlocks Harbor .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 650, name: 'Rattler SMG', desc: 'Unlocks Rattler SMG' },
   'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 1150, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
-  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 2200, name: 'Longreach Sniper', desc: 'Unlocks Longreach Sniper' },
   'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 4200, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
 };
 

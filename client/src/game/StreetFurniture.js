@@ -23,24 +23,39 @@ const part = (s, shape, x, y, z, w, h, d, color, { far = false, ...opt } = {}) =
 const slab = (s, x, y, z, w, h, d, color, opt) =>
   d > 0.031 ? part(s, 'slab', x, y, z, w, h, d, color, opt) : part(s, 'pane', x, y, z, w, h, 1, color, opt);
 const box = (s, x, y, z, w, h, d, color, opt) => part(s, 'box', x, y, z, w, h, d, color, opt);
+// The same paint after a few summers in the sun
+const faded = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.82).toString(16).padStart(2, '0')).join('');
 const post = (s, x, h, z, r = 0.09, color = STEEL, opt) => part(s, 'post', x, TOP + h / 2, z, r, h, r, color, opt);
 const flat = (s, x, y, z, w, d, color, opt) => part(s, 'floor', x, y, z, w, 1, d, color, opt);
 // A little cube reads as a bulb, knob or blossom at a twentieth of the triangles of a ball
 const nub = (s, x, y, z, w, color, opt) => part(s, 'slab', x, y, z, w, w, w, color, { ry: 0.7, ...opt });
 
 // Local frame: x runs along the street, +z points at the road, the pavement is at y = TOP
-const ITEMS = {
+export const ITEMS = {
   bench(s, r, look) {
-    for (const x of [-0.7, 0.7]) box(s, x, TOP + 0.22, 0, 0.1, 0.44, 0.5, STEEL);
-    for (const z of [-0.18, 0, 0.18]) flat(s, 0, TOP + 0.47, z, 1.7, 0.14, look.wood);
-    for (const y of [0.68, 0.88]) slab(s, 0, TOP + y, 0.27, 1.7, 0.14, 0.01, look.wood);
-    for (const x of [-0.7, 0.7]) slab(s, x, TOP + 0.7, 0.31, 0.06, 0.55, 0.05, STEEL);
+    // slats weather unevenly
+    const slat = (i) => (i % 2 ? look.wood : faded(look.wood));
+    for (const x of [-0.78, 0.78]) {
+      box(s, x, TOP + 0.22, 0.01, 0.07, 0.44, 0.5, STEEL);
+      flat(s, x, TOP + 0.68, -0.02, 0.09, 0.5, '#2b3a3c'); // arm rest
+      slab(s, x, TOP + 0.56, -0.22, 0.06, 0.24, 0.02, STEEL);
+      slab(s, x, TOP + 0.72, 0.3, 0.07, 0.55, 0.02, STEEL, { rx: 0.12 });
+    }
+    for (let i = 0; i < 4; i++) flat(s, 0, TOP + 0.47, -0.21 + i * 0.14, 1.7, 0.115, slat(i));
+    for (let i = 0; i < 3; i++) slab(s, 0, TOP + 0.64 + i * 0.15, 0.27 + i * 0.018, 1.7, 0.11, 0.01, slat(i));
+    for (const x of [-0.78, 0.78]) for (const y of [0.64, 0.94]) slab(s, x, TOP + y, 0.245 + (y - 0.64) * 0.12, 0.035, 0.035, 0.008, '#d9dee0');
+    slab(s, r - 0.5, TOP + 0.79, 0.255, 0.2, 0.07, 0.008, '#d8b45a');
   },
   bin(s, r, look) {
     box(s, 0, TOP + 0.4, 0, 0.5, 0.8, 0.5, look.paint);
     slab(s, 0, TOP + 0.84, 0, 0.58, 0.1, 0.58, STEEL);
     slab(s, 0, TOP + 0.93, 0, 0.32, 0.08, 0.32, STEEL);
     slab(s, 0, TOP + 0.55, -0.265, 0.3, 0.2, 0.02, WHITE);
+    // pressed ribs, a dark mouth, a foot and a litter mark
+    for (const x of [-0.18, 0, 0.18]) slab(s, x, TOP + 0.24, -0.258, 0.05, 0.32, 0.01, '#2b3a3c');
+    slab(s, 0, TOP + 0.73, -0.256, 0.3, 0.07, 0.008, '#1c2430');
+    slab(s, 0, TOP + 0.55, -0.278, 0.08, 0.12, 0.004, '#3f8a5c', { rz: 0.4 });
+    slab(s, 0, TOP + 0.03, 0, 0.56, 0.06, 0.56, '#2b3238');
   },
   hydrant(s, r) {
     const c = pick(['#d8362f', '#e6b72e', '#d8362f'], r);
@@ -49,6 +64,12 @@ const ITEMS = {
     part(s, 'cone', 0, TOP + 0.81, 0, 0.36, 0.26, 0.36, c);
     slab(s, 0, TOP + 0.47, 0, 0.52, 0.15, 0.15, '#d9dee0');
     slab(s, 0, TOP + 0.45, -0.17, 0.2, 0.2, 0.08, '#d9dee0');
+    // flange bolts, cap nuts and the chain of the front cap
+    for (let i = 0; i < 6; i++) nub(s, Math.sin(i * 1.047) * 0.17, TOP + 0.175, Math.cos(i * 1.047) * 0.17, 0.045, '#8d969b');
+    part(s, 'post', 0, TOP + 0.69, 0, 0.36, 0.06, 0.36, c);
+    for (const x of [-0.27, 0.27]) nub(s, x, TOP + 0.47, 0, 0.09, c);
+    nub(s, 0, TOP + 0.96, 0, 0.08, '#8d969b');
+    for (const e of [-1, 1]) slab(s, e * 0.07, TOP + 0.31, -0.18, 0.16, 0.018, 0.012, '#4b5458', { rz: -e * 0.45 });
   },
   postbox(s, r) {
     const c = pick(['#2456a6', '#c23b34', '#2f7d5c'], r);
@@ -56,7 +77,11 @@ const ITEMS = {
     slab(s, 0, TOP + 0.68, 0, 0.66, 0.8, 0.52, c);
     part(s, 'cyl', 0, TOP + 1.08, 0, 0.66, 0.5, 0.52, c, { rx: Math.PI / 2 });
     slab(s, 0, TOP + 0.98, -0.28, 0.4, 0.07, 0.03, '#1c2430');
+    slab(s, 0, TOP + 1.03, -0.29, 0.46, 0.03, 0.06, '#d9dee0');
     slab(s, 0, TOP + 0.66, -0.28, 0.36, 0.2, 0.02, WHITE);
+    for (const y of [0.7, 0.62]) slab(s, 0, TOP + y, -0.293, 0.26, 0.025, 0.004, '#4b5458');
+    slab(s, 0, TOP + 0.4, -0.268, 0.44, 0.012, 0.008, '#1c2430');
+    nub(s, 0.16, TOP + 0.34, -0.27, 0.035, '#d8b45a');
   },
   racks(s, r) {
     const n = 2 + Math.floor(r * 2);
@@ -78,6 +103,13 @@ const ITEMS = {
     for (const x of [-0.47, 0.47]) slab(s, x, TOP + 0.6, 0, 0.04, 0.9, 0.62, look.paint);
     slab(s, 0, TOP + 1.3, 0.24, 0.34, 0.5, 0.14, '#2b2f38');
     slab(s, -0.1, TOP + 1.34, 0.15, 0.07, 0.3, 0.06, '#c23b34');
+    // handset ends, curled cord, keys, coin slot, instruction card and a shelf
+    for (const y of [1.18, 1.5]) slab(s, -0.1, TOP + y, 0.14, 0.11, 0.08, 0.08, '#c23b34');
+    for (let i = 0; i < 4; i++) slab(s, -0.1 + i * 0.05, TOP + 1.08 - Math.sin(i) * 0.08, 0.16, 0.07, 0.016, 0.016, '#1c2430', { rz: i % 2 ? 0.7 : -0.7 });
+    for (let i = 0; i < 6; i++) slab(s, 0.02 + (i % 3) * 0.055, TOP + 1.3 - (i >> 1) * 0.02 - Math.floor(i / 3) * 0.04, 0.166, 0.032, 0.032, 0.006, '#d9dee0');
+    slab(s, 0.06, TOP + 1.45, 0.166, 0.11, 0.09, 0.006, WHITE);
+    slab(s, 0, TOP + 0.96, 0.2, 0.6, 0.04, 0.24, '#8d969b');
+    for (const x of [-0.48, 0.48]) for (const z of [-0.35, 0.35]) slab(s, x, TOP + 0.03, z, 0.16, 0.06, 0.16, STEEL);
   },
   meters(s) {
     for (const x of [-2.4, 0, 2.4]) {
@@ -90,13 +122,16 @@ const ITEMS = {
   planter(s, r, look) {
     box(s, 0, TOP + 0.24, 0, 1.5, 0.48, 0.62, look.stone);
     slab(s, 0, TOP + 0.5, 0, 1.6, 0.07, 0.7, WHITE);
-    for (const x of [-0.36, 0.36]) part(s, 'blob', x, TOP + 0.64, 0, 0.76, 0.42, 0.56, pick(['#3e7f3a', '#5a9b3f'], rnd(r, x)));
-    for (let i = 0; i < 6; i++) nub(s, -0.55 + i * 0.22, TOP + 0.84 + rnd(i, r) * 0.05, (i % 3 - 1) * 0.14, 0.12, pick(BLOOMS, rnd(r, i % 3)));
+    for (const x of [-0.36, 0.36]) part(s, 'shrub', x, TOP + 0.66, 0, 0.85, 0.6, 0.66, pick(['#58a44e', '#7cbc48'], rnd(r, x)));
+    for (let i = 0; i < 9; i++) part(s, 'flower', -0.6 + i * 0.15, TOP + 0.92 + rnd(i, r) * 0.07, (i % 3 - 1) * 0.2, 0.23, 0.23, 0.23, pick(BLOOMS, rnd(r, i % 3)), { rx: (i % 3 - 1) * 0.45, ry: i });
   },
   bikes(s, r) {
     for (const x of [-0.9, 0.9]) {
       const c = pick(BRIGHT, rnd(x, r));
-      for (const w of [-0.55, 0.55]) part(s, 'post', x + w, TOP + 0.34, 0, 0.66, 0.06, 0.66, '#22262b', { rx: Math.PI / 2 });
+      for (const w of [-0.55, 0.55]) {
+        part(s, 'tyre', x + w, TOP + 0.34, 0, 0.66, 0.66, 0.66, '#22262b');
+        for (const rz of [0.3, 1.35, 2.4]) slab(s, x + w, TOP + 0.34, 0, 0.56, 0.014, 0.004, '#d9dee0', { rz });
+      }
       slab(s, x - 0.27, TOP + 0.48, 0, 0.66, 0.05, 0.05, c, { rz: -0.55 });
       slab(s, x + 0.17, TOP + 0.5, 0, 0.62, 0.05, 0.05, c, { rz: 0.95 });
       slab(s, x + 0.02, TOP + 0.67, 0, 0.72, 0.05, 0.05, c);
@@ -124,6 +159,14 @@ const ITEMS = {
     slab(s, -0.4, TOP + 1.95, 0.37, 2.1, 0.16, 0.01, WHITE);
     slab(s, -0.4, TOP + 0.5, 0.08, 2.3, 0.08, 0.4, look.wood);
     for (const x of [-1.4, 0.6]) box(s, x, TOP + 0.23, 0.08, 0.08, 0.46, 0.34, STEEL);
+    // bench seam, bolted feet, roof gutter, glass dividers and a route map with its line
+    slab(s, -0.4, TOP + 0.545, 0.08, 2.3, 0.008, 0.035, '#4b3a2c');
+    for (const x of [-1.75, 1.75]) slab(s, x, TOP + 0.04, 0.3, 0.26, 0.08, 0.26, '#2b3238');
+    slab(s, 0, TOP + 2.42, 0.64, 4, 0.08, 0.08, STEEL);
+    for (const x of [-1.45, -0.4, 0.65]) slab(s, x, TOP + 1.45, 0.312, 0.06, 1.5, 0.008, STEEL);
+    slab(s, -0.9, TOP + 1.5, 0.308, 0.7, 0.8, 0.008, WHITE);
+    slab(s, -0.9, TOP + 1.5, 0.3, 0.52, 0.035, 0.006, look.paint, { rz: 0.6 });
+    for (const d of [-0.2, 0, 0.2]) slab(s, -0.9 + d, TOP + 1.5 + d * 0.68, 0.294, 0.07, 0.07, 0.006, '#c23b34');
   },
   column(s, r) {
     part(s, 'cyl', 0, TOP + 0.15, 0, 1, 0.3, 1, '#3d5558', { far: true });
@@ -159,9 +202,9 @@ const ITEMS = {
       const x = -0.75 + (i % 4) * 0.5 + (i > 3 ? 0.25 : 0);
       const [y, z] = i > 3 ? [0.52, 0.14] : [0.44, -0.27];
       part(s, 'post', x, TOP + y, z, 0.24, 0.24, 0.24, '#8d969b');
-      part(s, 'blob', x, TOP + y + 0.2, z, 0.32, 0.24, 0.3, '#4c9446');
+      part(s, 'tuft', x, TOP + y + 0.22, z, 0.42, 0.34, 0.4, '#4c9446');
       const bloom = pick(BLOOMS, rnd(r, i));
-      for (const [dx, dy] of [[-0.09, 0.32], [0.01, 0.38], [0.1, 0.31]]) nub(s, x + dx, TOP + y + dy, z - dx * 0.6, 0.11, bloom);
+      for (const [dx, dy] of [[-0.09, 0.32], [0.01, 0.4], [0.1, 0.31]]) part(s, 'bloom', x + dx, TOP + y + dy, z - dx * 0.6, 0.18, 0.2, 0.18, bloom, { rz: -dx * 4, ry: i });
     }
     const c = pick(BRIGHT, r);
     for (let i = 0; i < 6; i++) slab(s, -1 + i * 0.4, TOP + 2.25, -0.1, 0.4, 0.07, 1.3, i % 2 ? WHITE : c, { rx: -0.2 });
@@ -171,7 +214,11 @@ const ITEMS = {
     slab(s, 0, TOP + 0.68, 0, 1.7, 0.72, 0.72, WHITE);
     slab(s, 0, TOP + 0.66, -0.37, 1.72, 0.22, 0.02, c);
     slab(s, 0, TOP + 1.07, 0, 1.8, 0.07, 0.8, '#aab2b6');
-    for (const x of [-0.55, 0.55]) part(s, 'cyl', x, TOP + 0.26, -0.3, 0.52, 0.12, 0.52, '#2b2f38', { rx: Math.PI / 2 });
+    for (const x of [-0.55, 0.55]) {
+      part(s, 'cyl', x, TOP + 0.26, -0.3, 0.52, 0.12, 0.52, '#2b2f38', { rx: Math.PI / 2 });
+      part(s, 'disc', x, TOP + 0.26, -0.37, 0.3, 1, 0.3, '#aab2b6', { rx: -Math.PI / 2 });
+      for (const rz of [0, Math.PI / 2]) slab(s, x, TOP + 0.26, -0.376, 0.28, 0.035, 0.006, '#4b5458', { rz });
+    }
     box(s, 0.55, TOP + 0.16, 0.22, 0.1, 0.32, 0.1, STEEL);
     slab(s, -0.98, TOP + 0.95, 0, 0.24, 0.06, 0.5, STEEL);
     for (let i = 0; i < 3; i++) part(s, 'post', -0.5 + i * 0.22, TOP + 1.22, -0.12, 0.13, 0.24, 0.13, pick(BRIGHT, rnd(r, i)));
@@ -382,28 +429,49 @@ function asphalt(s, road) {
     if (!isPointOnLand(x, z, 1) || getTerrainHeight(x, z) > 0.05) continue;
     s.at(x, z, vertical ? 0 : Math.PI / 2);
     if (v < 0.3) {
-      part(s, 'disc', 0, 0.062, 0, 0.95, 1, 0.95, '#4a4844');
-      part(s, 'disc', 0, 0.066, 0, 0.72, 1, 0.72, '#6a665e');
-      for (const d of [-0.16, 0, 0.16]) flat(s, 0, 0.07, d, 0.5, 0.05, '#3b3935');
+      // a manhole: frame, gap, ribbed iron lid
+      part(s, 'disc', 0, 0.061, 0, 1.02, 1, 1.02, '#65625c');
+      part(s, 'disc', 0, 0.063, 0, 0.86, 1, 0.86, '#363430');
+      part(s, 'disc', 0, 0.065, 0, 0.76, 1, 0.76, '#6e6a63');
+      for (let k = 0; k < 4; k++) flat(s, 0, 0.066 + k * 0.0003, 0, 0.64, 0.04, '#4d4a45', { ry: (k * Math.PI) / 4 });
+      part(s, 'disc', 0, 0.069, 0, 0.3, 1, 0.3, '#7b766e');
+      for (const e of [-0.27, 0.27]) flat(s, e, 0.069, 0, 0.05, 0.09, '#24231f');
     } else if (v < 0.62) {
-      flat(s, 0, 0.061, 0, 1 + v * 2, 1.4 + rnd(v, at) * 2.6, v < 0.46 ? '#55524d' : '#68645d');
+      // a repair: hardly darker than the road, ragged at the ends and sealed round with tar
+      const [w, d] = [0.9 + v * 1.5, 1.4 + rnd(v, at) * 2.4];
+      const tone = v < 0.46 ? '#94908a' : '#9e9a93'; // the road's own grain makes it look darker than these
+      flat(s, 0, 0.0605, 0, w, d, tone);
+      flat(s, w * (rnd(at, v) - 0.5) * 0.4, 0.061, d / 2 + 0.12, w * 0.6, 0.3, tone);
+      // loose stones in the new tar, so the patch is not one flat colour
+      for (let k = 0; k < 22; k++) {
+        const size = 0.025 + rnd(k, v) * 0.05;
+        flat(s, (rnd(at, k) - 0.5) * (w - 0.15), 0.0613, (rnd(k, at) - 0.5) * (d - 0.15), size, size, k % 2 ? '#5f5c57' : '#bdb8ae', { ry: k });
+      }
+      for (const e of [-1, 1]) {
+        flat(s, (e * w) / 2, 0.062, 0, 0.035, d, '#55524d', { ry: (rnd(e, at) - 0.5) * 0.04 });
+        flat(s, 0, 0.0625, (e * d) / 2, w + 0.04, 0.035, '#55524d', { ry: (rnd(at, e) - 0.5) * 0.06 });
+      }
     } else {
-      // a crack: short strokes that wander
-      let [px, pz] = [0, -1.6];
-      for (let j = 0; j < 4; j++) {
+      // a crack: thin strokes that wander, with a side shoot
+      let [px, pz] = [0, -1.9];
+      for (let j = 0; j < 6; j++) {
         const turn = (rnd(at, j) - 0.5) * 1.5;
-        const [dx, dz] = [Math.sin(turn) * 0.9, Math.cos(turn) * 0.9];
-        flat(s, px + dx / 2, 0.063 + j * 0.001, pz + dz / 2, 0.05, 0.95, '#35332f', { ry: turn });
+        const [dx, dz] = [Math.sin(turn) * 0.66, Math.cos(turn) * 0.66];
+        // mid grey: near black it read as a stray line drawn over the road
+        flat(s, px + dx / 2, 0.061 + j * 0.0003, pz + dz / 2, 0.028 - j * 0.0025, 0.7, '#68645e', { ry: turn });
         px += dx;
         pz += dz;
+        if (j === 2) flat(s, px + 0.28, 0.063, pz + 0.16, 0.017, 0.66, '#68645e', { ry: 1.05 });
       }
     }
     const side = v < 0.5 ? -1 : 1;
     const [gx, gz] = point(at + 4, side * (half - 0.34));
     if (i % 2 || !clear(at + 4, 6) || !isPointOnLand(gx, gz, 1)) continue;
     s.at(gx, gz, vertical ? 0 : Math.PI / 2);
-    flat(s, 0, 0.06, 0, 0.44, 0.9, '#2e2d2a');
-    for (let j = -3; j <= 3; j++) flat(s, 0, 0.064, j * 0.12, 0.38, 0.045, '#8b8984');
+    flat(s, 0, 0.06, 0, 0.5, 0.98, '#77746e');
+    flat(s, 0, 0.061, 0, 0.4, 0.86, '#242320');
+    for (let j = -3; j <= 3; j++) flat(s, 0, 0.063, j * 0.12, 0.4, 0.04, '#8b8984');
+    flat(s, 0, 0.064, 0, 0.03, 0.86, '#8b8984');
   }
 }
 
@@ -506,16 +574,20 @@ function cafes(s) {
 
 function table(s, x, z, cloth, parasol) {
   part(s, 'disc', x, 0.08, z, 0.46, 1, 0.46, STEEL);
+  for (const ry of [0, Math.PI / 2]) slab(s, x, 0.1, z, 0.6, 0.04, 0.06, STEEL, { ry });
+  part(s, 'post', x, 0.7, z, 0.18, 0.06, 0.18, '#2b3238');
   part(s, 'post', x, 0.43, z, 0.09, 0.66, 0.09, STEEL);
   part(s, 'disc', x, 0.8, z, 0.82, 1, 0.82, WHITE);
   part(s, 'post', x, 0.77, z, 0.82, 0.06, 0.82, WHITE);
   part(s, 'post', x + 0.14, 0.86, z - 0.08, 0.09, 0.13, 0.09, cloth);
   part(s, 'post', x - 0.16, 0.86, z + 0.12, 0.09, 0.13, 0.09, '#d9dee0');
+  for (const [dx, dz] of [[0.14, -0.08], [-0.16, 0.12]]) slab(s, x + dx + 0.07, 0.86, z + dz, 0.05, 0.07, 0.02, WHITE);
   for (const side of [-1, 1]) {
     const cx = x + side * 0.66;
-    for (const dz of [-0.17, 0.17]) slab(s, cx, 0.28, z + dz, 0.34, 0.45, 0.04, STEEL);
+    for (const dx of [-0.17, 0.17]) for (const dz of [-0.17, 0.17]) slab(s, cx + dx, 0.28, z + dz, 0.045, 0.45, 0.02, STEEL);
     slab(s, cx, 0.53, z, 0.42, 0.06, 0.42, cloth);
-    slab(s, cx + side * 0.2, 0.83, z, 0.05, 0.56, 0.4, cloth);
+    for (const dz of [-0.18, 0.18]) slab(s, cx + side * 0.2, 0.8, z + dz, 0.045, 0.52, 0.02, STEEL);
+    for (const y of [0.82, 1.02]) slab(s, cx + side * 0.2, y, z, 0.42, 0.13, 0.02, cloth, { ry: Math.PI / 2 });
   }
   if (!parasol) return;
   part(s, 'post', x, 1.5, z, 0.05, 1.4, 0.05, '#aab2b6');
@@ -537,15 +609,19 @@ function verges(s, road, free) {
       if (v > 0.96) {
         part(s, 'blob', 0, 0.18, 0, 0.9, 0.55, 0.7, '#9a948a', { leaf: false });
         part(s, 'blob', 0.55, 0.1, 0.3, 0.45, 0.3, 0.45, '#8a857c', { leaf: false });
+        part(s, 'agave', -0.75, 0, 0.2, 1, 1.1, 1, '#68ae8c');
         continue;
       }
-      const green = pick(['#3e7f3a', '#4c9446', '#6aa34a'], rnd(x, z));
+      // hibiscus (green with big flowers) or a heap of bougainvillea
+      const hibiscus = v < 0.9;
+      const green = pick(['#56a24c', '#68b456', '#84bc4e'], rnd(x, z));
+      const bloom = pick(BLOOMS, rnd(line, at));
       for (let j = 0; j < 2; j++) {
-        const w = 0.55 + rnd(u, j) * 0.6;
+        const w = 0.6 + rnd(u, j) * 0.65;
         const px = (j - 0.5) * 0.75;
         const pz = (rnd(j, u) - 0.5) * 0.5;
-        part(s, 'blob', px, w * 0.3, pz, w, w * 0.75, w, green);
-        if (v > 0.85) for (const d of [-0.18, 0.16]) nub(s, px + d, w * 0.66, pz - d, 0.13, pick(BLOOMS, rnd(line, at + j)));
+        part(s, hibiscus || j ? 'shrub' : 'bracts', px, w * 0.36, pz, w * 1.15, w * 0.9, w * 1.15, hibiscus || j ? green : bloom, { ry: j * 2 });
+        if (hibiscus) for (const d of [-0.2, 0.18]) part(s, 'flower', px + d, w * 0.76, pz - d, 0.3, 0.3, 0.3, bloom, { rz: -d * 2, rx: d });
       }
     }
   }

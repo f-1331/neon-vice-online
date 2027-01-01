@@ -1,39 +1,45 @@
 // Painted and neon lettering made of flat strokes, for shop signs and door numbers.
-// A glyph is a list of strokes "x1 y1 x2 y2" on a grid 4 high and mostly 2 wide.
+// A glyph is a list of strokes "x1 y1 x2 y2" on a grid 6 high and mostly 3 wide; bowls have their corners cut.
 const GLYPHS = {
-  A: '0003 0314 1423 2320 0222', B: '0004 0414 1423 2312 0212 1221 2110 1000', C: '2404 0400 0020',
-  D: '0004 0414 1423 2321 2110 1000', E: '2404 0400 0020 0212', F: '2404 0400 0212', G: '2404 0400 0020 2022 2212',
-  H: '0004 2024 0222', I: '0004', J: '2421 2110 1001', K: '0004 0224 0220', L: '0400 0020', M: '0004 0422 2244 4440',
-  N: '0004 0420 2024', O: '0004 0424 2420 2000', P: '0004 0424 2422 2202', Q: '0004 0424 2420 2000 1120',
-  R: '0004 0424 2422 2202 1220', S: '2404 0402 0222 2220 2000', T: '0424 1410', U: '0400 0020 2024', V: '0410 1024',
-  W: '0410 1022 2230 3044', X: '0024 0420', Y: '0412 2412 1210', Z: '0424 2400 0020',
-  0: '0004 0424 2420 2000', 1: '0314 1410', 2: '0424 2422 2202 0200 0020', 3: '0424 2420 2000 1222',
-  4: '0402 0222 2420', 5: '2404 0402 0222 2220 2000', 6: '2404 0400 0020 2022 2202', 7: '0424 2410',
-  8: '0004 0424 2420 2000 0222', 9: '2024 2404 0402 0222',
+  A: '0005 0516 1626 2635 3530 0232', B: '0006 0626 2635 3534 3423 0323 2332 3231 3120 2000',
+  C: '3526 2616 1605 0501 0110 1020 2031', D: '0006 0626 2635 3531 3120 2000', E: '3606 0600 0030 0323',
+  F: '3606 0600 0323', G: '3526 2616 1605 0501 0110 1020 2031 3133 3323', H: '0006 3036 0333', I: '0006',
+  J: '3631 3120 2010 1001', K: '0006 0236 1330', L: '0600 0030', M: '0006 0623 2346 4640', N: '0006 0630 3036',
+  O: '0105 0516 1626 2635 3531 3120 2010 1001', P: '0006 0626 2635 3534 3423 2303',
+  Q: '0105 0516 1626 2635 3531 3120 2010 1001 2230', R: '0006 0626 2635 3534 3423 2303 1330',
+  S: '3526 2616 1605 0504 0413 1323 2332 3231 3120 2010 1001', T: '0646 2620', U: '0601 0110 1020 2031 3136',
+  V: '0620 2046', W: '0610 1023 2330 3046', X: '0036 0630', Y: '0623 4623 2320', Z: '0636 3600 0030',
+  0: '0105 0516 1626 2635 3531 3120 2010 1001', 1: '0516 1610 0020', 2: '0516 1626 2635 3534 3400 0030',
+  3: '0516 1626 2635 3534 3423 2313 2332 3231 3120 2010 1001', 4: '2602 0232 2620',
+  5: '3606 0604 0424 2433 3331 3120 2010 1001', 6: '2616 1605 0501 0110 1020 2031 3132 3223 2303', 7: '0636 3610',
+  8: '1626 2635 3534 3423 2313 1304 0405 0516 1302 0201 0110 1020 2031 3132 3223',
+  9: '1020 2031 3135 3526 2616 1605 0504 0413 1333',
 };
 
 const STROKES = {};
 for (const [ch, list] of Object.entries(GLYPHS)) STROKES[ch] = list.split(' ').map((p) => [...p].map(Number));
 
 // Width of a letter in grid units; a space has no strokes
-const wide = (ch) => (ch === ' ' ? 1 : Math.max(...STROKES[ch].map((p) => Math.max(p[0], p[2]))));
+const wide = (ch) => (ch === ' ' ? 2 : Math.max(...STROKES[ch].map((p) => Math.max(p[0], p[2]))));
+const GAP = 1.6;
 
 // Centred on (x, y, z), facing +z turned by ry. 'max' shrinks a long name to fit its board.
 export function write(s, text, x, y, z, height, color, { ry = 0, max = Infinity, ...opts } = {}) {
-  const units = [...text].reduce((sum, ch) => sum + wide(ch) + 1, -1);
-  const u = Math.min(height / 4, max / units);
-  const thick = u * 0.6;
+  const units = [...text].reduce((sum, ch) => sum + wide(ch) + GAP, -GAP);
+  const u = Math.min(height / 6, max / units);
+  const thick = u * 0.9;
   const cos = Math.cos(ry);
   const sin = Math.sin(ry);
   let at = -units / 2;
   for (const ch of text) {
     for (const [x1, y1, x2, y2] of STROKES[ch] || []) {
       const dx = (at + (x1 + x2) / 2) * u;
-      const len = Math.hypot(x2 - x1, y2 - y1) * u + thick;
+      // a slanting stroke run out as far as a straight one would leave a spur at the joint
+      const len = Math.hypot(x2 - x1, y2 - y1) * u + thick * (x1 === x2 || y1 === y2 ? 1 : 0.4);
       const rz = Math.atan2(y2 - y1, x2 - x1);
-      s.add('pane', x + dx * cos, y + ((y1 + y2) / 2 - 2) * u, z - dx * sin, len, thick, 1, color, { ...opts, ry, rz, shade: 1 });
+      s.add('pane', x + dx * cos, y + ((y1 + y2) / 2 - 3) * u, z - dx * sin, len, thick, 1, color, { ...opts, ry, rz, shade: 1 });
     }
-    at += wide(ch) + 1;
+    at += wide(ch) + GAP;
   }
 }
 
@@ -47,5 +53,6 @@ export const SHOP_NAMES = [
 ];
 export const HOTEL_NAMES = [
   'THE SOLMAR', 'CORAL CREST', 'BAY LANTERN', 'THE PELICAN', 'AZURE PALMS', 'THE MARIGOLD', 'SEAGLASS INN', 'DRIFTWOOD',
+  'CONCH COURT', 'TANGELO ARMS', 'THE SEA GRAPE', 'MOONLIT QUAY', 'HIBISCUS HOUSE', 'COPPER GULL', 'PEARL TIDE', 'THE SANDPIPER',
 ];
 export const DEPOT_NAMES = ['PIER FREIGHT', 'TIDEWATER CO', 'ANCHOR STORAGE', 'GULF ICE WORKS', 'MARLIN CARGO', 'KEEL AND SONS'];

@@ -26,6 +26,7 @@ import {
 import { EASTER_EGGS } from '../config/easterEggs';
 import { CASINO_LOCATIONS, MISSION_START_MARKERS, PROPERTIES } from '../config/economy';
 import { loadSaveData } from '../net/SaveManager';
+import { placeLabel } from './hudFeed';
 import { computeShortestRoadRoute } from '../game/RoadNavigator';
 
 // Square 1:1 world projection bounds framing the ENTIRE 3.2km (±1520) 13-Island, 20-Bridge Solmar Mega-Archipelago + ocean
@@ -34,7 +35,7 @@ const MAP_MIN_X = -MAP_EXTENT;
 const MAP_MAX_X = MAP_EXTENT;
 const MAP_MIN_Z = -MAP_EXTENT;
 const MAP_MAX_Z = MAP_EXTENT;
-const CANVAS_W = 860;
+const CANVAS_W = 640;
 const CANVAS_H = 640;
 
 // Uniform pixels-per-meter scale so all 13 islands, ovals, and diagonal runways have ZERO stretch
@@ -65,7 +66,7 @@ const QUICK_LANDMARKS = [
   { id: 'hyman-stadium', label: 'Gulfstream Stadium', x: -322, z: -355, color: '#38bdf8' },
   { id: 'sunshine-autos', label: '🚗 Gulfside Motors Dealership', x: -322, z: 148, color: '#00f0ff' },
   { id: 'ocean-exotics', label: '🚗 Ocean Drive Exotic Motors', x: 284, z: -230, color: '#00f0ff' },
-  { id: 'gas-ocean-beach', label: '⛽ Palmetto Beach Petrol & Gaz', x: 172, z: 120, color: '#10b981' },
+  { id: 'gas-ocean-beach', label: '⛽ Palmetto Beach Petrol & Gas', x: 172, z: 120, color: '#10b981' },
   { id: 'escobar-airport', label: "Halloran Int'l Airport", x: -340, z: 332, color: '#94a3b8' },
   { id: 'fort-baxter', label: 'Fort Calder Air Base', x: -540, z: 324, color: '#a3e635' },
   { id: 'cape-lighthouse', label: 'Cape Solmar Lighthouse', x: 404, z: 642, color: '#fb7185' },
@@ -111,7 +112,7 @@ export default function MapModal({
 }) {
   const canvasRef = useRef(null);
   const [hoverWorld, setHoverWorld] = useState(null);
-  const [showCollectibles, setShowCollectibles] = useState(true);
+  const [showCollectibles, setShowCollectibles] = useState(false);
   const [zoomed, setZoomed] = useState(false);
 
   const zoomFactor = zoomed ? 2.0 : 1.0;
@@ -937,79 +938,16 @@ export default function MapModal({
         // The canvas is shown at about half size: big icons at 1x, names once zoomed in
         drawPlaceIcon(ctx, p.kind, pt.x, pt.y, zoomed ? 10 : 14);
         if (!zoomed) continue;
-        ctx.font = '700 8px system-ui, sans-serif';
+        ctx.font = '700 11px system-ui, sans-serif';
         ctx.lineWidth = 2.4;
         ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
         ctx.fillStyle = '#ffffff';
         // Two lines, or neighbours' names run into each other
         const [first, ...rest] = p.name.split(' ');
         [first, rest.join(' ')].forEach((line, i) => {
-          ctx.strokeText(line, pt.x, pt.y + 13 + i * 8);
-          ctx.fillText(line, pt.x, pt.y + 13 + i * 8);
+          ctx.strokeText(line, pt.x, pt.y + 14 + i * 11);
+          ctx.fillText(line, pt.x, pt.y + 14 + i * 11);
         });
-      }
-      ctx.restore();
-
-      // 7. Classic Bold 1986 Solmar District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
-      const landDistricts = [
-        { label: 'MT. SOLMAR HIGHLANDS', x: -450, z: -1245 },
-        { label: 'NORTH BAY RESORT KEYS', x: 0, z: -1285 },
-        { label: 'PARADISE ISLAND', x: 965, z: -435 },
-        { label: 'WEST INDUSTRIAL', x: -1120, z: -520 },
-        { label: 'SOUTH SOLMAR KEYS', x: 0, z: 1280 },
-        { label: 'NORTH LANTERN POINT', x: 318, z: -685 },
-        { label: 'NORTHGATE', x: 250, z: -404 },
-        { label: 'LANTERN POINT', x: 250, z: -165 },
-        { label: 'FLAMINGO ROW', x: 250, z: 86 },
-        { label: 'PALMETTO BEACH', x: 250, z: 325 },
-        { label: 'SOUTH MARINA', x: 315, z: 675 },
-        { label: 'SOLMAR BEACH', x: 462, z: -15 },
-        { label: 'ORCHID KEY', x: 0, z: 128 },
-        { label: 'KEY SOLMAR ISLAND', x: 0, z: 602 },
-        { label: 'FAIRWAY CAY', x: 0, z: -134 },
-        { label: 'STUDIO CAY', x: 0, z: -302 },
-        { label: 'FINANCIAL DISTRICT', x: -430, z: -670 },
-        { label: 'DOWNTOWN', x: -320, z: -294 },
-        { label: 'SAFFRON QUARTER', x: -420, z: -165 },
-        { label: 'TAMARIND HEIGHTS', x: -420, z: 86 },
-        { label: 'PORT SOLMAR', x: -206, z: 356 },
-        { label: "HALLORAN INT'L", x: -346, z: 432 },
-        { label: 'FORT CALDER AIR BASE', x: -570, z: 625 },
-        { label: 'WINDWARD KEY', x: 940, z: -1215 },
-        { label: 'MANGROVE CAY', x: 940, z: 1255 },
-        { label: 'HARVEST ISLAND', x: -960, z: 1255 },
-      ];
-      ctx.save();
-      ctx.font = '900 8px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (const d of landDistricts) {
-        const pt = worldToCanvas(d.x, d.z);
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = 'rgba(9, 6, 22, 0.85)';
-        ctx.strokeText(d.label, pt.x, pt.y);
-        ctx.fillStyle = '#ffe8f5';
-        ctx.fillText(d.label, pt.x, pt.y);
-      }
-
-      // Coastline Watermarks: SOLMAR BAY, ATLANTIC OCEAN & WEST SEA
-      const waterLabels = [
-        { label: 'SOLMAR BAY', x: -4, z: 365, angle: 0 },
-        { label: 'ATLANTIC OCEAN', x: 1385, z: 0, angle: -Math.PI / 2 },
-        { label: 'WEST SEA', x: -1450, z: 0, angle: Math.PI / 2 },
-      ];
-      ctx.font = 'italic 900 11.5px Orbitron, sans-serif';
-      for (const wl of waterLabels) {
-        const pt = worldToCanvas(wl.x, wl.z);
-        ctx.save();
-        ctx.translate(pt.x, pt.y);
-        if (wl.angle) ctx.rotate(wl.angle);
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = 'rgba(6, 40, 68, 0.72)';
-        ctx.strokeText(wl.label, 0, 0);
-        ctx.fillStyle = 'rgba(186, 245, 255, 0.78)';
-        ctx.fillText(wl.label, 0, 0);
-        ctx.restore();
       }
       ctx.restore();
 
@@ -1378,7 +1316,8 @@ export default function MapModal({
           ctx.lineWidth = 1.3;
           ctx.stroke();
           ctx.restore();
-        } else {
+        } else if (zoomed || v.occupied) {
+          // Parked cars bury the place names on the whole-map view, so they wait for the zoom
           ctx.fillStyle = v.occupied ? '#ffb347' : '#38bdf8';
           ctx.fillRect(pt.x - 2.8, pt.y - 2.8, 5.6, 5.6);
           ctx.strokeStyle = '#090616';
@@ -1626,6 +1565,80 @@ export default function MapModal({
         ctx.restore();
       }
 
+      // 7. Classic Bold 1986 Solmar District & Ocean Watermarks (3.2km 10-Island Mega-Archipelago)
+      const landDistricts = [
+        { label: 'MT. SOLMAR HIGHLANDS', x: -450, z: -1245 },
+        { label: 'NORTH BAY RESORT KEYS', x: 0, z: -1285 },
+        { label: 'PARADISE ISLAND', x: 965, z: -435 },
+        { label: 'WEST INDUSTRIAL', x: -1120, z: -520 },
+        { label: 'SOUTH SOLMAR KEYS', x: 0, z: 1280 },
+        { label: 'NORTH LANTERN POINT', x: 318, z: -685 },
+        { label: 'NORTHGATE', x: 250, z: -404 },
+        { label: 'LANTERN POINT', x: 250, z: -165 },
+        { label: 'FLAMINGO ROW', x: 250, z: 86 },
+        { label: 'PALMETTO BEACH', x: 250, z: 325 },
+        { label: 'SOUTH MARINA', x: 315, z: 675 },
+        { label: 'SOLMAR BEACH', x: 462, z: -15 },
+        { label: 'ORCHID KEY', x: 0, z: 128 },
+        { label: 'KEY SOLMAR ISLAND', x: 0, z: 602 },
+        { label: 'FAIRWAY CAY', x: 0, z: -134 },
+        { label: 'STUDIO CAY', x: 0, z: -302 },
+        { label: 'FINANCIAL DISTRICT', x: -430, z: -670 },
+        { label: 'DOWNTOWN', x: -320, z: -294 },
+        { label: 'SAFFRON QUARTER', x: -420, z: -165 },
+        { label: 'TAMARIND HEIGHTS', x: -420, z: 86 },
+        { label: 'PORT SOLMAR', x: -206, z: 356 },
+        { label: "HALLORAN INT'L", x: -346, z: 432 },
+        { label: 'FORT CALDER AIR BASE', x: -570, z: 625 },
+        { label: 'WINDWARD KEY', x: 940, z: -1215 },
+        { label: 'MANGROVE CAY', x: 940, z: 1255 },
+        { label: 'HARVEST ISLAND', x: -960, z: 1255 },
+      ];
+      ctx.save();
+      // Sizes are divided by the zoom, which the canvas transform multiplies back
+      const px = (n) => n / zoomFactor;
+      ctx.font = `800 ${px(zoomed ? 16 : 14)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Small cays and streets crowd the middle of the whole-map view, so they wait for the zoom
+      const crowded = new Set(['FAIRWAY CAY', 'STUDIO CAY', 'ORCHID KEY', 'NORTHGATE', 'KEY SOLMAR ISLAND', 'LANTERN POINT', 'SOUTH MARINA']);
+      const placed = [];
+      for (const d of landDistricts) {
+        if (!zoomed && crowded.has(d.label)) continue;
+        const pt = worldToCanvas(d.x, d.z);
+        const w = ctx.measureText(d.label).width;
+        const y = placeLabel(placed, pt.x, pt.y, w, px(1));
+        if (y === null) continue;
+        ctx.lineWidth = px(3.5);
+        ctx.strokeStyle = 'rgba(9, 6, 22, 0.9)';
+        ctx.strokeText(d.label, pt.x, y);
+        ctx.fillStyle = '#ffe8f5';
+        ctx.fillText(d.label, pt.x, y);
+      }
+
+      // Coastline Watermarks: SOLMAR BAY, ATLANTIC OCEAN & WEST SEA
+      const waterLabels = [
+        { label: 'SOLMAR BAY', x: -4, z: 365, angle: 0 },
+        { label: 'EAST SEA', x: 1385, z: 0, angle: -Math.PI / 2 },
+        { label: 'WEST SEA', x: -1450, z: 0, angle: Math.PI / 2 },
+      ];
+      ctx.font = `italic 900 ${px(15)}px Orbitron, sans-serif`;
+      for (const wl of waterLabels) {
+        // The bay's name lies across the port and beach names until the map is zoomed
+        if (!zoomed && wl.label === 'SOLMAR BAY') continue;
+        const pt = worldToCanvas(wl.x, wl.z);
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        if (wl.angle) ctx.rotate(wl.angle);
+        ctx.lineWidth = px(2.6);
+        ctx.strokeStyle = 'rgba(6, 40, 68, 0.72)';
+        ctx.strokeText(wl.label, 0, 0);
+        ctx.fillStyle = 'rgba(186, 245, 255, 0.78)';
+        ctx.fillText(wl.label, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+
       // 11d. Google Maps-Style Shortest Road-Network GPS Route Polyline (follows roads & bridges!)
       if (liveRoute && liveRoute.points && liveRoute.points.length >= 2) {
         const pts = liveRoute.points;
@@ -1760,29 +1773,25 @@ export default function MapModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-3 pointer-events-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 pointer-events-auto"
       style={{ backgroundColor: 'rgba(5, 3, 14, 0.84)' }}
     >
       <div
-        className="w-full max-w-6xl rounded-2xl border-2 border-[#ff5fa2]/75 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
+        role="dialog" aria-modal="true" aria-label="City map" tabIndex={-1} className="w-full max-w-6xl rounded-xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
       >
         {/* Header */}
         <div
-          className="px-5 py-2.5 border-b border-white/15 flex flex-wrap items-center justify-between gap-3"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(0,240,255,0.18) 100%)',
-          }}
+          className="win-head px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3">
             <Compass className="w-6 h-6 text-[#ffd84d] shrink-0" />
             <div>
-              <h2 className="font-script text-2xl sm:text-3xl text-[#ff5fa2] vc-outline leading-snug">
+              <h2 className="win-title">
                 Solmar — 1986 Archipelago Map
               </h2>
-              <p className="text-[11px] text-cyan-200 mt-0.5">
-                3.2 km 13-Island, 20-Bridge Mega-Archipelago &bull; Paradise Island, North/South Keys, West Industrial &amp; Solmar &bull; Click for pink GPS &bull;{' '}
+              <p className="text-xs text-cyan-200 mt-0.5">
+                Click the map to set a pink GPS pin &bull;{' '}
                 <span className="font-mono text-[#ffd84d]">M</span> /{' '}
                 <span className="font-mono text-[#ffd84d]">ESC</span> to close
               </p>
@@ -1836,8 +1845,12 @@ export default function MapModal({
         {/* Body */}
         <div className="p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto">
           {/* Interactive Map Canvas */}
-          <div className="lg:col-span-9 flex flex-col gap-2">
-            <div className="relative rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#08557c] shadow-xl flex items-center justify-center">
+          <div className="lg:col-span-9 flex min-w-0 flex-col gap-2 lg:flex-row lg:justify-center">
+            {/* As tall as the window lets it be: header and padding take the rest of 94vh */}
+            <div
+              className="relative min-w-0 self-center rounded-xl overflow-hidden border-2 border-[#00f0ff]/50 bg-[#08557c] shadow-xl lg:self-start"
+              style={{ width: 'min(100%, calc(94vh - 6.5rem))' }}
+            >
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
@@ -1848,18 +1861,15 @@ export default function MapModal({
                 onMouseMove={handleCanvasMove}
                 onMouseLeave={() => setHoverWorld(null)}
                 style={{
-                  maxHeight: '61vh',
-                  maxWidth: '100%',
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                  width: 'auto',
-                  height: 'auto',
+                  width: '100%',
+                  aspectRatio: '1',
                   display: 'block',
                 }}
                 className="cursor-crosshair"
               />
               {hoverWorld && (
                 <div
-                  className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg border border-white/20 text-[11px] font-mono text-cyan-200 pointer-events-none"
+                  className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg border border-white/20 text-xs font-mono text-cyan-200 pointer-events-none"
                   style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
                 >
                   {getDistrictAt(hoverWorld.x, hoverWorld.z)} &bull; X {hoverWorld.x} &bull; Z{' '}
@@ -1873,7 +1883,7 @@ export default function MapModal({
 
             {/* Map Legend */}
             <div
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 rounded-xl border border-white/10 text-[11px] text-white/80"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 rounded-xl border border-white/10 text-xs text-white/80 lg:max-h-[calc(94vh-6.5rem)] lg:w-44 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-start lg:overflow-y-auto"
               style={{ backgroundColor: 'rgba(5, 3, 14, 0.65)' }}
             >
               <span className="inline-flex items-center gap-1.5">
@@ -1883,7 +1893,7 @@ export default function MapModal({
                 <span className="w-3 h-3 rounded-full bg-[#ffd84d] border border-[#ff2a85]" /> Story Mission
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded-full bg-[#1b0724] border border-[#ff2a85] text-[9px] font-black text-pink-200 inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rounded-full bg-[#1b0724] border border-[#ff2a85] text-xs font-black text-pink-200 inline-flex items-center justify-center">
                   L
                 </span>{' '}
                 Mission Givers
@@ -1907,20 +1917,20 @@ export default function MapModal({
               </span>
               <span>🎯 Weapon Shops ({GUN_SHOPS.length})</span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-[9px] font-black text-emerald-300 inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rounded-full bg-emerald-950 border border-emerald-400 text-xs font-black text-emerald-300 inline-flex items-center justify-center">
                   $
                 </span>{' '}
                 Owned Assets
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rotate-45 bg-[#24082c] border border-[#ffd84d] text-[8px] inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rotate-45 bg-[#24082c] border border-[#ffd84d] text-xs inline-flex items-center justify-center">
                   <span className="-rotate-45">🎰</span>
                 </span>{' '}
                 Casinos ({CASINO_LOCATIONS.length})
               </span>
               {radarData?.submergedVehicles?.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-cyan-200">
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-[8px] inline-flex items-center justify-center">
+                  <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-xs inline-flex items-center justify-center">
                     🪝
                   </span>{' '}
                   Sunken ({radarData.submergedVehicles.length})
@@ -1930,10 +1940,10 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff2e97] border border-white" /> Custom GPS
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono font-bold text-[#ffd84d]">P</span> Pay &apos;n&apos; Spray
+                <span className="font-mono font-bold text-[#ffd84d]">P</span> Quick Coat
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-[9px] text-[#80ecff] inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rounded-full bg-[#062030] border border-[#00f0ff] text-xs text-[#80ecff] inline-flex items-center justify-center">
                   ☎
                 </span>{' '}
                 The Operator Phone
@@ -1958,7 +1968,7 @@ export default function MapModal({
               {radarData?.sideJob && (
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className={`w-3.5 h-3.5 rounded-full text-[9px] font-black inline-flex items-center justify-center ${
+                    className={`w-3.5 h-3.5 rounded-full text-xs font-black inline-flex items-center justify-center ${
                       radarData.sideJob.kind === 'taxi'
                         ? 'bg-yellow-400 text-black'
                         : 'bg-rose-600 text-white border border-white'
@@ -1976,7 +1986,7 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 rotate-45 bg-[#0284c7] border border-white" /> SPD Boat
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rotate-45 bg-emerald-500 border border-[#fde047] text-[8px] font-black text-emerald-950 inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rotate-45 bg-emerald-500 border border-[#fde047] text-xs font-black text-emerald-950 inline-flex items-center justify-center">
                   <span className="-rotate-45">$</span>
                 </span>{' '}
                 Vaultline
@@ -1988,7 +1998,7 @@ export default function MapModal({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff5fa2]" /> Packages ({radarData?.packages?.collected || 0}/{HIDDEN_PACKAGES.length})
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded-full bg-purple-950 border border-purple-400 text-[9px] font-bold text-purple-200 inline-flex items-center justify-center">
+                <span className="w-3.5 h-3.5 rounded-full bg-purple-950 border border-purple-400 text-xs font-bold text-purple-200 inline-flex items-center justify-center">
                   ?
                 </span>{' '}
                 Secrets ({radarData?.secrets?.found ?? radarData?.secrets?.discovered ?? radarData?.secrets?.ids?.length ?? 0}/{radarData?.secrets?.total ?? EASTER_EGGS.length})
@@ -1997,12 +2007,12 @@ export default function MapModal({
           </div>
 
           {/* Right Sidebar: Solmar Landmarks & GPS */}
-          <div className="lg:col-span-3 flex flex-col gap-2">
+          <div className="lg:col-span-3 flex flex-col gap-2 lg:max-h-[calc(94vh-6.5rem)] lg:overflow-y-auto">
             <div
               className="rounded-xl border border-white/10 p-2.5"
               style={{ backgroundColor: 'rgba(5, 3, 14, 0.65)' }}
             >
-              <div className="text-[11px] font-display uppercase tracking-wider text-[#ffd84d] mb-2 flex items-center gap-1.5">
+              <div className="text-xs font-display uppercase tracking-wider text-[#ffd84d] mb-2 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5" />
                 Solmar Landmarks
               </div>
@@ -2010,7 +2020,7 @@ export default function MapModal({
                 {QUICK_LANDMARKS.map((lm) => (
                   <div
                     key={lm.id}
-                    className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] transition"
+                    className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs transition"
                   >
                     <button
                       type="button"
@@ -2046,7 +2056,7 @@ export default function MapModal({
                 className="rounded-xl border border-emerald-400/40 p-2.5 space-y-1.5"
                 style={{ backgroundColor: 'rgba(6, 26, 20, 0.70)' }}
               >
-                <div className="font-display font-bold uppercase text-[10px] tracking-wider text-emerald-300">
+                <div className="font-display font-bold uppercase text-xs tracking-wider text-emerald-300">
                   Empire Fast Travel (1-Click)
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -2056,7 +2066,7 @@ export default function MapModal({
                       onTeleportLandmark({ x: 288, z: 148, label: 'Ocean View Hotel' });
                       onClose?.();
                     }}
-                    className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-[10px] font-semibold text-emerald-100 transition"
+                    className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-xs font-semibold text-emerald-100 transition"
                   >
                     Ocean View
                   </button>
@@ -2068,7 +2078,7 @@ export default function MapModal({
                         onTeleportLandmark({ x: p.x, z: p.z, label: p.name });
                         onClose?.();
                       }}
-                      className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-[10px] font-semibold text-emerald-100 transition"
+                      className="px-2 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-xs font-semibold text-emerald-100 transition"
                     >
                       {p.name}
                     </button>
@@ -2082,14 +2092,14 @@ export default function MapModal({
                 className="rounded-xl border border-[#ffd84d]/50 p-2.5 text-xs space-y-1"
                 style={{ backgroundColor: 'rgba(255, 216, 77, 0.12)' }}
               >
-                <div className="font-display font-bold uppercase text-[10px] text-[#ffd84d]">
+                <div className="font-display font-bold uppercase text-xs text-[#ffd84d]">
                   Active Story Objective
                 </div>
                 <div className="font-bold text-white">
                   Ch.{radarData.mission.number}: {radarData.mission.title}
                 </div>
                 <div className="text-white/80 leading-snug">{radarData.mission.objective}</div>
-                <div className="font-mono text-[11px] text-[#00f0ff]">
+                <div className="font-mono text-xs text-[#00f0ff]">
                   Distance: {radarData.mission.distMeters}m
                 </div>
               </div>
@@ -2100,22 +2110,22 @@ export default function MapModal({
                 className="rounded-xl border border-[#ff5fa2]/60 p-2.5 text-xs space-y-1.5"
                 style={{ backgroundColor: 'rgba(255, 42, 133, 0.16)' }}
               >
-                <div className="flex items-center gap-1.5 font-display font-bold uppercase text-[10px] text-[#ff70b8]">
+                <div className="flex items-center gap-1.5 font-display font-bold uppercase text-xs text-[#ff70b8]">
                   <Crosshair className="w-3.5 h-3.5" />
                   Active GPS Waypoint
                 </div>
                 <div className="text-white font-semibold leading-snug">{customWaypoint.label}</div>
-                <div className="font-mono text-[11px] text-cyan-200">
+                <div className="font-mono text-xs text-cyan-200">
                   X {customWaypoint.x} &bull; Z {customWaypoint.z}
                 </div>
                 {liveRoute && (
-                  <div className="rounded-lg bg-black/50 border border-[#00f0ff]/40 px-2 py-1.5 space-y-0.5 text-[11px]">
+                  <div className="rounded-lg bg-black/50 border border-[#00f0ff]/40 px-2 py-1.5 space-y-0.5 text-xs">
                     <div className="flex items-center justify-between font-mono text-[#80ecff] font-bold">
                       <span>🛣️ {liveRoute.totalMeters}m</span>
                       <span>⏱️ ~{liveRoute.etaSec}s</span>
                     </div>
                     {liveRoute.nextTurn?.label && (
-                      <div className="text-[10px] text-pink-200 leading-tight">
+                      <div className="text-xs text-pink-200 leading-tight">
                         {liveRoute.nextTurn.label}
                       </div>
                     )}
@@ -2128,7 +2138,7 @@ export default function MapModal({
                       onTeleportLandmark(customWaypoint);
                       onClose?.();
                     }}
-                    className="w-full py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
+                    className="w-full py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-xs uppercase tracking-wider transition"
                   >
                     Fast Travel Here
                   </button>

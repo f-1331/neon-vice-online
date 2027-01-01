@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { plantAtlas, TILES, SIZE, SHARP, PAD } from './PlantAtlas.js';
 
 // Collects thousands of small coloured shapes into a few big meshes, one set per map square.
-// 'solid' is painted surfaces, 'glass' is windows (some light up at night), 'glow' is neon.
+// 'solid' is painted surfaces, 'glass' is windows (some light up at night), 'glow' is neon, 'leaf' is plants.
 const CELL = 200;
 // Small extras ('near: true') go into smaller squares that are only drawn from close by
-const NEAR_CELL = 80;
+const NEAR_CELL = 100;
 const NEAR_REACH = 110;
+// Leaves have a material of their own, so their squares are larger or every view would cost twice the draw calls
+const LEAF_CELL = 300;
 
 function template(geometry, keep = () => true) {
   const g = geometry.index ? geometry : geometry.clone();
@@ -63,7 +66,349 @@ function blob() {
   return g;
 }
 
+// Plant shapes are written corner by corner: each corner has its own brightness, and on leaves a place on the plant
+// picture (uv) and how far the wind may move it (sway)
+function sheet() {
+  const out = { pos: [], nor: [], index: [], tone: [] };
+  const corner = (p, n, tone, uv, sway = 0) => {
+    out.pos.push(p.x, p.y, p.z);
+    out.nor.push(n.x, n.y, n.z);
+    out.tone.push(tone);
+    if (uv) {
+      (out.uv ||= []).push(uv[0], uv[1]);
+      (out.sway ||= []).push(sway);
+    }
+    return out.tone.length - 1;
+  };
+  // A triangle whose front looks along 'facing', lit as if its normal were 'facing' too
+  const tri = (a, b, c, facing, ta = 1, tb = ta, tc = ta) => {
+    const turned = b.clone().sub(a).cross(c.clone().sub(a)).dot(facing) < 0;
+    const i = corner(a, facing, ta);
+    const j = corner(b, facing, tb);
+    const k = corner(c, facing, tc);
+    out.index.push(i, turned ? k : j, turned ? j : k);
+  };
+  // Two triangles from four corners in a row round the edge, front towards 'facing'
+  const quad = (at, facing) => {
+    const i = at.map((c) => corner(...c));
+    const [a, b, c] = at.map((q) => q[0]);
+    const turned = b.clone().sub(a).cross(c.clone().sub(a)).dot(facing) < 0;
+    out.index.push(i[0], i[turned ? 2 : 1], i[turned ? 1 : 2], i[0], i[turned ? 3 : 2], i[turned ? 2 : 3]);
+  };
+  return { out, tri, corner, quad };
+}
+
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// The i-th of many evenly spread directions, at height y on the unit ball
+const spiral = (i, y) => v3(Math.cos(i * 2.39996) * Math.sqrt(1 - y * y), y, Math.sin(i * 2.39996) * Math.sqrt(1 - y * y));
+
+// A place on the plant picture: u and v run 0..1 across one of its tiles
+export const uvAt = (tile, u, v) => {
+  const [x, y, w, h] = TILES[tile];
+  return [(x + PAD + u * (w - PAD * 2)) / SIZE, (y + PAD + v * (h - PAD * 2)) / SIZE];
+};
+
+// Three shaded sprays crossed in the middle keep a crown from being see-through. A solid heart showed as a dark
+// polygon wherever the sprays in front of it had faded or parted
+function heart(to, tile, r, tone) {
+  const axes = [v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)];
+  for (let i = 0; i < 3; i++) {
+    const [u, w, face] = [0, 1, 2].map((k) => axes[(i + k) % 3]);
+    to.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+      const p = u.clone().multiplyScalar(a * r).addScaledVector(w, b * r);
+      return [p, p.clone().normalize(), tone, uvAt(tile, (a + 1) / 2, (b + 1) / 2), 0.15];
+    }), face);
+  }
+}
+
+// Pictures of leaf sprays scattered round a dark heart and lit as one soft ball: thick in the middle,
+// broken at the edge with sky between, darker underneath
+function crown(tile, cards, { reach = 0.33, size = 0.6, core = 0.24, lean = 0.75 } = {}) {
+  const to = sheet();
+  for (let i = 0; i < cards; i++) {
+    const d = spiral(i, 1 - (2 * (i + 0.5)) / cards);
+    const at = d.clone().multiplyScalar(reach * (0.8 + (i % 3) * 0.2));
+    // mostly facing out, each tipped its own way so that no side of the ball looks flat
+    const face = d.clone().addScaledVector(spiral(i * 7 + 3, Math.sin(i * 4.7) * 0.9), lean).normalize();
+    const u = v3(0, 1, 0).cross(face);
+    if (u.lengthSq() < 0.04) u.set(1, 0, 0);
+    u.normalize().applyAxisAngle(face, i * 2.1);
+    const w = face.clone().cross(u);
+    const half = (size / 2) * (0.84 + ((i * 5) % 4) * 0.11);
+    const tone = Math.min(1, 0.8 + d.y * 0.2 + (i % 3) * 0.035);
+    to.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+      const p = at.clone().addScaledVector(u, a * half).addScaledVector(w, b * half);
+      const out = p.length();
+      return [p, p.clone().normalize(), tone * Math.min(1, 0.55 + out), uvAt(tile, (a + 1) / 2, (b + 1) / 2), Math.min(1, out * 1.6)];
+    }), face);
+  }
+  if (core) heart(to, tile, core * 1.35, 0.6);
+  return to.out;
+}
+
+// A rosette of sprays springing up and out of one spot: the sprouting top of hedges, pots and buckets
+function tuft(cards) {
+  const to = sheet();
+  for (let i = 0; i < cards; i++) {
+    const a = (i / cards) * Math.PI * 2 + 0.4;
+    const out = v3(Math.cos(a), 0, Math.sin(a));
+    const side = v3(-out.z, 0, out.x).multiplyScalar(0.33);
+    const up = out.clone().multiplyScalar(0.36).setY(0.62); // one leaning card
+    const base = out.clone().multiplyScalar(-0.06).setY(-0.26);
+    const facing = out.clone().setY(0.7).normalize();
+    to.quad([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([e, k]) => {
+      const p = base.clone().addScaledVector(side, e).addScaledVector(up, k);
+      return [p, p.clone().setY(p.y + 0.2).normalize(), k ? 1 : 0.62, uvAt('small', (e + 1) / 2, 1 - k), k];
+    }), facing);
+  }
+  return to.out;
+}
+
+// One metre-and-a-bit of clipped hedge: leafy faces with rounded shoulders, sprays breaking the top
+function hedge() {
+  const to = sheet();
+  const n = (x, y, z) => v3(x, y, z).normalize();
+  // the cross section from the front foot over the top to the back foot: [y, z, brightness, place on the picture]
+  const rim = [[-0.5, 0.5, 0.52, 0.95], [0.14, 0.5, 0.86, 0.54], [0.5, 0.22, 1, 0.3], [0.5, -0.22, 1, 0.05]];
+  rim.push([0.14, -0.5, 0.8, 0.3], [-0.5, -0.5, 0.52, 0.71]);
+  // one end is fuller and taller than the other: pieces turned about in a row then swell and dip like a living hedge
+  const full = (x) => 0.99 + x * 0.17;
+  const at = (x, i, u, v) => {
+    const [y, z, tone] = rim[i];
+    return [v3(x, (y + 0.5) * full(x) - 0.5, z * full(x)), n(x * 0.7, y + 0.25, z * 1.4), tone, uvAt('dense', u, v), y > 0 ? 0.15 : 0];
+  };
+  for (let i = 0; i + 1 < rim.length; i++) {
+    const out = n(0, rim[i][0] + rim[i + 1][0], rim[i][1] + rim[i + 1][1]);
+    to.quad([at(-0.5, i, 0.05, rim[i][3]), at(0.5, i, 0.95, rim[i][3]), at(0.5, i + 1, 0.95, rim[i + 1][3]), at(-0.5, i + 1, 0.05, rim[i + 1][3])], out);
+  }
+  for (const x of [-0.5, 0.5]) {
+    for (const four of [[0, 1, 4, 5], [1, 2, 3, 4]]) to.quad(four.map((i) => at(x, i, rim[i][1] * 0.9 + 0.5, rim[i][3])), v3(x, 0, 0));
+  }
+  // loose growth, most of it along the two top edges, or a clipped hedge reads as a painted box. Low, wide and
+  // overlapping: taller sprigs stood on it like a row of little balls
+  [0.3, -0.3, 0.08, -0.34, 0.34, -0.12].forEach((z, i) => {
+    const x = -0.3 + i * 0.12;
+    const turn = Math.sin(i * 2.3) * 0.5;
+    const u = v3(Math.cos(turn) * 0.34, 0, Math.sin(turn) * 0.34);
+    const foot = full(x) * (1 - Math.abs(z) * 0.6) - 0.58;
+    to.quad([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([e, k]) => [
+      v3(x + u.x * e, foot + k * (0.15 + (i % 3) * 0.03), z + u.z * e + k * z * 0.25), n(x, 0.7, z), 0.8 + k * 0.2, uvAt('small', (e + 1) / 2, 0.85 - k * 0.7), k * 0.5,
+    ]), v3(-u.z, 0, u.x));
+  });
+  return to.out;
+}
+
+// One flat spray facing +z, for ivy and creepers lying on a wall
+function spray() {
+  const to = sheet();
+  to.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [v3(x / 2, y / 2, 0), v3(x * 0.3, y * 0.3 + 0.2, 1).normalize(), 1, uvAt('broad', (x + 1) / 2, (1 - y) / 2), 0.15]), v3(0, 0, 1));
+  return to.out;
+}
+
+// Blades of an agave: stiff, pointed, folded, paler towards the tip
+function agave(blades) {
+  const to = sheet();
+  for (let i = 0; i < blades; i++) {
+    const a = i * 2.39996;
+    const up = 0.25 + (i / blades) * 0.75;
+    const out = v3(Math.cos(a), 0, Math.sin(a));
+    const side = v3(-out.z, 0, out.x).multiplyScalar(0.13);
+    const mid = out.clone().multiplyScalar(0.24 * (1.25 - up)).setY(0.3 * up);
+    const tip = out.clone().multiplyScalar(0.55 * (1.3 - up)).setY(0.7 * up + 0.08);
+    const facing = out.clone().multiplyScalar(-up).setY(1.2 - up).normalize();
+    // two halves folded up from a sunk rib, one in the light and one out of it
+    const rib = mid.clone().setY(mid.y - 0.03);
+    for (const [e, tone] of [[1, 0.72], [-1, 1]]) {
+      const lit = facing.clone().addScaledVector(side, -e * 4).normalize();
+      // only the pale rib of the frond picture: a plain, waxy skin
+      const c = (p, t, u) => [p, lit, t * tone, uvAt('frond', u, 0.5 + e * 0.005), 0];
+      to.quad([c(v3(0, 0, 0), 0.55, 0.1), c(mid.clone().addScaledVector(side, e).setY(mid.y + 0.02), 0.95, 0.45), c(tip, 1, 0.85), c(rib, 0.8, 0.45)], lit);
+    }
+  }
+  return to.out;
+}
+
+// A wing along +x, one unit long, chord along z, with a dark tip
+function wing() {
+  const { out, tri } = sheet();
+  const up = v3(0, 1, 0);
+  const [a, b] = [v3(0, 0, -0.45), v3(0, 0, 0.55)]; // at the body
+  const [c, d] = [v3(0.45, 0.03, -0.5), v3(0.5, 0.02, 0.4)]; // wrist
+  const [e, f] = [v3(0.74, 0.02, -0.3), v3(0.76, 0.01, 0.3)];
+  tri(a, c, d, up);
+  tri(a, d, b, up);
+  tri(c, e, f, up);
+  tri(c, f, d, up);
+  tri(e, v3(1, 0, 0.14), f, up, 0.2);
+  return out;
+}
+
+// A smooth teardrop along x, round at +x and pointed at -x: folded wings, tails, ears
+function drop() {
+  const { out, corner } = sheet();
+  const ring = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ring.push(corner(v3(0.14, Math.sin(a) * 0.5, Math.cos(a) * 0.5), v3(0.1, Math.sin(a), Math.cos(a)).normalize(), 1));
+  }
+  const nose = corner(v3(0.5, 0, 0), v3(1, 0, 0), 1);
+  const tail = corner(v3(-0.5, 0, 0), v3(-1, 0, 0), 0.72);
+  for (let i = 0; i < 6; i++) out.index.push(nose, ring[(i + 1) % 6], ring[i], tail, ring[i], ring[(i + 1) % 6]);
+  return out;
+}
+
+// A smooth ball for animals' bodies and heads; the blob's twin without the bumps
+function egg() {
+  let g = new THREE.IcosahedronGeometry(0.5, 1);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = mergeVertices(g);
+  g.setAttribute('normal', g.attributes.position.clone());
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 2, n.getY(i) * 2, n.getZ(i) * 2);
+  return g;
+}
+
+// A leaf along +x, one unit long, arched along its rib and folded down to both sides
+function blade(tile, parts, { lift, droop, half, fold, tones = [0.8, 1] }) {
+  const to = sheet();
+  const rib = (t) => v3(t, lift * Math.sin(t * 2.6) - droop * t * t, 0);
+  for (let i = 0; i < parts; i++) {
+    for (const e of [-1, 1]) {
+      const n = v3(0.1, 1, e * fold * 2).normalize();
+      const at = (t, across) => [
+        rib(t).add(v3(0, -across * fold * half, e * across * half)), n,
+        tones[0] + (tones[1] - tones[0]) * Math.max(t, across), uvAt(tile, t, 0.5 + e * across * 0.5), t * t * (0.7 + across * 0.3),
+      ];
+      const [t, u] = [i / parts, (i + 1) / parts];
+      to.quad([at(t, 0), at(u, 0), at(u, 1), at(t, 1)], n);
+    }
+  }
+  return to.out;
+}
+
+// Open tube from y -0.5 to 0.5, striped from face to face like bark
+function trunk(sides, top) {
+  const { out, corner } = sheet();
+  for (let i = 0; i < sides; i++) {
+    const tone = [1, 0.64, 0.86][i % 3];
+    const [p, q] = [i, i + 1].map((k) => (k / sides) * Math.PI * 2);
+    const ring = (a, y, r) => corner(v3(Math.sin(a) * r, y, Math.cos(a) * r), v3(Math.sin(a), 0, Math.cos(a)), y < 0 ? tone * 0.82 : tone);
+    const [a, b, c, d] = [ring(p, -0.5, 0.5), ring(q, -0.5, 0.5), ring(q, 0.5, top), ring(p, 0.5, top)];
+    out.index.push(a, b, c, a, c, d);
+  }
+  return out;
+}
+
+// A barked stem from y -0.5 to 0.5 through rings of [height, radius]; 'roots' spreads the lowest ring into buttresses
+function stem(sides, rings, { roots = 0, bend = 0 } = {}) {
+  const to = sheet();
+  const at = (i, j) => {
+    const a = (i / sides) * Math.PI * 2;
+    const [y, r] = rings[j];
+    const wide = j === 0 && roots ? r * (i % 2 ? 1 + roots : 1) : r * (1 + 0.07 * Math.sin(i % sides * 2.7 + j * 3.1));
+    const t = y + 0.5;
+    return [
+      v3(Math.sin(a) * wide + bend * t * t, y, Math.cos(a) * wide), v3(Math.sin(a), 0, Math.cos(a)),
+      j === 0 ? 0.62 : 1, uvAt('bark', i / sides, 1 - t), 0,
+    ];
+  };
+  for (let j = 0; j + 1 < rings.length; j++) {
+    for (let i = 0; i < sides; i++) {
+      const n = v3(Math.sin(((i + 0.5) / sides) * Math.PI * 2), 0, Math.cos(((i + 0.5) / sides) * Math.PI * 2));
+      to.quad([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], n);
+    }
+  }
+  return to.out;
+}
+
+// A palm trunk: short collars that flare upwards, each a leaf scar. 'bend' curves the top aside, in thicknesses
+export const PALM_BEND = 1.5; // of the leaning kind
+function palmTrunk(bend = 0, sides = 6, rings = 7, waist = 0.47) {
+  const to = sheet();
+  for (let j = 0; j < rings; j++) {
+    const lean = 1 - (j * 0.315) / rings;
+    for (let i = 0; i < sides; i++) {
+      const [p, q] = [i, i + 1].map((k) => (k / sides) * Math.PI * 2);
+      const ring = (a, up, r, tone, u) => {
+        const t = (j + up) / rings;
+        return [v3(Math.sin(a) * r + bend * t * t, -0.5 + t, Math.cos(a) * r), v3(Math.sin(a), 0, Math.cos(a)), tone, uvAt('bark', u, 1 - t), 0];
+      };
+      const foot = j === 0 ? 1.45 : 1;
+      to.quad([ring(p, 0, waist * lean * foot, 0.8, i / sides), ring(q, 0, waist * lean * foot, 0.8, (i + 1) / sides), ring(q, 1, 0.53 * lean, 1, (i + 1) / sides), ring(p, 1, 0.53 * lean, 1, i / sides)], v3(Math.sin((p + q) / 2), 0, Math.cos((p + q) / 2)));
+    }
+  }
+  return to.out;
+}
+
+// A single big flower lying open, cupped
+function blossom() {
+  const to = sheet();
+  const at = (x, z) => [v3(x, (Math.abs(x) + Math.abs(z)) * 0.14, z), v3(x, 1, z).normalize(), 1, uvAt('flower', x + 0.5, z + 0.5), 0.6];
+  to.quad([at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5)], v3(0, 1, 0));
+  return to.out;
+}
+
+// A husk on the bark picture, so it can share a palm's mesh
+function coconut() {
+  const to = sheet();
+  const tips = [v3(0.5, 0, 0), v3(-0.5, 0, 0), v3(0, 0.5, 0), v3(0, -0.5, 0), v3(0, 0, 0.5), v3(0, 0, -0.5)];
+  for (const x of [0, 1]) {
+    for (const y of [2, 3]) {
+      for (const z of [4, 5]) {
+        const out = tips[x].clone().add(tips[y]).add(tips[z]);
+        const turned = tips[y].clone().sub(tips[x]).cross(tips[z].clone().sub(tips[x])).dot(out) < 0;
+        const [a, b, c] = [x, y, z].map((i) => to.corner(tips[i], tips[i].clone().normalize(), i === 3 ? 0.6 : 1, uvAt('bark', 0.5, 0.5), 0));
+        to.out.index.push(a, turned ? c : b, turned ? b : c);
+      }
+    }
+  }
+  return to.out;
+}
+
+// Five petals in a shallow cup
+function bloom() {
+  const { out, tri } = sheet();
+  const at = (a, r, y) => v3(Math.sin(a) * r, y, Math.cos(a) * r);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    tri(v3(0, 0, 0), at(a - 0.55, 0.5, 0.22), at(a + 0.55, 0.5, 0.22), v3(0, 1, 0), 0.62, 1, 0.9);
+  }
+  return out;
+}
+
+// Plants are lit from all round by their noisy tufts (see the city material)
+const LEAFY = new Set(['blob']);
+
 export const SHAPES = {
+  clump: crown('broad', 11, { size: 0.68 }),
+  shrub: crown('small', 9, { size: 0.67, core: 0.28 }),
+  flowering: crown('bloom', 11, { size: 0.66, core: 0.22 }),
+  bracts: crown('bract', 17, { size: 0.52, core: 0.26 }),
+  needles: crown('needle', 13, { size: 0.64, core: 0.22 }),
+  tuft: tuft(4),
+  hedge: hedge(),
+  agave: agave(17),
+  spray: spray(),
+  bole: stem(5, [[-0.5, 0.66], [-0.42, 0.5], [0, 0.4], [0.5, 0.22]], { roots: 0.6 }),
+  branch: stem(3, [[-0.5, 0.5], [0.5, 0.24]]),
+  wing: wing(),
+  drop: drop(),
+  egg: template(egg()),
+  tyre: template(new THREE.TorusGeometry(0.44, 0.06, 3, 14).deleteAttribute('uv')), // a wheel you can see through
+  frond: blade('frond', 3, { lift: 0.4, droop: 0.66, half: 0.5, fold: 0.45 }),
+  paddle: blade('banana', 3, { lift: 0.34, droop: 0.36, half: 0.5, fold: 0.22 }),
+  fanleaf: blade('fan', 2, { lift: 0.16, droop: 0.4, half: 0.55, fold: -0.18, tones: [0.7, 1] }),
+  trunk: trunk(6, 0.34),
+  stick: trunk(4, 0.34),
+  palmTrunk: palmTrunk(),
+  leanTrunk: palmTrunk(PALM_BEND),
+  tallTrunk: palmTrunk(PALM_BEND, 8, 11, 0.49), // the avenue palms
+  plume: blade('frond', 4, { lift: 0.42, droop: 0.68, half: 0.5, fold: 0.45 }),
+  coco: coconut(),
+  flower: blossom(),
+  bloom: bloom(),
+  nut: template(new THREE.OctahedronGeometry(0.5).deleteAttribute('uv')),
   box: template(new THREE.BoxGeometry(1, 1, 1), (x, y) => y > -0.5), // stands on something, so no underside
   slab: template(new THREE.BoxGeometry(1, 1, 1)),
   pane: template(new THREE.PlaneGeometry(1, 1)),
@@ -82,12 +427,14 @@ export const SHAPES = {
 };
 
 class Bucket {
-  constructor() {
+  constructor(leafy) {
+    if (leafy) this.uv = new Uint16Array(2 * 1024);
     this.verts = 0;
     this.count = 0;
+    this.parts = []; // [tier, indices] of every shape, for drawing less of it far away
     this.pos = new Float32Array(3 * 1024);
     this.nor = new Int8Array(4 * 1024);
-    this.col = new Uint8Array(4 * 1024);
+    this.col = new Uint8ClampedArray(4 * 1024);
     this.index = new Uint32Array(3 * 1024);
   }
 
@@ -102,6 +449,7 @@ class Bucket {
     this.nor = grow(this.nor, (this.verts + verts) * 4);
     this.col = grow(this.col, (this.verts + verts) * 4);
     this.index = grow(this.index, this.count + indices);
+    if (this.uv) this.uv = grow(this.uv, (this.verts + verts) * 2);
   }
 
   geometry() {
@@ -109,11 +457,118 @@ class Bucket {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.verts * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, this.verts * 4), 4, true));
     g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, this.verts * 4), 4, true));
-    g.setIndex(new THREE.BufferAttribute(this.index.slice(0, this.count), 1));
-    g.computeBoundingSphere();
+    if (this.uv) g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, this.verts * 2), 2, true));
+    // Big shapes go first, so that a far mesh only has to be drawn up to where they end
+    const index = new (this.verts > 65535 ? Uint32Array : Uint16Array)(this.count);
+    const ends = [];
+    let done = 0;
+    for (let tier = TIERS.length; tier >= 0; tier--) {
+      let from = 0;
+      for (const [t, n] of this.parts) {
+        if (t === tier) {
+          index.set(this.index.subarray(from, from + n), done);
+          done += n;
+        }
+        from += n;
+      }
+      if (tier) ends[tier - 1] = done;
+    }
+    if (this.parts.length) g.userData.ends = ends;
+    else index.set(this.index.subarray(0, this.count)); // close-range shapes are never thinned out
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    if (!this.packed) g.computeBoundingSphere();
     // The city never changes, so once the graphics card has it the copy in memory is let go (about 250 MB)
     for (const part of [...Object.values(g.attributes), g.index]) part.onUpload(function drop() { this.array = null; });
     return g;
+  }
+}
+
+// The small things of a map square as a list of what to draw: about a tenth of the memory of their corners.
+// The corners are made when somebody comes near (see hideTinyMeshes) and let go when they have left
+const FIELDS = 14;
+const shapeList = [];
+const colorList = [];
+const numbers = new Map();
+const numberIn = (list, o) => {
+  if (!numbers.has(o)) numbers.set(o, list.push(o) - 1);
+  return numbers.get(o);
+};
+// How far a shape reaches from its own middle along each axis
+const extents = new Map();
+const extentOf = (shape) => {
+  if (!extents.has(shape)) {
+    const most = [0, 0, 0];
+    for (let i = 0; i < shape.pos.length; i++) most[i % 3] = Math.max(most[i % 3], Math.abs(shape.pos[i]));
+    extents.set(shape, most);
+  }
+  return extents.get(shape);
+};
+const scratch = [new Bucket(false), new Bucket(true)];
+for (const b of scratch) b.packed = true;
+const NOTHING = Object.fromEntries([['position', 3, Float32Array], ['normal', 4, Int8Array], ['color', 4, Uint8ClampedArray], ['uv', 2, Uint16Array]]
+  .map(([name, size, Kind]) => [name, new THREE.BufferAttribute(new Kind(size * 3), size, name !== 'position')]));
+
+class Packed {
+  constructor(kind) {
+    this.kind = kind;
+    this.rows = new Float32Array(FIELDS * 16);
+    this.length = 0;
+  }
+
+  push(row) {
+    if (this.length === this.rows.length) {
+      const more = new Float32Array(this.length * 2);
+      more.set(this.rows);
+      this.rows = more;
+    }
+    this.rows.set(row, this.length);
+    this.length += FIELDS;
+  }
+
+  // bare: corners only; top: leave out shapes that stay above this height
+  fill(bare = false, top = Infinity) {
+    const b = scratch[this.kind === 'leaf' ? 1 : 0];
+    b.verts = b.count = 0;
+    for (let i = 0; i < this.length; i += FIELDS) {
+      const r = this.rows.subarray(i, i + FIELDS);
+      place(r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]);
+      const shape = shapeList[r[0]];
+      if (top < Infinity) {
+        const [x, y, z] = extentOf(shape);
+        const m = _m.elements;
+        if (m[13] - Math.abs(m[1]) * x - Math.abs(m[5]) * y - Math.abs(m[9]) * z > top) continue;
+      }
+      write(b, shape, r[7], r[8], r[9], colorList[r[10]], this.kind, r[11], r[12], r[13] % 2 === 1, r[13] > 1, bare);
+    }
+    return b;
+  }
+
+  mesh(material, track) {
+    this.rows = this.rows.slice(0, this.length);
+    // the same kinds of data as the real shape, so the shader made for it while loading is the right one
+    const stub = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'color', ...(this.kind === 'leaf' ? ['uv'] : [])]) stub.setAttribute(name, NOTHING[name]);
+    const b = this.fill(true);
+    const bounds = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(b.pos.subarray(0, b.verts * 3), 3));
+    bounds.computeBoundingBox();
+    bounds.computeBoundingSphere();
+    const { boundingBox, boundingSphere } = bounds;
+    Object.assign(stub, { boundingBox, boundingSphere });
+    const mesh = new THREE.Mesh(track(stub), material);
+    mesh.layers.disable(0);
+    const unpacked = () => Object.assign(this.fill().geometry(), { boundingBox, boundingSphere });
+    const drop = () => {
+      if (mesh.geometry !== stub) mesh.geometry.dispose();
+      mesh.geometry = stub;
+    };
+    stub.addEventListener('dispose', drop);
+    // the corners and triangles of what reaches down below `top`, good until the next shape is made
+    const low = (top) => {
+      const { pos, verts, index, count } = this.fill(true, top);
+      return { attributes: { position: new THREE.BufferAttribute(pos.subarray(0, verts * 3), 3) }, index: { array: index.subarray(0, count) } };
+    };
+    mesh.userData.packed = { low, drop, get here() { return mesh.geometry !== stub; }, load() { mesh.geometry = unpacked(); } };
+    return mesh;
   }
 }
 
@@ -128,9 +583,121 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _s = new THREE.Vector3();
 
+// [size in metres, distance beyond which shapes smaller than that are left out]: about a pixel and a half
+const TIERS = [[0.3, 140], [0.7, 280], [1.4, 430]];
+
+function tierOf(shape, sx, sy, sz, m) {
+  if (!shape.span) {
+    shape.span = [0, 1, 2].map((axis) => {
+      let low = Infinity;
+      let high = -Infinity;
+      for (let i = axis; i < shape.pos.length; i += 3) {
+        low = Math.min(low, shape.pos[i]);
+        high = Math.max(high, shape.pos[i]);
+      }
+      return high - low;
+    });
+  }
+  const [dx, dy, dz] = shape.span;
+  // anything tall and upright stays: trunks, posts and masts hold things up and stand against the sky
+  const tall = Math.abs(m[1]) * dx + Math.abs(m[5]) * dy + Math.abs(m[9]) * dz;
+  if (tall > 2.5 && tall > Math.hypot(m[0] * dx + m[4] * dy + m[8] * dz, m[2] * dx + m[6] * dy + m[10] * dz)) return TIERS.length;
+  const [, mid, long] = [dx * Math.abs(sx), dy * Math.abs(sy), dz * Math.abs(sz)].sort((a, b) => a - b);
+  const size = Math.max(mid, long / 16);
+  let tier = 0;
+  while (tier < TIERS.length && size >= TIERS[tier][0]) tier++;
+  return tier;
+}
+
+function place(x, y, z, rx, ry, rz, sx, sy, sz) {
+  _e.set(rx, ry, rz, 'YXZ');
+  _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(sx, sy, sz));
+}
+
+// Writes the corners of one shape, placed by _m, into a bucket
+function write(b, t, sx, sy, sz, c, kind, shade, lit, leaf, bushy, bare = false) {
+  const n = t.pos.length / 3;
+  b.reserve(n, t.index.length);
+  const m = _m.elements;
+  for (let i = 0; i < n; i++) {
+    const px = t.pos[i * 3];
+    const py = t.pos[i * 3 + 1];
+    const pz = t.pos[i * 3 + 2];
+    const v = b.verts + i;
+    b.pos[v * 3] = m[0] * px + m[4] * py + m[8] * pz + m[12];
+    b.pos[v * 3 + 1] = m[1] * px + m[5] * py + m[9] * pz + m[13];
+    b.pos[v * 3 + 2] = m[2] * px + m[6] * py + m[10] * pz + m[14];
+    if (bare) continue;
+    const nx = t.nor[i * 3] / sx;
+    const ny = t.nor[i * 3 + 1] / sy;
+    const nz = t.nor[i * 3 + 2] / sz;
+    const ax = (m[0] / sx) * nx + (m[4] / sy) * ny + (m[8] / sz) * nz;
+    const ay = (m[1] / sx) * nx + (m[5] / sy) * ny + (m[9] / sz) * nz;
+    const az = (m[2] / sx) * nx + (m[6] / sy) * ny + (m[10] / sz) * nz;
+    const l = 127 / (Math.hypot(ax, ay, az) || 1);
+    b.nor[v * 4] = ax * l;
+    b.nor[v * 4 + 1] = ay * l;
+    b.nor[v * 4 + 2] = az * l;
+    // darker towards the ground; old bush colours are lifted, the leaf picture darkens them
+    const f = (kind === 'glass' || kind === 'glow' ? 255 : (py < 0 ? shade : 1) * (bushy ? 360 : 255)) * (t.tone ? t.tone[i] : 1);
+    b.col[v * 4] = c.r * f;
+    b.col[v * 4 + 1] = c.g * f;
+    b.col[v * 4 + 2] = c.b * f;
+    // the fourth channel: on painted surfaces leaf or not, on leaf pictures the sway, on glass and neon the light
+    b.col[v * 4 + 3] = kind === 'solid' ? (leaf ? 0 : 255) : kind === 'leaf' ? t.sway[i] * 255 : lit * 255;
+    if (b.uv) {
+      b.uv[v * 2] = t.uv[i * 2] * 65535;
+      b.uv[v * 2 + 1] = t.uv[i * 2 + 1] * 65535;
+    }
+  }
+  for (let i = 0; i < t.index.length; i++) b.index[b.count + i] = b.verts + t.index[i];
+  b.verts += n;
+  b.count += t.index.length;
+}
+
+const _centre = new THREE.Vector3();
+
+export function detailCount(ends, distance) {
+  let tier = TIERS.length - 1;
+  while (tier >= 0 && distance <= TIERS[tier][1]) tier--;
+  return tier < 0 ? Infinity : ends[tier];
+}
+
+function setDetail(renderer, scene, camera, geometry) {
+  if (!geometry.userData.ends) return; // a landmark may since have joined its meshes into a new shape
+  const ball = geometry.boundingSphere;
+  const e = camera.matrixWorld.elements;
+  _centre.copy(ball.center).applyMatrix4(this.matrixWorld);
+  geometry.drawRange.count = detailCount(geometry.userData.ends, Math.hypot(_centre.x - e[12], _centre.y - e[13], _centre.z - e[14]) - ball.radius);
+}
+
+// Only for something as wide as a map square: small shapes are copied and shared, and copies keep no such hook
+function drawLessFarAway(mesh) {
+  const { geometry } = mesh;
+  if (geometry.boundingSphere.radius > 40 && geometry.index.count - geometry.userData.ends[TIERS.length - 1] > 1500) mesh.onBeforeRender = setDetail;
+}
+
+// An instanced mesh needs another shader program than a plain one, and one with its own colours yet another.
+// Sharing one material, three looked the program up again at every change, many times a frame.
+export function ownLeafPerKind(root, leaf, track = (o) => o) {
+  const copies = [];
+  root.traverse((o) => {
+    if (!o.isInstancedMesh || o.material !== leaf) return;
+    const kind = o.instanceColor ? 1 : 0;
+    if (!copies[kind]) {
+      copies[kind] = track(leaf.clone());
+      copies[kind].onBeforeCompile = leaf.onBeforeCompile;
+      copies[kind].onBeforeRender = leaf.onBeforeRender;
+    }
+    o.material = copies[kind];
+  });
+}
+
 export class Sculptor {
-  constructor() {
+  // packNear: keep the close-range shapes packed until somebody is near them; only for meshes hideTinyMeshes judges
+  constructor({ packNear = false } = {}) {
     this.cells = new Map();
+    this.packNear = packNear;
     this.at(0, 0);
   }
 
@@ -146,59 +713,62 @@ export class Sculptor {
     return this;
   }
 
-  add(shape, x, y, z, sx, sy, sz, color, { ry = 0, rx = 0, rz = 0, kind = 'solid', lit = 1, shade = 0.84, leaf = shape === 'blob', near = false } = {}) {
-    const t = SHAPES[shape];
+  add(shape, x, y, z, sx, sy, sz, color, { ry = 0, rx = 0, rz = 0, kind = 'solid', lit = 1, shade = 0.84, leaf = LEAFY.has(shape), near = false } = {}) {
+    // every big green ball in the city is a bush or a treetop
+    const bushy = shape === 'blob' && leaf && sx > 0.7;
+    const t = SHAPES[bushy ? 'shrub' : shape];
+    if (t.uv && kind === 'solid') kind = 'leaf';
     const wx = this.x + x * this.cos + z * this.sin;
     const wz = this.z - x * this.sin + z * this.cos;
-    let cell = this.spread ? `${Math.floor(wx / CELL)},${Math.floor(wz / CELL)}` : this.cell;
-    if (near) cell = `near ${Math.floor(wx / NEAR_CELL)},${Math.floor(wz / NEAR_CELL)}`;
+    const wide = kind === 'leaf';
+    // windows and neon are few triangles: squares twice as wide save more calls than they cost
+    const light = kind === 'glass' || kind === 'glow';
+    const size = wide ? LEAF_CELL : light ? 2 * CELL : CELL;
+    let cell = this.spread ? `${Math.floor(wx / size)},${Math.floor(wz / size)}` : wide || light ? `${Math.floor(this.x / size)},${Math.floor(this.z / size)}` : this.cell;
+    if (near) cell = `near ${Math.floor(wx / (wide || light ? 2 * NEAR_CELL : NEAR_CELL))},${Math.floor(wz / (wide || light ? 2 * NEAR_CELL : NEAR_CELL))}`;
     if (!this.cells.has(cell)) this.cells.set(cell, {});
     const buckets = this.cells.get(cell);
-    const b = (buckets[kind] ||= new Bucket());
-    const n = t.pos.length / 3;
-    b.reserve(n, t.index.length);
-    _e.set(rx, ry + this.yaw, rz, 'YXZ');
-    _m.compose(_p.set(wx, y, wz), _q.setFromEuler(_e), _s.set(sx, sy, sz));
-    const m = _m.elements;
-    const c = linear(color);
-    for (let i = 0; i < n; i++) {
-      const px = t.pos[i * 3];
-      const py = t.pos[i * 3 + 1];
-      const pz = t.pos[i * 3 + 2];
-      const v = b.verts + i;
-      b.pos[v * 3] = m[0] * px + m[4] * py + m[8] * pz + m[12];
-      b.pos[v * 3 + 1] = m[1] * px + m[5] * py + m[9] * pz + m[13];
-      b.pos[v * 3 + 2] = m[2] * px + m[6] * py + m[10] * pz + m[14];
-      const nx = t.nor[i * 3] / sx;
-      const ny = t.nor[i * 3 + 1] / sy;
-      const nz = t.nor[i * 3 + 2] / sz;
-      const ax = (m[0] / sx) * nx + (m[4] / sy) * ny + (m[8] / sz) * nz;
-      const ay = (m[1] / sx) * nx + (m[5] / sy) * ny + (m[9] / sz) * nz;
-      const az = (m[2] / sx) * nx + (m[6] / sy) * ny + (m[10] / sz) * nz;
-      const l = 127 / (Math.hypot(ax, ay, az) || 1);
-      b.nor[v * 4] = ax * l;
-      b.nor[v * 4 + 1] = ay * l;
-      b.nor[v * 4 + 2] = az * l;
-      const f = kind === 'solid' ? (py < 0 ? shade : 1) * 255 : 255; // darker towards the ground
-      b.col[v * 4] = c.r * f;
-      b.col[v * 4 + 1] = c.g * f;
-      b.col[v * 4 + 2] = c.b * f;
-      b.col[v * 4 + 3] = kind === 'solid' ? (leaf ? 0 : 255) : lit * 255;
+    if (near && this.packNear) {
+      (buckets[kind] ||= new Packed(kind)).push([numberIn(shapeList, t), wx, y, wz, rx, ry + this.yaw, rz, sx, sy, sz, numberIn(colorList, linear(color)), shade, lit, (leaf ? 1 : 0) + (bushy ? 2 : 0)]);
+      return this;
     }
-    for (let i = 0; i < t.index.length; i++) b.index[b.count + i] = b.verts + t.index[i];
-    b.verts += n;
-    b.count += t.index.length;
+    const b = (buckets[kind] ||= new Bucket(kind === 'leaf'));
+    place(wx, y, wz, rx, ry + this.yaw, rz, sx, sy, sz);
+    write(b, t, sx, sy, sz, linear(color), kind, shade, lit, leaf, bushy);
+    b.parts.push([tierOf(t, sx, sy, sz, _m.elements), t.index.length]);
     return this;
   }
 
-  // materials: { solid, glass, glow }
+  // A clipped hedge, w along x and d along z, cut into pieces so its leaves keep their size
+  hedge(x, z, w, d, h, color, { piece = 1.3, ...opt } = {}) {
+    const long = w > d;
+    const n = Math.max(1, Math.round((long ? w : d) / piece));
+    for (let i = 0; i < n; i++) {
+      const at = (i + 0.5) / n - 0.5;
+      const sx = long ? w / n : w;
+      const sz = long ? d : d / n;
+      this.add('hedge', long ? x + at * w : x, h / 2, long ? z : z + at * d, long ? sx : sz, h, long ? sz : sx, color, { ...opt, ry: (long ? 0 : Math.PI / 2) + (i % 2) * Math.PI });
+    }
+    return this;
+  }
+
+  // A tapering rod from one point to another, both in the frame set by at()
+  limb(x0, y0, z0, x1, y1, z1, thick, color, opt, shape = 'stick') {
+    const [dx, dy, dz] = [x1 - x0, y1 - y0, z1 - z0];
+    const len = Math.hypot(dx, dy, dz);
+    const turn = { ry: Math.atan2(dx, dz), rx: Math.acos(dy / len) };
+    return this.add(shape, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, thick, len, thick, color, { ...opt, ...turn });
+  }
+
+  // materials: { solid, glass, glow, leaf }
   build(materials, track = (o) => o) {
     const group = new THREE.Group();
     for (const [cell, buckets] of this.cells) {
       for (const [kind, bucket] of Object.entries(buckets)) {
-        const mesh = new THREE.Mesh(track(bucket.geometry()), materials[kind]);
-        mesh.receiveShadow = kind === 'solid';
+        const mesh = bucket instanceof Packed ? bucket.mesh(materials[kind], track) : new THREE.Mesh(track(bucket.geometry()), materials[kind]);
+        mesh.receiveShadow = kind === 'solid' || kind === 'leaf';
         if (cell.startsWith('near')) mesh.userData.reach = NEAR_REACH;
+        else if (kind === 'solid' || kind === 'leaf') drawLessFarAway(mesh);
         group.add(mesh);
       }
     }
@@ -213,7 +783,7 @@ export function createCityMaterials() {
   solid.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafAt = mat3(0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6) * (modelMatrix * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vLeafAt;
@@ -223,6 +793,9 @@ float leafNoise(vec3 p) {
   return mix(mix(mix(leafHash(i), leafHash(i + vec3(1, 0, 0)), f.x), mix(leafHash(i + vec3(0, 1, 0)), leafHash(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(leafHash(i + vec3(0, 0, 1)), leafHash(i + vec3(1, 0, 1)), f.x), mix(leafHash(i + vec3(0, 1, 1)), leafHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`)
+      // leaves are lit from both sides, a little from above, or a crown turns black when seen from below
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+  if (vColor.a < 0.5) normal = normalize(mix(normal * faceDirection, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.3));`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vColor.a < 0.5) {
     float fine = clamp(1.4 - length(vViewPosition) * 0.02, 0.0, 1.0); // no shimmer far away
@@ -240,5 +813,65 @@ float leafNoise(vec3 p) {
     );
   };
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
-  return { solid, glass, glow };
+  return { solid, glass, glow, leaf: leafMaterial() };
+}
+
+// Shared by every leaf in the game: the clock of the breeze and how hard it blows
+const breeze = { uBreezeTime: { value: 0 }, uBreeze: { value: 1 } };
+
+// shader test for "this pixel is on that picture of the sheet"
+const inTile = (name) => {
+  const [x, y, w, h] = TILES[name].map((n) => (n / SIZE).toFixed(4));
+  return `all(lessThan(abs(vMapUv - vec2(${x}, ${y}) - 0.5 * vec2(${w}, ${h})), 0.5 * vec2(${w}, ${h})))`;
+};
+
+// Cut-out leaf pictures (never blended): swaying, lit as soft balls, glowing a little against the sun
+function leafMaterial() {
+  const leaf = new THREE.MeshStandardMaterial({ map: plantAtlas(), vertexColors: true, roughness: 0.9, metalness: 0, alphaTest: 0.45, side: THREE.DoubleSide });
+  leaf.envMapIntensity = 0.6;
+  leaf.onBeforeRender = (renderer, scene, camera) => {
+    breeze.uBreezeTime.value = performance.now() * 0.001;
+    breeze.uBreeze.value = camera.far > 520 ? 1 : 0; // still air on the low preset (its camera sees 520 m)
+  };
+  leaf.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, breeze);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uBreezeTime;\nuniform float uBreeze;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_COLOR_ALPHA
+  vec2 at = position.xz;
+  #ifdef USE_INSTANCING
+    at += instanceMatrix[3].xz;
+  #endif
+  float gust = uBreezeTime * 1.6 + at.x * 0.23 + at.y * 0.17;
+  float flutter = uBreezeTime * 4.3 + at.x * 2.1 + at.y * 1.7 + position.y * 2.4;
+  transformed += vec3(sin(gust) * 0.07 + sin(flutter) * 0.022, sin(flutter * 1.3) * 0.018, cos(gust * 0.8) * 0.055) * color.a * uBreeze;
+#endif`);
+    shader.fragmentShader = shader.fragmentShader
+      // smaller copies of the picture thin the leaves out: give the alpha back, or far crowns turn to lace
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+  vec2 texel = vMapUv * ${SIZE * SHARP}.0;
+  diffuseColor.a *= 1.0 + 0.3 * clamp(0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))), 0.0, 2.6);
+  // close by, a card seen edge-on is a streak of smeared leaves: let it drop away in leaf-sized bits, so nothing pops.
+  // Only the sprays of crowns and bushes (top row of the sheet, needles, bracts): fronds, agaves and walls stay whole
+  if (vMapUv.y < 0.25 || ${inTile('needle')} || ${inTile('bract')}) {
+    float square = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
+    float keep = mix(1.0, smoothstep(0.1, 0.4, square), clamp(2.2 - length(vViewPosition) * 0.1, 0.0, 1.0));
+    if (fract(sin(dot(floor(vMapUv * ${SIZE / 9}), vec2(12.9898, 78.233))) * 43758.5453) > keep) discard;
+  }
+#endif`)
+      .replace('#include <color_fragment>', '#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\n  diffuseColor.rgb *= vColor.rgb;\n#endif')
+      // the same soft normal from both sides of a card, lifted a little so undersides are not black
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  vec3 skyward = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;\n  normal = normalize(mix(normalize(vNormal), skyward, 0.42 + 0.3 * max(0.0, -dot(normalize(vNormal), skyward)))); // or the underside of a crown is black\n  nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#if NUM_DIR_LIGHTS > 0 && defined(USE_COLOR_ALPHA)
+  // sunlight coming through the leaves, strongest when looking towards the sun
+  for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+    float against = max(0.0, dot(-normalize(vViewPosition), directionalLights[i].direction));
+    totalEmissiveRadiance += diffuseColor.rgb * directionalLights[i].color * (0.07 + 0.2 * against * against) * step(0.02, vColor.a);
+  }
+#endif`);
+  };
+  return leaf;
 }

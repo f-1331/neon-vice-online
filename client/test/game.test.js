@@ -69,7 +69,9 @@ import {
   getVehicleSpec,
 } from '../src/config/vehicleSpecs.js';
 import { TRAFFIC_ROUTES, TrafficSystem, buildLanes } from '../src/game/TrafficSystem.js';
+import { makeBend } from '../src/game/handling.js';
 import { CITY_PLACES, PLACE_AABBS } from '../src/config/cityPlaces.js';
+import { isTower, towerBoxes } from '../src/config/towerShapes.js';
 import { CollisionSystem, resolveVehicleBody } from '../src/game/CollisionSystem.js';
 import { CameraDirector } from '../src/game/CameraDirector.js';
 import { RADIO_STATIONS, SoundFX } from '../src/game/SoundFX.js';
@@ -114,9 +116,11 @@ test('3.2km Mega-Archipelago (10 islands, 14 bridges, 56 landmarks + 249 fillers
   assert.equal(namedIslands.size, 13, 'Expected 13 islands');
   assert.equal(BUILDINGS.length, 56, 'Expected 56 iconic landmark buildings');
   assert.ok(CITY_FILLER_BUILDINGS.length >= 220, `Expected >= 220 city filler buildings, got ${CITY_FILLER_BUILDINGS.length}`);
+  // a tower is several boxes: its crown, helipad and terraces are solid where they are drawn
+  const crowns = CITY_FILLER_BUILDINGS.filter(isTower).reduce((sum, b) => sum + towerBoxes(b).length - 1, 0);
   assert.equal(
     BUILDING_AABBS.length,
-    BUILDINGS.length + CITY_FILLER_BUILDINGS.length + PLACE_AABBS.length,
+    BUILDINGS.length + CITY_FILLER_BUILDINGS.length + PLACE_AABBS.length + crowns,
     'Expected BUILDING_AABBS to match landmarks, houses and named places'
   );
   // Iconic 1986 Ocean View -> Solmar Beach -> Atlantic Ocean vista on East Island must remain completely open
@@ -261,6 +265,28 @@ test('Cars queue behind a car that stands, and drive round a parked one on its o
   assert.ok(follower.z < 0, 'never got past');
 });
 
+test('A car that meets the player on a curve goes round, and the one behind does not drive through it', () => {
+  const car = (id, z) => ({
+    id, axis: 'x', dir: -1, laneX: -2.5, laneZ: -2.5, min: -300, max: 300, pos: 0, x: 0, z, yaw: Math.PI, speed: 10, curSpeed: 6,
+    offsetLat: 0, wreckedTimer: 0, stunnedTimer: 0, hijackedTimer: 0, turn: null,
+    bend: { ...makeBend(0, 8, 0, -1, -12, -2.5, -1, 0, 7) },
+    rig: { group: new THREE.Group(), updateVisuals() {}, setHeadlights() {} },
+  });
+  const street = Object.assign(Object.create(TrafficSystem.prototype), {
+    cars: [car('a', 8), car('b', 14)], lanes: [], pedestrians: [], ejectedDrivers: [], droppedCash: [], impactRings: [], _aggroHits: [], _elapsed: 0, _frameCount: 0, _gatherAround() {},
+  });
+  const [a, b] = street.cars;
+  b.bend = null;
+  Object.assign(b, { axis: 'z', laneX: 0, laneZ: 0, pos: 14 });
+  let nearest = Infinity;
+  for (let i = 0; i < 400; i++) {
+    street.update(1 / 30, 0.4, 2, []);
+    nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z));
+  }
+  assert.ok(nearest > 3, `came within ${nearest} m`);
+  assert.ok(a.x < -8, `stayed behind the player at ${a.x}, ${a.z}`);
+});
+
 test('Streets stay busy wherever the player goes, and cars turn at crossings', () => {
   const city = Object.assign(Object.create(TrafficSystem.prototype), {
     lanes: buildLanes(() => 2.5, { pad: 1.3, minLength: 60 }),
@@ -298,6 +324,20 @@ test('Streets stay busy wherever the player goes, and cars turn at crossings', (
     assert.ok(car.pos > car.min - 12 && car.pos < car.max + 12 && isPointOnLand(...lane), `car lost at ${lane}`);
   }
   assert.equal(axes.size, 2, 'the car never turned');
+});
+
+test('Where a road ends, a car waits while another is still on the curve instead of driving into it', () => {
+  const lane = { axis: 'z', lane: 302.5, dir: 1, min: -600, max: 600 };
+  const city = Object.assign(Object.create(TrafficSystem.prototype), { lanes: [lane], cars: [] });
+  const car = { axis: 'x', dir: 1, laneX: 332.5, laneZ: 332.5, min: 190, max: 310, pos: 297.6, offsetLat: 0, x: 297.6, z: 332.5, turn: { lane, at: 297.5, side: -1 } };
+  const inCurve = { axis: 'z', dir: 1, x: 299, z: 333, bend: { x3: 302.5, z3: 337.5 } };
+  city.cars = [car, inCurve];
+  city._turnCar(car, car.pos);
+  assert.equal(car.turn?.wait, true);
+  assert.equal(car.bend, undefined, 'it drove into the car on the curve');
+  city.cars = [car];
+  city._turnCar(car, car.pos);
+  assert.ok(car.bend, 'the way is free but it never turned');
 });
 
 test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Augustin Thorne (360 HP), Banco Marisol vault hold_zone & valid on-land non-colliding coords', () => {
@@ -1115,6 +1155,13 @@ test('Helicopter mechanics regression: 140m skyscraper ceiling, rooftop landing 
     solo.destroy();
     p2p.destroy();
   }
+});
+
+test('Backed against a wall, the chase camera goes up and over the car instead of into it', () => {
+  const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 900);
+  const wall = { clampCameraPosition: (from, to) => (to.z <= 2 ? to : { x: to.x, y: from.y + ((to.y - from.y) * (2 - from.z)) / (to.z - from.z), z: 2 }) };
+  new CameraDirector(cam, wall).update({ dt: 0.016, targetPos: { x: 0, y: 0, z: 0 }, camYaw: 0, camPitch: 0.24, isDriving: true });
+  assert.ok(Math.abs(cam.position.z - 2) < 0.01 && cam.position.y > 6, `camera at ${cam.position.z}, ${cam.position.y}`);
 });
 
 test('PSG-1 Sniper 6x Scope CameraDirector FOV zoom & SoundFX sniper/SPD dispatch audio methods', () => {

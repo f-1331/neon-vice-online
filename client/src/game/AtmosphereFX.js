@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const SEAGULL_COUNT = 7;
 const MOTE_COUNT = 140;
@@ -86,26 +87,49 @@ export class AtmosphereFX {
     this.seagullGroup = new THREE.Group();
     this.root.add(this.seagullGroup);
 
-    // Shared stylized low-poly seagull geometries & sunset-lit materials
-    const bodyGeo = this._trackGeo(new THREE.ConeGeometry(0.16, 0.92, 5));
-    bodyGeo.rotateX(Math.PI / 2);
+    // One vertex-coloured material: the body is a single mesh, each wing an arm and a hand
+    const painted = (geo, hex) => {
+      const color = new THREE.Color(hex);
+      const count = geo.getAttribute('position').count;
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [color.r, color.g, color.b]).flat(), 3));
+      return geo;
+    };
+    const parts = [
+      painted(new THREE.SphereGeometry(0.5, 8, 6).scale(0.3, 0.27, 0.82), '#fff6ee'),
+      painted(new THREE.SphereGeometry(0.11, 6, 5).translate(0, 0.07, 0.4), '#fffaf4'),
+      painted(new THREE.ConeGeometry(0.04, 0.2, 4).rotateX(Math.PI / 2).translate(0, 0.055, 0.57), '#ffa23c'),
+      // a fanned tail
+      painted(new THREE.CylinderGeometry(0.06, 0.19, 0.34, 4).rotateX(Math.PI / 2).scale(1, 0.2, 1).translate(0, 0.02, -0.52), '#cfd3da'),
+    ];
+    const bodyGeo = this._trackGeo(mergeGeometries(parts));
+    parts.forEach((g) => g.dispose());
 
-    const tailGeo = this._trackGeo(new THREE.BoxGeometry(0.26, 0.03, 0.28));
-    const beakGeo = this._trackGeo(new THREE.ConeGeometry(0.05, 0.24, 4));
-    beakGeo.rotateX(Math.PI / 2);
-
-    // Inner & outer wing segments share unit boxes anchored via pivot groups
-    const innerWingGeo = this._trackGeo(new THREE.BoxGeometry(0.68, 0.045, 0.26));
-    const outerWingGeo = this._trackGeo(new THREE.BoxGeometry(0.62, 0.035, 0.18));
-
-    const bodyMat = this._trackMat(
-      new THREE.MeshLambertMaterial({ color: 0xfff3ea, emissive: 0x3b1822, emissiveIntensity: 0.28 })
-    );
-    const wingTipMat = this._trackMat(
-      new THREE.MeshLambertMaterial({ color: 0x3b3348, emissive: 0x201028, emissiveIntensity: 0.22 })
-    );
-    const beakMat = this._trackMat(
-      new THREE.MeshLambertMaterial({ color: 0xff944d, emissive: 0x441a05, emissiveIntensity: 0.25 })
+    // A wing piece reaching from x=0 outwards along `side`, narrowing and swept back towards its end
+    const wing = (side, length, root, end, sweep, hex, tip) => {
+      const geo = new THREE.BoxGeometry(length, 0.035, 1, 3, 1, 1).translate(length / 2, 0, 0);
+      const pos = geo.getAttribute('position');
+      const colors = [];
+      const [base, dark] = [new THREE.Color(hex), new THREE.Color(tip)];
+      for (let i = 0; i < pos.count; i++) {
+        const t = pos.getX(i) / length;
+        const chord = root + (end - root) * t * t;
+        pos.setXYZ(i, side * pos.getX(i), pos.getY(i), pos.getZ(i) * chord - sweep * t);
+        const c = t > 0.66 ? dark : base;
+        colors.push(c.r, c.g, c.b);
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      // mirroring turns the faces inside out; turn them back
+      if (side < 0) {
+        const index = geo.getIndex().array;
+        for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+      }
+      geo.computeVertexNormals();
+      return this._trackGeo(geo);
+    };
+    const inner = [wing(-1, 0.66, 0.32, 0.25, 0.04, '#eef0f4', '#eef0f4'), wing(1, 0.66, 0.32, 0.25, 0.04, '#eef0f4', '#eef0f4')];
+    const outer = [wing(-1, 0.68, 0.25, 0.04, 0.24, '#c3c9d4', '#2f2b3a'), wing(1, 0.68, 0.25, 0.04, 0.24, '#c3c9d4', '#2f2b3a')];
+    const birdMat = this._trackMat(
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1620, emissiveIntensity: 0.3 })
     );
 
     // 7 varied coastal orbits strictly over Solmar Beach (x: 68..130, y: 12..26)
@@ -125,50 +149,20 @@ export class AtmosphereFX {
       const bird = new THREE.Group();
       bird.scale.setScalar(cfg.scale);
 
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      bird.add(body);
+      bird.add(new THREE.Mesh(bodyGeo, birdMat));
 
-      const tail = new THREE.Mesh(tailGeo, wingTipMat);
-      tail.position.set(0, 0.02, -0.46);
-      bird.add(tail);
-
-      const beak = new THREE.Mesh(beakGeo, beakMat);
-      beak.position.set(0, -0.02, 0.54);
-      bird.add(beak);
-
-      // Left articulated wing
-      const leftWing = new THREE.Group();
-      leftWing.position.set(-0.08, 0.04, 0.04);
-      const leftInner = new THREE.Mesh(innerWingGeo, bodyMat);
-      leftInner.position.set(-0.34, 0, -0.02);
-      leftInner.rotation.y = 0.14;
-      leftWing.add(leftInner);
-
-      const leftTipPivot = new THREE.Group();
-      leftTipPivot.position.set(-0.66, 0, -0.06);
-      const leftOuter = new THREE.Mesh(outerWingGeo, wingTipMat);
-      leftOuter.position.set(-0.3, 0, -0.08);
-      leftOuter.rotation.y = 0.3;
-      leftTipPivot.add(leftOuter);
-      leftWing.add(leftTipPivot);
-      bird.add(leftWing);
-
-      // Right articulated wing
-      const rightWing = new THREE.Group();
-      rightWing.position.set(0.08, 0.04, 0.04);
-      const rightInner = new THREE.Mesh(innerWingGeo, bodyMat);
-      rightInner.position.set(0.34, 0, -0.02);
-      rightInner.rotation.y = -0.14;
-      rightWing.add(rightInner);
-
-      const rightTipPivot = new THREE.Group();
-      rightTipPivot.position.set(0.66, 0, -0.06);
-      const rightOuter = new THREE.Mesh(outerWingGeo, wingTipMat);
-      rightOuter.position.set(0.3, 0, -0.08);
-      rightOuter.rotation.y = -0.3;
-      rightTipPivot.add(rightOuter);
-      rightWing.add(rightTipPivot);
-      bird.add(rightWing);
+      const wings = [-1, 1].map((side, k) => {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.08, 0.04, 0.04);
+        shoulder.add(new THREE.Mesh(inner[k], birdMat));
+        const elbow = new THREE.Group();
+        elbow.position.set(side * 0.66, 0, -0.04);
+        elbow.add(new THREE.Mesh(outer[k], birdMat));
+        shoulder.add(elbow);
+        bird.add(shoulder);
+        return { shoulder, elbow };
+      });
+      const [{ shoulder: leftWing, elbow: leftTipPivot }, { shoulder: rightWing, elbow: rightTipPivot }] = wings;
 
       this.seagullGroup.add(bird);
       this.seagulls.push({
@@ -207,7 +201,7 @@ export class AtmosphereFX {
     for (let i = 0; i < MOTE_COUNT; i++) {
       // Initial ±42m box around origin; wraps seamlessly around (playerX, playerZ)
       const bx = (Math.random() - 0.5) * MOTE_SPAN;
-      const by = 0.8 + Math.random() * 10.2;
+      const by = 0.3 + Math.random() * 2.2; // fireflies stay in the planting: higher up they read as dots stuck on the sky
       const bz = (Math.random() - 0.5) * MOTE_SPAN;
 
       this.moteX[i] = bx;
@@ -217,7 +211,7 @@ export class AtmosphereFX {
       this.moteVelZ[i] = (Math.random() - 0.5) * 0.75;
       this.motePhase[i] = Math.random() * Math.PI * 2;
       this.moteSpeed[i] = 0.4 + Math.random() * 0.7;
-      this.moteDriftY[i] = 0.35 + Math.random() * 0.85;
+      this.moteDriftY[i] = 0.2 + Math.random() * 0.4;
 
       const idx3 = i * 3;
       positions[idx3] = bx;
@@ -254,7 +248,7 @@ export class AtmosphereFX {
 
     this.moteMat = this._trackMat(
       new THREE.PointsMaterial({
-        size: 0.58,
+        size: 0.32,
         map: this.glowTex,
         vertexColors: true,
         transparent: true,

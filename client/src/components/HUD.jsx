@@ -1,21 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
-  Car,
   Check,
-  Compass,
   Crosshair,
   Crown,
   FastForward,
-  Flame,
   Heart,
   Link2,
   Lock,
   Map as MapIcon,
   MapPin,
   Maximize2,
-  MessageSquare,
   Moon,
+  MoreHorizontal,
   Radio,
   Send,
   Shield,
@@ -27,11 +24,11 @@ import {
   Users,
   Volume2,
   VolumeX,
-  Wifi,
   Zap,
 } from 'lucide-react';
 import Minimap from './Minimap';
 import FirstSteps from './FirstSteps';
+import { freshFeed } from './hudFeed';
 import { CharacterPortrait } from './StoryModal';
 import { CAR_DEALERSHIPS, GAS_STATIONS, getDistrictAt } from '../config/worldData';
 import { isBoatModel } from '../config/vehicleSpecs';
@@ -251,7 +248,7 @@ function MinimapRadarOverlay({ radarData }) {
 
 const WEAPON_SLOTS = [
   { id: 'fists', key: '1', label: 'Fists' },
-  { id: 'pistol', key: '2', label: '9mm' },
+  { id: 'pistol', key: '2', label: '.45' },
   { id: 'smg', key: '3', label: 'SMG' },
   { id: 'shotgun', key: '4', label: 'Shotgun' },
   { id: 'rpg', key: '5', label: 'RPG' },
@@ -268,37 +265,7 @@ function getOrdinalSuffix(n) {
   return 'th';
 }
 
-function getActionTagBadgeClass(tag) {
-  switch (tag) {
-    case 'BOSS FIGHT':
-      return 'bg-red-500/30 border-red-400/80 text-red-200';
-    case 'BANK HEIST':
-      return 'bg-amber-400/20 border-[#ffd84d]/80 text-[#ffd84d]';
-    case 'AI RACE':
-      return 'bg-[#00f0ff]/20 border-[#00f0ff]/80 text-[#80ecff]';
-    case 'CONVOY CHASE':
-      return 'bg-orange-500/20 border-orange-400/80 text-orange-200';
-    case 'ASSAULT':
-      return 'bg-fuchsia-500/20 border-fuchsia-400/80 text-fuchsia-200';
-    case 'GUNFIGHT':
-      return 'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200';
-    case 'AMBUSH':
-    default:
-      return 'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200';
-  }
-}
-
-function ViceWeaponIcon({ weaponId, driving }) {
-  if (driving) {
-    return (
-      <svg viewBox="0 0 64 64" className="w-12 h-12 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
-        <circle cx="32" cy="32" r="20" fill="none" stroke="#ff70b8" strokeWidth="5" />
-        <circle cx="32" cy="32" r="5" fill="#7ee8fa" />
-        <line x1="14" y1="32" x2="50" y2="32" stroke="#ff70b8" strokeWidth="4" />
-        <line x1="32" y1="32" x2="32" y2="50" stroke="#ff70b8" strokeWidth="4" />
-      </svg>
-    );
-  }
+function ViceWeaponIcon({ weaponId }) {
   if (weaponId === 'pistol') {
     return (
       <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
@@ -387,7 +354,7 @@ function ViceWeaponIcon({ weaponId, driving }) {
   if (weaponId === 'sniper') {
     return (
       <svg viewBox="0 0 64 64" className="w-14 h-14 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
-        {/* Long Precision PSG-1 Barrel + Muzzle Brake */}
+        {/* Long Precision sniper barrel + muzzle brake */}
         <rect x="28" y="27" width="31" height="4" rx="1" fill="#e2e8f0" stroke="#090612" strokeWidth="1.8" />
         <rect x="56" y="26" width="5" height="6" rx="1" fill="#94a3b8" stroke="#090612" strokeWidth="1.5" />
         {/* 6x Optical Scope + Glowing Neon Cyan Lens */}
@@ -418,6 +385,211 @@ function ViceWeaponIcon({ weaponId, driving }) {
     </svg>
   );
 }
+
+// One labelled gauge line of the car panel
+function Gauge({ label, value, pct, color, alarm }) {
+  return (
+    <div className={`flex items-center gap-2 ${alarm ? 'animate-pulse text-rose-400' : 'text-white/80'}`}>
+      <span className="w-12 shrink-0 truncate uppercase">{label}</span>
+      <div className="hud-bar flex-1">
+        <div className="h-full" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color }} />
+      </div>
+      <span className="w-11 shrink-0 text-right font-mono tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+// The car's own panel: speed, boost, fuel, damage and the keys that matter in this vehicle
+function Speedometer({ driving, speedPct, altitudeMeters, showKeys }) {
+  const fuel = Number.isFinite(driving.fuel) ? driving.fuel : 100;
+  const heat = driving.heliHeat || 0;
+  const hp = driving.hp;
+  const maxHp = driving.maxHp || 100;
+  const passenger = driving.seatRole === 'passenger';
+  const state = driving.model === 'maverick'
+    ? `ALT ${altitudeMeters}m`
+    : driving.nitroActive
+      ? 'NITRO'
+      : driving.drifting
+        ? 'DRIFT'
+        : driving.reverse
+          ? 'REV'
+          : null;
+  const warning = hp > 0 && hp <= 18
+    ? '🔥 Engine on fire: bail out (F)'
+    : driving.planeStall
+      ? '⚠ Stall: hold W and dive'
+      : driving.heliOverheated
+        ? '🔥 Rotor overheat: descend to cool'
+        : driving.flatTires
+          ? '⚠ Flat tyres'
+          : null;
+
+  return (
+    <div className="hud-panel w-60 space-y-1.5 border-l-4 border-l-[#ff2a85] p-3 text-xs text-white">
+      <div className="flex items-center justify-between gap-2">
+        <span className="hud-title truncate text-[#00f0ff]">{driving.name}</span>
+        {state && <span className="shrink-0 font-bold text-[#ff70b8]">{state}</span>}
+      </div>
+
+      <div className="flex items-baseline gap-2">
+        <span className="font-display text-3xl font-black tabular-nums">{driving.kmh}</span>
+        <span className="text-white/60">km/h</span>
+      </div>
+      <div className="hud-bar">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] via-[#ffb347] to-[#ff2a85] transition-all duration-75"
+          style={{ width: `${speedPct}%` }}
+        />
+      </div>
+
+      <Gauge label="Nitro" value={`${driving.nitroPct}%`} pct={driving.nitroPct} color="#00f0ff" />
+      <Gauge
+        label="Fuel"
+        value={fuel <= 0 ? 'Empty' : `${fuel}%`}
+        pct={fuel}
+        color={fuel <= 15 ? '#f43f5e' : fuel <= 35 ? '#fbbf24' : '#34d399'}
+        alarm={fuel <= 15}
+      />
+      {typeof hp === 'number' && hp < maxHp && (
+        <Gauge label="Body" value={hp} pct={(hp / maxHp) * 100} color={hp > 35 ? '#34d399' : '#f43f5e'} alarm={hp <= 35} />
+      )}
+      {driving.model === 'maverick' && (
+        <>
+          <Gauge
+            label="Heat"
+            value={`${heat}%`}
+            pct={heat}
+            color={heat >= 80 ? '#ef4444' : heat >= 55 ? '#fbbf24' : '#00f0ff'}
+            alarm={heat >= 80}
+          />
+          <div className={`font-bold ${driving.canLand ? 'text-emerald-300' : 'text-amber-300'}`}>
+            {driving.heliMode || 'HOVER'} · AGL {driving.agl ?? altitudeMeters}m
+          </div>
+        </>
+      )}
+      {driving.model === 'skimmer' && (
+        <div className="flex justify-between gap-2 font-bold">
+          <span className="text-[#80ecff]">ALT {altitudeMeters}m</span>
+          <span className="text-[#ffd84d]">Take-off at 94 km/h</span>
+        </div>
+      )}
+      {warning && <div className="animate-pulse rounded bg-red-600/40 px-2 py-1 font-bold text-amber-200">{warning}</div>}
+
+      {/* The keys this vehicle answers to; the everyday car ones leave once read */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/10 pt-1.5 text-white/80">
+        {passenger ? (
+          <>
+            <span className="text-emerald-300">Passenger seat</span>
+            <span><Key>Click</Key> drive-by</span>
+            <span><Key>U</Key> take wheel</span>
+            <span><Key>F</Key> exit</span>
+          </>
+        ) : driving.model === 'skimmer' ? (
+          <>
+            <span><Key>W</Key> thrust</span>
+            <span><Key>Space</Key> up</span>
+            <span><Key>Shift</Key> dive</span>
+          </>
+        ) : driving.model === 'maverick' ? (
+          <>
+            <span><Key>Space</Key> climb</span>
+            <span><Key>Shift</Key> land</span>
+            <span><Key>Click</Key> guns</span>
+            <span><Key>F</Key> parachute</span>
+          </>
+        ) : isBoatModel(driving.model) ? (
+          <span><Key>W</Key> <Key>S</Key> throttle</span>
+        ) : (
+          <>
+            {driving.model === 'rhino' && <span><Key>Click</Key> cannon</span>}
+            {driving.model === 'rhino' && <span><Key>G</Key> vigilante</span>}
+            {driving.model === 'taxi' && <span><Key>G</Key> taxi job</span>}
+            {driving.sirenOn && <span className="font-bold text-rose-300">Siren <Key>H</Key></span>}
+            <span><Key>X</Key> lights {driving.headlightsOn !== false ? 'on' : 'off'}</span>
+            <span><Key>J</Key> radio</span>
+            {showKeys && (
+              <>
+                <span><Key>Shift</Key> nitro</span>
+                <span><Key>V</Key> camera</span>
+                <span><Key>C</Key> rear</span>
+                {!driving.sirenOn && <span><Key>H</Key> horn</span>}
+                {driving.model !== 'rhino' && <span><Key>Click</Key> drive-by</span>}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// One line of chat or a system notice
+function ChatLine({ message: m }) {
+  if (m.system) return <div className="leading-snug text-[#ffd08a]">{m.text}</div>;
+  return (
+    <div className="break-words leading-snug">
+      {m.isHost && <span className="mr-1 font-bold text-[#ffb347]">[HOST]</span>}
+      <span className="font-semibold text-[#00f0ff]">{m.senderName}: </span>
+      <span className="text-white">{m.text}</span>
+    </div>
+  );
+}
+
+// True for a while after `key` changes, so a detail can show itself and then step aside
+function useRecent(key, ms) {
+  const [recent, setRecent] = useState(true);
+  useEffect(() => {
+    setRecent(true);
+    const t = setTimeout(() => setRecent(false), ms);
+    return () => clearTimeout(t);
+  }, [key, ms]);
+  return recent;
+}
+
+const PROMPT_TONES = {
+  cyan: 'border-l-[#00f0ff]',
+  pink: 'border-l-[#ff5fa2]',
+  gold: 'border-l-[#ffd84d]',
+  green: 'border-l-emerald-400',
+  red: 'border-l-rose-500',
+};
+
+// Every "press a key" line and status line at the bottom of the screen
+function Prompt({ tone = 'cyan', children }) {
+  return (
+    <div className={`hud-panel max-w-full border-l-4 ${PROMPT_TONES[tone]} px-3.5 py-2 text-center text-sm text-white`}>
+      {children}
+    </div>
+  );
+}
+
+const Key = ({ children }) => <span className="hud-key">{children}</span>;
+
+// Top-centre and tracker bars: a title, a value and how full it is
+function Meter({ tone, label, value, pct, fill }) {
+  return (
+    <div className={`hud-panel w-full border-l-4 ${PROMPT_TONES[tone]} px-3 py-2`}>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-bold text-white">
+        <span className="truncate">{label}</span>
+        <span className="shrink-0 font-mono tabular-nums">{value}</span>
+      </div>
+      <div className="hud-bar">
+        <div
+          className="h-full rounded-full transition-all duration-150"
+          style={{ width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: fill }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const SIDE_JOBS = {
+  taxi: { name: 'Taxi fare', edge: 'border-l-yellow-400', text: 'text-yellow-300' },
+  courier: { name: 'Courier', edge: 'border-l-emerald-400', text: 'text-emerald-300' },
+  hit: { name: 'Operator hit', edge: 'border-l-[#00f0ff]', text: 'text-[#80ecff]' },
+  vigilante: { name: 'Vigilante', edge: 'border-l-sky-400', text: 'text-sky-300' },
+};
 
 export default function HUD({
   roomMeta,
@@ -462,26 +634,29 @@ export default function HUD({
 }) {
   const [draft, setDraft] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
-  const [feedFresh, setFeedFresh] = useState(true);
   const [showKeys, setShowKeys] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [missionBannerTitle, setMissionBannerTitle] = useState('');
-
-  // Chat and key hints fade out once read, so the city stays visible; loading and the intro don't count
-  const feedOnScreen = Boolean(radarData && !radarData.introActive);
-  useEffect(() => {
-    setFeedFresh(true);
-    if (!feedOnScreen) return undefined;
-    const t = setTimeout(() => setFeedFresh(false), 9000);
-    return () => clearTimeout(t);
-  }, [messages.length, feedOnScreen]);
-  useEffect(() => {
-    if (!feedOnScreen) return undefined;
-    const t = setTimeout(() => setShowKeys(false), 45000);
-    return () => clearTimeout(t);
-  }, [feedOnScreen]);
+  const seenRef = useRef(new Map());
 
   const inputRef = useRef(null);
   const feedRef = useRef(null);
+
+  const introActive = Boolean((hud || radarData)?.introActive);
+  const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
+  const onScreen = Boolean(radarData && !introActive);
+
+  // Driving key hints leave once read; loading and the intro don't count
+  useEffect(() => {
+    if (!onScreen) return undefined;
+    const t = setTimeout(() => setShowKeys(false), 45000);
+    return () => clearTimeout(t);
+  }, [onScreen]);
+
+  // The menu closes as soon as the mouse goes back to the camera or a window covers it
+  useEffect(() => {
+    if (pointerLocked || anyModalOpen) setMenuOpen(false);
+  }, [pointerLocked, anyModalOpen]);
 
   useEffect(() => {
     if (storyDialogue?.type === 'started' && storyDialogue?.chapter?.title) {
@@ -493,6 +668,22 @@ export default function HUD({
     return undefined;
   }, [storyDialogue]);
 
+  useEffect(() => {
+    if (chatOpen) setTimeout(() => inputRef.current?.focus(), 0);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
+  }, [messages, chatOpen]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (text) onSendChat(text);
+    setDraft('');
+    onCloseChat();
+  };
+
   const rawTimeOfDay = Number.isFinite(radarData?.timeOfDay) ? radarData.timeOfDay : 18.25;
   const normalizedHours = ((rawTimeOfDay % 24) + 24) % 24;
   const totalMinutes = Math.floor(normalizedHours * 60) % (24 * 60);
@@ -503,22 +694,7 @@ export default function HUD({
   const isSunsetOrDawn =
     (normalizedHours >= 5.5 && normalizedHours < 7.5) ||
     (normalizedHours >= 17 && normalizedHours < 20);
-
-  useEffect(() => {
-    if (chatOpen) setTimeout(() => inputRef.current?.focus(), 0);
-  }, [chatOpen]);
-
-  useEffect(() => {
-    if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
-  }, [messages]);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const text = draft.trim();
-    if (text) onSendChat(text);
-    setDraft('');
-    onCloseChat();
-  };
+  const ClockIcon = isNightTime ? Moon : isSunsetOrDawn ? Sunset : Sun;
 
   const health = selfPlayer?.health ?? 100;
   const armor = selfPlayer?.armor ?? 0;
@@ -526,6 +702,7 @@ export default function HUD({
   const wantedStars = selfPlayer?.wantedStars ?? 0;
   const isHost = roomMeta?.hostId && selfPlayer?.id === roomMeta.hostId;
   const weapon = radarData?.weapon || { id: 'fists', name: 'Fists', slot: 1, ammo: Infinity, magSize: 0 };
+  const ownedWeapons = selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists'];
   const driving = radarData?.driving;
   const stamina = Math.max(0, Math.min(100, Math.round(radarData?.stamina ?? 100)));
   const staminaExhausted = Boolean(radarData?.staminaExhausted);
@@ -535,8 +712,8 @@ export default function HUD({
   const mission = frame?.mission;
   const missionHud = frame?.missionHud || null;
   const sideJob = frame?.sideJob;
-  const introActive = Boolean(frame?.introActive);
   const activeGps = customWaypoint || frame?.customWaypoint || null;
+  const gpsPill = Boolean(customWaypoint && radarData?.gpsRoute);
   const missionActionTag = missionHud?.actionTag || mission?.actionTag || null;
   const missionStageNum = (missionHud?.stageIndex ?? mission?.stageIndex ?? 0) + 1;
   const missionTotalStages = missionHud?.totalStages ?? mission?.totalStages ?? 1;
@@ -550,8 +727,6 @@ export default function HUD({
   const rampageHud = missionHud?.rampage || null;
   const raceHud = missionHud?.race || null;
   const bustProgress = Math.max(0, Math.min(1, Number(radarData?.bustProgress || 0)));
-  const hasTopCenterAction = Boolean(bossHud || holdProgress !== null || rampageHud || bustProgress > 0);
-  const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
   const speedPct = driving ? Math.min(100, Math.round((driving.kmh / 165) * 100)) : 0;
   const altitudeMeters = driving
     ? Math.max(0, Math.round(driving.altitude ?? driving.alt ?? radarData?.self?.y ?? 0))
@@ -572,20 +747,70 @@ export default function HUD({
         : 'Solmar')
     : '';
   const sideJobNumber = sideJob ? sideJob.level ?? sideJob.fare ?? sideJob.count ?? 1 : 1;
+  const sideJobStyle = SIDE_JOBS[sideJob?.kind] || SIDE_JOBS.vigilante;
   const sideJobTimeLeft =
     sideJob && sideJob.timeLeft != null ? Math.max(0, Math.ceil(sideJob.timeLeft)) : null;
   const fpsValue = radarData?.fps ?? 60;
   const activeGraphics = radarData?.graphicsQuality || graphics || 'balanced';
   const qualityTag = activeGraphics === 'low' ? 'LOW' : activeGraphics === 'high' ? 'HIGH' : 'BAL';
-  const fpsToneClass =
-    fpsValue >= 50
-      ? 'text-emerald-300 border-emerald-400/50 bg-emerald-500/10 hover:bg-emerald-500/20'
-      : fpsValue >= 35
-      ? 'text-amber-300 border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20'
-      : 'text-rose-300 border-rose-400/50 bg-rose-500/10 hover:bg-rose-500/20';
+
+  const challenge = radarData?.challenge;
+  const challengeCur = Math.max(0, Number(challenge?.cur ?? challenge?.current ?? challenge?.progress ?? 0));
+  const challengeGoal = Math.max(1, Number(challenge?.goal ?? challenge?.target ?? 1));
+  const cheats = [
+    radarData?.activeCheats?.seaways && 'DRYWHEELS',
+    radarData?.activeCheats?.flyingCars && 'FLYING CARS',
+    radarData?.activeCheats?.nutterTools && 'FULLCLIP',
+  ].filter(Boolean);
+  const buffs = [
+    (radarData?.bodyguardSec || 0) > 0 && `🕶️ Bram bodyguard ${Math.ceil(radarData.bodyguardSec)}s`,
+    (radarData?.colaBuffSec || 0) > 0 && `⚡ Solmar Cola +25% speed ${Math.ceil(radarData.colaBuffSec)}s`,
+  ].filter(Boolean);
+
+  // Messages live in one place and leave on their own; the clock only runs while they can be seen
+  const feed = onScreen && !anyModalOpen && !radarData.cutscene
+    ? freshFeed(messages, seenRef.current, performance.now())
+    : [];
+  const canInvite = roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1);
+  const district = radarData?.self ? getDistrictAt(radarData.self.x, radarData.self.z) : '';
+  const packages = radarData?.packages;
+  const secretsFound = radarData?.secrets
+    ? radarData.secrets.found ?? radarData.secrets.discovered ?? radarData.secrets.ids?.length ?? 0
+    : null;
+  const districtFresh = useRecent(`${onScreen}|${district}|${packages?.collected}|${secretsFound}`, 5000);
+  const weaponFresh = useRecent(`${onScreen}|${weapon.id}|${weapon.ammo}|${weapon.reloading}`, 3000);
+  const lockHintFresh = useRecent(`${pointerLocked}|${onScreen}`, 8000);
+  const weaponOpen = weaponFresh || Boolean(weapon.reloading);
+
+  // Prompts and status lines only while the player is actually in control
+  const playing = !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0;
+  const onFoot = playing && !driving;
+  const noPayphone = !radarData?.nearPayphone;
+  const oxygen = radarData?.swimOxygen ?? 100;
+  const drowning = oxygen <= 30 || radarData?.isSinking;
+  const banners = !anyModalOpen && !introActive;
+
+  const openFrom = (action) => () => {
+    setMenuOpen(false);
+    action?.();
+  };
+
+  const copyInvite = () => {
+    const inviteId = roomMeta.code || roomMeta.id;
+    const url = `${window.location.origin}/?room=${encodeURIComponent(inviteId)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 2000);
+  };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 select-none">
+    // A mouse click on a HUD button must not leave the focus there, or Space would press it again
+    <div
+      className="pointer-events-none fixed inset-0 z-20 select-none"
+      onMouseDown={(e) => {
+        if (e.target.closest('button, [role="button"]')) e.preventDefault();
+      }}
+    >
       {/* RED DAMAGE FLASH */}
       <div
         className={`fixed inset-0 transition-opacity duration-200 ${damageFlash ? 'opacity-100' : 'opacity-0'}`}
@@ -593,9 +818,9 @@ export default function HUD({
       />
 
       {/* DEEP UNDERWATER SUBMERGED BLUE SCREEN TINT */}
-      {radarData?.isSubmerged && !anyModalOpen && !introActive && (
+      {radarData?.isSubmerged && banners && (
         <div
-          className="pointer-events-none fixed inset-0 z-10 transition-opacity duration-300"
+          className="pointer-events-none fixed inset-0 transition-opacity duration-300"
           style={{
             background:
               'radial-gradient(ellipse at center, rgba(4, 52, 82, 0.28) 0%, rgba(2, 28, 56, 0.62) 100%)',
@@ -604,10 +829,10 @@ export default function HUD({
         />
       )}
 
-      {/* TROPICAL MIAMI STORM LIGHTNING FLASH */}
+      {/* TROPICAL SOLMAR STORM LIGHTNING FLASH */}
       {(radarData?.lightningFlash || 0) > 0.02 && (
         <div
-          className="pointer-events-none fixed inset-0 z-30"
+          className="pointer-events-none fixed inset-0"
           style={{
             backgroundColor: `rgba(224, 242, 254, ${Math.min(0.42, (radarData?.lightningFlash || 0) * 0.48).toFixed(3)})`,
           }}
@@ -617,9 +842,7 @@ export default function HUD({
       {/* NITRO HIGH-SPEED RADIAL CYAN/PINK EDGE VIGNETTE */}
       <div
         className={`fixed inset-0 pointer-events-none transition-opacity duration-300 ${
-          driving?.nitroActive && driving.kmh > 105 && !introActive && !anyModalOpen
-            ? 'opacity-100'
-            : 'opacity-0'
+          driving?.nitroActive && driving.kmh > 105 && banners ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
           background:
@@ -629,445 +852,192 @@ export default function HUD({
         }}
       />
 
-      {/* TOP-LEFT: Ultra-clean Solmar Chat + Compact Mission Card (unobtrusive, leaves 90% screen pure 3D Miami!) */}
+      {/* TOP-LEFT: what to do now, then the one message feed */}
       {!introActive && (
-      <div className="absolute top-12 left-4 w-60 lg:w-68 max-w-[calc(100vw-2rem)] space-y-1.5">
-        <div>
-          <div
-            ref={feedRef}
-            className={`${chatOpen || (feedFresh && messages.length > 0) ? '' : 'hidden'} max-h-36 overflow-y-auto space-y-1 rounded-xl px-3 py-2 transition backdrop-blur-md ${
-              chatOpen
-                ? 'border border-[#00f0ff]/60 pointer-events-auto'
-                : 'border border-white/15'
-            }`}
-            style={{ backgroundColor: chatOpen ? 'rgba(9, 6, 22, 0.92)' : 'rgba(9, 6, 22, 0.78)' }}
-          >
-            {messages.length === 0 ? (
-              <div className="text-xs text-white/50">
-                <span className="font-mono text-cyan-300">M</span> Map &bull;{' '}
-                <span className="font-mono text-cyan-300">Q</span> Story &bull;{' '}
-                <span className="font-mono text-cyan-300">F</span> Car &bull;{' '}
-                <span className="font-mono text-cyan-300">B</span> Shop &bull;{' '}
-                <span className="font-mono text-cyan-300">T</span> Chat
+        <div className="absolute left-4 top-4 flex w-64 max-w-[45vw] flex-col items-start gap-2 max-sm:top-16">
+          {radarData?.hot && (
+            <div className={`hud-panel w-full border-l-4 p-2.5 ${radarData.hot.mine ? 'border-l-emerald-400' : 'border-l-[#ffd23f]'}`}>
+              <div className="flex items-start justify-between gap-2 text-sm font-bold leading-snug text-white">
+                <span>{radarData.hot.title}</span>
+                {!radarData.hot.mine && radarData.hot.phase !== 'won' && (
+                  <span className="shrink-0 font-mono text-[#ffd23f]">{radarData.hot.dist}m</span>
+                )}
               </div>
-            ) : (
-              messages.map((m) =>
-                m.system ? (
-                  <div key={m.id} className="text-xs text-[#ffb347] leading-snug">
-                    &bull; {m.text}
+              {radarData.hot.board.map((row) => (
+                <div key={row.id} className="mt-1.5 text-xs text-white/90">
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate">{row.name}</span>
+                    <span className="font-mono tabular-nums">
+                      {row.score}/{radarData.hot.goal}
+                    </span>
                   </div>
-                ) : (
-                  <div key={m.id} className="text-xs leading-snug break-words">
-                    {m.isHost && (
-                      <span className="inline-block mr-1 text-[10px] font-bold text-[#ffb347]">
-                        [HOST]
-                      </span>
-                    )}
-                    <span className="font-semibold text-[#00f0ff]">{m.senderName}: </span>
-                    <span className="text-white/90">{m.text}</span>
+                  <div className="hud-bar mt-0.5">
+                    <div className="h-full bg-[#ffd23f]" style={{ width: `${(row.score / radarData.hot.goal) * 100}%` }} />
                   </div>
-                )
-              )
-            )}
-          </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {chatOpen ? (
-            <form
-              onSubmit={handleSubmit}
-              className="pointer-events-auto mt-1.5 flex items-center gap-1.5 rounded-xl bg-[#090616]/90 border border-[#ff2a85]/60 p-1.5 backdrop-blur-md"
-            >
-              <input
-                ref={inputRef}
-                type="text"
-                value={draft}
-                maxLength={160}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDraft('');
-                    onCloseChat();
-                  }
-                }}
-                placeholder="Type message and press Enter..."
-                className="flex-1 bg-transparent px-2 py-1 text-xs text-white placeholder-white/40 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="p-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white transition"
-              >
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            </form>
-          ) : showKeys && (
-            <div
-              className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/20 shadow-md backdrop-blur-md text-[10px] text-white"
-              style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
-            >
-              <MessageSquare className="w-3 h-3 text-[#00f0ff] shrink-0" />
-              <span>
-                <span className="font-mono font-bold text-[#7ee8fa]">WASD</span> Move &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">Click</span> Look/Hit &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">Shift</span> Run &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">M</span> Map &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">Q</span> Story &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">B</span> Shop &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">F</span> Car &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">V</span> Cam &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">K</span> Rain &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">J</span> Radio &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">T</span> Chat &bull;{' '}
-                <span className="font-mono font-bold text-[#7ee8fa]">N</span> Mute
+          {mission && (
+            <div className="hud-panel w-full border-l-4 border-l-[#ffb347] px-3 py-2">
+              <div className="hud-title flex items-center justify-between gap-2 text-[#ffb347]">
+                <span className="truncate">{mission.title}</span>
+                {mission.timeLeft !== null ? (
+                  <span className="shrink-0 font-mono text-pink-300">{mission.timeLeft}s</span>
+                ) : (
+                  <span className="shrink-0 font-mono text-white/60">
+                    {mission.number}/{mission.total}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 line-clamp-3 text-sm leading-snug text-white">{missionStageObjective}</div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/60">
+                <span className="truncate capitalize">
+                  {missionActionTag?.toLowerCase()}
+                  {missionActionTag && missionTotalStages > 1 && ' · '}
+                  {missionTotalStages > 1 && `Stage ${missionStageNum}/${missionTotalStages}`}
+                </span>
+                <span className="shrink-0 font-mono font-bold text-[#00f0ff]">{mission.distMeters}m</span>
+              </div>
+            </div>
+          )}
+
+          {sideJob && (
+            <div className={`hud-panel w-full border-l-4 px-3 py-2 ${sideJobStyle.edge}`}>
+              <div className={`hud-title flex items-center justify-between gap-2 ${sideJobStyle.text}`}>
+                <span className="truncate">
+                  {sideJobStyle.name} {sideJob.kind === 'vigilante' ? 'Lv.' : '#'}
+                  {sideJobNumber}
+                </span>
+                {sideJobTimeLeft !== null && <span className="shrink-0 font-mono">{sideJobTimeLeft}s</span>}
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-sm text-white">
+                <span className="truncate">{sideJobLabel}</span>
+                <span className={`shrink-0 font-mono text-xs font-bold ${sideJobStyle.text}`}>{sideJobDist}m</span>
+              </div>
+            </div>
+          )}
+
+          {!anyModalOpen && challengeCur > 0 && (
+            <Meter
+              tone="gold"
+              label={`${challenge.title || challenge.name || 'Challenge'}${
+                Number(challenge.reward) > 0 ? ` · +$${Number(challenge.reward).toLocaleString('en-US')}` : ''
+              }`}
+              value={`${Math.min(Math.round(challengeCur), challengeGoal)}${challenge.unit || ''}/${challengeGoal}${challenge.unit || ''}`}
+              pct={(challengeCur / challengeGoal) * 100}
+              fill="#ffd84d"
+            />
+          )}
+
+          {/* The route pill at the top already names the pin, so this is only for a pin with no route */}
+          {activeGps && !gpsPill && radarData?.self && (
+            <div className="hud-panel flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs text-white">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#ff2e97]" />
+                <span className="truncate">{activeGps.label}</span>
+              </span>
+              <span className="shrink-0 font-mono text-[#ff70b8]">
+                {Math.round(Math.hypot(activeGps.x - radarData.self.x, activeGps.z - radarData.self.z))}m
               </span>
             </div>
           )}
-        </div>
 
-        {radarData?.hot && (
-          <div
-            className={`rounded-xl border-2 p-2.5 ${radarData.hot.mine ? 'border-emerald-400' : 'border-[#ffd23f]'}`}
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
-          >
-            <div className="flex items-start justify-between gap-2 text-sm font-bold leading-snug text-white">
-              <span>{radarData.hot.title}</span>
-              {!radarData.hot.mine && radarData.hot.phase !== 'won' && (
-                <span className="shrink-0 font-mono text-[#ffd23f]">{radarData.hot.dist}m</span>
-              )}
+          {!anyModalOpen && [...buffs, ...cheats].map((label) => (
+            <div key={label.replace(/ \d+s$/, '')} className="hud-panel px-2.5 py-1 text-xs font-semibold text-[#80ecff]">
+              {label}
             </div>
-            {radarData.hot.board.map((row) => (
-              <div key={row.id} className="mt-1.5 text-xs text-white/90">
-                <div className="flex justify-between gap-2">
-                  <span className="truncate">{row.name}</span>
-                  <span className="font-mono tabular-nums">
-                    {row.score}/{radarData.hot.goal}
-                  </span>
-                </div>
-                <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full bg-[#ffd23f]" style={{ width: `${(row.score / radarData.hot.goal) * 100}%` }} />
-                </div>
+          ))}
+
+          {chatOpen ? (
+            <div className="pointer-events-auto w-72 max-w-[80vw] max-sm:w-full">
+              <div ref={feedRef} className="hud-panel max-h-48 space-y-1 overflow-y-auto px-3 py-2 text-xs">
+                {messages.length === 0 && <div className="text-white/60">No messages yet. Try /help</div>}
+                {messages.map((m) => (
+                  <ChatLine key={m.id} message={m} />
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-
-        {/* Active Story Mission Tracker Card (Multi-Stage + Action Tag) */}
-        {mission && (
-          <div
-            className="rounded-xl border border-[#ffb347]/70 backdrop-blur-md p-2.5 shadow-lg"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-display font-bold uppercase tracking-wider text-[#ffb347]">
-              <span className="flex items-center gap-1 min-w-0 truncate">
-                <Compass className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  Ch.{mission.number}/{mission.total}: {mission.title}
-                </span>
-              </span>
-              {mission.timeLeft !== null && (
-                <span className="font-mono px-1.5 py-0.5 rounded bg-[#ff2a85]/30 text-pink-200 shrink-0">
-                  {mission.timeLeft}s
-                </span>
-              )}
-            </div>
-            {(missionActionTag || missionTotalStages > 1) && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {missionActionTag && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded border text-[9px] font-display font-black uppercase tracking-wider leading-none ${getActionTagBadgeClass(
-                      missionActionTag
-                    )}`}
-                  >
-                    {missionActionTag}
-                  </span>
-                )}
-                <span className="px-1.5 py-0.5 rounded border border-[#00f0ff]/60 bg-[#00f0ff]/10 font-mono text-[9px] font-bold uppercase tracking-wider text-[#80ecff] leading-none">
-                  STAGE {missionStageNum}/{missionTotalStages}
-                </span>
-              </div>
-            )}
-            <div className="mt-1.5 flex items-start justify-between gap-2 text-xs text-white/95 leading-snug">
-              <span className="line-clamp-2 pr-1">{missionStageObjective}</span>
-              <span className="font-mono text-[11px] font-bold text-[#00f0ff] shrink-0">
-                {mission.distMeters}m
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Live Challenge Tracker + Active Tactical Buff Pills */}
-        {!anyModalOpen && ((radarData?.challenge?.cur ?? radarData?.challenge?.progress ?? 0) > 0 || (radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
-          <div className="space-y-1.5">
-            {(radarData?.challenge?.cur ?? radarData?.challenge?.progress ?? 0) > 0 && (() => {
-              const ch = radarData.challenge;
-              const cur = Math.max(0, Number(ch.cur ?? ch.current ?? ch.progress ?? 0));
-              const goal = Math.max(1, Number(ch.goal ?? ch.target ?? 1));
-              const pct = Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
-              const reward = Number(ch.reward ?? 0);
-              const unit = ch.unit || '';
-              return (
-                <div
-                  className="rounded-xl border border-[#ffd84d]/70 backdrop-blur-md p-2.5 shadow-lg"
-                  style={{
-                    backgroundColor: 'rgba(18, 8, 28, 0.86)',
-                    boxShadow: '0 0 18px rgba(255, 216, 77, 0.22)',
+              <form onSubmit={handleSubmit} className="hud-panel mt-1.5 flex items-center gap-1.5 p-1.5">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={draft}
+                  maxLength={160}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDraft('');
+                      onCloseChat();
+                    }
                   }}
-                >
-                  <div className="flex items-center justify-between gap-1.5 text-[10px] font-display font-black uppercase tracking-wider">
-                    <span className="text-[#ffd84d] truncate">⚡ LIVE CHALLENGE</span>
-                    {reward > 0 && (
-                      <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shrink-0">
-                        +${reward.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/95">
-                    <span className="truncate font-semibold">{ch.title || ch.name}</span>
-                    <span className="font-mono text-[11px] font-bold text-[#ff70b8] shrink-0 tabular-nums">
-                      {Math.min(Math.round(cur), goal)}{unit}/{goal}{unit}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 w-full h-1.5 rounded-full bg-black/75 border border-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-200"
-                      style={{
-                        width: `${pct}%`,
-                        background: 'linear-gradient(90deg, #ffd84d 0%, #ff5fa2 100%)',
-                        boxShadow: '0 0 8px rgba(255, 95, 162, 0.75)',
-                      }}
-                    />
-                  </div>
+                  placeholder="Type message and press Enter..."
+                  aria-label="Chat message"
+                  className="min-w-0 flex-1 bg-transparent px-2 py-1 text-xs text-white placeholder-white/50 focus:outline-none"
+                />
+                <button type="submit" aria-label="Send" className="rounded-lg bg-[#ff2a85] p-1.5 text-white transition hover:bg-[#ff4294]">
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div role="log" className="flex w-full flex-col items-start gap-1 text-xs">
+              {feed.map((m) => (
+                <div key={m.id} className="hud-panel max-w-full px-2.5 py-1">
+                  <ChatLine message={m} />
                 </div>
-              );
-            })()}
-
-            {((radarData?.bodyguardSec || 0) > 0 || (radarData?.colaBuffSec || 0) > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(radarData?.bodyguardSec || 0) > 0 && (
-                  <span
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-400/80 text-[10px] font-display font-black uppercase tracking-wider text-emerald-200 backdrop-blur-md"
-                    style={{
-                      backgroundColor: 'rgba(6, 36, 24, 0.90)',
-                      boxShadow: '0 0 14px rgba(16, 185, 129, 0.45)',
-                    }}
-                  >
-                    🕶️ BRAM BODYGUARD: {Math.ceil(radarData.bodyguardSec)}s
-                  </span>
-                )}
-                {(radarData?.colaBuffSec || 0) > 0 && (
-                  <span
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#00f0ff]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#80ecff] backdrop-blur-md"
-                    style={{
-                      backgroundColor: 'rgba(6, 28, 42, 0.90)',
-                      boxShadow: '0 0 14px rgba(0, 240, 255, 0.40)',
-                    }}
-                  >
-                    ⚡ SOLMAR COLA +25% SPD: {Math.ceil(radarData.colaBuffSec)}s
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Active Side Job Card (Taxi Fare / Vigilante / The Operator Payphone Contract) */}
-        {sideJob && (
-          <div
-            className={`rounded-xl border backdrop-blur-md p-2.5 shadow-lg ${
-              sideJob.kind === 'taxi'
-                ? 'border-yellow-400/80'
-                : sideJob.kind === 'hit'
-                  ? 'border-[#00f0ff]/80'
-                  : 'border-rose-500/80'
-            }`}
-            style={{
-              backgroundColor:
-                sideJob.kind === 'taxi'
-                  ? 'rgba(30, 22, 6, 0.88)'
-                  : sideJob.kind === 'hit'
-                    ? 'rgba(6, 28, 42, 0.90)'
-                    : 'rgba(26, 8, 24, 0.88)',
-              boxShadow:
-                sideJob.kind === 'hit'
-                  ? '0 0 16px rgba(0, 240, 255, 0.35), inset 0 0 0 1px rgba(0, 240, 255, 0.30)'
-                  : sideJob.kind === 'vigilante'
-                    ? '0 0 14px rgba(59, 130, 246, 0.35), inset 0 0 0 1px rgba(59, 130, 246, 0.35)'
-                    : undefined,
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 text-[10px] font-display font-black uppercase tracking-wider">
-              {sideJob.kind === 'taxi' ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-yellow-400/20 border border-yellow-400/60 text-yellow-300">
-                  🚕 TAXI FARE #{sideJobNumber}
-                </span>
-              ) : sideJob.kind === 'courier' ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-400/20 border border-emerald-400/70 text-emerald-200">
-                  🍕 COURIER #{sideJobNumber}
-                </span>
-              ) : sideJob.kind === 'hit' ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-400/20 border border-[#00f0ff]/70 text-[#80ecff]">
-                  ☎ THE OPERATOR HIT #{sideJobNumber}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-sky-400/70 text-rose-200">
-                  🚨 VIGILANTE LV.{sideJobNumber}
-                </span>
-              )}
-              {sideJobTimeLeft !== null && (
-                <span
-                  className={`font-mono px-1.5 py-0.5 rounded font-bold ${
-                    sideJob.kind === 'taxi'
-                      ? 'bg-yellow-400/20 text-yellow-200'
-                      : sideJob.kind === 'courier'
-                        ? 'bg-emerald-500/30 text-emerald-200'
-                        : sideJob.kind === 'hit'
-                          ? 'bg-cyan-500/30 text-cyan-200'
-                          : 'bg-sky-500/30 text-sky-200'
-                  }`}
-                >
-                  {sideJobTimeLeft}s
-                </span>
+              ))}
+              {killFeed.map((k) => (
+                <div key={k.id} className="hud-panel inline-flex max-w-full items-center gap-1.5 px-2.5 py-1">
+                  <Skull className="h-3.5 w-3.5 shrink-0 text-[#ff2a85]" />
+                  <span className="truncate font-semibold text-[#00f0ff]">{k.killerName}</span>
+                  <span className="shrink-0 font-mono text-[#ffb347]">{k.weapon}</span>
+                  <span className="truncate font-semibold text-pink-200">{k.victimName}</span>
+                </div>
+              ))}
+              {toastText && !anyModalOpen && (
+                <div className="hud-panel max-w-full border-l-4 border-l-[#ffd84d] px-2.5 py-1.5 font-semibold text-[#ffe9a3]">
+                  {toastText}
+                </div>
               )}
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs text-white/90">
-              <span className="truncate pr-2 font-medium">{sideJobLabel}</span>
-              <span
-                className={`font-mono text-[11px] font-bold shrink-0 ${
-                  sideJob.kind === 'taxi'
-                    ? 'text-yellow-300'
-                    : sideJob.kind === 'courier'
-                      ? 'text-emerald-300'
-                      : sideJob.kind === 'hit'
-                        ? 'text-[#00f0ff]'
-                        : 'text-sky-300'
-                }`}
-              >
-                {sideJobDist}m
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Active Custom GPS Waypoint Tracker */}
-        {activeGps && radarData?.self && (
-          <div
-            className="rounded-xl border border-[#ff2e97]/60 backdrop-blur-md px-2.5 py-1.5 shadow-lg flex items-center justify-between text-xs"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.86)' }}
-          >
-            <span className="inline-flex items-center gap-1.5 truncate pr-2 text-pink-200 font-medium">
-              <MapPin className="w-3.5 h-3.5 text-[#ff2e97] shrink-0" />
-              <span className="truncate">{activeGps.label}</span>
-            </span>
-            <span className="font-mono text-[11px] text-[#ff70b8] shrink-0">
-              {Math.round(Math.hypot(activeGps.x - radarData.self.x, activeGps.z - radarData.self.z))}m
-            </span>
-          </div>
-        )}
-
-        {/* Active Cheat Code Pills */}
-        {(radarData?.activeCheats?.seaways ||
-          radarData?.activeCheats?.flyingCars ||
-          radarData?.activeCheats?.nutterTools) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {radarData.activeCheats.seaways && (
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#80ecff] shadow-neon-cyan backdrop-blur-md"
-                style={{ backgroundColor: 'rgba(6, 26, 46, 0.90)' }}
-              >
-                DRYWHEELS
-              </span>
-            )}
-            {radarData.activeCheats.flyingCars && (
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#ff5fa2]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#ffb3d9] shadow-neon-pink backdrop-blur-md"
-                style={{ backgroundColor: 'rgba(38, 10, 44, 0.90)' }}
-              >
-                FLYING CARS
-              </span>
-            )}
-            {radarData.activeCheats.nutterTools && (
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[#ffd84d]/80 text-[10px] font-display font-black uppercase tracking-wider text-[#ffd84d] shadow-lg backdrop-blur-md"
-                style={{ backgroundColor: 'rgba(42, 26, 8, 0.90)' }}
-              >
-                FULLCLIP
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Kill Feed */}
-        {killFeed.length > 0 && (
-          <div className="space-y-1">
-            {killFeed.map((k) => (
-              <div
-                key={k.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#090616]/90 border border-[#ff2a85]/50 text-xs backdrop-blur-md"
-              >
-                <Skull className="w-3.5 h-3.5 text-[#ff2a85] shrink-0" />
-                <span className="font-semibold text-[#00f0ff]">{k.killerName}</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-[#ffb347]">
-                  {k.weapon}
-                </span>
-                <span className="font-semibold text-pink-200">{k.victimName}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
       )}
 
-      {/* TOP-CENTER: Google Maps-Style Live Turn-by-Turn GPS Navigation Pill (when Custom GPS Pin is set) */}
-      {customWaypoint &&
-        radarData?.gpsRoute &&
-        !introActive &&
-        !anyModalOpen &&
-        !radarData?.sniperZoom &&
-        wastedState.seconds === 0 && (
-          <div className="pointer-events-auto fixed left-1/2 -translate-x-1/2 top-14 z-20 flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl border-2 border-[#ff2e97]/80 shadow-xl backdrop-blur-md max-w-[92vw]"
-            style={{
-              backgroundColor: 'rgba(13, 6, 28, 0.92)',
-              boxShadow: '0 0 22px rgba(255, 46, 151, 0.35), 0 0 12px rgba(0, 240, 255, 0.25)',
-            }}
-          >
-            <div className="w-8 h-8 rounded-lg bg-[#ff2e97]/25 border border-[#ff5fa2]/80 flex items-center justify-center text-base font-black text-[#80ecff] shrink-0">
-              {radarData.gpsRoute.nextTurn?.action === 'left'
-                ? '↰'
-                : radarData.gpsRoute.nextTurn?.action === 'right'
-                  ? '↱'
-                  : radarData.gpsRoute.nextTurn?.action === 'uturn'
-                    ? '↩'
-                    : radarData.gpsRoute.nextTurn?.action === 'arrive'
-                      ? '🏁'
-                      : '↑'}
+      {/* TOP-CENTRE: one column, so route, radio, fight bars and titles can never sit on each other */}
+      <div className="fixed left-1/2 top-4 z-30 flex w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-2 max-lg:top-52">
+        {radarData?.inMalibuVip && banners && wastedState.seconds === 0 && (
+          <div className="hud-panel hud-title px-3 py-1 text-[#ffd84d]">✨ Club Meridian VIP lounge</div>
+        )}
+
+        {gpsPill && banners && !radarData.sniperZoom && wastedState.seconds === 0 && (
+          <div className="hud-panel pointer-events-auto flex max-w-full items-center gap-2.5 px-3 py-1.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#ff2e97]/25 text-base font-black text-[#80ecff]">
+              {{ left: '↰', right: '↱', uturn: '↩', arrive: '🏁' }[radarData.gpsRoute.nextTurn?.action] || '↑'}
             </div>
-            <div className="min-w-0 leading-tight">
-              <div className="flex items-center gap-2 text-[11px] font-display font-bold text-white truncate">
-                <span className="truncate">
-                  {radarData.gpsRoute.nextTurn?.label || `Route to ${customWaypoint.label}`}
-                </span>
+            <div className="min-w-0 text-xs leading-snug">
+              <div className="flex items-center gap-2 font-bold text-white">
+                <span className="truncate">{radarData.gpsRoute.nextTurn?.label || `Route to ${customWaypoint.label}`}</span>
                 {radarData.gpsRoute.nextTurn?.distMeters > 0 && (
-                  <span className="font-mono text-[#ffd84d] shrink-0">
-                    in {radarData.gpsRoute.nextTurn.distMeters}m
-                  </span>
+                  <span className="shrink-0 font-mono text-[#ffd84d]">in {radarData.gpsRoute.nextTurn.distMeters}m</span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-200 mt-0.5 truncate">
-                <span className="text-pink-300 font-semibold truncate">{customWaypoint.label}</span>
-                <span>&bull;</span>
-                <span className="text-[#80ecff] font-bold shrink-0">
-                  {radarData.gpsRoute.totalMeters}m
-                </span>
-                <span>&bull;</span>
-                <span className="text-emerald-300 shrink-0">~{radarData.gpsRoute.etaSec}s</span>
+              <div className="flex items-center gap-2 font-mono text-cyan-200">
+                <span className="truncate text-pink-300">{customWaypoint.label}</span>
+                <span className="shrink-0">{radarData.gpsRoute.totalMeters}m</span>
+                <span className="shrink-0 text-emerald-300">~{radarData.gpsRoute.etaSec}s</span>
               </div>
             </div>
             {onClearWaypoint && (
               <button
                 type="button"
                 onClick={onClearWaypoint}
-                className="ml-1 px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-rose-500/40 text-white/80 hover:text-white text-xs font-bold transition shrink-0"
+                className="shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-sm text-white/80 transition hover:bg-rose-500/40 hover:text-white"
                 title="Clear GPS Route"
+                aria-label="Clear GPS Route"
               >
                 ×
               </button>
@@ -1075,1406 +1045,494 @@ export default function HUD({
           </div>
         )}
 
-      {/* TOP-CENTER: Toast Notification Only (zero overlap with GPS bar, VIP header, or top-right server bar!) */}
-      {toastText && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none flex flex-col items-center ${
-            radioBanner && !introActive && !anyModalOpen
-              ? 'top-3'
-              : (customWaypoint && radarData?.gpsRoute) || radarData?.inMalibuVip
-                ? 'top-28'
-                : 'top-14'
-          }`}
-        >
+        {radarData?.stuntSlowMo && banners && (
+          <div className="hud-panel hud-title px-3 py-1 text-[#ffd84d]">⚡ Unique stunt jump · slow-mo</div>
+        )}
+
+        {radioBanner && banners && (
           <div
-            className="px-4 py-1.5 rounded-full border border-[#ff5fa2]/80 text-xs font-display font-bold tracking-wide text-[#ffd84d] shadow-xl backdrop-blur-md"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
+            className="hud-panel flex flex-col items-center border-b-2 px-5 py-2 text-center"
+            style={{ borderBottomColor: radioBanner.color || '#ff5fa2' }}
           >
-            {toastText}
-          </div>
-        </div>
-      )}
-
-      {/* TOP-CENTER ACTION MISSION WIDGETS: Boss Health Bar, Bank Vault Crack Meter & Rampage Frenzy (hidden while scoped) */}
-      {hasTopCenterAction && !introActive && !anyModalOpen && !radarData?.sniperZoom && wastedState.seconds === 0 && (
-        <div
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[380px] max-w-[calc(100vw-2rem)] transition-all duration-200 ${
-            radioBanner
-              ? 'top-44'
-              : missionBannerTitle || cinematicBanner?.type === 'mission_passed'
-              ? 'top-48'
-              : toastText
-              ? 'top-24'
-              : 'top-14'
-          }`}
-        >
-          {/* ARRESTED ARREST WARNING BAR */}
-          {bustProgress > 0 && (
-            <div
-              className="w-full rounded-xl border-2 border-rose-500/90 px-3.5 py-2.5 backdrop-blur-md animate-pulse"
-              style={{
-                backgroundColor: 'rgba(20, 6, 28, 0.92)',
-                boxShadow:
-                  '0 0 26px rgba(255, 30, 66, 0.65), 0 0 18px rgba(0, 162, 255, 0.55), inset 0 0 12px rgba(255, 30, 66, 0.25)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="font-display text-xs font-black uppercase tracking-wider text-white">
-                  🚨 SPD ARRESTING — RUN OR DRIVE AWAY!
-                </span>
-                <span className="font-mono text-xs font-black tabular-nums text-[#80ecff] shrink-0">
-                  {Math.round(bustProgress * 100)}%
-                </span>
-              </div>
-              <div className="w-full h-3 rounded-full bg-black/80 border border-sky-400/60 overflow-hidden p-0.5">
-                <div
-                  className="h-full rounded-full transition-all duration-100"
-                  style={{
-                    width: `${Math.round(bustProgress * 100)}%`,
-                    background:
-                      'linear-gradient(90deg, #ff1e42 0%, #ff2a85 45%, #00a2ff 100%)',
-                    boxShadow: '0 0 12px rgba(0, 162, 255, 0.85)',
-                  }}
-                />
-              </div>
+            <div className="vc-outline font-script text-2xl leading-snug" style={{ color: radioBanner.color || '#ff5fa2' }}>
+              {radioBanner.name}
             </div>
-          )}
-
-          {/* Boss / Convoy Target Health Bar */}
-          {bossHud && (
-            <div
-              className="w-full rounded-xl border-2 border-[#ffd84d]/80 px-3.5 py-2.5 backdrop-blur-md"
-              style={{
-                backgroundColor: 'rgba(26, 6, 16, 0.92)',
-                boxShadow:
-                  '0 0 24px rgba(239, 68, 68, 0.50), inset 0 0 14px rgba(255, 216, 77, 0.16)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="inline-flex items-center gap-1.5 font-display text-xs font-black uppercase tracking-widest text-[#ffd84d] truncate">
-                  <Skull className="w-4 h-4 text-red-400 shrink-0" />
-                  <span className="truncate">{bossHud.name}</span>
-                </span>
-                <span className="font-mono text-xs font-black tabular-nums text-red-200 shrink-0">
-                  {Math.max(0, Math.round(bossHud.hp))} / {bossHud.maxHp} HP
-                </span>
-              </div>
-              <div className="w-full h-3.5 rounded-full bg-black/80 border border-[#ffd84d]/50 overflow-hidden p-0.5">
-                <div
-                  className="h-full rounded-full transition-all duration-150"
-                  style={{
-                    width: `${Math.max(
-                      0,
-                      Math.min(100, (bossHud.hp / bossHud.maxHp) * 100)
-                    )}%`,
-                    background:
-                      'linear-gradient(90deg, #dc2626 0%, #ef4444 55%, #f59e0b 85%, #ffd84d 100%)',
-                    boxShadow: '0 0 12px rgba(239, 68, 68, 0.85)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Bank Vault Hold Progress Bar */}
-          {holdProgress !== null && (
-            <div
-              className="w-full rounded-xl border-2 border-[#ffd84d]/90 px-3.5 py-2.5 backdrop-blur-md"
-              style={{
-                backgroundColor: 'rgba(28, 18, 6, 0.92)',
-                boxShadow:
-                  '0 0 26px rgba(255, 216, 77, 0.45), inset 0 0 14px rgba(255, 216, 77, 0.18)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="font-display text-xs font-black uppercase tracking-wider text-[#ffd84d]">
-                  🔓 CRACKING BANK VAULT &mdash; {Math.round(holdProgress)}%
-                </span>
-              </div>
-              <div className="w-full h-3 rounded-full bg-black/80 border border-[#ffd84d]/50 overflow-hidden p-0.5">
-                <div
-                  className="h-full rounded-full transition-all duration-150"
-                  style={{
-                    width: `${Math.round(holdProgress)}%`,
-                    background:
-                      'linear-gradient(90deg, #f59e0b 0%, #ffd84d 60%, #fef08a 100%)',
-                    boxShadow: '0 0 14px rgba(255, 216, 77, 0.85)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Rampage Frenzy HUD */}
-          {rampageHud && (
-            <div
-              className="w-full rounded-xl border-2 border-[#ff2a85]/90 px-3.5 py-2.5 backdrop-blur-md"
-              style={{
-                backgroundColor: 'rgba(34, 6, 22, 0.92)',
-                boxShadow:
-                  '0 0 26px rgba(255, 42, 133, 0.55), inset 0 0 14px rgba(255, 42, 133, 0.20)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-xs sm:text-sm font-black uppercase tracking-wider text-[#ff70b8] animate-pulse">
-                  💀 RAMPAGE: {rampageHud.kills} / {rampageHud.target} KILLS &bull;{' '}
-                  {Math.max(0, Math.ceil(rampageHud.timeLeft))}s
-                </span>
-              </div>
-              {rampageHud.name && (
-                <div className="mt-1 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-pink-200/80">
-                  <span className="truncate">{rampageHud.name}</span>
-                  <span>
-                    {Math.min(
-                      100,
-                      Math.round((rampageHud.kills / Math.max(1, rampageHud.target)) * 100)
-                    )}
-                    %
-                  </span>
-                </div>
-              )}
-              <div className="mt-1.5 w-full h-2 rounded-full bg-black/80 border border-[#ff2a85]/50 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-150"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round((rampageHud.kills / Math.max(1, rampageHud.target)) * 100)
-                    )}%`,
-                    background: 'linear-gradient(90deg, #dc2626 0%, #ff2a85 60%, #ff70b8 100%)',
-                    boxShadow: '0 0 10px rgba(255, 42, 133, 0.85)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ICONIC 1986 arcade SOLMAR TOP-CENTER NEON RADIO STATION BANNER */}
-      {radioBanner && !introActive && !anyModalOpen && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center px-4">
-          <style>{`
-            @keyframes vcRadioEq {
-              0%, 100% { transform: scaleY(0.28); }
-              50% { transform: scaleY(1); }
-            }
-          `}</style>
-          <div
-            className="px-6 py-2.5 rounded-2xl border backdrop-blur-md flex flex-col items-center text-center shadow-2xl"
-            style={{
-              backgroundColor: 'rgba(9, 6, 22, 0.86)',
-              borderColor: radioBanner.color || '#ff5fa2',
-              boxShadow: `0 0 24px ${radioBanner.color || '#ff5fa2'}55, inset 0 0 14px ${
-                radioBanner.color || '#ff5fa2'
-              }26`,
-            }}
-          >
-            <div className="flex items-center gap-3">
-              {radioBanner.id !== 'off' ? (
-                <div className="flex items-end gap-1 h-5" aria-hidden="true">
-                  {[
-                    { dur: '0.52s', delay: '0s' },
-                    { dur: '0.68s', delay: '0.12s' },
-                    { dur: '0.46s', delay: '0.06s' },
-                    { dur: '0.62s', delay: '0.18s' },
-                    { dur: '0.55s', delay: '0.09s' },
-                  ].map((bar, idx) => (
-                    <span
-                      key={idx}
-                      className="w-1 h-5 rounded-full origin-bottom"
-                      style={{
-                        backgroundColor: radioBanner.color || '#ff5fa2',
-                        boxShadow: `0 0 8px ${radioBanner.color || '#ff5fa2'}`,
-                        animation: `vcRadioEq ${bar.dur} ease-in-out ${bar.delay} infinite`,
-                      }}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Radio className="w-4 h-4 text-slate-400" />
-              )}
-              <div
-                className="font-script text-3xl sm:text-4xl vc-outline leading-none tracking-wide"
-                style={{
-                  color: radioBanner.color || '#ff5fa2',
-                  textShadow: `0 0 14px ${radioBanner.color || '#ff5fa2'}99, -2px -2px 0 #090612, 2px -2px 0 #090612, -2px 2px 0 #090612, 2px 2px 0 #090612`,
-                }}
-              >
-                {radioBanner.name}
-              </div>
-            </div>
-            <div className="mt-1 flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-white/80">
+            <div className="flex items-center gap-2 text-xs text-white/70">
+              {radioBanner.id === 'off' && <Radio className="h-3.5 w-3.5" />}
               <span>{radioBanner.genre || 'Solmar FM'}</span>
-              <span className="text-white/30">&bull;</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[#80ecff]">
-                [J] Tune
-              </span>
+              <Key>J</Key>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* BOTTOM-CENTER: High-Contrast Mouse Lock Pill (never collides with top bar or archway!) */}
-      {!pointerLocked && !anyModalOpen && !chatOpen && !introActive && !storyDialogue && wastedState.seconds === 0 && (
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2">
-          <button
-            type="button"
-            onClick={onRequestPointerLock}
-            className="pointer-events-auto px-4 py-1.5 rounded-full border border-[#00f0ff]/80 hover:border-[#ff5fa2] text-[11px] font-display font-bold uppercase tracking-wider text-[#80ecff] hover:text-white shadow-neon-cyan backdrop-blur-md transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
-          >
-            Click to Lock Mouse &bull; Right-Drag Look
-          </button>
-        </div>
-      )}
+        {banners && !radarData?.sniperZoom && wastedState.seconds === 0 && (
+          <>
+            {bustProgress > 0 && (
+              <Meter tone="red" label="🚨 SPD arresting: run or drive away!" value={`${Math.round(bustProgress * 100)}%`} pct={bustProgress * 100} fill="#ff1e42" />
+            )}
+            {bossHud && (
+              <Meter tone="gold" label={bossHud.name} value={`${Math.max(0, Math.round(bossHud.hp))} / ${bossHud.maxHp} HP`} pct={(bossHud.hp / bossHud.maxHp) * 100} fill="#ef4444" />
+            )}
+            {holdProgress !== null && (
+              <Meter tone="gold" label="🔓 Cracking bank vault" value={`${Math.round(holdProgress)}%`} pct={holdProgress} fill="#ffd84d" />
+            )}
+            {rampageHud && (
+              <Meter
+                tone="pink"
+                label={`💀 ${rampageHud.name || 'Rampage'} · ${Math.max(0, Math.ceil(rampageHud.timeLeft))}s`}
+                value={`${rampageHud.kills} / ${rampageHud.target}`}
+                pct={(rampageHud.kills / Math.max(1, rampageHud.target)) * 100}
+                fill="#ff2a85"
+              />
+            )}
+          </>
+        )}
+
+        {missionBannerTitle && banners && (
+          <div className="mt-8 text-center">
+            <div className="vc-outline-sm hud-title tracking-[0.35em] text-[#80ecff]">
+              {storyDialogue?.chapter?.number ? `Chapter ${storyDialogue.chapter.number}` : 'Mission Started'}
+            </div>
+            <div className="vc-outline font-script text-5xl leading-snug text-[#ff5fa2]">{missionBannerTitle}</div>
+          </div>
+        )}
+
+        {/* Upper-middle and click-through, so the player can keep driving */}
+        {cinematicBanner?.type === 'mission_passed' && banners && (
+          <div className="mt-8 flex flex-col items-center text-center">
+            <div className="vc-outline font-script text-6xl leading-snug text-[#ffd84d]">{cinematicBanner.title || 'JOB DONE!'}</div>
+            {cinematicBanner.subtitle && (
+              <div className="vc-outline-sm hud-title text-sm tracking-[0.26em] text-white">{cinematicBanner.subtitle}</div>
+            )}
+            {cinematicBanner.reward && (
+              <div className="vc-outline-sm mt-1 font-display text-2xl font-black text-[#52e685]">{cinematicBanner.reward}</div>
+            )}
+          </div>
+        )}
+      </div>
 
       {radarData && (
         <FirstSteps
-          hidden={introActive || Boolean(driving || radarData.cutscene) || anyModalOpen || chatOpen || wastedState.seconds > 0 || Boolean(missionBannerTitle || cinematicBanner)}
+          hidden={introActive || Boolean(radarData.cutscene) || anyModalOpen || chatOpen || wastedState.seconds > 0 || Boolean(missionBannerTitle || cinematicBanner)}
+          self={radarData.self}
+          driving={Boolean(driving)}
         />
       )}
 
-      {/* CLASSIC arcade SOLMAR UPPER-CENTER MISSION TITLE BANNER */}
-      {missionBannerTitle && !anyModalOpen && !introActive && (
-        <div
-          className={`fixed inset-x-0 flex flex-col items-center pointer-events-none px-4 text-center ${
-            radioBanner ? 'top-36' : 'top-24'
-          }`}
-        >
-          <div className="text-[11px] font-display font-extrabold uppercase tracking-[0.35em] text-[#80ecff] vc-outline-sm">
-            {storyDialogue?.chapter?.number ? `Chapter ${storyDialogue.chapter.number}` : 'Mission Started'}
-          </div>
-          <div className="mt-0.5 font-script text-5xl sm:text-6xl text-[#ff5fa2] vc-outline drop-shadow-[0_6px_24px_rgba(255,42,133,0.85)]">
-            {missionBannerTitle}
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Parachute Skydiving Indicator Pill */}
-      {radarData?.self?.parachute && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-32' : !pointerLocked ? 'bottom-16' : 'bottom-8'
-          }`}
-        >
-          <div
-            className="px-4 py-1.5 rounded-full border-2 border-[#ff5fa2]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(26, 8, 36, 0.90)',
-              boxShadow: '0 0 20px rgba(255, 42, 133, 0.55)',
-            }}
-          >
-            🪂 PARACHUTE GLIDE &bull; ALT {Math.max(0, Math.round(radarData.self.y || 0))}m &bull; WASD Steer
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Active Button-Controlled Swimming & O2 Oxygen Breath Bar */}
-      {radarData?.self?.swimming && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-32' : !pointerLocked ? 'bottom-16' : 'bottom-8'
-          }`}
-        >
-          <div
-            className={`px-4 py-2 rounded-2xl border-2 text-xs font-display font-bold tracking-wider backdrop-blur-md whitespace-nowrap flex flex-col items-center gap-1 ${
-              (radarData.swimOxygen ?? 100) <= 30 || radarData.isSinking
-                ? 'border-red-400/90 text-red-200 animate-pulse'
-                : 'border-[#00f0ff]/80 text-[#80ecff] shadow-neon-cyan'
-            }`}
-            style={{
-              backgroundColor:
-                (radarData.swimOxygen ?? 100) <= 30 || radarData.isSinking
-                  ? 'rgba(48, 8, 18, 0.92)'
-                  : 'rgba(6, 32, 48, 0.90)',
-            }}
-          >
-            <div>
-              {radarData.isSinking
-                ? '🫧 SINKING! HOLD [SPACE] TO RISE FOR AIR!'
-                : '🌊 SWIMMING • [SPACE] Tread/Rise • [WASD] Swim • [C] Dive'}
-            </div>
-            <div className="w-56 flex items-center gap-2">
-              <span className="font-mono text-[10px] text-white/80">O2 {radarData.swimOxygen ?? 100}%</span>
-              <div className="flex-1 h-1.5 rounded-full bg-black/60 overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-100 ${
-                    (radarData.swimOxygen ?? 100) <= 30
-                      ? 'bg-red-500'
-                      : (radarData.swimOxygen ?? 100) <= 60
-                        ? 'bg-amber-400'
-                        : 'bg-[#00f0ff]'
-                  }`}
-                  style={{ width: `${Math.max(0, Math.min(100, radarData.swimOxygen ?? 100))}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Ringing The Operator Payphone Interaction Prompt */}
-      {radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-[#80ecff] backdrop-blur-md whitespace-nowrap animate-pulse"
-            style={{
-              backgroundColor: 'rgba(6, 28, 42, 0.92)',
-              boxShadow: '0 0 22px rgba(0, 240, 255, 0.55)',
-            }}
-          >
-            ☎ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Answer The Operator&apos;s Payphone (+$40 Contract)
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: 3D Solmar Petrol & Metan-Gaz Refueling Station Prompt */}
-      {radarData?.nearGasStation && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-emerald-400/90 text-xs font-display font-bold tracking-wider text-emerald-100 backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(6, 28, 22, 0.94)',
-              boxShadow: '0 0 22px rgba(16, 185, 129, 0.5)',
-            }}
-          >
-            {radarData.nearGasStation.hasVehicle ? (
-              radarData.nearGasStation.estCost > 0 ? (
-                <>
-                  ⛽ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">R</span> &bull; Refuel {radarData.nearGasStation.fuelLabel} at {radarData.nearGasStation.name} (
-                  <span className="text-emerald-300">${radarData.nearGasStation.estCost}</span>)
-                </>
-              ) : (
-                <>⛽ {radarData.nearGasStation.name} &bull; Tank 100% Full!</>
-              )
-            ) : (
-              <>⛽ {radarData.nearGasStation.name} &bull; Drive a vehicle here to refuel Benzin / Gaz / Dizel</>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: 3D Car Dealership Showroom Prompt */}
-      {radarData?.nearDealership && !radarData?.nearGasStation && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-cyan-100 backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(8, 22, 38, 0.94)',
-              boxShadow: '0 0 22px rgba(0, 240, 255, 0.5)',
-            }}
-          >
-            🚗 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Enter {radarData.nearDealership.name} (Buy Cars, SUVs, Bikes &amp; Aircraft)
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: 3D Walk-Up GULF OUTFITTERS Weapon Storefront Prompt */}
-      {radarData?.nearAmmuNation && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#ff5fa2]/90 text-xs font-display font-bold tracking-wider text-pink-100 backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(34, 6, 24, 0.92)',
-              boxShadow: '0 0 20px rgba(255, 42, 133, 0.5)',
-            }}
-          >
-            🔫 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; Enter {radarData.nearAmmuNation.name} (Weapons, Ammo &amp; Work Guide)
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Off-Road Street Race Registration Kiosk Prompt (Teleports to Starting Grid!) */}
-      {radarData?.nearStreetRace && !radarData?.nearPayphone && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#fde047]/90 text-xs font-display font-bold tracking-wider text-[#fde047] backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(14, 16, 42, 0.94)',
-              boxShadow: '0 0 22px rgba(0, 240, 255, 0.48), 0 0 12px rgba(253, 224, 71, 0.35)',
-            }}
-          >
-            🏁 Press <span className="text-white">E</span> or <span className="text-white">F</span> &bull; Enter {radarData.nearStreetRace.name}{' '}
-            {(radarData.nearStreetRace.entryFee || 0) > 0 ? (
-              <span className="text-emerald-300">
-                (<span className="text-amber-200">Entry ${radarData.nearStreetRace.entryFee}</span> &rarr; Win +${radarData.nearStreetRace.reward})
-              </span>
-            ) : (
-              <span>(+${radarData.nearStreetRace.reward})</span>
-            )}{' '}
-            &bull; Teleports to {radarData.nearStreetRace.gridLabel}
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: 1986 Club Meridian VIP Penthouse Lounge Prompts & Inside Badge */}
-      {radarData?.inMalibuVip && !anyModalOpen && !introActive && wastedState.seconds === 0 && (
-        <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-14 z-20">
-          <div
-            className="px-4 py-1 rounded-full border-2 border-[#ff2a85]/90 text-[11px] font-display font-black uppercase tracking-widest text-[#ffd84d] backdrop-blur-md shadow-xl"
-            style={{
-              backgroundColor: 'rgba(28, 6, 36, 0.90)',
-              boxShadow: '0 0 22px rgba(255, 42, 133, 0.45)',
-            }}
-          >
-            ✨ CLUB MERIDIAN — 1986 VIP PENTHOUSE LOUNGE
-          </div>
-        </div>
-      )}
-
-      {radarData?.nearVipAction && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#ff2a85]/90 text-xs font-display font-bold tracking-wider text-pink-100 backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(34, 6, 36, 0.94)',
-              boxShadow: '0 0 22px rgba(255, 42, 133, 0.55)',
-            }}
-          >
-            ✨ Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearVipAction.label}
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: 1986 Neon Casino Entrance Prompt */}
-      {radarData?.nearCasino && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#ffd84d]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap animate-pulse"
-            style={{
-              backgroundColor: 'rgba(28, 12, 36, 0.92)',
-              boxShadow: '0 0 22px rgba(255, 216, 77, 0.5)',
-            }}
-          >
-            🎰 Press <span className="text-white">E</span> or <span className="text-white">K</span> &bull; Enter {radarData.nearCasino.name} (Slots, Roulette &amp; Blackjack)
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Active Manual Tow-Rope Pulling Banner OR Hook Tow Rope Prompt */}
-      {radarData?.towingVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-48' : !pointerLocked ? 'bottom-32' : 'bottom-24'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#ffd84d]/90 text-xs font-display font-bold tracking-wider text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(32, 20, 6, 0.92)',
-              boxShadow: '0 0 22px rgba(255, 216, 77, 0.45)',
-            }}
-          >
-            🪝 PULLING <span className="text-white">{radarData.towingVehicle.name}</span> &bull; Swim to shore ({radarData.towingVehicle.distToShore}m) &bull; <span className="text-[#80ecff]">[WASD]+[SPACE]</span> &bull; <span className="text-rose-300">[R] Release</span>
-          </div>
-        </div>
-      )}
-
-      {!radarData?.towingVehicle && radarData?.nearSubmergedVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-48' : !pointerLocked ? 'bottom-32' : 'bottom-24'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-[#00f0ff]/90 text-xs font-display font-bold tracking-wider text-[#80ecff] backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(6, 26, 44, 0.92)',
-              boxShadow: '0 0 20px rgba(0, 240, 255, 0.45)',
-            }}
-          >
-            🪝 Press <span className="text-[#ffd84d]">R</span> &bull; Hook Tow Rope to Pull {radarData.nearSubmergedVehicle.name} Ashore
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-CENTER: Snack / Pizza Heal Kiosk Prompt */}
-      {radarData?.nearHealKiosk && !radarData?.nearPayphone && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${
-            storyDialogue ? 'bottom-36' : !pointerLocked ? 'bottom-20' : 'bottom-12'
-          }`}
-        >
-          <div
-            className="px-4 py-2 rounded-full border-2 border-emerald-400/90 text-xs font-display font-bold tracking-wider text-emerald-200 backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(6, 36, 22, 0.92)',
-              boxShadow: '0 0 20px rgba(74, 222, 128, 0.45)',
-            }}
-          >
-            🍕 Press <span className="text-[#ffd84d]">E</span> or <span className="text-[#ffd84d]">F</span> &bull; {radarData.nearHealKiosk.name} (Full HP &bull; $360)
-          </div>
-        </div>
-      )}
-
-      {/* UNIQUE STUNT JUMP SLOW-MOTION INDICATOR */}
-      {radarData?.stuntSlowMo && !anyModalOpen && !introActive && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none z-20">
-          <div
-            className="px-5 py-1.5 rounded-full border-2 border-[#ffd84d]/90 font-display text-xs font-black uppercase tracking-[0.25em] text-[#ffd84d] backdrop-blur-md whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(24, 6, 32, 0.85)',
-              boxShadow: '0 0 24px rgba(255, 42, 133, 0.6), 0 0 14px rgba(255, 216, 77, 0.45)',
-            }}
-          >
-            ⚡ UNIQUE STUNT JUMP &bull; SLOW-MO
-          </div>
-        </div>
-      )}
-
-      {/* ICONIC 1986 arcade SOLMAR FLOATING MISSION PASSED BANNER (non-blocking upper-middle so player can keep driving!) */}
-      {cinematicBanner?.type === 'mission_passed' && !anyModalOpen && !introActive && (
-        <div
-          className={`fixed inset-x-0 z-30 pointer-events-none flex flex-col items-center px-4 text-center ${
-            radioBanner ? 'top-40' : 'top-24 sm:top-28'
-          }`}
-        >
-          <style>{`
-            @keyframes vcMissionPop {
-              0% { opacity: 0; transform: translateY(-14px) scale(0.92); }
-              100% { opacity: 1; transform: translateY(0) scale(1); }
-            }
-          `}</style>
-          <div
-            className="px-7 sm:px-10 py-4 rounded-2xl border-2 border-[#ffd84d]/80 backdrop-blur-md flex flex-col items-center"
-            style={{
-              backgroundColor: 'rgba(12, 6, 26, 0.84)',
-              boxShadow:
-                '0 0 36px rgba(255, 42, 133, 0.48), 0 0 64px rgba(255, 216, 77, 0.30), inset 0 0 22px rgba(255, 95, 162, 0.18)',
-              animation: 'vcMissionPop 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-            }}
-          >
-            <div
-              className="font-script text-5xl sm:text-7xl vc-outline leading-none tracking-wide"
-              style={{
-                color: '#ffd84d',
-                textShadow:
-                  '0 0 18px rgba(255, 42, 133, 0.92), 0 0 38px rgba(255, 216, 77, 0.55), -2px -2px 0 #090612, 2px -2px 0 #090612, -2px 2px 0 #090612, 2px 2px 0 #090612, 0 6px 18px rgba(0, 0, 0, 0.82)',
-              }}
-            >
-              {cinematicBanner.title || 'JOB DONE!'}
-            </div>
-            {cinematicBanner.subtitle && (
-              <div className="mt-1.5 font-display text-xs sm:text-sm font-extrabold uppercase tracking-[0.26em] text-[#ff85c0] vc-outline-sm">
-                {cinematicBanner.subtitle}
-              </div>
-            )}
-            {cinematicBanner.reward && (
-              <div
-                className="mt-3 inline-flex items-center px-5 py-1.5 rounded-full border-2 border-emerald-400/90 font-display text-lg sm:text-2xl font-black tracking-wider text-[#52e685] vc-outline-sm"
-                style={{
-                  backgroundColor: 'rgba(6, 30, 20, 0.90)',
-                  boxShadow:
-                    '0 0 24px rgba(82, 230, 133, 0.55), inset 0 0 12px rgba(82, 230, 133, 0.22)',
-                }}
-              >
-                {cinematicBanner.reward}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TOP-RIGHT: Slim Translucent Action Strip + Authentic Iconic 1986 Solmar HUD Cluster */}
+      {/* TOP-RIGHT: shortcuts, then clock, money, health and the weapon */}
       {!introActive && (
-      <div className="absolute top-2.5 right-4 flex flex-col items-end gap-2">
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {/* Shortcuts need a cursor, so they step aside while the mouse steers the camera */}
-          {!pointerLocked && (
-            <>
-          <button
-            type="button"
-            onClick={onOpenMap}
-            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#00f0ff]/60 hover:border-[#ff5fa2] text-[#80ecff] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
-            title="Open Full-Screen Interactive Solmar Map (M)"
-          >
-            <MapIcon className="w-3 h-3 text-[#00f0ff]" />
-            <span>MAP</span>
-            <span className="font-mono text-[9px] text-[#ffd84d]">[M]</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenStory}
-            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#ffd84d]/60 hover:border-[#ff5fa2] text-[#ffd84d] hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.72)' }}
-            title="Open 7-Chapter Solmar Story Journal (Q)"
-          >
-            <BookOpen className="w-3 h-3 text-[#ff70b8]" />
-            <span>STORY</span>
-            <span className="font-mono text-[9px] text-pink-200">[Q]</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenShop}
-            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-400/70 hover:border-[#ffd84d] text-emerald-300 hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
-            style={{ backgroundColor: 'rgba(8, 26, 22, 0.74)' }}
-            title="Open Solmar Empire Shop — Properties, VIP Cars & Gulf Outfitters (B)"
-          >
-            <ShoppingBag className="w-3 h-3 text-[#ffd84d]" />
-            <span>SHOP</span>
-            <span className="font-mono text-[9px] text-[#ffd84d]">[B]</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenFeedback?.('bug')}
-            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#ff5fa2]/70 hover:border-[#ffd84d] text-pink-200 hover:text-white font-display font-bold text-[10px] uppercase tracking-wider shadow backdrop-blur-sm transition"
-            style={{ backgroundColor: 'rgba(34, 8, 28, 0.78)' }}
-            title="Report Bugs (Video/Images) & Suggest New Ideas"
-          >
-            <span>🐛</span>
-            <span>BUGS / IDEAS</span>
-          </button>
-            </>
+        <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
+          <div className="flex items-center gap-1.5">
+            {(canInvite || roomMeta?.maxPlayers > 1) && (
+              <div className="hud-panel flex h-8 items-center gap-2 px-2.5 text-xs text-white">
+                {roomMeta?.isPrivate && <Lock className="h-3.5 w-3.5 text-[#ff2a85]" />}
+                {isHost && <Crown className="h-3.5 w-3.5 text-[#ffb347]" />}
+                <span className="hidden max-w-[140px] truncate font-semibold xl:inline">{roomMeta?.name || 'Solmar Nights'}</span>
+                <span className="flex items-center gap-1 font-mono text-[#00f0ff]">
+                  <Users className="h-3.5 w-3.5" />
+                  {roomMeta?.playerCount ?? 1}/{roomMeta?.maxPlayers ?? 12}
+                </span>
+                {canInvite && (
+                  <button
+                    type="button"
+                    onClick={copyInvite}
+                    className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-cyan-200 transition hover:bg-[#00f0ff]/25"
+                    title="Copy direct invite link for friends"
+                  >
+                    {copiedInvite ? <Check className="h-3 w-3 text-emerald-300" /> : <Link2 className="h-3 w-3" />}
+                    <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+            {/* Shortcuts need a cursor, so they step aside while the mouse steers the camera */}
+            {!pointerLocked && (
+              <>
+                <button type="button" onClick={openFrom(onOpenMap)} className="hud-btn" title="Open Full-Screen Interactive Solmar Map (M)">
+                  <MapIcon className="h-3.5 w-3.5 text-[#00f0ff]" />
+                  <span className="max-sm:hidden">Map</span>
+                  <Key>M</Key>
+                </button>
+                <button type="button" onClick={openFrom(onOpenStory)} className="hud-btn" title="Open Solmar Story Journal (Q)">
+                  <BookOpen className="h-3.5 w-3.5 text-[#ff70b8]" />
+                  <span className="max-sm:hidden">Story</span>
+                  <Key>Q</Key>
+                </button>
+                <button type="button" onClick={openFrom(onOpenShop)} className="hud-btn" title="Open Solmar Empire Shop — Properties, VIP Cars & Gulf Outfitters (B)">
+                  <ShoppingBag className="h-3.5 w-3.5 text-emerald-300" />
+                  <span className="max-sm:hidden">Shop</span>
+                  <Key>B</Key>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((open) => !open)}
+                  className="hud-btn"
+                  aria-expanded={menuOpen}
+                  aria-label="More: sound, radio, graphics, screen and feedback"
+                  title="More"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {menuOpen && !pointerLocked && (
+            <div className="hud-panel pointer-events-auto absolute right-0 top-10 z-40 w-64 bg-[#0d0a1c] p-1.5">
+              <button type="button" onClick={onCycleRadio} className="hud-row" title={`Radio: ${radioStation?.name || 'Off'} (Press J to switch)`}>
+                <Radio className="h-3.5 w-3.5 text-[#ff70b8]" />
+                <span className="flex-1 truncate">Radio: {radioStation?.name || 'Off'}</span>
+                <Key>J</Key>
+              </button>
+              <button type="button" onClick={onToggleMute} className="hud-row" title="Mute SFX (N)">
+                {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-400" /> : <Volume2 className="h-3.5 w-3.5" />}
+                <span className="flex-1">Sound: {muted ? 'off' : 'on'}</span>
+                <Key>N</Key>
+              </button>
+              <button type="button" onClick={onCycleGraphics} className="hud-row" title="Click to cycle Graphics Quality (Low / Balanced / High)">
+                <Zap className="h-3.5 w-3.5 text-[#ffd84d]" />
+                <span className="flex-1">Graphics: {qualityTag}</span>
+                <span className="font-mono text-white/60">{fpsValue} FPS</span>
+              </button>
+              <button type="button" onClick={onToggleFullscreen} className="hud-row" title="Toggle Fullscreen">
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className="flex-1">Fullscreen</span>
+              </button>
+              <button type="button" onClick={openFrom(() => onOpenFeedback?.('bug'))} className="hud-row" title="Report Bugs (Video/Images) & Suggest New Ideas">
+                <span aria-hidden="true">🐛</span>
+                <span className="flex-1">Bugs / Ideas</span>
+              </button>
+              <div className="mt-1 space-y-1 border-t border-white/10 px-2 pt-1.5 text-xs text-white/60">
+                <div className="flex justify-between gap-2">
+                  <span className="truncate">{roomMeta?.name || 'Solmar Nights'}</span>
+                  <span className="shrink-0 font-mono">{ping}ms</span>
+                </div>
+                {radarData?.self && (
+                  <div className="flex justify-between gap-2 font-mono">
+                    <span>X {Math.round(radarData.self.x)} · Z {Math.round(radarData.self.z)}</span>
+                    {packages && <span>Pkgs {packages.collected}/{packages.total}</span>}
+                  </div>
+                )}
+                <div>
+                  <Key>Esc</Key> pause and all controls · <Key>T</Key> chat
+                </div>
+              </div>
+            </div>
           )}
 
-          <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/15 backdrop-blur-sm text-[11px] shadow"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.70)' }}
-          >
-            {roomMeta?.isPrivate && <Lock className="w-3.5 h-3.5 text-[#ff2a85]" />}
-            <span className="font-display font-bold tracking-wide text-white max-w-[165px] truncate">
-              {roomMeta?.name || 'Solmar Nights'}
-            </span>
-            {roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1) && (
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col items-end gap-1.5 leading-none">
               <button
                 type="button"
-                onClick={() => {
-                  const inviteId = roomMeta.code || roomMeta.id;
-                  const url = `${window.location.origin}/?room=${encodeURIComponent(inviteId)}`;
-                  navigator.clipboard?.writeText(url).catch(() => {});
-                  setCopiedInvite(true);
-                  setTimeout(() => setCopiedInvite(false), 2000);
-                }}
-                className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-[#00f0ff]/20 border border-white/20 hover:border-[#00f0ff]/60 text-[11px] font-medium text-cyan-200 hover:text-[#00f0ff] transition"
-                title="Copy direct invite link for friends"
+                onClick={() => onAtmosphereHint?.()}
+                className="pointer-events-auto inline-flex items-center gap-1.5"
+                title="Atmosphere [L] — Press L to cycle Day / Sunset / Neon Night"
               >
-                {copiedInvite ? <Check className="w-3 h-3 text-emerald-300" /> : <Link2 className="w-3 h-3" />}
-                <span>{copiedInvite ? 'Copied' : 'Invite'}</span>
+                <ClockIcon className="h-4 w-4 text-[#ffd84d] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
+                <span className="vc-outline font-display text-2xl font-black tabular-nums text-white">{clockStr}</span>
               </button>
-            )}
-            {isHost && <Crown className="w-3.5 h-3.5 text-[#ffb347]" />}
-            <span className="text-white/25">|</span>
-            <span className="flex items-center gap-1 font-mono text-[#00f0ff]">
-              <Users className="w-3.5 h-3.5" />
-              {roomMeta?.playerCount ?? 1}/{roomMeta?.maxPlayers ?? 12}
-            </span>
-            <span className="hidden lg:inline text-white/25">|</span>
-            <span className="hidden lg:inline-flex items-center gap-1 font-mono text-emerald-300">
-              <Wifi className="w-3 h-3" />
-              {ping}ms
-            </span>
-            <span className="hidden sm:inline text-white/25">|</span>
-            <button
-              type="button"
-              onClick={onCycleGraphics}
-              className={`pointer-events-auto hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[11px] font-bold transition ${fpsToneClass}`}
-              title="Click to cycle Graphics Quality (Low / Balanced / High)"
-            >
-              <span>{fpsValue} FPS</span>
-              <span className="opacity-60">&bull;</span>
-              <span>{qualityTag}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenShop}
-              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-emerald-300 transition"
-              title="Solmar Stash Shop (B)"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onCycleRadio}
-              className={`pointer-events-auto p-1 rounded-md hover:bg-white/10 transition ${
-                radioStation?.id !== 'off' && !muted ? 'text-[#ff70b8]' : 'text-white/60 hover:text-[#ff70b8]'
-              }`}
-              title={`Radio: ${radioStation?.name || 'Off'} (Press J to switch)`}
-            >
-              <Radio className={`w-3.5 h-3.5 ${radioStation?.id !== 'off' && !muted ? 'animate-pulse' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
-              title="Mute SFX (N)"
-            >
-              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              className="pointer-events-auto p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-[#00f0ff] transition"
-              title="Toggle Fullscreen"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* ICONIC 1986 arcade SOLMAR TOP-RIGHT HUD CLUSTER */}
-        <div className="flex items-start gap-3 pr-1">
-          {/* Left Column: Clock, Armor + Health, Emerald Cash */}
-          <div className="flex flex-col items-end leading-none">
-            {/* Live 24h Solmar Clock (1:1 synced with 3D Sun / Sunset / Moon cycle) */}
-            <button
-              type="button"
-              onClick={() => onAtmosphereHint?.()}
-              className="pointer-events-auto group inline-flex items-center gap-1.5 focus:outline-none"
-              title="Atmosphere [L] — Press L to cycle Day / Sunset / Neon Night"
-            >
-              {isNightTime ? (
-                <Moon className="w-4 h-4 text-[#a5b4fc] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
-              ) : isSunsetOrDawn ? (
-                <Sunset className="w-4 h-4 text-[#ffb347] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
-              ) : (
-                <Sun className="w-4 h-4 text-[#ffd84d] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] group-hover:scale-110 transition-transform" />
+              <div className="vc-outline font-display text-xl font-black tabular-nums text-[#52e685]">
+                ${Math.floor(cash).toLocaleString('en-US')}
+              </div>
+              <div className="flex items-center gap-1.5" title={`Health ${health}`}>
+                <div className="hud-bar h-2.5 w-28 border border-black max-sm:w-20">
+                  <div className="h-full bg-[#ff5fa2] transition-all duration-200" style={{ width: `${Math.max(0, Math.min(100, health))}%` }} />
+                </div>
+                <span className={`vc-outline-sm w-8 text-right font-mono text-sm font-bold ${health > 30 ? 'text-white' : 'text-rose-300'}`}>
+                  {health}
+                </span>
+                <Heart className="h-4 w-4 fill-[#ff5fa2] text-[#090612]" />
+              </div>
+              {armor > 0 && (
+                <div className="flex items-center gap-1.5" title={`Armor ${armor}`}>
+                  <div className="hud-bar h-2.5 w-28 border border-black max-sm:w-20">
+                    <div
+                      className="h-full bg-[#5cc8ff] transition-all duration-200"
+                      style={{ width: `${Math.max(0, Math.min(100, armor > 100 ? (armor / 150) * 100 : armor))}%` }}
+                    />
+                  </div>
+                  <span className="vc-outline-sm w-8 text-right font-mono text-sm font-bold text-white">{armor}</span>
+                  <Shield className="h-4 w-4 fill-[#5cc8ff] text-[#090612]" />
+                </div>
               )}
-              <span className="font-display text-2xl font-black tracking-wider text-[#80ecff] vc-outline tabular-nums">
-                {clockStr}
-              </span>
-            </button>
-
-            {/* Armor (Blue Shield) + Health (Pink Heart) */}
-            <div className="mt-1.5 flex items-center gap-3">
-              <div className="flex items-center gap-1">
-                <Shield className="w-4 h-4 fill-[#5cc8ff] text-[#090612] drop-shadow" />
-                <span className="font-display text-xl font-black tabular-nums text-[#67d8ff] vc-outline">
-                  {String(armor).padStart(3, '0')}
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Heart
-                  className={`w-4 h-4 fill-[#ff5fa2] text-[#090612] drop-shadow ${
-                    health <= 30 ? 'animate-pulse' : ''
-                  }`}
-                />
-                <span
-                  className={`font-display text-xl font-black tabular-nums vc-outline ${
-                    health > 30 ? 'text-[#ff6eb4]' : 'text-rose-400 animate-pulse'
-                  }`}
-                >
-                  {String(health).padStart(3, '0')}
-                </span>
-              </div>
-            </div>
-
-            {/* Ultra-clean outlined mini Armor & Health bars */}
-            <div className="mt-1 flex items-center gap-2 w-40">
-              <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">
-                <div
-                  className="h-full bg-[#5cc8ff] transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, armor > 100 ? (armor / 150) * 100 : armor))}%` }}
-                />
-              </div>
-              <div className="flex-1 h-1.5 rounded-full bg-black/75 border border-black overflow-hidden">
-                <div
-                  className="h-full bg-[#ff5fa2] transition-all duration-200"
-                  style={{ width: `${Math.max(0, Math.min(100, health))}%` }}
-                />
-              </div>
-            </div>
-
-            {/* On-Foot Stamina Bar & Classic Solmar Exhaustion ('zadihatsa') Warning */}
-            {!driving && !introActive && wastedState.seconds === 0 && (
-              <div className="mt-1.5 w-40 flex flex-col items-end">
-                <div className="w-full flex items-center justify-between text-[11px] font-display font-black uppercase tracking-wider leading-none mb-1">
-                  {staminaExhausted ? (
-                    <span className="text-rose-400 animate-pulse vc-outline">WINDED</span>
-                  ) : superSprinting ? (
-                    <span className="text-[#ff70b8] animate-pulse vc-outline">⚡ TURBO SPRINT</span>
-                  ) : (
-                    <span className="text-[#80ecff] vc-outline-sm">STAMINA</span>
-                  )}
-                  <span
-                    className={`font-mono font-bold tabular-nums vc-outline-sm ${
-                      staminaExhausted
-                        ? 'text-amber-300 animate-pulse'
-                        : superSprinting
-                          ? 'text-[#00f0ff]'
-                          : 'text-emerald-300'
-                    }`}
-                  >
-                    {stamina}%
+              {!driving && wastedState.seconds === 0 && (stamina < 100 || superSprinting) && (
+                <div className="flex items-center gap-1.5">
+                  <div className="hud-bar w-28 border border-black max-sm:w-20">
+                    <div
+                      className="h-full transition-all duration-150"
+                      style={{ width: `${stamina}%`, backgroundColor: staminaExhausted ? '#f43f5e' : superSprinting ? '#ff2a85' : '#52e685' }}
+                    />
+                  </div>
+                  <span className={`vc-outline-sm text-right text-xs font-bold ${staminaExhausted ? 'animate-pulse text-rose-400' : 'text-white'}`}>
+                    {staminaExhausted ? 'Winded' : superSprinting ? 'Turbo' : 'Stamina'}
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-black/80 border border-black overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-150 ${
-                      staminaExhausted || superSprinting ? 'animate-pulse' : ''
-                    }`}
-                    style={{
-                      width: `${stamina}%`,
-                      background: staminaExhausted
-                        ? 'linear-gradient(90deg, #f43f5e 0%, #f59e0b 100%)'
-                        : superSprinting
-                          ? 'linear-gradient(90deg, #ff2a85 0%, #00f0ff 100%)'
-                          : 'linear-gradient(90deg, #00f0ff 0%, #52e685 100%)',
-                      boxShadow: staminaExhausted
-                        ? '0 0 8px rgba(244, 63, 94, 0.80)'
-                        : superSprinting
-                          ? '0 0 9px rgba(255, 42, 133, 0.85)'
-                          : '0 0 6px rgba(0, 240, 255, 0.55)',
-                    }}
-                  />
+              )}
+              {wantedStars > 0 && (
+                <div className="flex items-center gap-1" title={`Wanted Level: ${wantedStars}/5`}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`h-5 w-5 ${
+                        star <= wantedStars
+                          ? 'fill-[#ffd84d] text-[#090612] drop-shadow-[0_0_4px_rgba(255,216,77,0.9)]'
+                          : 'fill-black/60 text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+                      }`}
+                    />
+                  ))}
                 </div>
-                {staminaExhausted && (
-                  <div
-                    className="mt-1 px-2 py-0.5 rounded-full border border-rose-500/80 text-[9px] font-display font-black uppercase tracking-wider text-amber-200 animate-pulse whitespace-nowrap shadow"
-                    style={{
-                      backgroundColor: 'rgba(48, 10, 18, 0.90)',
-                      boxShadow: '0 0 12px rgba(244, 63, 94, 0.45)',
-                    }}
-                  >
-                    😮‍💨 WINDED! CATCHING BREATH...
+              )}
+            </div>
+
+            {/* The weapon box opens when the weapon changes or is used, and is a small square otherwise */}
+            {!driving && (
+              <div className="flex flex-col items-center gap-1">
+                <div
+                  className={`flex items-center justify-center transition-all duration-200 ${weaponOpen ? 'hud-panel h-[72px] w-[72px]' : 'h-10 w-10 drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]'}`}
+                  title={weapon.name}
+                >
+                  <div className={`transition-transform duration-200 ${weaponOpen ? '' : 'scale-90'}`}>
+                    <ViceWeaponIcon weaponId={weapon.id} />
+                  </div>
+                </div>
+                {(weapon.reloading || weapon.magSize > 0) && (
+                  <div className="vc-outline-sm font-mono text-sm font-bold text-white">
+                    {weapon.reloading ? 'Reload' : `${weapon.ammo}/${weapon.infinite ? '∞' : weapon.reserve ?? 0}`}
+                  </div>
+                )}
+                {weapon.reloading && (
+                  <div className="hud-bar w-[72px]">
+                    <div className="h-full bg-[#00f0ff]" style={{ width: `${Math.round((weapon.reloadProgress || 0) * 100)}%` }} />
+                  </div>
+                )}
+                {weaponOpen && (
+                  <div className="flex items-center gap-0.5">
+                    {WEAPON_SLOTS.filter((slot) => slot.id === 'fists' || weapon.infinite || ownedWeapons.includes(slot.id)).map((slot) => (
+                      <span
+                        key={slot.id}
+                        title={`${slot.key}: ${slot.label}`}
+                        className={`rounded border px-1 font-mono text-xs font-bold ${
+                          weapon.id === slot.id ? 'border-white bg-[#ff5fa2] text-white' : 'border-white/20 bg-black/70 text-white/80'
+                        }`}
+                      >
+                        {slot.key}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {weapon.id === 'sniper' && !radarData?.sniperZoom && weaponOpen && (
+                  <div className="hud-panel px-1.5 py-0.5 text-xs text-[#80ecff]">
+                    <Key>Z</Key> scope
                   </div>
                 )}
               </div>
             )}
-
-            {/* Classic Solmar Green Cash Counter */}
-            <div className="mt-1.5 font-display text-2xl font-black tracking-wider text-[#52e685] vc-outline tabular-nums">
-              ${Math.floor(cash).toLocaleString('en-US')}
-            </div>
-
-            {/* 5 Iconic Golden-Yellow Solmar Wanted Stars */}
-            <div
-              className={`mt-1.5 flex items-center gap-1 ${wantedStars > 0 ? '' : 'invisible h-0'}`}
-              title={`Wanted Level: ${wantedStars}/5`}
-            >
-              {[1, 2, 3, 4, 5].map((star) => {
-                const active = star <= wantedStars;
-                return (
-                  <Star
-                    key={star}
-                    className={`w-5 h-5 transition ${
-                      active
-                        ? 'fill-[#ffd84d] text-[#090612] animate-pulse drop-shadow-[0_0_8px_rgba(255,216,77,0.95)]'
-                        : 'fill-black/45 text-black/75'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-
           </div>
 
-            {/* Right Square Weapon Icon Box (Signature Solmar Square) */}
-          <div className="flex flex-col items-center">
-            <div
-              className="w-[78px] h-[78px] rounded-xl border-2 border-[#ff5fa2] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-sm flex flex-col items-center justify-center relative"
-              style={{ backgroundColor: 'rgba(11, 7, 24, 0.72)' }}
-            >
-              <ViceWeaponIcon weaponId={weapon.id} driving={Boolean(driving)} />
-              {!driving && (
-                <div className="absolute -bottom-2.5 px-2 py-0.5 rounded bg-[#090612]/90 border border-[#7ee8fa]/60 font-mono text-[10px] font-bold text-[#80ecff]">
-                  {weapon.reloading
-                    ? 'RELOAD'
-                    : weapon.magSize > 0
-                    ? `${weapon.ammo}/${weapon.infinite ? '∞' : (weapon.reserve ?? 0)}`
-                    : 'MELEE'}
-                </div>
-              )}
+          {radarData?.combo?.count >= 2 && (
+            <div className="w-44">
+              <Meter tone="gold" label="🔥 Combo" value={`${radarData.combo.count}x`} pct={((radarData.combo.timeLeft || 0) / 9) * 100} fill="#ffd84d" />
             </div>
-            {weapon.reloading && !driving && (
-              <div className="mt-3.5 w-[74px] h-1.5 rounded-full bg-black/70 overflow-hidden">
-                <div
-                  className="h-full bg-[#00f0ff]"
-                  style={{ width: `${Math.round((weapon.reloadProgress || 0) * 100)}%` }}
-                />
-              </div>
-            )}
-            <div className="mt-3.5 flex items-center gap-0.5">
-              {WEAPON_SLOTS.map((slot) => {
-                const active = !driving && weapon.id === slot.id;
-                const ownedList = selfPlayer?.ownedWeapons || radarData?.ownedWeapons || ['fists'];
-                const owned = slot.id === 'fists' || Boolean(weapon.infinite) || ownedList.includes(slot.id);
-                if (!owned) return null;
-                return (
-                  <span
-                    key={slot.id}
-                    title={owned ? `${slot.key}: ${slot.label}` : `${slot.key}: ${slot.label} (Buy at Gulf Outfitters [B])`}
-                    className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold border leading-none ${
-                      active
-                        ? 'bg-[#ff5fa2] border-white text-white shadow'
-                        : owned
-                          ? 'bg-black/60 border-white/25 text-white/80'
-                          : 'bg-black/40 border-white/10 text-white/30'
-                    }`}
-                  >
-                    {slot.key}
-                  </span>
-                );
-              })}
+          )}
+          {radarData?.helicopter?.hostile && radarData.helicopter.alive && !bossHud && (
+            <div className="hud-panel border-l-4 border-l-rose-500 px-3 py-1 text-xs font-bold text-rose-200">
+              🚁 SPD Air 1 locked on · {Math.round(radarData.helicopter.hp || 0)}/{radarData.helicopter.maxHp || 220} HP
             </div>
-            {!driving && weapon.id === 'sniper' && !radarData?.sniperZoom && (
-              <div className="mt-1 px-1.5 py-0.5 rounded bg-black/75 border border-[#00f0ff]/60 font-mono text-[9px] font-bold text-[#80ecff]">
-                [RMB / Z] 6x Scope
-              </div>
-            )}
-          </div>
+          )}
         </div>
-
-        {/* Kill / Stunt Combo Multiplier Badge + Hostile SPD Air 1 Warning */}
-        {radarData?.combo?.count >= 2 && (
-          <div
-            className="mt-1 px-3 py-1 rounded-xl border border-[#ffd84d]/80 backdrop-blur-md shadow-lg"
-            style={{ backgroundColor: 'rgba(34, 8, 28, 0.90)' }}
-          >
-            <div className="font-display text-xs font-black uppercase tracking-wider text-[#ffd84d]">
-              🔥 {radarData.combo.count}x SOLMAR COMBO!
-            </div>
-            <div className="mt-1 w-full h-1 rounded-full bg-black/70 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#ff2a85] to-[#ffd84d]"
-                style={{
-                  width: `${Math.max(0, Math.min(100, ((radarData.combo.timeLeft || 0) / 9) * 100))}%`,
-                }}
-              />
-            </div>
-          </div>
-        )}
-        {radarData?.helicopter?.hostile && radarData.helicopter.alive && !bossHud && (
-          <div
-            className="mt-1 px-3 py-1 rounded-xl border border-rose-500/80 backdrop-blur-md shadow-lg font-display text-[10px] font-black uppercase tracking-wider text-rose-200"
-            style={{ backgroundColor: 'rgba(30, 6, 18, 0.90)' }}
-          >
-            🚁 SPD AIR 1 LOCKED ON &bull; {Math.round(radarData.helicopter.hp || 0)}/{radarData.helicopter.maxHp || 220} HP
-          </div>
-        )}
-      </div>
       )}
 
       {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Solmar Map */}
       {!introActive && (
-      <div className="absolute bottom-5 left-5">
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={onOpenMap}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onOpenMap?.();
-            }
-          }}
-          className="pointer-events-auto cursor-pointer group relative inline-flex flex-col items-center focus:outline-none"
-          title="Click or press M to open Full-Screen Interactive Solmar Map"
-          aria-label="Open Full-Screen Solmar Map"
-        >
-          <div className="relative">
-            <Minimap radarData={radarData} />
-            <MinimapRadarOverlay radarData={radarData} />
-          </div>
+        <div className="absolute bottom-4 left-4 origin-bottom-left max-sm:scale-75 [@media(min-width:1700px)_and_(min-height:950px)]:scale-125">
           <div
-            className="mt-1 px-2.5 py-0.5 rounded-full border border-[#00f0ff]/60 group-hover:border-[#ff5fa2] text-[9px] font-display font-bold uppercase tracking-widest text-[#80ecff] group-hover:text-white transition shadow"
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
-          >
-            M &bull; FULL MAP
-          </div>
-        </div>
-      </div>
-      )}
-
-      {/* BOTTOM-CENTER: Classic arcade Story Dialogue Subtitles with Character Portrait */}
-      {storyDialogue && !anyModalOpen && !introActive && (
-        <div
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[580px] max-w-[calc(100vw-24rem)] rounded-2xl border border-[#ffb347]/60 px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-center gap-3.5"
-          style={{ backgroundColor: 'rgba(9, 6, 22, 0.90)' }}
-        >
-          <CharacterPortrait
-            portrait={storyDialogue.portrait || storyDialogue.chapter?.portrait || 'odette'}
-            size="md"
-          />
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="font-display text-xs font-extrabold uppercase tracking-wider truncate"
-                  style={{ color: storyDialogue.speakerColor || '#00f0ff' }}
-                >
-                  {storyDialogue.speaker}
-                </span>
-                {(storyDialogue.giverRole || storyDialogue.chapter?.giverRole) && (
-                  <span className="text-[10px] font-mono text-white/60 truncate">
-                    &bull; {storyDialogue.giverRole || storyDialogue.chapter?.giverRole}
-                  </span>
-                )}
-              </div>
-              {storyDialogue.type === 'completed' && (
-                <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
-                  JOB DONE! +${storyDialogue.rewardCash}
-                </span>
-              )}
-            </div>
-            <p className="text-xs sm:text-sm text-white/95 leading-relaxed">{storyDialogue.text}</p>
-          </div>
-        </div>
-      )}
-
-      {/* BOTTOM-RIGHT: Live AI Street Race Pill + Speedometer + Nitro Bar (Driving) & Real Solmar District Tag */}
-      {!introActive && (
-      <div className="absolute bottom-5 right-5 flex flex-col items-end gap-2">
-        {/* AI Street Race Live Position Pill */}
-        {raceHud && !anyModalOpen && wastedState.seconds === 0 && (
-          <div
-            className="pointer-events-none px-3.5 py-2 rounded-xl border-2 border-[#00f0ff]/80 backdrop-blur-md text-right"
-            style={{
-              backgroundColor: 'rgba(8, 14, 34, 0.90)',
-              boxShadow:
-                '0 0 20px rgba(0, 240, 255, 0.38), inset 0 0 10px rgba(255, 42, 133, 0.16)',
+            role="button"
+            tabIndex={0}
+            onClick={onOpenMap}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenMap?.();
+              }
             }}
+            className="group pointer-events-auto relative inline-flex cursor-pointer flex-col items-center rounded-full"
+            title="Click or press M to open Full-Screen Interactive Solmar Map"
+            aria-label="Open Full-Screen Solmar Map"
           >
-            {raceHud.name && (
-              <div className="text-[9px] font-display font-extrabold uppercase tracking-[0.2em] text-[#80ecff]">
-                {raceHud.name}
-              </div>
-            )}
-            <div className="mt-0.5 font-display text-sm font-black uppercase tracking-wider tabular-nums">
-              <span className={raceHud.place === 1 ? 'text-[#ffd84d]' : 'text-white'}>
-                🏁 {raceHud.place}
-                {getOrdinalSuffix(raceHud.place)} / {raceHud.total}
-              </span>
-              <span className="mx-1.5 text-white/40">&bull;</span>
-              <span className="font-mono text-xs text-[#ff70b8]">
-                CP {raceHud.cp}/{raceHud.totalCp}
-              </span>
+            <div className="relative">
+              <Minimap radarData={radarData} />
+              <MinimapRadarOverlay radarData={radarData} />
             </div>
           </div>
-        )}
-        {driving ? (
-          <>
-            {radarData?.self && (
-              <div className="text-right pr-1">
-                <div className="font-script text-2xl text-[#ff5fa2] vc-outline leading-none">
-                  {getDistrictAt(radarData.self.x, radarData.self.z)}
-                </div>
-              </div>
-            )}
-            <div
-              className="w-64 rounded-2xl border border-[#ff2a85]/60 backdrop-blur-md p-4 shadow-neon-pink"
-              style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-[#00f0ff] truncate pr-1">
-                  <Car className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{driving.name}</span>
-                </span>
-                {driving.model === 'maverick' ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/70 text-[10px] font-mono font-black uppercase text-[#80ecff] shrink-0">
-                    ALT {altitudeMeters}m
-                  </span>
-                ) : isBoatModel(driving.model) ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85]/20 border border-[#ff5fa2]/70 text-[10px] font-display font-black uppercase text-pink-200 shrink-0">
-                    WATERCRAFT
-                  </span>
-                ) : driving.nitroActive ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00f0ff] text-[10px] font-display font-black uppercase text-slate-950 animate-pulse shrink-0">
-                    <Zap className="w-3 h-3" /> NITRO
-                  </span>
-                ) : driving.drifting ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ff2a85] text-[10px] font-display font-black uppercase text-white animate-pulse shrink-0">
-                    <Flame className="w-3 h-3" /> DRIFT
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-mono text-white/60 shrink-0">
-                    {driving.reverse ? 'REV' : 'DRIVE'}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-baseline justify-between my-1">
-                <span className="font-display text-4xl font-black tracking-tight bg-gradient-to-r from-[#00f0ff] via-white to-[#ff70b8] bg-clip-text text-transparent">
-                  {String(driving.kmh).padStart(3, '0')}
-                </span>
-                <span className="font-mono text-xs text-white/60 uppercase">KM/H</span>
-              </div>
-
-              <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-2">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] via-[#ffb347] to-[#ff2a85] transition-all duration-75"
-                  style={{ width: `${speedPct}%` }}
-                />
-              </div>
-
-              {/* Nitro Fuel Bar */}
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[9px] font-mono uppercase text-cyan-300 w-7">NOS</span>
-                <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full bg-[#00f0ff] transition-all duration-75"
-                    style={{ width: `${driving.nitroPct}%` }}
-                  />
-                </div>
-                <span className="text-[9px] font-mono text-white/60 w-8 text-right">{driving.nitroPct}%</span>
-              </div>
-
-              {/* Real Fuel Gauge (Benzin 95 / Metan Gaz / Dizel / Avia-Kerosen) */}
-              {(() => {
-                const fuelVal = Number.isFinite(driving.fuel) ? driving.fuel : 100;
-                const lowFuel = fuelVal <= 15;
-                return (
-                  <div className="flex items-center gap-2 mb-2">
-                    <span
-                      className={`text-[9px] font-mono font-bold uppercase truncate max-w-[66px] ${
-                        lowFuel ? 'text-rose-400 animate-pulse' : 'text-emerald-300'
-                      }`}
-                    >
-                      ⛽ {driving.fuelLabel || 'FUEL'}
-                    </span>
-                    <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-150 ${
-                          lowFuel
-                            ? 'bg-rose-500 animate-pulse'
-                            : fuelVal <= 35
-                              ? 'bg-amber-400'
-                              : 'bg-emerald-400'
-                        }`}
-                        style={{ width: `${Math.max(0, Math.min(100, fuelVal))}%` }}
-                      />
-                    </div>
-                    <span
-                      className={`text-[9px] font-mono w-9 text-right font-bold ${
-                        lowFuel ? 'text-rose-400 animate-pulse' : 'text-emerald-200'
-                      }`}
-                    >
-                      {fuelVal <= 0 ? 'EMPTY' : `${fuelVal}%`}
-                    </span>
-                  </div>
-                );
-              })()}
-
-              {/* Headlights, Siren, Flat Tires & Radio Status Row */}
-              <div className="flex items-center justify-between gap-1.5 mb-2">
-                {driving.flatTires ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-400/90 bg-red-600/35 text-[10px] font-mono font-black text-amber-200 animate-pulse">
-                    ⚠ FLAT TIRES
-                  </span>
-                ) : driving.sirenOn ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-rose-400/90 bg-rose-600/30 text-[10px] font-mono font-black text-rose-100 animate-pulse">
-                    🚨 SIREN [H]
-                  </span>
-                ) : (
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition ${
-                      driving.headlightsOn !== false
-                        ? 'bg-amber-400/20 border-amber-300/70 text-[#ffd84d]'
-                        : 'bg-white/10 border-white/20 text-white/50'
-                    }`}
-                  >
-                    [X] Lights: {driving.headlightsOn !== false ? 'ON' : 'OFF'}
-                  </span>
-                )}
-                {(radioStation?.name || driving.radioName) && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#ff5fa2]/60 bg-[#ff2a85]/15 text-[10px] font-mono font-bold text-pink-200 truncate max-w-[118px]">
-                    📻 [J] {radioStation?.id && radioStation.id !== 'off' ? radioStation.name : (driving.radioName || 'Radio Off')}
-                  </span>
-                )}
-              </div>
-
-              {/* Vehicle Armor / Condition bar + Engine Fire Critical Alert */}
-              {typeof driving.hp === 'number' && driving.hp > 0 && driving.hp <= 18 && (
-                <div className="mb-2 px-2 py-1 rounded-lg bg-red-600/35 border border-rose-400 text-center font-display text-[10px] font-black uppercase tracking-wider text-amber-200 animate-pulse">
-                  🔥 ENGINE ON FIRE! BAIL OUT [F]
-                </div>
-              )}
-              {typeof driving.hp === 'number' && driving.hp < (driving.maxHp || 100) && (
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[9px] font-mono uppercase text-rose-300">HP</span>
-                  <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-150 ${
-                        driving.hp > 35 ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
-                      }`}
-                      style={{
-                        width: `${Math.max(
-                          0,
-                          Math.min(100, Math.round((driving.hp / (driving.maxHp || 100)) * 100))
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="text-[9px] font-mono text-white/60">{driving.hp}</span>
-                </div>
-              )}
-
-              {driving.seatRole === 'passenger' ? (
-                <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
-                  🤝 CO-OP PASSENGER SEAT
-                  <br />
-                  <span className="text-[#ffd84d]">[Click] Drive-By &bull; [U] Hijack Wheel &bull; [F] Exit</span>
-                </div>
-              ) : driving.model === 'skimmer' ? (
-                <>
-                  {driving.planeStall && (
-                    <div className="mb-1.5 px-2 py-0.5 rounded bg-red-600/40 border border-red-400 text-center font-display text-[10px] font-black uppercase text-amber-200 animate-pulse">
-                      ⚠ STALL WARNING — HOLD [W] &amp; DIVE!
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between text-[10px] font-mono mb-1.5">
-                    <span className="text-[#80ecff] font-bold">ALT {altitudeMeters}m</span>
-                    <span className="text-[#ffd84d]">TAKEOFF &ge; 94 KM/H</span>
-                  </div>
-                  <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
-                    [W] Thrust &bull; [Space] Pitch Up &bull; [Shift] Dive
-                  </div>
-                </>
-              ) : driving.model === 'maverick' ? (
-                <>
-                  {driving.heliOverheated && (
-                    <div className="mb-1.5 px-2 py-0.5 rounded bg-red-600/40 border border-red-400 text-center font-display text-[10px] font-black uppercase text-amber-200 animate-pulse">
-                      🔥 ROTOR OVERHEAT — DESCEND TO COOL!
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between text-[10px] font-mono mb-1">
-                    <span className={driving.canLand ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
-                      {driving.heliMode || 'HOVER'} &bull; AGL {driving.agl ?? altitudeMeters}m
-                    </span>
-                    <span className={(driving.heliHeat || 0) >= 75 ? 'text-red-400 font-bold' : 'text-[#80ecff]'}>
-                      HEAT {driving.heliHeat ?? 0}%
-                    </span>
-                  </div>
-                  <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden mb-1.5">
-                    <div
-                      className={`h-full transition-all ${(driving.heliHeat || 0) >= 80 ? 'bg-red-500' : (driving.heliHeat || 0) >= 55 ? 'bg-amber-400' : 'bg-[#00f0ff]'}`}
-                      style={{ width: `${Math.min(100, Math.max(0, driving.heliHeat || 0))}%` }}
-                    />
-                  </div>
-                  <div className="mt-1 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-[#80ecff] leading-relaxed">
-                    [Space] Climb &bull; [Shift] Land &bull; [Click] Nose Guns
-                    <br />
-                    <span className="text-[#ffd84d]">[F] Exit / Mid-Air Parachute</span>
-                  </div>
-                </>
-              ) : isBoatModel(driving.model) ? (
-                <div className="mt-1.5 pt-1.5 border-t border-white/10 text-center text-[10px] font-mono font-bold text-pink-200">
-                  [W/S] Throttle &bull; Solmar Bay &amp; Ocean
-                </div>
-              ) : (
-                <>
-                  <div className={`${showKeys ? 'flex' : 'hidden'} justify-between text-[10px] font-mono text-white/60`}>
-                    <span>[Shift] Nitro</span>
-                    <span>[V] Cam</span>
-                    <span>[C] Rear</span>
-                    <span>[H] Horn</span>
-                  </div>
-                  <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-center text-[10px] font-mono font-bold">
-                    {driving.model === 'rhino' ? (
-                      <span className="text-[#ffd84d]">[Click] Tank Cannon &bull; [G] Vigilante</span>
-                    ) : driving.model === 'taxi' ? (
-                      <span className="text-yellow-300">[G] Taxi Fare Job</span>
-                    ) : (
-                      <span className="text-[#80ecff]">[Click] Drive-By</span>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </>
-        ) : (
-          radarData?.self && (
-            <div className="text-right pr-1">
-              <div className="font-script text-3xl text-[#ff5fa2] vc-outline leading-none">
-                {getDistrictAt(radarData.self.x, radarData.self.z)}
-              </div>
-              <div className="text-[11px] font-mono font-bold text-white vc-outline-sm mt-1">
-                X {Math.round(radarData.self.x)} &bull; Z {Math.round(radarData.self.z)}
-                {radarData.packages && (
-                  <span className="ml-2 text-[#ffd84d]">
-                    &bull; Pkgs {radarData.packages.collected}/{radarData.packages.total}
-                  </span>
-                )}
-                {radarData.secrets && (
-                  <span className="ml-2 text-purple-300">
-                    &bull; 🥚 {radarData.secrets.found ?? radarData.secrets.discovered ?? radarData.secrets.ids?.length ?? 0}/
-                    {radarData.secrets.total ?? 7}
-                  </span>
-                )}
-              </div>
-            </div>
-          )
-        )}
-      </div>
+        </div>
       )}
 
-      {/* CONTEXTUAL VEHICLE ENTER PROMPT */}
-      {nearbyVehicle && !driving && !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0 && (
-        <div
-          className={`absolute inset-x-0 ${
-            storyDialogue
-              ? 'bottom-48'
-              : radarData?.nearGasStation || radarData?.nearDealership || radarData?.nearCasino || radarData?.nearPayphone
-                ? 'bottom-32'
-                : 'bottom-20'
-          } flex justify-center`}
-        >
-          <div
-            className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-medium text-white backdrop-blur-md ${
-              nearbyVehicle.isTraffic
-                ? 'border-[#ff2a85]/90 shadow-neon-pink'
-                : 'border-[#00f0ff]/80 shadow-neon-cyan'
-            }`}
-            style={{ backgroundColor: 'rgba(9, 6, 22, 0.92)' }}
-          >
-            <Car className={`w-4 h-4 ${nearbyVehicle.isTraffic ? 'text-[#ff5fa2]' : 'text-[#00f0ff]'}`} />
+      {/* BOTTOM-CENTRE: one column of prompts with the dialogue underneath */}
+      <div className="absolute bottom-4 left-1/2 flex w-[min(600px,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 max-lg:bottom-52 [@media(max-height:500px)]:!bottom-4 [@media(max-height:500px)]:w-[330px]">
+        {nearbyVehicle && onFoot && (
+          <Prompt tone={nearbyVehicle.isTraffic ? 'pink' : 'cyan'}>
             {nearbyVehicle.isTraffic ? (
               <span>
-                Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
-                <span className="font-mono font-bold text-[#ffb347]">E</span> to{' '}
-                <strong className="font-display font-black uppercase tracking-wider text-[#ff5fa2]">
-                  CARJACK
-                </strong>{' '}
+                Press <Key>F</Key> or <Key>E</Key> to <strong className="text-[#ff5fa2]">CARJACK</strong>{' '}
                 <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
               </span>
             ) : nearbyVehicle.occupied ? (
               <span>
-                Press <span className="font-mono font-bold text-[#ffb347]">F</span> to ride{' '}
-                <strong className="text-emerald-300">PASSENGER</strong> in{' '}
-                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong> &bull;{' '}
-                <span className="font-mono font-bold text-[#ff5fa2]">[U]</span> Pull Driver Out
+                Press <Key>F</Key> to ride <strong className="text-emerald-300">PASSENGER</strong> in{' '}
+                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong> · <Key>U</Key> Pull Driver Out
               </span>
             ) : (
               <span>
-                Press <span className="font-mono font-bold text-[#ffb347]">F</span> or{' '}
-                <span className="font-mono font-bold text-[#ffb347]">E</span> to drive{' '}
-                <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
+                Press <Key>F</Key> or <Key>E</Key> to drive <strong className="text-[#00f0ff]">{nearbyVehicle.name}</strong>
               </span>
             )}
+          </Prompt>
+        )}
+        {radarData?.nearPayphone && onFoot && (
+          <Prompt tone="cyan">
+            ☎ Press <Key>E</Key> or <Key>F</Key> · Answer The Operator&apos;s Payphone (+$40 Contract)
+          </Prompt>
+        )}
+        {radarData?.nearGasStation && playing && (
+          <Prompt tone="green">
+            {!radarData.nearGasStation.hasVehicle ? (
+              <>⛽ {radarData.nearGasStation.name} · Drive a vehicle here to refuel</>
+            ) : radarData.nearGasStation.estCost > 0 ? (
+              <>
+                ⛽ Press <Key>E</Key> or <Key>R</Key> · Refuel {radarData.nearGasStation.fuelLabel} at {radarData.nearGasStation.name} (
+                <span className="text-emerald-300">${radarData.nearGasStation.estCost}</span>)
+              </>
+            ) : (
+              <>⛽ {radarData.nearGasStation.name} · Tank 100% Full!</>
+            )}
+          </Prompt>
+        )}
+        {radarData?.nearDealership && !radarData.nearGasStation && playing && (
+          <Prompt tone="cyan">
+            🚗 Press <Key>E</Key> or <Key>F</Key> · Enter {radarData.nearDealership.name} (Buy Cars, SUVs, Bikes &amp; Aircraft)
+          </Prompt>
+        )}
+        {radarData?.nearAmmuNation && noPayphone && onFoot && (
+          <Prompt tone="pink">
+            🔫 Press <Key>E</Key> or <Key>F</Key> · Enter {radarData.nearAmmuNation.name} (Weapons, Ammo &amp; Work Guide)
+          </Prompt>
+        )}
+        {radarData?.nearStreetRace && noPayphone && playing && (
+          <Prompt tone="gold">
+            🏁 Press <Key>E</Key> or <Key>F</Key> · Enter {radarData.nearStreetRace.name}{' '}
+            {(radarData.nearStreetRace.entryFee || 0) > 0
+              ? `(Entry $${radarData.nearStreetRace.entryFee} → Win +$${radarData.nearStreetRace.reward})`
+              : `(+$${radarData.nearStreetRace.reward})`}{' '}
+            · Teleports to {radarData.nearStreetRace.gridLabel}
+          </Prompt>
+        )}
+        {radarData?.nearVipAction && noPayphone && onFoot && (
+          <Prompt tone="pink">
+            ✨ Press <Key>E</Key> or <Key>F</Key> · {radarData.nearVipAction.label}
+          </Prompt>
+        )}
+        {radarData?.nearCasino && noPayphone && onFoot && (
+          <Prompt tone="gold">
+            🎰 Press <Key>E</Key> or <Key>K</Key> · Enter {radarData.nearCasino.name} (Slots, Roulette &amp; Blackjack)
+          </Prompt>
+        )}
+        {radarData?.towingVehicle && onFoot && (
+          <Prompt tone="gold">
+            🪝 Pulling {radarData.towingVehicle.name} · Swim to shore ({radarData.towingVehicle.distToShore}m) · <Key>WASD</Key> <Key>Space</Key> ·{' '}
+            <Key>R</Key> Release
+          </Prompt>
+        )}
+        {!radarData?.towingVehicle && radarData?.nearSubmergedVehicle && onFoot && (
+          <Prompt tone="cyan">
+            🪝 Press <Key>R</Key> · Hook Tow Rope to Pull {radarData.nearSubmergedVehicle.name} Ashore
+          </Prompt>
+        )}
+        {radarData?.nearHealKiosk && noPayphone && onFoot && (
+          <Prompt tone="green">
+            🍕 Press <Key>E</Key> or <Key>F</Key> · {radarData.nearHealKiosk.name} (Full HP · $360)
+          </Prompt>
+        )}
+        {radarData?.self?.swimming && onFoot && (
+          <div className="w-full max-w-sm">
+            <Meter
+              tone={drowning ? 'red' : 'cyan'}
+              label={radarData.isSinking ? '🫧 Sinking! Hold Space to rise' : '🌊 Swimming · Space rise · C dive'}
+              value={`Air ${oxygen}%`}
+              pct={oxygen}
+              fill={oxygen <= 30 ? '#ef4444' : oxygen <= 60 ? '#fbbf24' : '#00f0ff'}
+            />
           </div>
+        )}
+        {radarData?.self?.parachute && onFoot && (
+          <Prompt tone="pink">
+            🪂 Parachute · altitude {Math.max(0, Math.round(radarData.self.y || 0))}m · <Key>WASD</Key> steer
+          </Prompt>
+        )}
+
+        {!pointerLocked && lockHintFresh && banners && !chatOpen && !storyDialogue && wastedState.seconds === 0 && (
+          <button type="button" onClick={onRequestPointerLock} className="hud-btn">
+            Click to lock the mouse · right-drag to look
+          </button>
+        )}
+
+        {storyDialogue && banners && (
+          <div className="hud-panel flex w-full items-center gap-3 px-4 py-3">
+            <CharacterPortrait portrait={storyDialogue.portrait || storyDialogue.chapter?.portrait || 'odette'} size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="hud-title truncate" style={{ color: storyDialogue.speakerColor || '#00f0ff' }}>
+                    {storyDialogue.speaker}
+                  </span>
+                  {(storyDialogue.giverRole || storyDialogue.chapter?.giverRole) && (
+                    <span className="truncate text-xs text-white/60">{storyDialogue.giverRole || storyDialogue.chapter?.giverRole}</span>
+                  )}
+                </div>
+                {storyDialogue.type === 'completed' && (
+                  <span className="shrink-0 font-mono text-xs font-bold text-emerald-400">JOB DONE! +${storyDialogue.rewardCash}</span>
+                )}
+              </div>
+              <p className="text-sm leading-snug text-white">{storyDialogue.text}</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* BOTTOM-RIGHT: race position, speedometer while driving, district name when it changes */}
+      {!introActive && (
+        <div className="absolute bottom-4 right-4 flex flex-col items-end gap-2">
+          {raceHud && !anyModalOpen && wastedState.seconds === 0 && (
+            <div className="hud-panel border-l-4 border-l-[#00f0ff] px-3 py-1.5 text-right">
+              {raceHud.name && <div className="hud-title text-[#80ecff]">{raceHud.name}</div>}
+              <div className="font-display text-sm font-black tabular-nums">
+                <span className={raceHud.place === 1 ? 'text-[#ffd84d]' : 'text-white'}>
+                  🏁 {raceHud.place}
+                  {getOrdinalSuffix(raceHud.place)} / {raceHud.total}
+                </span>
+                <span className="ml-2 font-mono text-xs text-[#ff70b8]">
+                  CP {raceHud.cp}/{raceHud.totalCp}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {radarData?.self && districtFresh && !raceHud && (
+            <div className="text-right">
+              <div className="vc-outline font-script text-2xl leading-snug text-[#ff5fa2]">{district}</div>
+              {(packages || secretsFound !== null) && (
+                <div className="vc-outline-sm font-mono text-xs font-bold text-white">
+                  {packages && `Pkgs ${packages.collected}/${packages.total}`}
+                  {secretsFound !== null && ` · 🥚 ${secretsFound}/${radarData.secrets.total ?? 7}`}
+                </div>
+              )}
+            </div>
+          )}
+
+          {driving && <Speedometer driving={driving} speedPct={speedPct} altitudeMeters={altitudeMeters} showKeys={showKeys} />}
         </div>
       )}
 
-      {/* FULL-SCREEN 1986 NEON PSG-1 6x SNIPER SCOPE OVERLAY */}
+      {/* FULL-SCREEN 1986 NEON 6x SNIPER SCOPE OVERLAY */}
       {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && radarData?.sniperZoom && (
         <div
           className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center"
@@ -2508,7 +1566,7 @@ export default function HUD({
             )}
             {/* Top Tactical Laser Rangefinder Readout */}
             <div
-              className="absolute -top-9 px-3 py-1 rounded-full border border-[#ff5fa2]/70 font-mono text-[10px] font-bold tracking-widest uppercase flex items-center gap-2"
+              className="absolute -top-9 px-3 py-1 rounded-full border border-[#ff5fa2]/70 font-mono text-xs font-bold tracking-widest uppercase flex items-center gap-2"
               style={{ backgroundColor: 'rgba(6, 4, 16, 0.90)' }}
             >
               <span className="text-[#ffd84d]">
@@ -2531,10 +1589,10 @@ export default function HUD({
             </div>
             {/* Bottom Tactical Lens Readout */}
             <div
-              className="absolute -bottom-9 px-3 py-1 rounded-full border border-[#00f0ff]/70 font-mono text-[10px] font-bold tracking-widest uppercase text-[#80ecff]"
+              className="absolute -bottom-9 px-3 py-1 rounded-full border border-[#00f0ff]/70 font-mono text-xs font-bold tracking-widest uppercase text-[#80ecff]"
               style={{ backgroundColor: 'rgba(6, 4, 16, 0.90)' }}
             >
-              PSG-1 &bull; 6x OPTIC &bull; [CLICK] FIRE &bull; [Z / RMB] EXIT
+              SNIPER &bull; 6x OPTIC &bull; [CLICK] FIRE &bull; [Z / RMB] EXIT
             </div>
           </div>
         </div>
@@ -2574,12 +1632,12 @@ export default function HUD({
               </span>
               <div className="flex items-center gap-3">
                 <span
-                  className="px-2.5 py-0.5 rounded-full border border-[#ffd84d]/60 font-mono text-[10px] font-bold uppercase tracking-widest text-[#ffd84d]"
+                  className="px-2.5 py-0.5 rounded-full border border-[#ffd84d]/60 font-mono text-xs font-bold uppercase tracking-widest text-[#ffd84d]"
                   style={{ backgroundColor: 'rgba(255, 216, 77, 0.14)' }}
                 >
                   SHOT {radarData.cutscene.shot || 1}/3
                 </span>
-                <span className="font-mono text-[11px] uppercase tracking-widest text-[#80ecff]">
+                <span className="font-mono text-xs uppercase tracking-widest text-[#80ecff]">
                   3D MISSION CUTSCENE
                 </span>
               </div>
@@ -2594,7 +1652,7 @@ export default function HUD({
 
           <div className="flex-1 flex flex-col items-center justify-end pb-6 px-6 text-center">
             <div
-              className="max-w-2xl px-6 py-4 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl"
+              className="max-w-2xl px-6 py-4 rounded-2xl border border-white/15 shadow-2xl"
               style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
             >
               <div
@@ -2631,10 +1689,10 @@ export default function HUD({
         <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">
           {/* Top Letterbox Bar */}
           <div className="h-14 sm:h-16 w-full bg-black/95 border-b border-[#ff5fa2]/50 flex items-center justify-between px-6">
-            <span className="font-display text-[11px] uppercase tracking-[0.3em] text-[#80ecff]">
+            <span className="font-display text-xs uppercase tracking-[0.3em] text-[#80ecff]">
               SOLMAR NIGHTS &bull; 1986
             </span>
-            <span className="font-mono text-[11px] uppercase tracking-widest text-[#ffd84d]">
+            <span className="font-mono text-xs uppercase tracking-widest text-[#ffd84d]">
               LIVE AERIAL INTRO
             </span>
           </div>
@@ -2676,14 +1734,10 @@ export default function HUD({
               ? {
                   background:
                     'radial-gradient(ellipse at center, rgba(15, 5, 18, 0.55) 26%, rgba(180, 20, 75, 0.25) 72%, rgba(10, 3, 14, 0.82) 100%)',
-                  backdropFilter: 'saturate(0.45) contrast(1.08) blur(2px)',
-                  WebkitBackdropFilter: 'saturate(0.45) contrast(1.08) blur(2px)',
                 }
               : {
                   background:
                     'radial-gradient(ellipse at center, rgba(6, 10, 26, 0.50) 30%, rgba(6, 10, 26, 0.84) 100%)',
-                  backdropFilter: 'saturate(0.62) contrast(1.06) blur(2px)',
-                  WebkitBackdropFilter: 'saturate(0.62) contrast(1.06) blur(2px)',
                 }
           }
         >
@@ -2746,14 +1800,14 @@ export default function HUD({
             }}
           >
             {cinematicBanner.type === 'busted' && (
-              <div className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.38em] text-[#ffd84d] vc-outline-sm">
+              <div className="mb-1 font-mono text-xs font-bold uppercase tracking-[0.38em] text-[#ffd84d] vc-outline-sm">
                 SOLMAR POLICE DEPARTMENT
               </div>
             )}
 
             {cinematicBanner.type === 'wasted' ? (
               <div
-                className="font-script text-7xl sm:text-8xl md:text-9xl vc-outline leading-none tracking-wide"
+                className="font-script whitespace-nowrap text-5xl sm:text-7xl md:text-8xl vc-outline leading-tight tracking-wide"
                 style={{
                   color: '#ff5b99',
                   textShadow:
@@ -2764,7 +1818,7 @@ export default function HUD({
               </div>
             ) : (
               <div
-                className="font-display text-7xl sm:text-8xl md:text-9xl font-black uppercase tracking-[0.14em] vc-outline leading-none"
+                className="font-display whitespace-nowrap text-4xl sm:text-6xl md:text-7xl font-black uppercase tracking-[0.14em] vc-outline leading-tight"
                 style={{
                   color: '#00f0ff',
                   textShadow:
@@ -2777,7 +1831,7 @@ export default function HUD({
 
             {cinematicBanner.subtitle && (
               <div
-                className="mt-4 px-5 py-2 rounded-full border backdrop-blur-md"
+                className="mt-4 px-5 py-2 rounded-full border"
                 style={
                   cinematicBanner.type === 'wasted'
                     ? {
@@ -2808,7 +1862,7 @@ export default function HUD({
       {/* FALLBACK ARRESTED / KNOCKED OUT OVERLAY (if wastedState active without cinematicBanner) */}
       {wastedState.seconds > 0 && !cinematicBanner && (
         <div
-          className="fixed inset-0 z-30 backdrop-blur-sm flex flex-col items-center justify-center"
+          className="fixed inset-0 z-30 flex flex-col items-center justify-center"
           style={{ backgroundColor: 'rgba(26, 5, 24, 0.72)' }}
         >
           <div

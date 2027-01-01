@@ -62,7 +62,7 @@ function evaluateRouletteOutcome(number, choice, bet) {
     won: payout > 0,
     label:
       payout > 0
-        ? `Hit ${number} (${color.toUpperCase()})! Won $${payout.toLocaleString()}!`
+        ? `Hit ${number} (${color.toUpperCase()})! Won $${payout.toLocaleString('en-US')}!`
         : `Rolled ${number} (${color.toUpperCase()}). Better luck next spin!`,
   };
 }
@@ -76,7 +76,7 @@ function PlayingCard({ card, hidden = false }) {
           background: 'linear-gradient(135deg, rgba(255,42,133,0.35), rgba(0,240,255,0.25))',
         }}
       >
-        <span className="font-display text-[10px] font-black tracking-widest text-[#ffd84d]">
+        <span className="font-display text-xs font-black tracking-widest text-[#ffd84d]">
           SOLMAR
         </span>
       </div>
@@ -234,19 +234,19 @@ export default function CasinoModal({
       if (netDelta > 0) {
         onSound?.win?.(evaluated.multiplier >= 5 || netDelta >= bet * 4);
         setBanner({
-          text: `${evaluated.label} (+$${netDelta.toLocaleString()} net / $${payout.toLocaleString()} payout)`,
+          text: `${evaluated.label} (+$${netDelta.toLocaleString('en-US')} net / $${payout.toLocaleString('en-US')} payout)`,
           tone: 'win',
         });
       } else {
         setBanner({
-          text: `${evaluated.label} (-$${bet.toLocaleString()})`,
+          text: `${evaluated.label} (-$${bet.toLocaleString('en-US')})`,
           tone: 'loss',
         });
       }
     }, 680);
   };
 
-  // 2. MIAMI ROULETTE
+  // 2. SOLMAR ROULETTE
   const handleSpinRoulette = async (overrideChoice) => {
     const activeChoice = overrideChoice || rouletteChoice;
     if (overrideChoice) setRouletteChoice(overrideChoice);
@@ -257,7 +257,7 @@ export default function CasinoModal({
     setSpinningRoulette(true);
     onSound?.spin?.();
     setBanner({
-      text: `Bet $${bet.toLocaleString()} on ${activeChoice.toUpperCase()} — spinning wheel...`,
+      text: `Bet $${bet.toLocaleString('en-US')} on ${activeChoice.toUpperCase()} — spinning wheel...`,
       tone: 'neutral',
     });
 
@@ -306,12 +306,12 @@ export default function CasinoModal({
       if (netDelta > 0) {
         onSound?.win?.(evaluated.multiplier >= 10 || netDelta >= bet * 5);
         setBanner({
-          text: `${evaluated.label} (+$${netDelta.toLocaleString()} net)`,
+          text: `${evaluated.label} (+$${netDelta.toLocaleString('en-US')} net)`,
           tone: 'win',
         });
       } else {
         setBanner({
-          text: `${evaluated.label} (-$${bet.toLocaleString()})`,
+          text: `${evaluated.label} (-$${bet.toLocaleString('en-US')})`,
           tone: 'loss',
         });
       }
@@ -342,13 +342,13 @@ export default function CasinoModal({
     setBjActiveBet(res.bet);
     setBjPhase(res.phase);
     if (res.phase === 'playing') {
-      setBanner({ text: `$${res.bet.toLocaleString()} on the table. Hit, Stand, or Double Down!`, tone: 'neutral' });
+      setBanner({ text: `$${res.bet.toLocaleString('en-US')} on the table. Hit, Stand, or Double Down!`, tone: 'neutral' });
       return;
     }
     const n = res.netDelta;
     if (n > 0) onSound?.win?.(n > res.bet);
     setBanner({
-      text: `${res.summary} (${n > 0 ? '+' : n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString()})`,
+      text: `${res.summary} (${n > 0 ? '+' : n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US')})`,
       tone: n > 0 ? 'win' : n === 0 ? 'neutral' : 'loss',
     });
   };
@@ -363,33 +363,29 @@ export default function CasinoModal({
 
   const tabs = [
     { id: 'slots', label: 'NEON SLOTS', icon: Zap },
-    { id: 'roulette', label: 'MIAMI ROULETTE', icon: RefreshCw },
+    { id: 'roulette', label: 'SOLMAR ROULETTE', icon: RefreshCw },
     { id: 'blackjack', label: 'BLACKJACK', icon: Crown },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 pointer-events-auto">
       <div
-        className="w-full max-w-2xl rounded-2xl border-2 border-[#ffd84d]/70 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        role="dialog" aria-modal="true" aria-label="Casino" tabIndex={-1} className="w-full max-w-2xl rounded-xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.96)' }}
       >
         {/* Header */}
         <div
-          className="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(255, 216, 77, 0.22) 0%, rgba(255, 42, 133, 0.22) 55%, rgba(0, 240, 255, 0.18) 100%)',
-          }}
+          className="win-head px-5 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#ffd84d]/20 border border-[#ffd84d]/60 flex items-center justify-center text-[#ffd84d] shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-base font-black uppercase tracking-wider text-white">
+              <h2 className="win-title">
                 {casinoName}
               </h2>
-              <p className="text-[11px] text-[#80ecff]">
+              <p className="text-xs text-[#80ecff]">
                 1986 High-Roller Floor &bull; Slots, Roulette &amp; Blackjack
               </p>
             </div>
@@ -401,7 +397,7 @@ export default function CasinoModal({
               style={{ backgroundColor: 'rgba(5, 20, 16, 0.85)' }}
             >
               <DollarSign className="w-3.5 h-3.5" />
-              {cash.toLocaleString()}
+              {cash.toLocaleString('en-US')}
             </span>
             <button
               type="button"
@@ -431,14 +427,14 @@ export default function CasinoModal({
                   setActiveTab(tab.id);
                   setBanner({ text: '', tone: 'neutral' });
                 }}
-                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display text-[11px] font-bold uppercase tracking-wider border transition disabled:opacity-50 ${
+                className={`flex items-center justify-center gap-1.5 px-3 max-sm:px-1.5 py-2 rounded-xl font-display max-sm:font-sans text-xs font-bold uppercase tracking-wider max-sm:tracking-normal border transition disabled:opacity-50 ${
                   active
                     ? 'bg-[#ffd84d]/20 border-[#ffd84d] text-[#ffd84d] shadow-lg'
                     : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/25'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0 max-sm:hidden" />
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -464,7 +460,7 @@ export default function CasinoModal({
             className="p-3 rounded-xl border border-white/10 flex flex-wrap items-center justify-between gap-2"
             style={{ backgroundColor: 'rgba(5, 3, 14, 0.70)' }}
           >
-            <span className="font-display text-[11px] font-bold uppercase tracking-wider text-white/75">
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-white/75">
               Chip Wager:
             </span>
             <div className="flex items-center gap-2">
@@ -515,7 +511,7 @@ export default function CasinoModal({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono text-white/75">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono text-white/75">
                   <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[#ffd84d]">
                     7️⃣7️⃣7️⃣ = 12x
                   </span>
@@ -531,18 +527,18 @@ export default function CasinoModal({
                   type="button"
                   disabled={!canAffordBet || busy || spinningSlots}
                   onClick={handleSpinSlots}
-                  className="w-full sm:w-auto px-8 py-3 rounded-xl font-display text-sm font-black uppercase tracking-widest bg-gradient-to-r from-[#ffd84d] via-[#ff2a85] to-[#00f0ff] hover:brightness-110 text-slate-950 disabled:from-white/10 disabled:via-white/10 disabled:to-white/10 disabled:text-white/35 transition flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-8 py-3 rounded-xl font-display text-sm font-black uppercase tracking-widest bg-[#ffd84d] hover:bg-[#ffe27a] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition flex items-center justify-center gap-2"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   {spinningSlots
                     ? 'SPINNING...'
-                    : `PULL LEVER ($${bet.toLocaleString()})`}
+                    : `PULL LEVER ($${bet.toLocaleString('en-US')})`}
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 2: MIAMI ROULETTE */}
+          {/* TAB 2: SOLMAR ROULETTE */}
           {activeTab === 'roulette' && (
             <div className="space-y-4">
               <div
@@ -550,7 +546,7 @@ export default function CasinoModal({
                 style={{ backgroundColor: 'rgba(18, 10, 36, 0.90)' }}
               >
                 <div className="flex flex-col items-center gap-1.5">
-                  <span className="font-display text-[10px] font-bold uppercase tracking-widest text-white/60">
+                  <span className="font-display text-xs font-bold uppercase tracking-widest text-white/60">
                     Wheel Result
                   </span>
                   <div
@@ -561,7 +557,7 @@ export default function CasinoModal({
                     <span className="font-mono text-2xl font-black leading-none">
                       {rouletteNumber}
                     </span>
-                    <span className="font-display text-[9px] font-bold uppercase tracking-wider mt-0.5">
+                    <span className="font-display text-xs font-bold uppercase tracking-wider mt-0.5">
                       {rouletteColor}
                     </span>
                   </div>
@@ -576,7 +572,7 @@ export default function CasinoModal({
                         type="button"
                         disabled={!canAffordBet || busy || spinningRoulette}
                         onClick={() => handleSpinRoulette(c.id)}
-                        className={`px-2.5 py-2.5 rounded-xl border font-display text-[11px] font-black uppercase tracking-wider transition disabled:opacity-40 ${
+                        className={`px-2.5 py-2.5 rounded-xl border font-display text-xs font-black uppercase tracking-wider transition disabled:opacity-40 ${
                           c.badgeClass
                         } ${selected ? 'ring-2 ring-[#ffd84d]' : ''}`}
                       >
@@ -590,11 +586,11 @@ export default function CasinoModal({
                   type="button"
                   disabled={!canAffordBet || busy || spinningRoulette}
                   onClick={() => handleSpinRoulette(rouletteChoice)}
-                  className="w-full sm:w-auto px-8 py-2.5 rounded-xl font-display text-xs font-black uppercase tracking-widest bg-gradient-to-r from-[#00f0ff] to-[#ff2a85] hover:brightness-110 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                  className="w-full sm:w-auto px-8 py-2.5 rounded-xl font-display text-xs font-black uppercase tracking-widest bg-[#ffd84d] hover:bg-[#ffe27a] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                 >
                   {spinningRoulette
                     ? 'WHEEL SPINNING...'
-                    : `SPIN ${rouletteChoice.toUpperCase()} ($${bet.toLocaleString()})`}
+                    : `SPIN ${rouletteChoice.toUpperCase()} ($${bet.toLocaleString('en-US')})`}
                 </button>
               </div>
             </div>
@@ -664,11 +660,11 @@ export default function CasinoModal({
                       type="button"
                       disabled={!canAffordBet || busy}
                       onClick={() => playBlackjackMove('deal')}
-                      className="px-7 py-2.5 rounded-xl font-display text-xs font-black uppercase tracking-widest bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:brightness-110 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                      className="px-7 py-2.5 rounded-xl font-display text-xs font-black uppercase tracking-widest bg-[#ffd84d] hover:bg-[#ffe27a] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                     >
                       {bjPhase === 'done'
-                        ? `DEAL NEW HAND ($${bet.toLocaleString()})`
-                        : `DEAL HAND ($${bet.toLocaleString()})`}
+                        ? `DEAL NEW HAND ($${bet.toLocaleString('en-US')})`
+                        : `DEAL HAND ($${bet.toLocaleString('en-US')})`}
                     </button>
                   ) : (
                     <>

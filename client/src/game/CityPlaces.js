@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CITY_PLACES, CONTAINERS, COTTAGES, FAIR_STALLS, STALLS, TENTS, TURBINES } from '../config/cityPlaces.js';
-import { buildTree, rnd } from './CityHouses.js';
+import { buildPalm, buildTree, rnd } from './CityHouses.js';
 import { Sculptor } from './Sculptor.js';
 
 const WHITE = '#f4eee2';
@@ -42,6 +42,13 @@ const stall = (s, x, z, i, goods = BRIGHT) => {
   for (const [a, b] of [[-2.4, -1.4], [2.4, -1.4], [-2.4, 1.4], [2.4, 1.4]]) s.add('post', x + a, 1.5, z + b, 0.12, 3, 0.12, '#e9e2d4');
   for (let j = 0; j < 8; j++) s.add('slab', x - 2.45 + j * 0.7, 3.1, z, 0.7, 0.1, 3.8, j % 2 ? '#fbf6ea' : c);
   for (let j = 0; j < 7; j++) s.add('blob', x - 2 + j * 0.66, 1.25, z + (j % 2) * 0.4 - 0.2, 0.55, 0.42, 0.55, goods[(i + j) % goods.length]);
+  s.add('slab', x, 1.11, z, 5.16, 0.06, 1.74, '#9a7450', N);
+  for (const e of [-1, 1]) {
+    for (let j = 0; j < 8; j++) s.add('nut', x - 2.45 + j * 0.7, 2.99, z + e * 1.88, 0.66, 0.3, 0.05, j % 2 ? '#fbf6ea' : c, N);
+    for (let j = -2; j <= 2; j++) s.add('pane', x + j, 0.54, z + e * 0.806, 0.04, 1.08, 1, '#6b4a30', N);
+  }
+  s.add('pane', x + 1.5, 0.7, z + 0.812, 0.8, 0.44, 1, '#fbf6ea', N);
+  for (const y of [0.78, 0.66]) s.add('pane', x + 1.5, y, z + 0.818, 0.56, 0.05, 1, '#4b5458', N);
 };
 const hut = (s, x, z, w, d, h, wall, roof, ry = 0) => {
   s.add('box', x, h / 2, z, w, h, d, wall, { ry });
@@ -135,33 +142,37 @@ const flowers = (s, x, z, w, d, seed = 1) => {
   for (let i = 0; i < n; i++) {
     const u = (rnd(i, seed) - 0.5) * (w - 0.8);
     const v = (rnd(i, seed + 7) - 0.5) * (d - 0.8);
-    s.add('disc', x + u, 0.4 + rnd(i, seed + 13) * 0.1, z + v, 0.28, 1, 0.28, BRIGHT[(Math.floor(i / 3) + seed) % 5], { near: true, rx: 0.35, ry: i * 2.4 });
+    s.add('bloom', x + u, 0.4 + rnd(i, seed + 13) * 0.1, z + v, 0.34, 0.3, 0.34, BRIGHT[(Math.floor(i / 3) + seed) % 5], { near: true, rx: 0.35, ry: i * 2.4 });
+    if (i % 3 === 0) s.add('tuft', x + u, 0.36, z + v, 0.6, 0.4, 0.6, '#4c9446', { near: true, ry: i });
   }
 };
-const hedge = (s, x, z, w, d, h = 0.9) => s.add('box', x, h / 2, z, w, h, d, '#3f7f3a', { leaf: true, near: true });
-const palm = (s, x, z, h = 6, seed = 1) => {
-  s.add('taper', x, h / 2, z, 0.5, h, 0.5, '#9a7650');
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU + rnd(seed) * 2;
-    s.add('slab', x + Math.cos(a) * 1.3, h - 0.15, z - Math.sin(a) * 1.3, 2.8, 0.08, 0.7, i % 2 ? '#3f8a3c' : '#58a04a', { ry: a, rz: -0.32 });
-  }
-  s.add('blob', x, h, z, 0.8, 0.7, 0.8, '#7a5a30', { leaf: false, near: true });
-};
+const hedge = (s, x, z, w, d, h = 0.9) => s.hedge(x, z, w, d, h, '#56a24c', { near: true });
+const palm = (s, x, z, h = 6, seed = 1) => buildPalm(s, x, z, h, rnd(seed) * TAU);
 const table = (s, x, z, i = 0) => {
   s.add('post', x, 1.3, z, 0.09, 2.6, 0.09, WHITE, N);
   s.add('cone', x, 2.75, z, 2.6, 0.7, 2.6, BRIGHT[i % 6], N);
   s.add('cyl', x, 0.75, z, 1.3, 0.08, 1.3, WOOD, N);
+  // foot, parasol finial and ribs, then chairs with legs and a slatted back
+  s.add('cyl', x, 0.05, z, 0.7, 0.1, 0.7, STEEL, N);
+  s.add('nut', x, 3.16, z, 0.16, 0.24, 0.16, '#d8b45a', N);
+  for (let k = 0; k < 4; k++) s.add('slab', x, 2.42, z, 2.5, 0.03, 0.04, WHITE, { near: true, ry: k * 0.785 });
   for (const e of [-1, 1]) {
-    s.add('box', x + e * 1, 0.24, z, 0.45, 0.48, 0.45, DARK, N);
-    s.add('slab', x + e * 1.22, 0.75, z, 0.08, 0.55, 0.45, DARK, N);
+    for (const a of [-0.19, 0.19]) for (const b of [-0.19, 0.19]) s.add('slab', x + e + a, 0.22, z + b, 0.05, 0.44, 0.05, DARK, N);
+    s.add('slab', x + e, 0.47, z, 0.47, 0.06, 0.47, WOOD, N);
+    for (const b of [-0.2, 0.2]) s.add('slab', x + e * 1.22, 0.76, z + b, 0.05, 0.54, 0.05, DARK, N);
+    for (const y of [0.76, 0.96]) s.add('slab', x + e * 1.22, y, z, 0.04, 0.12, 0.45, WOOD, N);
+    s.add('stick', x + e * 0.28, 0.87, z + e * 0.15, 0.11, 0.16, 0.11, BRIGHT[(i + 2) % 6], N);
   }
 };
 const picnic = (s, x, z, ry = 0) => {
   const f = frame(s, x, z, ry);
-  f('slab', 0, 0.78, 0, 2.2, 0.1, 1, WOOD, N);
+  // planks with gaps, A-shaped legs and bolt heads
+  for (const v of [-0.33, 0, 0.33]) f('slab', 0, 0.78, v, 2.2, 0.08, 0.3, v ? WOOD : '#9a7450', N);
   for (const e of [-1, 1]) {
-    f('slab', 0, 0.45, e * 0.85, 2.2, 0.08, 0.35, WOOD, N);
-    f('box', e * 0.8, 0.37, 0, 0.14, 0.74, 1.6, DARK, N);
+    for (const v of [-0.09, 0.09]) f('slab', 0, 0.45, e * (0.85 + v), 2.2, 0.06, 0.16, WOOD, N);
+    for (const v of [-1, 1]) f('slab', e * 0.8, 0.37, v * 0.5, 0.11, 0.84, 0.12, DARK, { rx: -v * 0.42, near: true });
+    f('slab', e * 0.8, 0.4, 0, 0.11, 0.09, 1.9, DARK, N);
+    for (const v of [-0.33, 0.33]) f('nut', e * 0.8, 0.825, v, 0.05, 0.03, 0.05, STEEL, N);
   }
 };
 const crate = (s, x, z, i = 0, y = 0, fruit = BRIGHT[i % 6]) => {
@@ -175,14 +186,20 @@ const barrel = (s, x, z, color = WOOD) => {
 const bin = (s, x, z) => {
   s.add('cyl', x, 0.5, z, 0.6, 1, 0.6, '#2a6f6a', N);
   s.add('dome', x, 1, z, 0.68, 0.35, 0.68, '#444a4e', N);
+  for (const y of [0.12, 0.92]) s.add('cyl', x, y, z, 0.64, 0.07, 0.64, '#444a4e', N);
+  s.add('pane', x, 0.62, z + 0.31, 0.24, 0.24, 1, WHITE, N);
+  s.add('nut', x, 1.22, z, 0.12, 0.1, 0.12, STEEL, N);
 };
 const bike = (s, x, z, ry, color) => {
   const f = frame(s, x, z, ry);
-  for (const u of [-0.55, 0.55]) f('cyl', u, 0.34, 0, 0.66, 0.06, 0.66, '#2b2b33', { rx: Math.PI / 2, near: true });
+  for (const u of [-0.55, 0.55]) f('tyre', u, 0.34, 0, 0.66, 0.66, 0.66, '#2b2b33', N);
   f('slab', 0, 0.55, 0.06, 1, 0.07, 0.05, color, N);
   f('slab', -0.3, 0.68, 0.06, 0.07, 0.5, 0.05, color, { rz: -0.4, near: true });
   f('slab', 0.42, 0.72, 0.06, 0.07, 0.6, 0.05, color, { rz: 0.35, near: true });
   f('slab', -0.42, 0.93, 0.02, 0.3, 0.08, 0.14, '#2b2b33', N);
+  for (const u of [-0.55, 0.55]) for (const rz of [0.35, -0.95, 1.9]) f('pane', u, 0.34, 0.035, 0.6, 0.018, 1, '#d9dee0', { rz, near: true });
+  f('cyl', -0.02, 0.4, 0.06, 0.2, 0.05, 0.2, STEEL, { rx: Math.PI / 2, near: true });
+  f('slab', -0.02, 0.3, 0.12, 0.12, 0.04, 0.09, '#2b2b33', N);
   f('slab', 0.32, 1.02, 0, 0.07, 0.07, 0.5, '#2b2b33', N);
 };
 const bikes = (s, x, z, n, ry = 0) => {
@@ -197,6 +214,13 @@ const booth = (s, x, z, ry, color) => {
   f('pane', 0, 1.65, 0.93, 1.3, 0.9, 1, '#2f5870', { kind: 'glass', lit: 0.9, near: true });
   f('slab', 0, 1.15, 1.02, 1.6, 0.1, 0.25, WHITE, N);
   write(f, 'TICKETS', 2.3, 0.95, 1.9, 0.4);
+  // eaves board, window frame and mullion, a side door with its knob, a finial
+  f('slab', 0, 2.62, 0, 2.34, 0.1, 1.94, WHITE, N);
+  for (const u of [-0.69, 0, 0.69]) f('slab', u, 1.65, 0.945, 0.06, 0.98, 0.04, WHITE, N);
+  f('slab', 0, 2.13, 0.945, 1.44, 0.07, 0.04, WHITE, N);
+  f('pane', -1.11, 1.02, -0.1, 0.8, 1.94, 1, '#4b3a2c', { ry: -Math.PI / 2, near: true });
+  f('nut', -1.13, 1.05, 0.18, 0.08, 0.08, 0.08, '#d8b45a', N);
+  f('nut', 0, 3.72, 0, 0.2, 0.36, 0.2, '#e6b72e', N);
 };
 const car = (s, x, z, ry, color) => {
   const f = frame(s, x, z, ry);
@@ -217,27 +241,99 @@ const boat = (s, x, z, ry, color, y = 0.35) => {
   for (const e of [-1, 1]) f('slab', e * 0.74, y + 0.25, 0, 0.14, 0.2, 3, WHITE, N);
   for (const v of [-0.6, 0.6]) f('slab', 0, y + 0.22, v, 1.4, 0.08, 0.3, WOOD, N);
 };
-// Four-legged farm animals and wading or floating birds
-const beast = (s, x, z, ry, body, head, size = 1) => {
-  const f = frame(s, x, z, ry);
-  f('blob', 0, 0.95 * size, 0, 0.9 * size, 0.85 * size, 1.6 * size, body, { leaf: false, near: true });
-  f('slab', 0, 1.15 * size, 0.72 * size, 0.32 * size, 0.34 * size, 0.42 * size, body, { rx: -0.5, near: true });
-  f('slab', 0, 1.3 * size, 0.94 * size, 0.3 * size, 0.32 * size, 0.46 * size, head, N);
-  for (const [a, b] of [[-0.26, -0.45], [0.26, -0.45], [-0.26, 0.45], [0.26, 0.45]]) f('post', a * size, 0.35 * size, b * size, 0.16 * size, 0.7 * size, 0.16 * size, head, N);
+// Farm animals and birds; 'u' is across the body, 'v' towards the head
+export const beast = (s, x, z, ry, body, head, size = 1) => {
+  const at = frame(s, x, z, ry);
+  const f = (shape, u, y, v, w, h, d, color, o) => at(shape, u * size, y * size, v * size, w * size, h * size, d * size, color, { leaf: false, near: true, ...o });
+  const sheep = size < 1;
+  const wool = { leaf: sheep }; // the leaf speckle reads as curls on a fleece
+  f('egg', 0, 0.95, -0.08, 0.86, 0.82, 1.52, body, wool);
+  f('egg', 0, 1, 0.4, 0.74, 0.76, 0.82, body, wool);
+  if (sheep) for (const [u, y, v] of [[0, 1.32, -0.3], [0.26, 1.1, -0.58], [-0.26, 1.1, 0], [0, 1.58, 0.93]]) f('egg', u, y, v, 0.44, 0.36, 0.46, body, wool);
+  // neck, a long face narrowing to the muzzle, eyes and ears
+  f('trunk', 0, 1.2, 0.8, sheep ? 0.36 : 0.44, 0.52, sheep ? 0.38 : 0.48, body, { rx: 0.8 });
+  f('egg', 0, 1.39, 1.02, 0.34, 0.36, 0.4, head, { rx: 0.45 });
+  f('taper', 0, 1.29, 1.17, 0.3, 0.3, 0.28, head, { rx: Math.PI / 2 + 0.5 });
+  f('egg', 0, 1.22, 1.28, 0.24, 0.18, 0.18, sheep ? head : '#d9a58f');
+  if (!sheep) f('drop', 0, 1.43, 1.2, 0.26, 0.09, 0.05, body, { ry: -Math.PI / 2, rz: -0.75 }); // blaze
+  for (const e of [-1, 1]) {
+    f('nut', e * 0.155, 1.43, 1.12, 0.05, 0.06, 0.06, '#d9cdb8');
+    f('drop', e * 0.24, 1.46, 0.95, 0.26, 0.07, 0.13, head, { ry: e > 0 ? Math.PI : 0, rz: -0.25 });
+    f('nut', e * 0.055, 1.23, 1.37, 0.04, 0.04, 0.03, '#3a2a26');
+    if (!sheep) f('cone', e * 0.13, 1.61, 0.96, 0.08, 0.2, 0.08, '#e8ddc4', { rz: -e * 0.6 });
+  }
+  for (const [a, b] of [[-0.25, -0.5], [0.25, -0.5], [-0.25, 0.46], [0.25, 0.46]]) {
+    f('trunk', a, 0.52, b, sheep ? 0.19 : 0.25, 0.52, sheep ? 0.19 : 0.27, sheep ? head : body, { rx: Math.PI }); // thick at the top
+    f('stick', a, 0.19, b + 0.01, 0.12, 0.3, 0.12, sheep ? head : body);
+    f('slab', a, 0.045, b + 0.03, 0.14, 0.09, 0.17, '#2b2420');
+  }
+  f('stick', 0, sheep ? 1 : 0.9, -0.83, 0.07, sheep ? 0.25 : 0.6, 0.07, body, { rx: 0.2 });
+  if (sheep) return;
+  f('tuft', 0, 0.55, -0.9, 0.24, 0.3, 0.24, head, { rx: Math.PI });
+  f('egg', 0, 0.56, -0.3, 0.42, 0.26, 0.44, '#e8a39a'); // udder
+  // patches: smooth balls sunk into the hide so that only an uneven cap shows
+  const patches = [[0.37, 1.04, -0.3, 0.16, 0.42, 0.52], [0.38, 0.86, -0.08, 0.14, 0.26, 0.36], [-0.37, 0.95, 0.04, 0.16, 0.52, 0.6], [0.3, 1.06, 0.45, 0.16, 0.36, 0.34], [0.08, 1.31, -0.34, 0.46, 0.12, 0.46]];
+  patches.forEach(([u, y, v, w, h, d], i) => f('egg', u, y, v, w, h, d, head, { rx: w < h ? i * 1.3 : 0 })); // tilted, the flat one on the back would stick up like a fin
 };
-const duck = (s, x, z, ry, color = WHITE, y = 0.3) => {
-  const f = frame(s, x, z, ry);
-  f('blob', 0, y, 0, 0.45, 0.35, 0.7, color, { leaf: false, near: true });
-  f('box', 0, y + 0.28, 0.28, 0.22, 0.24, 0.24, color, N);
-  f('slab', 0, y + 0.26, 0.47, 0.14, 0.08, 0.18, '#f08a24', N);
+// Hens by the coop and ducks on the water
+export const duck = (s, x, z, ry, color = WHITE, y = 0.3, hen = false) => {
+  const at = frame(s, x, z, ry);
+  const f = (shape, u, h, v, w, t, d, c, o) => at(shape, u, h, v, w, t, d, c, { leaf: false, near: true, ...o });
+  const back = -Math.PI / 2; // a drop's round end forward, its point back
+  f('egg', 0, y, 0, 0.42, 0.36, 0.58, color);
+  f('trunk', 0, y + 0.19, 0.2, 0.16, 0.24, 0.16, color, { rx: 0.35 });
+  f('egg', 0, y + 0.34, 0.27, 0.2, 0.2, 0.22, color);
+  f('nut', 0, y + 0.32, 0.43, hen ? 0.07 : 0.14, 0.05, 0.16, '#f08a24');
+  for (const e of [-1, 1]) {
+    f('slab', e * 0.092, y + 0.37, 0.31, 0.015, 0.035, 0.035, '#14161a');
+    f('drop', e * 0.18, y + 0.04, -0.07, 0.46, 0.22, 0.09, hen ? '#c9a06a' : '#cfc7b4', { ry: back, rz: 0.08 });
+  }
+  if (hen) for (let i = -1; i <= 1; i++) f('drop', i * 0.05, y + 0.18, -0.29, 0.34, 0.11, 0.05, color, { ry: back + i * 0.3, rz: -0.95 });
+  else f('drop', 0, y + 0.07, -0.31, 0.24, 0.09, 0.2, color, { ry: back, rz: -0.45 });
+  if (!hen) return;
+  for (let i = 0; i < 3; i++) f('nut', 0, y + 0.46 - Math.abs(i - 1) * 0.012, 0.22 + i * 0.055, 0.04, 0.09, 0.06, '#d8362f');
+  f('nut', 0, y + 0.25, 0.37, 0.035, 0.09, 0.04, '#d8362f');
+  for (const e of [-0.09, 0.09]) {
+    f('stick', e, y - 0.22, 0.02, 0.035, 0.18, 0.035, '#d99a2b');
+    f('nut', e, y - 0.3, 0.07, 0.08, 0.025, 0.16, '#d99a2b');
+  }
 };
-const wader = (s, x, z, ry, color) => {
-  const f = frame(s, x, z, ry);
-  for (const u of [-0.12, 0.12]) f('post', u, 0.5, 0, 0.06, 1, 0.06, '#c9783a', N);
-  f('blob', 0, 1.2, 0, 0.5, 0.45, 0.9, color, { leaf: false, near: true });
-  f('post', 0, 1.6, 0.36, 0.11, 0.8, 0.11, color, { rx: 0.3, near: true });
-  f('box', 0, 2.02, 0.52, 0.2, 0.2, 0.3, color, N);
-  f('slab', 0, 1.98, 0.76, 0.08, 0.08, 0.24, '#2b2b33', N);
+// Long legs: flamingos and herons
+export const wader = (s, x, z, ry, color) => {
+  const at = frame(s, x, z, ry);
+  const f = (shape, u, h, v, w, t, d, c, o) => at(shape, u, h, v, w, t, d, c, { leaf: false, near: true, ...o });
+  for (const [u, v] of [[-0.12, 0], [0.12, 0.08]]) {
+    f('stick', u, 0.74, v - 0.04, 0.055, 0.56, 0.055, '#c9783a', { rx: -0.14 });
+    f('stick', u, 0.24, v - 0.04, 0.045, 0.5, 0.045, '#c9783a', { rx: 0.16 });
+    f('nut', u, 0.48, v - 0.08, 0.09, 0.09, 0.09, '#b8662e');
+    f('nut', u, 0.03, v + 0.04, 0.16, 0.035, 0.24, '#b8662e');
+  }
+  f('egg', 0, 1.18, 0, 0.46, 0.44, 0.78, color);
+  for (const e of [-1, 1]) f('drop', e * 0.2, 1.23, -0.12, 0.68, 0.28, 0.1, color, { ry: -Math.PI / 2, rz: 0.12 });
+  f('drop', 0, 1.17, -0.46, 0.34, 0.12, 0.2, '#c9566f', { ry: -Math.PI / 2, rz: 0.2 });
+  // the neck in two bends
+  f('stick', 0, 1.47, 0.42, 0.13, 0.42, 0.13, color, { rx: 0.75 });
+  f('stick', 0, 1.79, 0.48, 0.1, 0.36, 0.1, color, { rx: -0.35 });
+  f('egg', 0, 2, 0.47, 0.19, 0.18, 0.25, color);
+  for (const e of [-1, 1]) f('slab', e * 0.09, 2.03, 0.52, 0.012, 0.03, 0.03, '#14161a');
+  f('slab', 0, 1.97, 0.65, 0.07, 0.08, 0.16, '#f4eee2', { rx: 0.25 });
+  f('nut', 0, 1.91, 0.76, 0.07, 0.07, 0.2, '#2b2b33', { rx: 0.7 });
+};
+// A pelican resting on a post or a rail at height y
+export const pelican = (s, x, z, ry, y = 0) => {
+  const at = frame(s, x, z, ry);
+  const f = (shape, u, h, v, w, t, d, c, o) => at(shape, u, y + h, v, w, t, d, c, { leaf: false, near: true, ...o });
+  f('egg', 0, 0.34, 0, 0.44, 0.44, 0.66, '#d9d2c4');
+  for (const e of [-1, 1]) {
+    f('drop', e * 0.19, 0.39, -0.1, 0.66, 0.26, 0.1, '#8f8578', { ry: -Math.PI / 2, rz: 0.1 });
+    f('nut', e * 0.1, 0.05, 0.08, 0.14, 0.08, 0.24, '#d99a2b');
+    f('slab', e * 0.085, 0.84, 0.3, 0.012, 0.03, 0.03, '#14161a');
+  }
+  f('stick', 0, 0.6, 0.24, 0.13, 0.36, 0.13, '#efe8da', { rx: -0.15 });
+  f('egg', 0, 0.82, 0.25, 0.2, 0.19, 0.23, '#efe8da');
+  f('drop', 0, 0.34, -0.4, 0.26, 0.08, 0.2, '#6f675c', { ry: -Math.PI / 2, rz: -0.2 });
+  f('nut', 0, 0.75, 0.48, 0.09, 0.08, 0.52, '#e8b23a', { rx: 0.32 });
+  f('nut', 0, 0.68, 0.43, 0.08, 0.14, 0.38, '#f08a24', { rx: 0.45 });
 };
 const reeds = (s, x, z, seed) => {
   for (let i = 0; i < 5; i++) {
@@ -563,7 +659,7 @@ const SCENES = {
     for (let i = 0; i < 10; i++) for (const e of [-1, 1]) {
       const z = -34 + i * 11;
       s.add('box', e * 10, 0.35, z, 2, 0.7, 2, WHITE);
-      s.add('blob', e * 10, 1.2, z, 1.9, 1.5, 1.9, i % 2 ? '#4c9446' : BRIGHT[i % 6]);
+      s.add(i % 2 ? 'shrub' : 'bracts', e * 10, 1.2, z, 1.9, 1.5, 1.9, i % 2 ? '#62b05a' : BRIGHT[i % 6]);
       s.add('post', e * 13, 3, z + 5, 0.14, 6, 0.14, WHITE);
       for (const ry of [0, Math.PI]) s.add('pane', e * 13 + 0.9, 5.2, z + 5, 1.7, 1.2, 1, BRIGHT[(i + 2) % 6], { ry });
       bench(s, e * 17, z, (e * Math.PI) / -2);
@@ -577,7 +673,7 @@ const SCENES = {
       s.add('cyl', x, 0.75, z, 1.8, 0.1, 1.8, WOOD);
     }
     ground(s, 50, 44, '#6aa552', 0.08, 52, -52);
-    for (let i = 0; i < 16; i++) s.add('blob', 32 + (i % 4) * 13, 1.2, -68 + Math.floor(i / 4) * 11, 3.4, 2.6, 3.4, i % 3 ? '#4c9446' : '#d65a86', { shade: 0.6 });
+    for (let i = 0; i < 16; i++) s.add(i % 3 ? 'shrub' : 'bracts', 32 + (i % 4) * 13, 1.2, -68 + Math.floor(i / 4) * 11, 3.4, 2.6, 3.4, i % 3 ? '#62b05a' : '#ff6aa8', { shade: 0.75 });
     for (let z = -80; z < 90; z += 34) lights(s, -7, z, 7, z, 6, 9);
     for (let z = -80; z < 90; z += 34) for (const e of [-7, 7]) s.add('post', e, 3, z, 0.16, 6, 0.16, STEEL);
     gate(s, 0, 100, 0, 14, 'STARWHEEL FAIR', '#d65db1', '#f3c659');
@@ -707,6 +803,10 @@ const SCENES = {
     boat(s, -51, -48, 0.3, '#e4572e');
     boat(s, -4, -28, 1.4, '#2e9cca');
     boat(s, 30, -66, -0.7, '#f6ae2d');
+    for (const [x, z, ry] of [[-46.5, -47, 0.8], [0.5, -29, -1.9], [27, -62, 2.6]]) {
+      s.add('trunk', x, 0.7, z, 0.45, 1.4, 0.45, DARK);
+      pelican(s, x, z, ry, 1.4);
+    }
     for (const [x, z] of [[-56, -15], [6, -15], [14, 36]]) sign(s, x, z, 0.4, '#3c7a45', 2);
     picnic(s, -20, 60);
     picnic(s, -28, 66, 0.5);
@@ -900,7 +1000,7 @@ const SCENES = {
     s.add('box', -27, 0.45, 9.6, 4, 0.7, 1, '#7f8c8d', N);
     // Chickens and their coop
     hut(s, -70, -20, 4, 3, 2, '#b98f6a', '#a8362c');
-    for (let i = 0; i < 14; i++) duck(s, -68 + rnd(i, 125) * 12, -16 + rnd(i, 126) * 9, rnd(i, 127) * TAU, i % 3 ? WHITE : '#c2703d');
+    for (let i = 0; i < 14; i++) duck(s, -68 + rnd(i, 125) * 12, -16 + rnd(i, 126) * 9, rnd(i, 127) * TAU, i % 3 ? WHITE : '#c2703d', 0.32, true);
     // Tractor and a trailer of pumpkins
     const t = frame(s, -2, -15, 0.7);
     t('slab', 0, 1.3, 0.4, 1.4, 0.9, 2.6, '#3f7a4d');
@@ -1044,6 +1144,10 @@ const SCENES = {
     boat(s, 36.6, 24, 0, '#e4572e');
     boat(s, 43.4, 32, 0.1, '#2e9cca');
     boat(s, 4, -8, 1.1, '#f6ae2d');
+    for (const [x, z, ry] of [[34, 20, -0.6], [1, -6, 2.2]]) {
+      s.add('trunk', x, 0.6, z, 0.45, 1.2, 0.45, DARK);
+      pelican(s, x, z, ry, 1.2);
+    }
     for (let z = 18; z <= 42; z += 6) for (const x of [38.2, 41.8]) s.add('box', x, 0.8, z, 0.24, 1.6, 0.24, DARK, N);
     for (const e of [-1, 1]) s.add('slab', 40 + e * 1.8, 1.45, 30, 0.1, 0.1, 24, WOOD, N);
     for (let i = 0; i < 3; i++) s.add('slab', 40.6, 1.9, 19 + i * 4, 3, 0.05, 0.05, DARK, { rz: 0.4, ry: 0.3, near: true });
@@ -1150,7 +1254,7 @@ const SCENES = {
     s.add('slab', 0, 7, 0, 25.6, 0.36, 17.6, WHITE);
     s.add('ring', 0, 7.1, 0, 25.2, 11, 25.2, WHITE);
     s.add('ball', 0, 12.9, 0, 0.9, 0.9, 0.9, '#f3c659');
-    for (let i = 0; i < 28; i++) s.add('blob', (i % 2 ? 1 : -1) * (6 + (i % 7) * 2.8), 0.5, (i < 14 ? 1 : -1) * (13 + (i % 4) * 2.6), 1.8, 1.1, 1.8, ['#4c9446', '#e79ab5', '#5a9b3f', '#d65a86', '#3f7f3a', '#f2b84b'][i % 6]);
+    for (let i = 0; i < 28; i++) s.add('blob', (i % 2 ? 1 : -1) * (6 + (i % 7) * 2.8), 0.5, (i < 14 ? 1 : -1) * (13 + (i % 4) * 2.6), 1.8, 1.1, 1.8, ['#62b05a', '#ff8ec0', '#72b848', '#ff6aa8', '#52984a', '#ffc050'][i % 6]);
     gate(s, 0, 25, 0, 7, 'PALM HOUSE', '#2a6f6a', '#f3c659');
     border(s, 52, 50, '#2a6f6a', 1, 8);
     // Porch, doors and steps
@@ -1529,7 +1633,7 @@ const SCENES = {
     s.add('hip', -14, 6.8, -16, 6, 1.8, 6, '#3a5560');
     s.add('slab', -14, 0.2, -16, 9, 0.4, 9, WOOD);
     for (let i = 0; i < 12; i++) s.add('blob', 4 + (rnd(i, 31) - 0.5) * 22, 0.21, 6 + (rnd(i, 32) - 0.5) * 16, 0.9, 0.12, 0.35, i % 2 ? '#f08a24' : WHITE, { ry: i, leaf: false });
-    for (let i = 0; i < 8; i++) s.add('blob', -20 + i * 5.6, 1.4, 23, 3.6, 2.4, 3, i % 2 ? '#e79ab5' : '#3f7f3a');
+    for (let i = 0; i < 8; i++) s.add(i % 2 ? 'bracts' : 'shrub', -20 + i * 5.6, 1.4, 23, 3.6, 2.4, 3, i % 2 ? '#ff8ec0' : '#52984a');
     border(s, 52, 56, '#7e2a22', 1, 7);
     // Roofed garden gate
     for (const x of [-3, 3]) s.add('box', x, 1.8, 27.5, 0.5, 3.6, 0.5, '#7e2a22');
@@ -1559,8 +1663,8 @@ const SCENES = {
     // Cherry trees
     for (const [x, z] of [[-21, 4], [-21, 14], [22, 18], [22, -2], [-6, -24], [2, -25]]) {
       s.add('taper', x, 1.4, z, 0.55, 2.8, 0.55, DARK);
-      s.add('blob', x, 3.5, z, 4, 2.4, 4, '#f2a8c0', { shade: 0.8 });
-      s.add('blob', x + 1.4, 3, z + 0.8, 2.4, 1.6, 2.4, '#f7c4d4', N);
+      s.add('flowering', x, 3.5, z, 4, 2.4, 4, '#ffb6d0', { shade: 0.85 });
+      s.add('flowering', x + 1.4, 3, z + 0.8, 2.4, 1.6, 2.4, '#ffd2e0', N);
       for (let i = 0; i < 6; i++) s.add('disc', x + (rnd(i, x) - 0.5) * 5, 0.09 + i * 0.002, z + (rnd(i, z) - 0.5) * 5, 0.3, 1, 0.3, '#f7c4d4', N);
     }
     // Stone lanterns, rocks, bamboo and fish

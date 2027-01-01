@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { drawSeen, copyRig, hideTinyMeshes, mergeStaticMeshes } from '../src/game/renderCost.js';
+import { drawSeen, copyRig, hideTinyMeshes, mergeStaticMeshes, plainMaterials, resolutionGovernor, glowInOnePass } from '../src/game/renderCost.js';
 import { FarPeople, personShape } from '../src/game/FarPeople.js';
 import { CharacterRig, streetLook } from '../src/game/CharacterMesh.js';
 import { FarCars, farShape, standsIn } from '../src/game/FarCars.js';
 import { VehicleRig } from '../src/game/VehicleMesh.js';
+import { Sculptor, ownLeafPerKind } from '../src/game/Sculptor.js';
 
 // Vehicles paint their little textures on a canvas; here nothing needs to be seen
 const pixels = (a, b, c, d) => ({ data: new Uint8ClampedArray((c ?? a) * (d ?? b) * 4) });
@@ -234,4 +235,139 @@ test('Far passers-by are drawn as one crowd in their own colours, near or fallen
   assert.equal(frame(-50), true, 'somebody lying down');
   crowd.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('Far city squares leave out their small shapes and keep the big and the tall ones', () => {
+  const s = new Sculptor();
+  for (let i = 0; i < 200; i++) s.add('slab', i - 100, 1, 0, 0.1, 0.1, 0.1, '#ffffff');
+  s.add('slab', 0, 5, 0, 8, 10, 8, '#ffffff');
+  s.add('stick', 60, 4, 0, 0.2, 8, 0.2, '#ffffff');
+  const [mesh] = s.build({ solid: new THREE.MeshBasicMaterial() }).children;
+  const camera = new THREE.PerspectiveCamera();
+  const drawn = (z) => {
+    camera.position.set(0, 0, z);
+    camera.updateMatrixWorld();
+    mesh.onBeforeRender(null, null, camera, mesh.geometry);
+    return Math.min(mesh.geometry.drawRange.count, mesh.geometry.index.count);
+  };
+  const all = drawn(0);
+  assert.equal(all, mesh.geometry.index.count);
+  const far = drawn(900);
+  assert.ok(far > 36 && far < all / 10, `${far} of ${all}`);
+  // what is left is the start of the list: the big box and the pole
+  const { array } = mesh.geometry.index;
+  const highest = Math.max(...Array.from(array.subarray(0, far), (v) => mesh.geometry.attributes.position.getY(v)));
+  assert.equal(highest, 10);
+});
+
+test('Instanced leaves get a material per kind that still runs the leaf shader', () => {
+  const leaf = new THREE.MeshStandardMaterial();
+  leaf.onBeforeCompile = () => {};
+  const box = new THREE.BoxGeometry();
+  const plain = new THREE.Mesh(box, leaf);
+  const many = new THREE.InstancedMesh(box, leaf, 1);
+  const tinted = new THREE.InstancedMesh(box, leaf, 1);
+  tinted.setColorAt(0, new THREE.Color());
+  ownLeafPerKind(new THREE.Group().add(plain, many, tinted), leaf);
+  assert.equal(new Set([plain.material, many.material, tinted.material]).size, 3);
+  assert.equal(tinted.material.onBeforeCompile, leaf.onBeforeCompile);
+});
+
+test('Only flat or purely additive see-through things are drawn in one pass', () => {
+  const see = () => new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(), see());
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(), see());
+  glowInOnePass(new THREE.Group().add(sheet, ball));
+  assert.equal(sheet.material.forceSinglePass, true);
+  assert.equal(ball.material.forceSinglePass, false);
+});
+
+test('Resolution steps down while slow, comes back if that did not help, and rises again when fast', () => {
+  const run = (govern, fps, seconds) => {
+    const seen = [];
+    for (let t = 0; t < seconds; t += 0.5) {
+      const scale = govern(typeof fps === 'function' ? fps() : fps, 0.5);
+      if (scale) seen.push(scale);
+    }
+    return seen;
+  };
+  // the processor is the limit: one trial, given back, then a long wait
+  assert.deepEqual(run(resolutionGovernor(), 20, 40), [0.9, 1]);
+  // the graphics chip is the limit: every step helps, down to three quarters and no further
+  let scale = 1;
+  const govern = resolutionGovernor();
+  const gpu = () => 24 / (scale * scale);
+  for (let i = 0; i < 200; i++) scale = govern(gpu(), 0.5) ?? scale;
+  assert.equal(scale, 0.82); // 24 fps at full size is above 30 here
+  assert.deepEqual(run(govern, 60, 30).at(-1), 1);
+});
+
+test('Plain matte colours are written into one material, ones the rig can still change are not', () => {
+  const plain = plainMaterials();
+  const shared = plain(THREE.FrontSide);
+  const red = new THREE.MeshStandardMaterial({ color: '#ff0000' });
+  const blue = new THREE.MeshStandardMaterial({ color: '#0000ff' });
+  const lamp = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+  const rig = { group: new THREE.Group(), disposables: [], lamp };
+  for (const m of [red, blue, lamp, lamp]) rig.group.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+  mergeStaticMeshes(rig, rig.group, Infinity, plain);
+  const joined = rig.group.children.find((o) => o.material === shared);
+  const rest = rig.group.children.filter((o) => o !== joined);
+  assert.ok(joined);
+  assert.equal(rest.length, 1);
+  assert.equal(rest[0].material, lamp);
+  const colours = new Set(Array.from({ length: joined.geometry.attributes.color.count }, (_, i) => joined.geometry.attributes.color.getX(i)));
+  assert.deepEqual([...colours].sort(), [0, 1]);
+});
+
+test('Far vehicles of different models share one soft shadow', () => {
+  const scene = new THREE.Scene();
+  const far = new FarCars(scene);
+  const camera = new THREE.PerspectiveCamera(60, 1.7, 0.1, 680);
+  const groups = ['hatch', 'van'].map((model, i) => {
+    const group = new THREE.Group();
+    group.position.set(i * 6, 0, -100);
+    group.farRig = { model, paintMat: new THREE.MeshStandardMaterial() };
+    far.build(model);
+    return group;
+  });
+  drawSeen(groups, camera, () => {}, far);
+  assert.equal(far.shadows.size, 1);
+  assert.equal([...far.shadows.values()][0].count, 2);
+});
+
+test('Close-range shapes stay packed until somebody is near, then look the same, and are let go again', () => {
+  const draw = (s) => {
+    s.at(30, 40, 0.7);
+    s.add('box', 1, 0.5, 2, 1, 2, 3, '#aa3355', { near: true, ry: 0.4, shade: 0.5 });
+    s.add('blob', -2, 1, 0, 1.5, 1, 1.5, '#3f7d3b', { near: true, leaf: true });
+    s.add('pane', 0, 2, 0, 2, 1, 1, '#88ccff', { near: true, kind: 'glass', lit: 0.3 });
+    const group = s.build({ solid: new THREE.MeshBasicMaterial(), glass: new THREE.MeshBasicMaterial(), leaf: new THREE.MeshBasicMaterial() });
+    return group.children;
+  };
+  const plain = draw(new Sculptor());
+  const packed = draw(new Sculptor({ packNear: true }));
+  assert.equal(packed.length, plain.length);
+  const camera = new THREE.PerspectiveCamera();
+  const look = (x) => {
+    camera.position.set(x, 2, 40);
+    camera.updateMatrixWorld(true);
+    for (const mesh of packed) hideTinyMeshes(mesh, camera);
+  };
+  look(2000);
+  assert.ok(packed.every((mesh) => !mesh.userData.packed.here && mesh.layers.mask === 0));
+  look(30);
+  packed.forEach((mesh, i) => {
+    assert.ok(mesh.userData.packed.here && mesh.layers.mask === 1);
+    for (const [name, { array }] of Object.entries(plain[i].geometry.attributes)) {
+      const made = mesh.geometry.attributes[name].array;
+      assert.equal(made.length, array.length, name);
+      const most = name === 'position' ? 1e-4 : 1;
+      assert.ok(made.every((v, k) => Math.abs(v - array[k]) <= most), name);
+    }
+    assert.deepEqual(mesh.geometry.index.array, plain[i].geometry.index.array);
+    assert.ok(mesh.geometry.boundingSphere.center.distanceTo(plain[i].geometry.boundingSphere.center) < 1e-4);
+  });
+  look(2000);
+  assert.ok(packed.every((mesh) => !mesh.userData.packed.here));
 });

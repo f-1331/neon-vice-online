@@ -94,7 +94,8 @@ const billboard = (k, x, z, ry, y, w, v) => {
   const h = w * 0.46;
   const low = y + 1.5;
   stand(put, w, y, low + 0.3);
-  put('slab', 0, low + h / 2, 0, w, h, 0.18, '#59616a');
+  // pale: seen from behind, a dark board was a black hole in the sky
+  put('slab', 0, low + h / 2, 0, w, h, 0.18, METAL);
   // the picture is lit, or it would be a black board at night
   // a sideways board is seen from both streets, so it is painted on both faces
   for (const side of ry ? [put, mount(k.s, x, z, ry + Math.PI)] : [put]) {
@@ -133,6 +134,7 @@ const neonSign = (k, x, z, ry, y, room, v) => {
   const color = pick(NEONS, rnd(v, 5));
   stand(put, w, y, low + 0.2);
   put('slab', 0, low + tall / 2 + 0.2, -0.05, w, tall + 0.5, 0.14, '#1d1b30');
+  put('pane', 0, low + tall / 2 + 0.2, -0.13, w - 0.2, tall + 0.3, 1, METAL, { ry: Math.PI }); // painted tin at the back
   [...word].forEach((letter, i) => {
     const left = (i - (word.length - 1) / 2) * step - wide / 2;
     for (const [x1, y1, x2, y2] of LETTERS[letter]) {

@@ -290,7 +290,7 @@ export default function App() {
       const dirRooms = await fetchDirectoryRooms();
       setDirectoryRooms(dirRooms);
       let liveRooms = dirRooms;
-      if (!dirRooms.some((r) => r.id === inviteId) && (await waitForServer())) {
+      if (!inviteId.includes('-') && !dirRooms.some((r) => r.id === inviteId) && (await waitForServer())) {
         const res = await emitWithAck('rooms:get');
         liveRooms = mergeRoomLists(res?.rooms || [], dirRooms);
       }

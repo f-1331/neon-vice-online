@@ -150,27 +150,26 @@ export default function StoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-auto"
       style={{ backgroundColor: 'rgba(5, 3, 14, 0.84)' }}
     >
       <div
-        className="w-full max-w-3xl rounded-2xl border-2 border-[#ffd84d]/75 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        role="dialog" aria-modal="true" aria-label="Story journal" tabIndex={-1} className="w-full max-w-3xl rounded-xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
       >
         {/* Header */}
         <div
-          className="px-6 py-4 border-b border-white/15 flex flex-col gap-3"
-          style={{ background: 'linear-gradient(90deg, rgba(255,42,133,0.28) 0%, rgba(22,12,46,0.98) 55%, rgba(255,216,77,0.18) 100%)' }}
+          className="win-head px-6 py-3 flex flex-col gap-3"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <BookOpen className="w-6 h-6 text-[#ffd84d] shrink-0" />
               <div>
-                <h2 className="font-script text-3xl text-[#ff5fa2] vc-outline leading-snug">
+                <h2 className="win-title">
                   Solmar — Story &amp; Secrets
                 </h2>
                 <p className="text-xs text-cyan-200/90 mt-1">
-                  {STORY_CHAPTERS.length} Original Missions, 7 Pashalkalar &amp; 8 Cheat Codes &bull; Press{' '}
+                  {STORY_CHAPTERS.length} Original Missions, 7 Secrets &amp; 8 Cheat Codes &bull; Press{' '}
                   <span className="font-mono text-[#ffd84d]">Q</span> or{' '}
                   <span className="font-mono text-[#ffd84d]">ESC</span> to close
                 </p>
@@ -264,12 +263,12 @@ export default function StoryModal({
 
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-[#ffd84d] font-bold">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-[#ffd84d] font-bold">
                         CHAPTER {ch.number}/{STORY_CHAPTERS.length}
                       </span>
                       {ch.actionTag && (
                         <span
-                          className={`px-2 py-0.5 rounded border font-display text-[10px] font-black uppercase tracking-wider ${
+                          className={`px-2 py-0.5 rounded border font-display text-xs font-black uppercase tracking-wider ${
                             ACTION_TAG_BADGE[ch.actionTag] ||
                             'bg-[#ff2a85]/20 border-[#ff5fa2]/80 text-pink-200'
                           }`}
@@ -277,24 +276,24 @@ export default function StoryModal({
                           {ch.actionTag}
                         </span>
                       )}
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded border border-[#00f0ff]/50 bg-[#00f0ff]/10 text-[#80ecff] font-bold uppercase">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded border border-[#00f0ff]/50 bg-[#00f0ff]/10 text-[#80ecff] font-bold uppercase">
                         {ch.stages?.length || 1} STAGES
                       </span>
-                      <h3 className="font-display text-sm font-black text-white uppercase tracking-wide">
+                      <h3 className="order-first basis-full font-display text-sm font-black text-white uppercase tracking-wide">
                         {ch.title}
                       </h3>
                       {isActive && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#ff2a85] text-[10px] font-bold uppercase text-white">
+                        <span className="px-2 py-0.5 rounded-full bg-[#ff2a85] text-xs font-bold uppercase text-white">
                           ACTIVE
                         </span>
                       )}
                       {isCompleted && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Passed
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-semibold mt-0.5" style={{ color: ch.giverColor }}>
+                    <div className="text-xs font-semibold mt-0.5" style={{ color: ch.giverColor }}>
                       {ch.giver} &bull; {ch.giverRole}
                     </div>
                     <p className="text-xs text-white/80 mt-1 leading-relaxed">{ch.briefing}</p>
@@ -304,27 +303,27 @@ export default function StoryModal({
                     <div className="flex flex-col items-start sm:items-end gap-1">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {entryCost === 0 ? (
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">
+                          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">
                             FREE START
                           </span>
                         ) : (
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200">
-                            BUY-IN: ${entryCost.toLocaleString()}
+                          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200">
+                            BUY-IN: ${entryCost.toLocaleString('en-US')}
                           </span>
                         )}
                         <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[#52e685]">
-                          +${Number(ch.rewardCash || 0).toLocaleString()} REWARD
+                          +${Number(ch.rewardCash || 0).toLocaleString('en-US')} REWARD
                         </span>
                       </div>
                       {needsMoreCash && (
-                        <span className="font-mono text-[10px] font-bold text-amber-300">
-                          Need ${(entryCost - cash).toLocaleString()} more cash (work [G] or Casino [K])
+                        <span className="font-mono text-xs font-bold text-amber-300">
+                          Need ${(entryCost - cash).toLocaleString('en-US')} more cash (work [G] or Casino [K])
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
                       {isCompleted ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-display font-bold text-[11px] uppercase tracking-wider select-none">
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-display font-bold text-xs uppercase tracking-wider select-none">
                           🔒 Completed
                         </span>
                       ) : (
@@ -334,7 +333,7 @@ export default function StoryModal({
                             onSelectChapter?.(idx);
                             onClose?.();
                           }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#ff4294] text-white font-display font-bold text-[11px] uppercase tracking-wider transition"
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-display font-bold text-xs uppercase tracking-wider transition ${needsMoreCash ? 'bg-white/10 text-white/60' : 'bg-[#ff2a85] hover:bg-[#ff4294] text-white'}`}
                         >
                           <Play className="w-3 h-3 fill-current" />
                           {isActive ? 'Restart' : 'Start'}
@@ -361,12 +360,12 @@ export default function StoryModal({
           </div>
         ) : (
           <div className="p-4 overflow-y-auto space-y-5">
-            {/* Section 1: 7 Famous Solmar Easter Eggs (Pashalkalar) */}
+            {/* Section 1: 7 Famous Solmar Easter Eggs */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xs font-black uppercase tracking-widest text-purple-300 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#ffd84d]" />
-                  7 Famous Solmar Easter Eggs (Pashalkalar)
+                  7 Famous Solmar Easter Eggs
                 </h3>
                 <span className="font-mono text-xs font-bold text-[#ffd84d]">
                   🥚 {foundCount}/{EASTER_EGGS.length} Found
@@ -390,23 +389,23 @@ export default function StoryModal({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-purple-200 font-bold">
+                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-purple-200 font-bold">
                             SECRET #{index + 1}
                           </span>
                           <h4 className="font-display text-sm font-black text-white">
                             {egg.name}
                           </h4>
                           {found ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-[10px] font-display font-black uppercase text-emerald-300">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-xs font-display font-black uppercase text-emerald-300">
                               <CheckCircle2 className="w-3 h-3" /> FOUND
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-[10px] font-mono uppercase text-purple-200">
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-xs font-mono uppercase text-purple-200">
                               RUMOR
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#80ecff]">
+                        <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#80ecff]">
                           <MapPin className="w-3 h-3 shrink-0" />
                           <span>{egg.area}</span>
                         </div>
@@ -429,7 +428,7 @@ export default function StoryModal({
                   <KeyRound className="w-4 h-4 text-[#00f0ff]" />
                   8 Classic Solmar Cheat Codes
                 </h3>
-                <span className="text-[11px] font-semibold text-[#ffd84d]">
+                <span className="text-xs font-semibold text-[#ffd84d]">
                   Type on your keyboard anytime OR click ACTIVATE!
                 </span>
               </div>
@@ -449,7 +448,7 @@ export default function StoryModal({
                         >
                           {cheat.code}
                         </span>
-                        <span className="text-[11px] font-display font-bold text-[#80ecff] truncate">
+                        <span className="text-xs font-display font-bold text-[#80ecff] truncate">
                           {cheat.label}
                         </span>
                       </div>
@@ -462,7 +461,7 @@ export default function StoryModal({
                           onActivateCheat?.(cheat.code);
                           onClose?.();
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00f0ff]/20 hover:bg-[#ff2a85] border border-[#00f0ff]/70 hover:border-white text-[#80ecff] hover:text-white font-display font-black text-[10px] uppercase tracking-wider transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00f0ff]/20 hover:bg-[#ff2a85] border border-[#00f0ff]/70 hover:border-white text-[#80ecff] hover:text-white font-display font-black text-xs uppercase tracking-wider transition"
                       >
                         <Play className="w-2.5 h-2.5 fill-current" />
                         ACTIVATE

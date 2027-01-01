@@ -2,10 +2,10 @@
 // Grounded, realistic top speeds (no supersonic cars!), real vehicle mass (kg), dimensions, fuel & sound profiles.
 
 export const FUEL_TYPES = {
-  petrol: { id: 'petrol', label: 'BENZIN 95', short: 'BENZIN', color: '#f59e0b', pricePerFull: 90 },
-  gas: { id: 'gas', label: 'METAN GAZ', short: 'GAZ', color: '#38bdf8', pricePerFull: 56 },
-  diesel: { id: 'diesel', label: 'DIZEL', short: 'DIZEL', color: '#a3e635', pricePerFull: 76 },
-  avfuel: { id: 'avfuel', label: 'AVIA KEROSEN', short: 'AVIA', color: '#c084fc', pricePerFull: 150 },
+  petrol: { id: 'petrol', label: 'Petrol', short: 'Petrol', color: '#f59e0b', pricePerFull: 90 },
+  gas: { id: 'gas', label: 'Gas', short: 'Gas', color: '#38bdf8', pricePerFull: 56 },
+  diesel: { id: 'diesel', label: 'Diesel', short: 'Diesel', color: '#a3e635', pricePerFull: 76 },
+  avfuel: { id: 'avfuel', label: 'Jet fuel', short: 'Jet fuel', color: '#c084fc', pricePerFull: 150 },
 };
 
 // Note: speed units are m/s where HUD displays km/h = Math.round(speed * 3.6)
@@ -50,7 +50,7 @@ export const VEHICLE_SPECS = {
     price: 18500,
     color: '#ef4444',
     neon: '#ffd84d',
-    desc: 'Wide-body Miami icon • Best high-speed road grip & corner stability',
+    desc: 'Wide-body Solmar icon • Best high-speed road grip & corner stability',
   },
   banshee: {
     model: 'banshee',
@@ -197,7 +197,7 @@ export const VEHICLE_SPECS = {
     price: 6800,
     color: '#f8fafc',
     neon: '#00f0ff',
-    desc: 'Economical Metan-Gaz 4-door luxury sedan • Solid mass & cheap refills',
+    desc: 'Economical gas-powered 4-door luxury sedan • Solid mass & cheap refills',
   },
   taxi: {
     model: 'taxi',
@@ -218,7 +218,7 @@ export const VEHICLE_SPECS = {
     price: 5500,
     color: '#facc15',
     neon: '#ffb347',
-    desc: 'Metan-Gaz city taxi • Best fuel economy for Taxi work [G]',
+    desc: 'Gas-powered city taxi • Best fuel economy for Taxi work [G]',
   },
   oceanic: {
     model: 'oceanic',
@@ -239,7 +239,7 @@ export const VEHICLE_SPECS = {
     price: 6200,
     color: '#22c1c3',
     neon: '#ff2a85',
-    desc: 'Heavy 1950s chrome-fin cruiser • Runs on cheap Metan Gaz',
+    desc: 'Heavy 1950s chrome-fin cruiser • Runs on cheap gas',
   },
   rancher: {
     model: 'rancher',

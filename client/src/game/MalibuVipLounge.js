@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CharacterRig } from './CharacterMesh.js';
+import { createCityMaterials } from './Sculptor.js';
+import { bake, flattenColors } from './LandmarkKit.js';
 
 // 1986 Club Meridian VIP Neon Penthouse Lounge (100% Procedural Three.js, ZERO THREE.PointLights!)
 // Positioned cleanly atop Club Meridian (cx=250, y=20.05, cz=-102) with panoramic ocean views,
@@ -94,6 +96,98 @@ function createVipSignTexture(text, accent = '#ff2a85', sub = '1986 PENTHOUSE LO
   return tex;
 }
 
+// Panelled walls, window mullions, a coffered ceiling, rugs, plants and the small things on the tables
+function dressLounge(s, W, D, H) {
+  const gold = '#e8b84a';
+  const dark = '#1d0f38';
+  const [hw, hd] = [W / 2, D / 2];
+  for (const e of [-1, 1]) {
+    for (let x = -hw + 2.6; x < hw - 1; x += 2.6) {
+      s.add('slab', x, H / 2 + 0.7, e * (hd - 0.1), 0.12, H - 1.4, 0.12, gold);
+      s.add('slab', x - 1.3, 0.68, e * (hd - 0.18), 1.9, 0.82, 0.08, '#3a1c63');
+    }
+    for (const y of [1.4, 4.2, H - 0.4]) s.add('slab', 0, y, e * (hd - 0.12), W - 0.4, 0.1, 0.12, gold);
+    for (let z = -hd + 2.75; z < hd - 1; z += 2.75) {
+      s.add('slab', e * (hw - 0.1), H / 2 + 0.6, z, 0.12, H - 1.2, 0.12, gold);
+      s.add('slab', e * (hw - 0.18), 0.6, z - 1.375, 0.08, 0.74, 2, '#3a1c63');
+    }
+    for (const y of [1.25, H - 0.4]) s.add('slab', e * (hw - 0.12), y, 0, 0.12, 0.1, D - 0.4, gold);
+  }
+  for (let x = -hw + 3.5; x < hw - 2; x += 3.5) s.add('slab', x, H - 0.3, 0, 0.18, 0.24, D - 0.4, dark);
+  for (let z = -hd + 3.7; z < hd - 2; z += 3.65) s.add('slab', 0, H - 0.34, z, W - 0.4, 0.22, 0.18, dark);
+  // rugs under the sofa and inside the lift door
+  for (const [z, w, d] of [[-7, 9.6, 5], [8.6, 5, 3.4]]) {
+    s.add('slab', 0, 0.02, z, w, 0.04, d, gold);
+    s.add('slab', 0, 0.045, z, w - 0.3, 0.02, d - 0.3, '#5a1540');
+  }
+  // sofa cushions, and drinks on the coffee table
+  for (let x = -2.6; x <= 2.7; x += 1.3) {
+    s.add('box', x, 0.66, -8.35, 1.2, 0.2, 1.4, '#a81f5f');
+    s.add('box', x, 1.06, -9.04, 1.14, 0.72, 0.24, x % 2.6 ? '#d23a80' : '#e0598f', { rx: -0.14 });
+  }
+  for (const [x, z] of [[-1.2, -6.7], [-0.3, -6.4], [0.9, -6.75], [1.3, -6.35]]) {
+    s.add('cyl', x, 0.62, z, 0.14, 0.22, 0.14, '#9be7ff', { kind: 'glass', lit: 0.5 });
+    s.add('stick', x + 0.03, 0.8, z, 0.02, 0.24, 0.02, '#ffd84d', { rz: 0.25 });
+  }
+  // bar: a second shelf of bottles, footrail and stool columns
+  const drinks = ['#ff6fae', '#5ff0ff', '#ffd84d', '#8dff9a', '#c59bff'];
+  for (const y of [1.45, 2.62]) {
+    s.add('slab', -12.55, y, 0, 0.55, 0.07, 8.4, gold);
+    for (let i = 0; i < 22; i++) {
+      const z = -3.9 + i * 0.37;
+      s.add('cyl', -12.55, y + 0.22, z, 0.15, 0.36, 0.15, drinks[(i * 3) % 5], { kind: 'glow' });
+      s.add('stick', -12.55, y + 0.5, z, 0.06, 0.2, 0.06, '#f4f1ea');
+    }
+  }
+  s.limb(-8.9, 0.22, -4.6, -8.9, 0.22, 4.6, 0.08, gold);
+  for (let i = -3; i <= 3; i += 2) s.add('disc', -9.05, 0.8, i * 1.15, 0.7, 1, 0.7, '#e04b8c');
+  for (let z = -3.6; z <= 3.7; z += 1.2) s.add('slab', -9.83, 0.6, z, 0.08, 0.9, 0.9, '#3a1c63');
+  // speaker stacks beside the DJ
+  for (const z of [-4.2, 4.2]) {
+    s.add('box', 12.2, 1.2, z, 1.2, 2.4, 1.3, '#120a22');
+    for (const [y, d] of [[0.65, 0.8], [1.5, 0.8], [2.1, 0.34]]) {
+      s.add('disc', 11.58, y, z, d, 1, d, '#3b3b4f', { rz: Math.PI / 2 });
+      s.add('disc', 11.57, y, z, d * 0.55, 1, d * 0.55, '#8a8aa8', { rz: Math.PI / 2 });
+    }
+  }
+  // mixer, record labels and tone arms on the DJ desk; a dark mat leaves only a neon edge
+  s.add('slab', 11.4, 1.35, 0, 1.52, 0.02, 5.3, '#1b1030');
+  s.add('box', 11.35, 1.41, 0, 0.8, 0.14, 0.9, '#3b3b4f');
+  for (let i = 0; i < 8; i++) s.add('nut', 11.15 + (i % 2) * 0.3, 1.52, -0.3 + Math.floor(i / 2) * 0.2, 0.09, 0.1, 0.09, i % 3 ? '#e5e7eb' : '#5ff0ff', { kind: 'glow' });
+  for (const z of [-1.1, 1.1]) {
+    s.add('disc', 11.4, 1.425, z, 0.3, 1, 0.3, '#ffd84d');
+    s.limb(11.85, 1.5, z - 0.35, 11.55, 1.47, z - 0.05, 0.05, '#e5e7eb');
+  }
+  // side booths round small tables, palms in the far corners, framed pictures
+  for (const [x, z] of [[-7.6, -7.4], [-7.6, 7.4], [7.6, -7.4]]) {
+    s.add('cyl', x, 0.38, z, 0.16, 0.76, 0.16, gold);
+    s.add('cyl', x, 0.79, z, 1.3, 0.08, 1.3, '#2b1650');
+    s.add('ball', x, 0.95, z, 0.2, 0.24, 0.2, '#ffd9a0', { kind: 'glow' });
+    for (const e of [-1, 1]) {
+      s.add('box', x + e * 1.25, 0.28, z, 0.8, 0.56, 1.4, '#86194f');
+      s.add('box', x + e * 1.62, 0.82, z, 0.24, 1, 1.5, '#c0266e');
+      s.add('slab', x + e * 1.5, 1.34, z, 0.4, 0.1, 1.56, gold);
+      for (const k of [-0.35, 0.35]) {
+        s.add('box', x + e * 1.2, 0.62, z + k, 0.66, 0.14, 0.64, '#d23a80');
+        s.add('slab', x + e * 1.47, 0.95, z + k, 0.12, 0.6, 0.6, '#e0598f', { rz: -e * 0.12 });
+      }
+      s.add('cyl', x + e * 0.3, 0.96, z + e * 0.25, 0.14, 0.24, 0.14, '#9be7ff', { kind: 'glass', lit: 0.5 });
+    }
+  }
+  for (const [x, z] of [[-12.4, -9.4], [12.4, -9.4], [-12.4, 9.4], [6, 9.8]]) {
+    s.add('taper', x, 0.4, z, 0.8, -0.8, 0.8, '#d9774e');
+    s.add('stick', x, 1.5, z, 0.14, 1.6, 0.14, '#8a6540');
+    for (let i = 0; i < 6; i++) s.add('frond', x, 2.3, z, 1.5, 1.2, 1.1, i % 2 ? '#2f9e5b' : '#4bbf6a', { ry: i * 1.05, rz: 0.25 });
+  }
+  const art = ['#ff7a59', '#35d0c0', '#ffd166'];
+  [-9, -5.5, 5.5].forEach((x, i) => {
+    s.add('slab', x, 3, -hd + 0.2, 2.1, 1.5, 0.1, gold);
+    s.add('slab', x, 3, -hd + 0.27, 1.9, 1.3, 0.04, art[i]);
+    s.add('disc', x + 0.3, 3.2, -hd + 0.31, 0.6, 1, 0.6, '#fff1c9', { rx: Math.PI / 2 });
+    s.add('gable', x - 0.2, 2.6, -hd + 0.3, 0.04, 0.6, 1.4, '#3a1c63', { ry: Math.PI / 2 });
+  });
+}
+
 export class MalibuVipLounge {
   constructor(scene) {
     this.scene = scene;
@@ -106,6 +200,9 @@ export class MalibuVipLounge {
     this.eqBars = [];
     this.npcs = [];
     this.strobeBoostSec = 0;
+    this.interior = new THREE.Group(); // furniture and guests, drawn only while the player is inside
+    this.materials = createCityMaterials();
+    for (const m of Object.values(this.materials)) this._track(m);
 
     this._buildStreetEntrancePortal();
     this._buildPenthouseInterior();
@@ -180,6 +277,7 @@ export class MalibuVipLounge {
     sign.position.set(-1.4, 3.25, 0);
     portalGroup.add(sign);
 
+    flattenColors(this, portalGroup, this.materials, (r) => this._track(r));
     this.group.add(portalGroup);
   }
 
@@ -376,7 +474,7 @@ export class MalibuVipLounge {
     );
     loungeSign.position.set(0, 3.8, -1.7);
     sofaGroup.add(loungeSign);
-    room.add(sofaGroup);
+    this.interior.add(sofaGroup);
 
     // 6. 1986 Glowing Tropical Cocktail Bar (West Side, x = -11.2)
     const barGroup = new THREE.Group();
@@ -412,7 +510,7 @@ export class MalibuVipLounge {
     barSign.rotation.y = Math.PI / 2;
     barSign.position.set(-1.3, 4.1, 0);
     barGroup.add(barSign);
-    room.add(barGroup);
+    this.interior.add(barGroup);
 
     // 7. Synthwave DJ Booth & Animated 12-Bar Neon Equalizer (East Side, x = 11.4)
     const djGroup = new THREE.Group();
@@ -441,7 +539,7 @@ export class MalibuVipLounge {
       djGroup.add(bar);
       this.eqBars.push(bar);
     }
-    room.add(djGroup);
+    this.interior.add(djGroup);
 
     // 8. VIP Dressing Mirror Station (South-East corner, x = 9.5, z = 9.2)
     const mirrorGroup = new THREE.Group();
@@ -454,7 +552,7 @@ export class MalibuVipLounge {
     );
     mGlass.position.set(0, 1.65, -0.02);
     mirrorGroup.add(mFrame, mGlass);
-    room.add(mirrorGroup);
+    this.interior.add(mirrorGroup);
 
     // 9. Glowing Gold VIP Elevator Exit Door (recessed flush into South Wall, z = +10.88)
     const elevGroup = new THREE.Group();
@@ -474,7 +572,12 @@ export class MalibuVipLounge {
     exitSign.rotation.y = Math.PI;
     exitSign.position.set(0, 3.95, -0.15);
     elevGroup.add(elevFrame, elevDoor, exitSign);
-    room.add(elevGroup);
+    this.interior.add(elevGroup);
+
+    const track = (r) => this._track(r);
+    this.interior.add(bake(this.materials, (sculptor) => dressLounge(sculptor, W, D, H), track));
+    room.add(this.interior);
+    flattenColors(this, room, this.materials, track);
 
     // 10. 3 Stylish 1986 VIP Clubbers & Bartender NPCs (100% clean PG-13!)
     const npcConfigs = [
@@ -494,7 +597,7 @@ export class MalibuVipLounge {
       });
       rig.group.position.set(cfg.x, 0, cfg.z);
       rig.group.rotation.y = cfg.yaw;
-      room.add(rig.group);
+      this.interior.add(rig.group);
       this.npcs.push({ rig, baseYaw: cfg.yaw, dance: cfg.dance, phase: i * 1.4 });
     }
 
@@ -513,9 +616,11 @@ export class MalibuVipLounge {
       this.portalRing.material.opacity = 0.62 + Math.sin(elapsedSec * 5.0) * 0.25;
     }
 
+    this.interior.visible = inVip;
     // Distance-cull heavy interior animations when player is far away
     const dx = MALIBU_VIP_CONFIG.center.x - (playerX || 0);
     const dz = MALIBU_VIP_CONFIG.center.z - (playerZ || 0);
+    this.lightBeams.visible = inVip || dx * dx + dz * dz < 90 * 90;
     if (!inVip && dx * dx + dz * dz > 160 * 160) return;
 
     if (this.strobeBoostSec > 0) {
@@ -539,6 +644,7 @@ export class MalibuVipLounge {
       bar.scale.y = h;
       bar.position.y = 1.45 + h * 0.5;
     }
+    if (!inVip) return; // the guests are not drawn
     for (let i = 0; i < this.npcs.length; i++) {
       const n = this.npcs[i];
       if (n.dance) {

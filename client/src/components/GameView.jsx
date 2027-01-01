@@ -162,6 +162,11 @@ export default function GameView({ session, connected, onExitToMenu }) {
     engineRef.current?.setGraphicsQuality(graphics);
   }, [graphics]);
 
+  // A window takes the keyboard as it opens, so Tab and Enter work in it at once
+  useEffect(() => {
+    if (paused || shopOpen || mapOpen || storyOpen || casinoOpen || feedbackTab) document.querySelector('[role="dialog"]')?.focus();
+  }, [paused, shopOpen, mapOpen, storyOpen, casinoOpen, feedbackTab]);
+
   const emitRoomAck = (event, payload = {}) =>
     new Promise((resolve) => {
       activeSocket.emit(event, payload, (res) => resolve(res || { ok: false }));
@@ -280,7 +285,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
               type: 'mission_passed',
               title: 'JOB DONE!',
               subtitle: isFinale ? `${chapterTitle} • SOLMAR IS YOURS!` : chapterTitle,
-              reward: rewardAmt > 0 ? `+$${rewardAmt.toLocaleString()}` : 'SIGNAL BOOSTED',
+              reward: rewardAmt > 0 ? `+$${rewardAmt.toLocaleString('en-US')}` : 'SIGNAL BOOSTED',
             },
             4200
           );
@@ -319,6 +324,8 @@ export default function GameView({ session, connected, onExitToMenu }) {
       },
     });
     engineRef.current = engine;
+    // The constructor takes no banner callback, so the side-job banner was never shown
+    engine.onCinematicBanner = (banner) => showCinematicBanner(banner, 4200);
     engine.sfx?.setVolume(volumeRef.current);
     engine.setMuted(mutedRef.current);
     }, 60);
@@ -364,7 +371,8 @@ export default function GameView({ session, connected, onExitToMenu }) {
     const onChatMessage = (msg) => setMessages((prev) => [...prev.slice(-49), msg]);
     const onSystemChat = (msg) => {
       const sysEntry = { ...msg, system: true };
-      if (typeof msg?.text === 'string' && msg.text.toLowerCase().includes('cleared the chat')) {
+      // Only the host's own /clear carries this: no text or nickname can wipe the chat
+      if (msg?.clear === true) {
         setMessages([sysEntry]);
       } else {
         setMessages((prev) => [...prev.slice(-49), sysEntry]);
@@ -388,7 +396,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
       }, 6500);
 
       if (killInfo.bountyClaimed > 0) {
-        setToastText(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Solmar Bounty!`);
+        showToast(`🏆 ${killInfo.killerName} claimed a $${killInfo.bountyClaimed} Solmar Bounty!`);
       }
 
       if (killInfo?.victimId === session.selfId) {
@@ -443,7 +451,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
       if (info?.destroyed) {
         engineRef.current?.handleVehicleExplosion?.(info);
         if (info.ejectedPlayerId === session.selfId) {
-          setToastText('💥 Vehicle exploded! Respawning at Ocean Drive in 8s...');
+          showToast('💥 Vehicle exploded! Respawning at Ocean Drive in 8s...');
         }
       }
     };
@@ -504,6 +512,8 @@ export default function GameView({ session, connected, onExitToMenu }) {
       if (feedbackOpenRef.current) return;
 
       if (e.code === 'Tab') {
+        // In an open window Tab moves between its buttons
+        if (pausedRef.current || shopOpenRef.current || mapOpenRef.current || storyOpenRef.current || casinoOpenRef.current) return;
         e.preventDefault();
         if (
           !chatOpenRef.current &&
@@ -907,7 +917,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
         onCloseChat={handleCloseChat}
         onSendChat={(text) => emitRoomAck('chat:send', { text })}
         pointerLocked={pointerLocked}
-        paused={paused}
+        paused={paused || casinoOpen || Boolean(feedbackTab)}
         shopOpen={shopOpen}
         mapOpen={mapOpen}
         storyOpen={storyOpen}

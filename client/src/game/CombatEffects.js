@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const TRACER_POOL_SIZE = 24;
 const FLASH_ORB_POOL_SIZE = 16;
-const MUZZLE_LIGHT_POOL_SIZE = 2;
+const CASING_POOL_SIZE = 24;
 const EXPLOSION_LIGHT_POOL_SIZE = 2;
 const SPARK_POOL_SIZE = 128;
 const SMOKE_POOL_SIZE = 48;
@@ -18,7 +19,8 @@ const PED_IMPACT_POOL_SIZE = 48;
 const WATER_BUBBLE_POOL_SIZE = 32;
 const EXHAUST_POP_POOL_SIZE = 16;
 
-const MUZZLE_LIGHT_DURATION = 0.07; // 70ms crisp additive muzzle flash halo
+const CASING_LIFE = 1.4;
+const CASING_FLOOR = 0.03;
 const EXPLOSION_LIGHT_DURATION = 0.52;
 const EXPLOSION_SHOCKWAVE_DURATION = 0.42;
 const SKID_HOLD_DURATION = 7.0; // Stays visible at 0.62 opacity for 7s
@@ -121,9 +123,86 @@ function createImpactStarTexture() {
   return tex;
 }
 
+function paintedTexture(size, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// A soft round dab; stops are [where, colour]
+function dab(ctx, x, y, r, stops) {
+  const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (const [at, color] of stops) grad.addColorStop(at, color);
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+// Jagged tongues of flame around a white-hot middle
+const createMuzzleTexture = () =>
+  paintedTexture(128, (ctx) => {
+    dab(ctx, 64, 64, 60, [[0, 'rgba(255,235,170,0.85)'], [0.45, 'rgba(255,150,40,0.3)'], [1, 'rgba(255,120,20,0)']]);
+    for (const [spikes, long, short, color] of [[7, 62, 16, '#ffb13b'], [5, 40, 12, '#ffe27a'], [4, 24, 9, '#ffffff']]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 ? short : long * (i % 4 ? 0.7 : 1);
+        const a = (i * Math.PI) / spikes;
+        ctx.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+      }
+      ctx.fill();
+    }
+  });
+
+// Clumps of dabs, so smoke and fire have ragged, rolling edges. White, to be tinted.
+const createCloudTexture = (core, edge, firm = 0.65, shade = 0.22) =>
+  paintedTexture(128, (ctx) => {
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 26; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = Math.sqrt(rnd()) * 36;
+      const x = 64 + Math.cos(a) * d;
+      const y = 64 + Math.sin(a) * d;
+      dab(ctx, x, y, 14 + rnd() * 12, [[0, core], [firm, edge], [1, 'rgba(255,255,255,0)']]);
+      // a darker underside gives each clump some body
+      dab(ctx, x + 3, y + 7, 9, [[0, `rgba(120,110,120,${shade})`], [1, 'rgba(120,110,120,0)']]);
+    }
+  });
+
+// A crisp drop with a bright rim, plus stray specks
+const createSplashTexture = () =>
+  paintedTexture(64, (ctx) => {
+    dab(ctx, 30, 34, 20, [[0, 'rgba(255,255,255,0.45)'], [0.7, 'rgba(255,255,255,0.8)'], [0.85, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,255,255,0)']]);
+    dab(ctx, 24, 28, 7, [[0, '#ffffff'], [1, 'rgba(255,255,255,0)']]);
+    for (const [x, y, r] of [[52, 16, 6], [12, 12, 4], [50, 50, 5], [10, 48, 3], [34, 6, 3]]) {
+      dab(ctx, x, y, r, [[0, '#ffffff'], [0.6, 'rgba(255,255,255,0.85)'], [1, 'rgba(255,255,255,0)']]);
+    }
+  });
+
+// Falling ropes of water with gaps between them
+const createStreakTexture = () => {
+  const tex = paintedTexture(64, (ctx) => {
+    ctx.fillStyle = 'rgba(190,235,255,0.35)';
+    ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 23) % 62;
+      const y = (i * 41) % 64;
+      ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.95)' : 'rgba(120,200,240,0.8)';
+      for (const oy of [-64, 0]) ctx.fillRect(x, y + oy, 2 + (i % 3), 14 + (i % 5) * 5);
+      ctx.clearRect((x + 11) % 60, (y + 30) % 60, 3, 9);
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+};
+
 // Fully pooled GPU-light 60 FPS combat, explosion & Solmar sandbox VFX:
-// neon tracers, additive muzzle flash halos, impact/bumper/wall sparks,
-// multi-layered 3D explosions + additive ground flash discs (ZERO PointLights),
+// neon tracers, muzzle flash stars, ejected casings, impact/bumper/wall sparks,
+// cloud-textured explosions + additive ground flash discs (ZERO PointLights),
 // vehicle fire & dark smoke, hydrant water geysers,
 // drift smoke puffs, fading twin asphalt skid marks, and floating arcade popups.
 export class CombatEffects {
@@ -134,8 +213,16 @@ export class CombatEffects {
     this.scene.add(this.root);
 
     // Shared geometries & textures
-    this.flashGeo = new THREE.SphereGeometry(0.24, 6, 6);
-    this.sparkGeo = new THREE.BoxGeometry(0.05, 0.05, 0.36);
+    this.muzzleTex = createMuzzleTexture();
+    this.smokeTex = createCloudTexture('rgba(255,255,255,0.75)', 'rgba(255,255,255,0.3)');
+    this.fireTex = createCloudTexture('rgba(255,255,255,1)', 'rgba(255,225,170,0.95)', 0.84, 0.5);
+    this.splashTex = createSplashTexture();
+    this.streakTex = createStreakTexture();
+    // A pointed sliver, thinner than a box and fewer triangles
+    this.sparkGeo = new THREE.OctahedronGeometry(1, 0);
+    this.sparkGeo.scale(0.032, 0.032, 0.22);
+    this.casingGeo = new THREE.CylinderGeometry(0.013, 0.015, 0.055, 6);
+    this.casingGeo.rotateZ(Math.PI / 2);
     this.puffTex = createSoftPuffTexture();
     this.impactStarTex = createImpactStarTexture();
     this.skidGeo = new THREE.PlaneGeometry(1, 1);
@@ -143,13 +230,17 @@ export class CombatEffects {
     this.skidTex = createSkidTexture();
     this._fireColorOrange = new THREE.Color(0xff5e00);
     this._fireColorYellow = new THREE.Color(0xffe047);
-    this.swimRippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
+    this._tint = new THREE.Color();
+    const ripple = new THREE.RingGeometry(0.44, 0.54, 24);
+    const echo = new THREE.RingGeometry(0.29, 0.33, 24);
+    this.swimRippleGeo = mergeGeometries([ripple, echo]);
     this.swimRippleGeo.rotateX(-Math.PI / 2);
+    ripple.dispose();
+    echo.dispose();
     this.waterBubbleGeo = new THREE.SphereGeometry(0.11, 8, 6);
 
     // Shared Explosion & Water Geyser geometries
-    this.explosionSphereGeo = new THREE.SphereGeometry(1.0, 10, 8);
-    this.shockwaveGeo = new THREE.RingGeometry(0.66, 1.0, 24);
+    this.shockwaveGeo = new THREE.RingGeometry(0.91, 1.0, 32);
     this.shockwaveGeo.rotateX(-Math.PI / 2);
     this.explosionFlashDiscGeo = new THREE.CircleGeometry(1.0, 20);
     this.explosionFlashDiscGeo.rotateX(-Math.PI / 2);
@@ -162,11 +253,11 @@ export class CombatEffects {
     this.geyserRingGeo = new THREE.RingGeometry(0.18, 0.92, 16);
     this.geyserRingGeo.rotateX(-Math.PI / 2);
 
-    this._initMuzzleLights();
     this._initExplosionLights();
     this._initTracerPool();
     this._initFlashOrbPool();
     this._initSparkPool();
+    this._initCasingPool();
     this._initSmokePool();
     this._initFireSmokePool();
     this._initFlamePool();
@@ -179,33 +270,6 @@ export class CombatEffects {
     this._initPedImpactPool();
     this._initWaterBubblePool();
     this._initExhaustPopPool();
-  }
-
-  _initMuzzleLights() {
-    // Zero-PointLight additive billboard muzzle flash halos (no PBR shader light cost)
-    this.muzzleLights = [];
-    this.muzzleLightCursor = 0;
-
-    for (let i = 0; i < MUZZLE_LIGHT_POOL_SIZE; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: this.puffTex,
-        color: 0xffd166,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      this.root.add(sprite);
-      this.muzzleLights.push({
-        sprite,
-        mat,
-        active: false,
-        life: 0,
-        maxLife: MUZZLE_LIGHT_DURATION,
-      });
-    }
   }
 
   _initExplosionLights() {
@@ -293,14 +357,14 @@ export class CombatEffects {
     this.flashCursor = 0;
 
     for (let i = 0; i < FLASH_ORB_POOL_SIZE; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xffe484,
+      const mat = new THREE.SpriteMaterial({
+        map: this.muzzleTex,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
-      const mesh = new THREE.Mesh(this.flashGeo, mat);
+      const mesh = new THREE.Sprite(mat);
       mesh.visible = false;
       this.root.add(mesh);
 
@@ -346,17 +410,100 @@ export class CombatEffects {
     }
   }
 
+  _initCasingPool() {
+    this.casingMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5, emissive: 0x241a08 });
+    // One draw for all of them, and none while nothing is flying
+    this.casingMesh = new THREE.InstancedMesh(this.casingGeo, this.casingMat, CASING_POOL_SIZE);
+    this.casingMesh.frustumCulled = false;
+    this.casingMesh.visible = false;
+    this.casings = [];
+    this.casingCursor = 0;
+    this._casingDummy = new THREE.Object3D();
+    this._casingColor = new THREE.Color();
+    this._casingDummy.scale.setScalar(0);
+    this._casingDummy.updateMatrix();
+    for (let i = 0; i < CASING_POOL_SIZE; i++) {
+      this.casingMesh.setMatrixAt(i, this._casingDummy.matrix);
+      this.casingMesh.setColorAt(i, this._casingColor.set(0xd9a93f));
+      this.casings.push({ active: false, life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, turn: 0, size: 1 });
+    }
+    this.root.add(this.casingMesh);
+  }
+
+  // Thrown out to the right of the line of fire, a little behind the muzzle
+  _ejectCasing(origin, hitPoint, weaponId) {
+    if (weaponId === 'rpg') return;
+    const dx = hitPoint.x - origin.x;
+    const dz = hitPoint.z - origin.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const fx = dx / len;
+    const fz = dz / len;
+    const i = this.casingCursor;
+    this.casingCursor = (i + 1) % CASING_POOL_SIZE;
+    const k = this.casings[i];
+    const back = weaponId === 'pistol' ? 0.18 : 0.42;
+    const speed = 1.6 + Math.random();
+    k.x = origin.x - fx * back;
+    k.y = origin.y;
+    k.z = origin.z - fz * back;
+    k.vx = -fz * speed;
+    k.vz = fx * speed;
+    k.vy = 1.6 + Math.random() * 0.8;
+    k.spin = Math.random() * Math.PI;
+    k.turn = 14 + Math.random() * 10;
+    k.size = weaponId === 'shotgun' ? 1.5 : weaponId === 'sniper' ? 1.25 : 1;
+    k.life = CASING_LIFE;
+    k.active = true;
+    this.casingMesh.setColorAt(i, this._casingColor.set(weaponId === 'shotgun' ? 0xd8402e : 0xd9a93f));
+    this.casingMesh.instanceColor.needsUpdate = true;
+  }
+
+  _updateCasings(dt) {
+    let live = false;
+    let changed = false;
+    const d = this._casingDummy;
+    for (let i = 0; i < CASING_POOL_SIZE; i++) {
+      const k = this.casings[i];
+      if (!k.active) continue;
+      changed = true;
+      k.life -= dt;
+      if (k.life <= 0) {
+        k.active = false;
+        d.scale.setScalar(0);
+      } else {
+        live = true;
+        k.vy -= 12 * dt;
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+        k.z += k.vz * dt;
+        k.spin += k.turn * dt;
+        if (k.y < CASING_FLOOR) {
+          k.y = CASING_FLOOR;
+          k.vy = k.vy < -0.8 ? -k.vy * 0.35 : 0;
+          k.vx *= 0.6;
+          k.vz *= 0.6;
+          k.turn *= 0.5;
+        }
+        d.position.set(k.x, k.y, k.z);
+        d.rotation.set(0, k.spin * 0.6, k.vy ? k.spin : 0);
+        d.scale.setScalar(k.size);
+      }
+      d.updateMatrix();
+      this.casingMesh.setMatrixAt(i, d.matrix);
+    }
+    if (changed) this.casingMesh.instanceMatrix.needsUpdate = true;
+    this.casingMesh.visible = live;
+  }
+
   _initSmokePool() {
     this.smokes = [];
     this.smokeCursor = 0;
 
     for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: this.puffTex,
-        color: 0xff2a85,
+        map: this.smokeTex,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const sprite = new THREE.Sprite(mat);
@@ -383,7 +530,7 @@ export class CombatEffects {
 
     for (let i = 0; i < FIRE_SMOKE_POOL_SIZE; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: this.puffTex,
+        map: this.smokeTex,
         color: 0x334155,
         transparent: true,
         opacity: 0,
@@ -416,7 +563,7 @@ export class CombatEffects {
 
     for (let i = 0; i < FLAME_POOL_SIZE; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: this.puffTex,
+        map: this.fireTex,
         color: 0xff6b00,
         transparent: true,
         opacity: 0,
@@ -425,6 +572,7 @@ export class CombatEffects {
       });
       const sprite = new THREE.Sprite(mat);
       sprite.visible = false;
+      sprite.renderOrder = 1; // flames lick out in front of the smoke
       this.root.add(sprite);
 
       this.flames.push({
@@ -532,26 +680,32 @@ export class CombatEffects {
       const group = new THREE.Group();
       group.visible = false;
 
-      const coreMat = new THREE.MeshBasicMaterial({
+      const coreMat = new THREE.SpriteMaterial({
+        map: this.muzzleTex,
         color: 0xfff8c4,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
-      const core = new THREE.Mesh(this.explosionSphereGeo, coreMat);
+      const core = new THREE.Sprite(coreMat);
+      core.renderOrder = 2;
       group.add(core);
 
       const lobes = [];
       for (let j = 0; j < 3; j++) {
-        const mat = new THREE.MeshBasicMaterial({
+        const mat = new THREE.SpriteMaterial({
+          map: this.fireTex,
           color: lobeColors[j],
+          rotation: j * 2.1,
           transparent: true,
           opacity: 0,
-          blending: THREE.AdditiveBlending,
           depthWrite: false,
+          // the first cloud is the glowing heart of the fireball
+          blending: j === 0 ? THREE.AdditiveBlending : THREE.NormalBlending,
         });
-        const mesh = new THREE.Mesh(this.explosionSphereGeo, mat);
+        const mesh = new THREE.Sprite(mat);
+        mesh.renderOrder = 1; // the fire shows in front of its own black smoke
         group.add(mesh);
         lobes.push({ mesh, mat, dir: lobeDirs[j] });
       }
@@ -595,10 +749,10 @@ export class CombatEffects {
       group.visible = false;
 
       const outerMat = new THREE.MeshBasicMaterial({
+        map: this.streakTex,
         color: 0x38bdf8,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -606,21 +760,22 @@ export class CombatEffects {
       group.add(outer);
 
       const innerMat = new THREE.MeshBasicMaterial({
+        map: this.streakTex,
         color: 0xf0f9ff,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
       const inner = new THREE.Mesh(this.geyserInnerGeo, innerMat);
       group.add(inner);
 
+      // ragged foam where the water comes down
       const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
+        map: this.smokeTex,
+        color: 0xdff4ff,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -629,11 +784,10 @@ export class CombatEffects {
       group.add(ring);
 
       const crownMat = new THREE.SpriteMaterial({
-        map: this.puffTex,
+        map: this.splashTex,
         color: 0xe0f2fe,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const crown = new THREE.Sprite(crownMat);
@@ -667,11 +821,10 @@ export class CombatEffects {
 
     for (let i = 0; i < WATER_DROPLET_POOL_SIZE; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: this.puffTex,
+        map: this.splashTex,
         color: 0x67e8f9,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const sprite = new THREE.Sprite(mat);
@@ -831,18 +984,18 @@ export class CombatEffects {
     }
   }
 
-  _triggerMuzzleLight(origin, weaponId) {
-    const slot = this.muzzleLights[this.muzzleLightCursor];
-    this.muzzleLightCursor = (this.muzzleLightCursor + 1) % MUZZLE_LIGHT_POOL_SIZE;
-
-    const hex = weaponId === 'smg' ? 0x00f0ff : 0xffd166;
-    slot.mat.color.setHex(hex);
-    slot.mat.opacity = 0.92;
-    slot.sprite.position.set(origin.x, origin.y, origin.z);
-    slot.sprite.scale.set(2.4, 2.4, 1);
-    slot.sprite.visible = true;
-    slot.life = MUZZLE_LIGHT_DURATION;
-    slot.maxLife = MUZZLE_LIGHT_DURATION;
+  _flash(origin, weaponId) {
+    const slot = this.flashes[this.flashCursor];
+    this.flashCursor = (this.flashCursor + 1) % FLASH_ORB_POOL_SIZE;
+    slot.mesh.position.set(origin.x, origin.y, origin.z);
+    slot.size = weaponId === 'shotgun' || weaponId === 'rpg' ? 1.35 : weaponId === 'pistol' ? 0.75 : 0.95;
+    slot.mesh.scale.setScalar(slot.size);
+    slot.mat.color.setHex(weaponId === 'smg' ? 0xbff6ff : 0xffffff);
+    slot.mat.rotation = Math.random() * Math.PI * 2;
+    slot.mat.opacity = 1;
+    slot.mesh.visible = true;
+    slot.life = 0.07;
+    slot.maxLife = 0.07;
     slot.active = true;
   }
 
@@ -896,6 +1049,7 @@ export class CombatEffects {
     slot.mesh.position.set(x, y, z);
     slot.mesh.scale.set(startScale, startScale, 1);
     slot.mat.color.setHex(colorHex);
+    slot.mat.rotation = Math.random() * Math.PI * 2;
     slot.mat.opacity = startOpacity;
     slot.mesh.visible = true;
     slot.vx = vx;
@@ -990,20 +1144,9 @@ export class CombatEffects {
     tSlot.maxLife = 0.09;
     tSlot.active = true;
 
-    // 2. Pooled muzzle flash orb at barrel
-    const fSlot = this.flashes[this.flashCursor];
-    this.flashCursor = (this.flashCursor + 1) % FLASH_ORB_POOL_SIZE;
-    fSlot.mesh.position.set(origin.x, origin.y, origin.z);
-    fSlot.mesh.scale.setScalar(1.5);
-    fSlot.mat.color.setHex(isSmg ? 0x7ef9ff : 0xffe484);
-    fSlot.mat.opacity = 0.95;
-    fSlot.mesh.visible = true;
-    fSlot.life = 0.06;
-    fSlot.maxLife = 0.06;
-    fSlot.active = true;
-
-    // 3. Pooled additive Muzzle Flash halo sprite (gold/cyan, 70ms fade, zero PointLights)
-    this._triggerMuzzleLight(origin, weaponId);
+    // 2. Muzzle flash at the barrel, 3. the spent case
+    this._flash(origin, weaponId);
+    this._ejectCasing(origin, hitPoint, weaponId);
 
     // 4. Pooled impact sparks at hitPoint
     for (let i = 0; i < 4; i++) {
@@ -1029,18 +1172,7 @@ export class CombatEffects {
 
   spawnMuzzleFlash(origin, weaponId) {
     if (!origin) return;
-    const isSmg = weaponId === 'smg';
-    const fSlot = this.flashes[this.flashCursor];
-    this.flashCursor = (this.flashCursor + 1) % FLASH_ORB_POOL_SIZE;
-    fSlot.mesh.position.set(origin.x, origin.y, origin.z);
-    fSlot.mesh.scale.setScalar(1.5);
-    fSlot.mat.color.setHex(isSmg ? 0x7ef9ff : 0xffe484);
-    fSlot.mat.opacity = 0.95;
-    fSlot.mesh.visible = true;
-    fSlot.life = 0.06;
-    fSlot.maxLife = 0.06;
-    fSlot.active = true;
-    this._triggerMuzzleLight(origin, weaponId);
+    this._flash(origin, weaponId);
   }
 
   spawnImpact(x, y = 0.9, z = 0) {
@@ -1051,21 +1183,26 @@ export class CombatEffects {
     this.spawnSparks(x, y, z);
   }
 
-  spawnDriftPuff(x, z, neonHex = '#ff2a85') {
+  spawnDriftPuff(x, z, neonHex = '#ff2a85', size = 1, alpha = 0.8, tint = 0.3) {
     const slot = this.smokes[this.smokeCursor];
     this.smokeCursor = (this.smokeCursor + 1) % SMOKE_POOL_SIZE;
 
-    slot.mesh.position.set(x, 0.2, z);
+    // a big cloud starts higher, or the ground cuts half of it off
+    slot.mesh.position.set(x, 0.2 + Math.max(0, size - 1) * 0.35, z);
     slot.mesh.scale.set(0.48, 0.48, 1);
-    slot.mat.color.set(neonHex);
-    slot.mat.opacity = 0.42;
+    // Smoke only takes a tint of the colour, dust all but keeps it
+    slot.mat.color.set(0xe8e4ee).lerp(this._tint.set(neonHex), tint);
+    slot.mat.rotation = Math.random() * Math.PI * 2;
+    slot.mat.opacity = alpha;
+    slot.size = size;
     slot.mesh.visible = true;
     slot.vx = (Math.random() - 0.5) * 1.1;
     slot.vy = 0.42 + Math.random() * 0.35;
     slot.vz = (Math.random() - 0.5) * 1.1;
-    slot.startOpacity = 0.42;
-    slot.life = 0.34;
-    slot.maxLife = 0.34;
+    slot.startOpacity = alpha;
+    // A bigger cloud hangs longer
+    slot.life = 0.5 * Math.max(1, size * 0.65);
+    slot.maxLife = slot.life;
     slot.active = true;
   }
 
@@ -1176,13 +1313,13 @@ export class CombatEffects {
     slot.group.rotation.y = Math.random() * Math.PI * 2;
     slot.group.visible = true;
     slot.scale = safeScale;
-    slot.core.scale.setScalar(0.5 * safeScale);
+    slot.core.scale.setScalar(safeScale);
     slot.coreMat.opacity = 1.0;
 
     for (let i = 0; i < slot.lobes.length; i++) {
       const lobe = slot.lobes[i];
       lobe.mesh.position.set(0, 0, 0);
-      lobe.mesh.scale.setScalar(0.6 * safeScale);
+      lobe.mesh.scale.setScalar(1.5 * safeScale);
       lobe.mat.opacity = 0.95;
     }
 
@@ -1536,22 +1673,6 @@ export class CombatEffects {
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
     if (safeDt <= 0) return;
 
-    // 1. Additive Muzzle Flash Halo Sprites (70ms rapid attenuation)
-    for (let i = 0; i < MUZZLE_LIGHT_POOL_SIZE; i++) {
-      const m = this.muzzleLights[i];
-      if (!m.active) continue;
-      m.life -= safeDt;
-      if (m.life <= 0) {
-        m.active = false;
-        m.sprite.visible = false;
-      } else {
-        const ratio = m.life / m.maxLife;
-        m.mat.opacity = 0.92 * ratio * ratio;
-        const sc = 1.1 + ratio * 1.45;
-        m.sprite.scale.set(sc, sc, 1);
-      }
-    }
-
     // 1b. Additive Explosion Ground Flash Discs + Bloom Halos
     for (let i = 0; i < EXPLOSION_LIGHT_POOL_SIZE; i++) {
       const l = this.explosionLights[i];
@@ -1596,9 +1717,8 @@ export class CombatEffects {
         f.mesh.visible = false;
       } else {
         const ratio = f.life / f.maxLife;
-        f.mat.opacity = ratio;
-        const s = 0.6 + ratio * 1.1;
-        f.mesh.scale.setScalar(s);
+        f.mat.opacity = Math.min(1, ratio * 1.6);
+        f.mesh.scale.setScalar(f.size * (1.25 - ratio * 0.45));
       }
     }
 
@@ -1640,6 +1760,8 @@ export class CombatEffects {
       s.mat.opacity = ratio;
     }
 
+    this._updateCasings(safeDt);
+
     // 5. Drift puffs
     for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
       const p = this.smokes[i];
@@ -1655,7 +1777,7 @@ export class CombatEffects {
       p.mesh.position.x += p.vx * safeDt;
       p.mesh.position.y += p.vy * safeDt;
       p.mesh.position.z += p.vz * safeDt;
-      const sc = 0.48 + (1 - ratio) * 0.85;
+      const sc = (0.48 + (1 - ratio) * 0.85) * (p.size || 1);
       p.mesh.scale.set(sc, sc, 1);
       p.mat.opacity = ratio * ratio * p.startOpacity;
     }
@@ -1775,7 +1897,7 @@ export class CombatEffects {
       // Bright yellow-white core expands & burns out quickly (first 50%)
       const coreP = Math.min(1, p / 0.5);
       const coreEase = 1 - Math.pow(1 - coreP, 2.5);
-      ex.core.scale.setScalar((0.55 + coreEase * 2.85) * exScale);
+      ex.core.scale.setScalar((1.4 + coreEase * 6) * exScale);
       ex.coreMat.opacity = Math.max(0, (1 - coreP) * (1 - coreP));
 
       // 3 billowing orange/red flame spheres expand & rise
@@ -1788,9 +1910,10 @@ export class CombatEffects {
           lobe.dir.y * dist * 1.15,
           lobe.dir.z * dist
         );
-        const sc = (0.65 + lobeEase * (2.6 + j * 0.35)) * exScale;
+        const sc = (1.6 + lobeEase * (4.6 + j * 0.6)) * exScale;
         lobe.mesh.scale.setScalar(sc);
-        lobe.mat.opacity = Math.max(0, (1 - p) * 0.92);
+        lobe.mat.opacity = Math.max(0, 1 - p * p);
+        lobe.mat.color.setHex(0xffe070).lerp(this._tint.setHex(j === 1 ? 0x8a2408 : 0xe0560c), Math.min(1, p * 1.5));
       }
 
       // Fast-expanding glowing golden-orange ground shockwave ring over 0.42s
@@ -1807,6 +1930,7 @@ export class CombatEffects {
     }
 
     // 9. Persistent Fire Hydrant Water Geysers (6s roaring vertical column)
+    this.streakTex.offset.y = (this.streakTex.offset.y - safeDt * 4) % 1;
     for (let i = 0; i < GEYSER_POOL_SIZE; i++) {
       const g = this.geysers[i];
       if (!g.active) continue;
@@ -1823,14 +1947,14 @@ export class CombatEffects {
       const pressure = rampUp * rampDown;
       const shimmer = 0.92 + Math.sin(elapsed * 26 + g.phase) * 0.1;
       const colHeight = (6.8 * pressure + 0.35) * shimmer;
-      const widthPulse = 0.92 + Math.cos(elapsed * 20 + g.phase) * 0.14;
+      const widthPulse = 1.3 + Math.cos(elapsed * 20 + g.phase) * 0.18;
 
       g.outer.scale.set(widthPulse * pressure, colHeight, widthPulse * pressure);
       g.inner.scale.set(widthPulse * pressure, colHeight * 1.04, widthPulse * pressure);
       g.outer.rotation.y += safeDt * 6.5;
       g.inner.rotation.y -= safeDt * 9.0;
 
-      g.outerMat.opacity = 0.55 * pressure;
+      g.outerMat.opacity = 0.7 * pressure;
       g.innerMat.opacity = 0.82 * pressure;
 
       const ringScale = 0.75 + (0.45 + Math.sin(elapsed * 16 + g.phase) * 0.2) * pressure;
@@ -1838,7 +1962,7 @@ export class CombatEffects {
       g.ringMat.opacity = 0.68 * pressure;
 
       g.crown.position.set(0, colHeight, 0);
-      const crownScale = (1.35 + Math.sin(elapsed * 18 + g.phase) * 0.32) * pressure;
+      const crownScale = (2.1 + Math.sin(elapsed * 18 + g.phase) * 0.4) * pressure;
       g.crown.scale.set(crownScale * 1.25, crownScale, 1);
       g.crownMat.opacity = 0.85 * pressure;
 
@@ -1982,11 +2106,6 @@ export class CombatEffects {
   dispose() {
     this.scene.remove(this.root);
 
-    for (const m of this.muzzleLights) {
-      m.mat.dispose();
-    }
-    this.muzzleLights = [];
-
     for (const l of this.explosionLights) {
       l.discMat.dispose();
       l.haloMat.dispose();
@@ -2056,7 +2175,14 @@ export class CombatEffects {
     }
     this.exhaustPops = [];
 
-    this.flashGeo.dispose();
+    this.casingMesh.dispose();
+    this.casingGeo.dispose();
+    this.casingMat.dispose();
+    this.muzzleTex.dispose();
+    this.smokeTex.dispose();
+    this.fireTex.dispose();
+    this.splashTex.dispose();
+    this.streakTex.dispose();
     this.sparkGeo.dispose();
     this.puffTex.dispose();
     this.impactStarTex.dispose();
@@ -2064,7 +2190,6 @@ export class CombatEffects {
     this.skidTex.dispose();
     this.swimRippleGeo.dispose();
     this.waterBubbleGeo.dispose();
-    this.explosionSphereGeo.dispose();
     this.shockwaveGeo.dispose();
     this.explosionFlashDiscGeo.dispose();
     this.geyserOuterGeo.dispose();

@@ -99,3 +99,49 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 240, 255, 0.65);
 }
+
+/* One panel, one button and one key cap for everything drawn over the city; text never under 12px */
+@layer components {
+  .hud-panel {
+    @apply rounded-lg border border-white/10 bg-[#0d0a1c]/80 shadow-lg;
+  }
+  .hud-btn {
+    @apply pointer-events-auto inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-[#0d0a1c]/80 px-2.5 text-xs font-semibold text-white/90 transition hover:border-[#7ee8fa]/70 hover:text-white;
+  }
+  .hud-row {
+    @apply flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white/90 transition hover:bg-white/10;
+  }
+  .hud-key {
+    @apply rounded border border-white/20 bg-white/10 px-1 font-mono text-xs font-bold text-[#ffd84d];
+  }
+  .hud-title {
+    @apply font-display text-xs font-bold uppercase tracking-wider;
+  }
+  .hud-bar {
+    @apply h-1.5 overflow-hidden rounded-full bg-black/70;
+  }
+
+  /* Every window wears the same head: night blue, one sunset stripe, a neon-script title */
+  .win-head {
+    @apply border-b-2 bg-[#14102a];
+    border-image: linear-gradient(90deg, #ff2a85, #ffb347, #00f0ff) 1;
+  }
+  .win-title {
+    @apply font-script text-2xl leading-snug text-[#ff8fc0];
+  }
+}
+
+/* Sizes are in rem: on a full-HD screen the whole HUD and every window grow together */
+@media (min-width: 1700px) and (min-height: 950px) {
+  :root {
+    font-size: 18px;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #7ee8fa;
+  outline-offset: 2px;
+}
+[role='dialog']:focus {
+  outline: none;
+}

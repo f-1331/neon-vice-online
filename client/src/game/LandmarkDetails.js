@@ -1,16 +1,18 @@
-// Extra detail on the hand-made landmark buildings: forecourts, balconies, blank walls and roofs
+// What stands around the hand-made landmarks: forecourts, back yards and roof plant.
+// The buildings themselves are in LandmarkBuildings.js
 import {
-  BUILDINGS, CITY_FILLER_BUILDINGS, ROADS, INITIAL_VEHICLES, SAFE_SPAWNS, GAS_STATIONS, CAR_DEALERSHIPS,
-  PAY_N_SPRAY,
+  BUILDINGS, CITY_FILLER_BUILDINGS, ROADS, INITIAL_VEHICLES, SAFE_SPAWNS, INITIAL_PICKUPS, GAS_STATIONS, CAR_DEALERSHIPS,
+  PAY_N_SPRAY, isPointOnLand,
 } from '../config/worldData.js';
 import { CITY_PLACES } from '../config/cityPlaces.js';
 import { KEEP_CLEAR } from '../config/keepClear.js';
 import { rnd } from './CityHouses.js';
+import './LandmarkKit.js'; // registers the lm* shapes
+import { facing, gardenWalls } from '../config/landmarkPosts.js';
 
 const NEAR = { near: true };
 const GLOW = { kind: 'glow' };
 const NEAR_GLOW = { kind: 'glow', near: true };
-const LIT = { kind: 'glass', lit: 0.8, near: true };
 const WHITE = '#f4eee2';
 const STONE = '#d9d0bf';
 const IRON = '#3b3f45';
@@ -33,17 +35,22 @@ const DISCS = [
   [PAY_N_SPRAY.x, PAY_N_SPRAY.z, 8],
   ...INITIAL_VEHICLES.map((v) => [v.x, v.z, 3.2]),
   ...SAFE_SPAWNS.map((p) => [p.x, p.z, 2.5]),
+  ...INITIAL_PICKUPS.map((p) => [p.x, p.z, 1.2]),
 ];
 
 // Town houses and named places stand right against some landmarks
 const SOLID = [...CITY_FILLER_BUILDINGS, ...CITY_PLACES];
 
+// Roads with their pavements
+function onRoad(x, z, r) {
+  const pad = 3.4 + r;
+  return ROADS.vertical.some((v) => Math.abs(x - v.x) < v.width / 2 + pad && z > v.minZ - pad && z < v.maxZ + pad)
+    || ROADS.horizontal.some((h) => Math.abs(z - h.z) < h.width / 2 + pad && x > h.minX - pad && x < h.maxX + pad);
+}
+
 function open(x, z, r) {
   if (DISCS.some(([cx, cz, cr]) => (x - cx) ** 2 + (z - cz) ** 2 < (cr + r) ** 2)) return false;
-  // Roads with their pavements
-  const pad = 3.4 + r;
-  if (ROADS.vertical.some((v) => Math.abs(x - v.x) < v.width / 2 + pad && z > v.minZ - pad && z < v.maxZ + pad)) return false;
-  if (ROADS.horizontal.some((h) => Math.abs(z - h.z) < h.width / 2 + pad && x > h.minX - pad && x < h.maxX + pad)) return false;
+  if (onRoad(x, z, r)) return false;
   if (SOLID.some((p) => Math.abs(x - p.x) < p.w / 2 + r && Math.abs(z - p.z) < p.d / 2 + r)) return false;
   return true;
 }
@@ -69,7 +76,14 @@ function frame(s, b, yaw, W = b.w, D = b.d) {
     return open(b.x + x * cos + z * sin, b.z - x * sin + z * cos, r);
   };
   const run = (side) => (side % 2 ? D : W);
-  return { s, b, W, D, H: b.h, put, free, run, seed: rnd(b.x, b.z) };
+  // dry ground short of the pavement and of whatever stands opposite, in front of the door
+  const paveable = (u, out) => {
+    const [x, z] = onWall(0, u, out);
+    const [wx, wz] = [b.x + x * cos + z * sin, b.z - x * sin + z * cos];
+    return !onRoad(wx, wz, 0) && isPointOnLand(wx, wz, 0.5)
+      && ![...BUILDINGS, ...CITY_PLACES].some((p) => p !== b && Math.abs(wx - p.x) < p.w / 2 && Math.abs(wz - p.z) < p.d / 2);
+  };
+  return { s, b, W, D, H: b.h, put, free, run, paveable, seed: rnd(b.x, b.z) };
 }
 
 // ---- small pieces, all standing on the ground against or near a wall ----
@@ -167,6 +181,44 @@ function wallLamp(k, side, u, y) {
   k.put('box', side, u, y + 0.42, 0.34, 0.24, 0.36, 0.24, '#ffe2a8', NEAR_GLOW);
 }
 
+// The paved arrival from the door to the pavement. Flat pieces laid side by side, never one over
+// another, so nothing flickers from far away
+function forecourt(k, [stone, shade, walk, edge], half = Math.min(13, k.W * 0.35), mid = 2.5) {
+  let end = 0;
+  while (end < 30 && [-half, 0, half].every((u) => k.paveable(u, end + 1))) end++;
+  if (end < 3) return;
+  const lay = (u, o, w, d, color, opt) => k.put('slab', 0, u, 0.09, o, w, 0.08, d, color, opt);
+  lay(0, end / 2, mid * 2, end, walk);
+  if (half <= mid) return;
+  const rows = Math.ceil(end / 5);
+  for (const e of [-1, 1]) {
+    for (let i = 0; i < rows; i++) lay(e * (mid + half - 0.7) / 2, (end / rows) * (i + 0.5), half - 0.7 - mid, end / rows, i % 2 ? shade : stone);
+    lay(e * (half - 0.35), end / 2, 0.7, end, edge);
+    // small lamps in the ground, in the building's own night colour
+    for (let o = 2; o < end; o += 4) k.put('box', 0, e * (half - 0.35), 0.16, o, 0.3, 0.06, 0.3, k.b.neon, NEAR_GLOW);
+  }
+  // rows of beds, palms, tables and benches, so the square is not bare; the walk to the door stays open
+  for (let row = 0, o = 6.5; o < end - 1.5; row++, o += 4.4) {
+    for (const e of [-1, 1]) {
+      for (let col = 0, u = mid + 2.4; u < half - 1.6; col++, u += 4.4) {
+        const turn = (row + col) % 3;
+        if (turn === 0) bed(k, e * u, o, row * 2 + col + e);
+        else if (col % 2) cafeSet(k, 0, e * u, o, row + col);
+        else if (turn === 1) tubPalm(k, 0, e * u, o, 1.5);
+        else bench(k, 0, e * u, o);
+      }
+    }
+  }
+}
+
+// A raised bed of hedge and flowers; its bulk is drawn from afar too
+function bed(k, u, out, i) {
+  if (!k.free(0, u, out, 1.7)) return;
+  k.put('box', 0, u, 0.3, out, 3.2, 0.5, 2.2, STONE);
+  k.put('box', 0, u, 0.85, out, 2.8, 0.7, 1.8, LEAF, { leaf: true });
+  for (let n = 0; n < 4; n++) k.put('box', 0, u - 1.05 + n * 0.7, 1.24, out + (n % 2 ? 0.45 : -0.35), 0.6, 0.2, 0.6, pick(FLOWERS, rnd(i + n, k.b.x)), { near: true, leaf: true, ry: n });
+}
+
 // ---- groups ----
 
 // Carpet, rope posts, pots and lamps around a door in the middle of a wall; the carpet starts at `from`
@@ -195,47 +247,6 @@ function wallPlanting(k, side, gap, end = k.run(side) / 2 - 1.2) {
     for (const e of [-1, 1]) {
       planter(k, side, e * u, 0.75, 3, i);
       if (u + 5 <= end) topiary(k, side, e * (u + 3.4), 0.75);
-    }
-  }
-}
-
-// One balcony per window column of the painted facade (six columns and six floors per 21 m)
-function balconies(k, side, skip) {
-  const len = k.run(side);
-  const cols = 6 * Math.max(1, Math.round(len / 21));
-  const floors = 6 * Math.max(1, Math.round(k.H / 21));
-  const fh = k.H / floors;
-  const cw = len / cols;
-  const color = pick(CLOTH, k.seed);
-  for (let j = 1; j < floors; j++) {
-    for (let i = (j + side) % 2; i < cols; i += 2) {
-      const u = (i + 0.5) * cw - len / 2;
-      const y = j * fh + 0.04;
-      const w = Math.min(3, cw * 0.82);
-      if (skip(u, y, w)) continue;
-      k.put('slab', side, u, y, 0.45, w, 0.18, 0.9, WHITE);
-      k.put('slab', side, u, y + 1.02, 0.86, w, 0.09, 0.08, k.b.trim, NEAR);
-      k.put('pane', side, u, y + 0.52, 0.86, w, 0.6, 1, '#a9d8e0', { near: true, kind: 'glass', lit: 0 });
-      const v = rnd(i + j, k.b.z);
-      if (v < 0.35) {
-        k.put('box', side, u - w * 0.32, y + 0.31, 0.5, 0.36, 0.44, 0.36, '#c46a4a', NEAR);
-        k.put('cone', side, u - w * 0.32, y + 0.8, 0.5, 0.55, 0.65, 0.55, LEAF, { near: true, leaf: true });
-      } else if (v > 0.75) k.put('slab', side, u + w * 0.15, y + 0.72, 0.93, 0.7, 0.75, 0.05, color, NEAR);
-    }
-  }
-}
-
-// Windows with shutters and flower boxes for the walls that were built plain
-function windows(k, side, ys, from, to, step, paint = '#2f6f73', out = 0) {
-  const n = Math.max(1, Math.floor((to - from) / step));
-  for (const y of ys) {
-    for (let i = 0; i < n; i++) {
-      const u = from + (i + 0.5) * ((to - from) / n);
-      k.put('slab', side, u, y, out + 0.06, 1.6, 2, 0.08, WHITE);
-      k.put('pane', side, u, y, out + 0.14, 1.3, 1.7, 1, '#6f9db5', { kind: 'glass', lit: rnd(u, y) > 0.55 ? 0.85 : 0 });
-      k.put('slab', side, u, y - 1.15, out + 0.16, 1.8, 0.14, 0.3, WHITE, NEAR);
-      for (const e of [-1.1, 1.1]) k.put('pane', side, u + e, y, out + 0.1, 0.5, 2, 1, paint, NEAR);
-      if (rnd(u + 3, y) > 0.5) k.put('box', side, u, y - 1.02, out + 0.2, 1.3, 0.3, 0.26, pick(FLOWERS, rnd(y, u)), { near: true, leaf: true });
     }
   }
 }
@@ -299,7 +310,7 @@ function roofGear(k, y = k.H, tank = true) {
 function roofLounge(k) {
   const x = k.W * 0.38;
   const z = k.D * 0.38;
-  for (const [px, pz] of [[x, z], [x, z - 5], [x, z - 10]]) {
+  for (const [px, pz] of [[x, z - 6], [x, z - 11], [x, z - 16]]) {
     const color = pick(CLOTH, rnd(pz, k.b.x));
     k.s.add('post', px, k.H + 1.2, pz, 0.1, 2.4, 0.1, WHITE);
     k.s.add('cone', px, k.H + 2.6, pz, 2.6, 0.7, 2.6, color);
@@ -315,10 +326,9 @@ function edgeNeon(k, h = k.H) {
 
 function hotel(k) {
   const blade = k.b.deco === 'oceanview';
-  // the sign band, the tall blade sign and the round corner towers stay bare
-  balconies(k, 0, (u, y, w) => (Math.abs(u) < 9.5 && y < 13) || y < 5 || (blade && (Math.abs(u) < 3.5 || Math.abs(u) + w / 2 > k.W / 2 - 5.2)));
-  entrance(k, 0, RED, blade ? 1.7 : 0.1, 7.4);
-  wallPlanting(k, 0, 8.6, k.W / 2 - (blade ? 5.4 : 1));
+  forecourt(k, ['#ecdcc8', '#dcc6b2', '#cf9d94', k.b.trim]);
+  entrance(k, 0, RED, 1.2, 8.6, false);
+  wallPlanting(k, 0, 9.4, k.W / 2 - (blade ? 6.4 : 1));
   for (const e of [-1, 1]) {
     flagPole(k, 0, e * (k.W / 2 - 6), 2.6, e < 0 ? k.b.trim : k.b.neon);
     bench(k, 0, e * 11.5, 2.4);
@@ -340,13 +350,9 @@ function hotel(k) {
 }
 
 function club(k) {
-  const turret = k.b.deco === 'malibu';
-  entrance(k, 0, pick(['#8e2a7a', RED], k.seed), 0.1, 4.4, !turret);
-  wallPlanting(k, 0, 7);
-  edgeNeon(k);
-  for (let j = 1; j <= 3; j++) {
-    for (const side of [1, 3]) k.put('slab', side, 0, j * (k.H / 4) + 1, 0.1, k.run(side) - 2, 0.16, 0.14, j % 2 ? k.b.neon : '#00e5ff', GLOW);
-  }
+  forecourt(k, ['#b9adcf', '#a698c0', '#8a6fae', k.b.trim]);
+  entrance(k, 0, pick(['#8e2a7a', RED], k.seed), 1.2, 4.4, false);
+  wallPlanting(k, 0, 9.6);
   // searchlights by the door
   for (const e of [-1, 1]) {
     if (!k.free(0, e * 8, 3, 0.8)) continue;
@@ -360,7 +366,8 @@ function club(k) {
 
 // Shops and offices on the lower streets
 function shop(k) {
-  entrance(k, 0, k.b.trim, 0.1, 7.2);
+  forecourt(k, ['#dbd2c1', '#c6bcaa', '#b3a592', k.b.trim]);
+  entrance(k, 0, k.b.trim, 1.2, 7.2, false);
   wallPlanting(k, 0, 13, k.W / 2 - 1);
   const food = k.b.id === 'wi-robina' || k.b.id === 'wi-cherry';
   for (const e of [-1, 1]) {
@@ -389,16 +396,18 @@ function shop(k) {
   if (k.b.id === 'ei-kenoffice') {
     // radio mast with rings
     k.s.add('post', -k.W * 0.3, k.H + 7, 0, 0.35, 14, 0.35, WHITE);
-    for (let i = 0; i < 3; i++) k.s.add('ring', -k.W * 0.3, k.H + 9 + i * 2, 0, 3.4 - i, 3.4 - i, 3.4 - i, k.b.neon, { kind: 'glow', rx: Math.PI / 2 });
+    for (let i = 0; i < 3; i++) k.s.add('lmHoop', -k.W * 0.3, k.H + 9 + i * 2, 0, 3.4 - i, 3.4 - i, 3.4 - i, k.b.neon, { kind: 'glow', rx: Math.PI / 2 });
     k.s.add('box', -k.W * 0.3, k.H + 14.2, 0, 0.5, 0.5, 0.5, '#ff3b4f', GLOW);
   }
 }
 
 // Towers, banks and the mall: a paved-looking forecourt with sculpture, flags and bollards
 function plaza(k) {
-  entrance(k, 0, k.b.deco === 'mall' ? '#2f8f9c' : '#4a4f7a', 0.1, 4.6);
-  wallPlanting(k, 0, 9);
-  for (const e of [-1, 1]) {
+  const casino = k.b.id === 'pk-grand-casino' || k.b.id === 'nb-royal-casino';
+  forecourt(k, casino ? ['#6b3458', '#572847', '#a8283c', GOLD] : ['#d6d1c8', '#bcb9b4', '#949cab', k.b.trim]);
+  entrance(k, 0, k.b.deco === 'mall' ? '#2f8f9c' : '#4a4f7a', casino ? 5 : 1.2, casino ? 7.1 : 4.6, false);
+  wallPlanting(k, 0, casino ? 13.5 : 9);
+  for (const e of casino ? [] : [-1, 1]) {
     for (let i = 0; i < 3; i++) flagPole(k, 0, e * (11 + i * 4.4), 2.7, pick(CLOTH, rnd(i, e + k.b.x)), 8);
     for (let u = 3; u < k.W / 2; u += 3.2) {
       if (!k.free(0, e * u, 3.8, 0.2)) continue;
@@ -446,7 +455,8 @@ function plaza(k) {
 }
 
 function police(k) {
-  entrance(k, 0, '#1c7c54', 0.3, 6);
+  forecourt(k, ['#c9cac4', '#b2b5b0', '#93999a', '#1c7c54']);
+  entrance(k, 0, '#1c7c54', 2, 6, false);
   wallPlanting(k, 0, 7.4);
   for (const e of [-1, 1]) {
     for (let i = 0; i < 2; i++) flagPole(k, 0, e * (9 + i * 3.6), 2.6, i ? '#1c7c54' : WHITE, 8);
@@ -456,9 +466,9 @@ function police(k) {
       k.put('post', 0, e * 2.9, 1.3, 2.6, 0.14, 2.6, 0.14, IRON, NEAR);
       k.put('box', 0, e * 2.9, 2.8, 2.6, 0.4, 0.4, 0.4, '#4aa8ff', NEAR_GLOW);
     }
-    // impound fence along the sides
-    const side = e < 0 ? 3 : 1;
-    for (let u = -k.D / 2 + 2; u <= k.D / 2 - 2; u += 2.6) {
+    // impound fence; the other side is the patrol bay
+    const side = 3;
+    for (let u = -k.D / 2 + 2; e < 0 && u <= k.D / 2 - 2; u += 2.6) {
       if (!k.free(side, u, 1.4, 0.3)) continue;
       k.put('post', side, u, 0.8, 1.4, 0.1, 1.6, 0.1, IRON, NEAR);
       for (const y of [0.6, 1.4]) k.put('slab', side, u, y, 1.4, 2.6, 0.08, 0.06, IRON, NEAR);
@@ -469,29 +479,21 @@ function police(k) {
 }
 
 function villa(k) {
-  const paint = pick(['#2f6f73', '#a63d40', '#31506e'], k.seed);
-  // flower boxes under the front windows, pots between the columns
-  for (const side of [0, 2]) {
-    for (const u of [-5.4, 0, 5.4]) {
-      k.put('box', side, u, 5.3, 0.36, 2.6, 0.36, 0.34, WOOD, NEAR);
-      k.put('box', side, u, 5.62, 0.36, 2.4, 0.3, 0.3, pick(FLOWERS, rnd(u, side + k.b.x)), { near: true, leaf: true });
-    }
-    windows(k, side, [2.6, 9.8], -k.W / 2 + 0.5, -7.5, 4.4, paint);
-    windows(k, side, [2.6, 9.8], 7.5, k.W / 2 - 0.5, 4.4, paint);
+  forecourt(k, [null, null, '#cf8a5f'], 2.1, 2.1);
+  for (const { u, out, len } of gardenWalls(k.b)) {
+    k.put('box', 0, u, 0.5, out, len, 1, 0.4, '#efe3cf');
+    k.put('slab', 0, u, 1.06, out, len + 0.1, 0.12, 0.55, '#c2603f');
+    const post = Math.sign(u) * 2.5;
+    k.put('box', 0, post, 0.8, out, 0.6, 1.6, 0.5, WHITE);
+    k.put('box', 0, post, 1.74, out, 0.34, 0.28, 0.34, k.b.neon, NEAR_GLOW);
   }
   for (const side of [1, 3]) {
-    windows(k, side, [3, 8.4], -k.D / 2 + 1, k.D / 2 - 1, 5, paint);
     planter(k, side, -5, 0.75, 3, side);
     planter(k, side, 5, 0.75, 3, side + 1);
-    wallLamp(k, side, 0, 3.4);
+    wallLamp(k, side, -2, 3.4);
   }
-  // porch beam over the columns with a clay canopy
-  k.put('slab', 0, 0, 4.95, 0.55, 13.4, 0.3, 0.6, WHITE);
-  k.put('slab', 0, 0, 5.02, 0.7, 13.8, 0.12, 1.2, '#b4532f', NEAR);
   for (const u of [-4, 4]) topiary(k, 0, u, 1.4);
   for (const u of [-8.4, 8.4]) tubPalm(k, 0, u, 1.2);
-  wallLamp(k, 0, -1.6, 2.8);
-  wallLamp(k, 0, 1.6, 2.8);
   // loungers beside the pool, or a sitting corner on the dry side
   if (k.b.id.startsWith('si-')) {
     for (const e of [-1, 1]) {
@@ -504,12 +506,7 @@ function villa(k) {
 
 // The mansion's shape is fixed: centre block 24x26 and two wings out to x = 23.9
 function mansion(k) {
-  const paint = '#2f6f73';
-  windows(k, 2, [4, 9.5, 15], -11, 11, 4.4, paint, 13.5 - k.D / 2);
   for (const e of [-1, 1]) {
-    // wing backs, wing ends and the wing fronts
-    windows(k, 2, [4.4, 10], e > 0 ? 12.2 : -23.6, e > 0 ? 23.6 : -12.2, 4, paint, 11.4 - k.D / 2);
-    windows(k, e > 0 ? 1 : 3, [4.4, 10], -10, 10.6, 4.4, paint, 23.9 - k.W / 2);
     for (const u of [12.8, 16.2, 19.6, 23]) {
       planter(k, 0, e * u, 10.6 - k.D / 2 + 0.9, 2.4, u);
       topiary(k, 0, e * (u - 1.7), 10.6 - k.D / 2 + 2.1);
@@ -520,6 +517,7 @@ function mansion(k) {
 }
 
 function warehouse(k) {
+  forecourt(k, ['#96999e', '#83868c', '#6f7278', '#e0a030']);
   for (const e of [-1, 1]) {
     // loading bumpers beside the three roll-up doors and stock along the rest of the front
     // one harbour shed reaches into the road, so even the bumpers are checked
@@ -527,9 +525,8 @@ function warehouse(k) {
     let i = 0;
     for (let u = 11; u <= k.W / 2 - 3; u += 4.4, i++) crates(k, 0, e * u, 1.1, i + e);
     const side = e < 0 ? 3 : 1;
-    windows(k, side, [k.H * 0.55], -k.D / 2 + 2, k.D / 2 - 2, 7, IRON);
     for (let u = -k.D / 2 + 4; u <= k.D / 2 - 4; u += 7) crates(k, side, u, 1.1, u + e);
-    k.put('slab', side, 0, k.H * 0.34, 0.3, k.D - 2, 0.35, 0.35, '#c4542f', NEAR);
+    k.put('slab', side, 0, 1.55, 0.3, k.D - 2, 0.35, 0.35, '#c4542f', NEAR); // below the murals
   }
   for (const u of [-5.5, 0, 5.5]) k.put('box', 0, u, 5.4, 0.35, 0.4, 0.3, 0.3, '#ffd27a', NEAR_GLOW);
   service(k, 2);
@@ -547,10 +544,10 @@ function warehouse(k) {
 }
 
 function showroom(k) {
+  forecourt(k, ['#dbd2c1', '#c6bcaa', '#b3a592', k.b.trim]);
   for (const e of [-1, 1]) {
     for (let i = 0; i < 3; i++) flagPole(k, 0, e * (6 + i * 5.5), 2.2, pick(CLOTH, rnd(i, e)), 6);
     const side = e < 0 ? 3 : 1;
-    windows(k, side, [4, 10], -k.D / 2 + 2, k.D / 2 - 2, 6, '#ff2a85');
     for (let u = -k.D / 2 + 4; u <= k.D / 2 - 4; u += 6) planter(k, side, u, 0.75, 3, u);
   }
   // strings of little pennants between the flag poles
@@ -561,12 +558,13 @@ function showroom(k) {
 }
 
 function airport(k) {
+  forecourt(k, ['#d0d4d9', '#bac1c9', '#8e99a8', k.b.trim]);
   for (const e of [-1, 1]) {
     for (let u = 4; u < k.W / 2 - 3; u += 7) bench(k, 0, e * u, 1);
     for (let u = 7.5; u < k.W / 2 - 1; u += 7) tubPalm(k, 0, e * u, 1);
     for (let i = 0; i < 2; i++) flagPole(k, 0, e * (10 + i * 7), 2.7, pick(CLOTH, rnd(i, e + 2)), 8);
   }
-  entrance(k, 0, '#2a6fb0', 0.1, 4);
+  entrance(k, 0, '#2a6fb0', 1.6, 4, false);
   // luggage train on the back apron
   for (let i = 0; i < 3; i++) {
     if (!k.free(2, -8 + i * 2.6, 2, 1.2)) continue;
@@ -583,6 +581,7 @@ function airport(k) {
 function stadium(k) {
   const rx = k.W / 2;
   const rz = k.D / 2;
+  forecourt(k, ['#d6cfc0', '#c1b8a8', '#a99f8d', k.b.trim], 10);
   for (let i = 0; i < 32; i++) {
     const a = ((i + 0.5) / 32) * Math.PI * 2;
     // local +z is the front; the sign hangs there, so it stays bare
@@ -614,18 +613,12 @@ const KINDS = {
   vcpd: police, villa, mansion, warehouse, showroom, airport, stadium,
 };
 
-// Which way the main door looks, matching how ViceCityWorld builds each one
-function facing(b) {
-  if (b.deco === 'mansion') return 0;
-  if (b.deco === 'villa') return (b.id.startsWith('si-') && b.z < 78) || b.id === 'pi-mansion' ? 0 : Math.PI;
-  return Math.abs(b.x) > 50 ? Math.PI / 2 : Math.PI;
-}
-
 export function decorateLandmarks(s) {
   for (const b of BUILDINGS) {
     const yaw = facing(b);
     const turned = yaw === Math.PI / 2;
-    const kind = b.id === 'ei-kenoffice' ? shop : KINDS[b.deco];
+    // the same exceptions as the builders: a mall in a tower's clothes and a hangar in an airport's
+    const kind = { 'ei-kenoffice': shop, 'ei-washmall': plaza, 'sk-smuggler-hangar': warehouse }[b.id] || KINDS[b.deco];
     kind(frame(s, b, yaw, turned ? b.d : b.w, turned ? b.w : b.d));
   }
 }

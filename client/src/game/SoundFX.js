@@ -1,3 +1,5 @@
+import { gearRevs } from './handling.js';
+
 // Zero-dependency Web Audio 80s Synth SFX + 7-Station 1986 Solmar Radio Sequencer + Rain Ambience
 
 export const RADIO_STATIONS = [
@@ -32,7 +34,7 @@ export const RADIO_STATIONS = [
     id: 'fever-105',
     name: 'Goldline 104',
     trackTitle: 'Orchid Disco Groove',
-    genre: 'Miami Disco Funk',
+    genre: 'Solmar Disco Funk',
     color: '#ffd84d',
     bpm: 114,
     stepMs: Math.round(60000 / 114 / 4),
@@ -57,7 +59,7 @@ export const RADIO_STATIONS = [
   {
     id: 'wave-103',
     name: 'Tidal 101',
-    trackTitle: 'Miami Synth Pulse',
+    trackTitle: 'Solmar Synth Pulse',
     genre: 'New Wave & Synthpop',
     color: '#00f0ff',
     bpm: 124,
@@ -518,11 +520,13 @@ export class SoundFX {
     }
   }
 
-  playHorn() {
+  // Lorries and buses boom, bikes and scooters beep
+  playHorn(profile = 'sedan') {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    for (const freq of [349.23, 440.0]) {
+    const pitch = profile === 'heavy' ? 0.55 : profile === 'bike' ? 1.6 : profile === 'boat' ? 0.45 : 1;
+    for (const freq of [349.23 * pitch, 440.0 * pitch]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
@@ -1453,7 +1457,7 @@ export class SoundFX {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Layer 1: Iconic triumphant 1986 Miami synthwave 6-note arpeggio fanfare (C4-E4-G4-B4-C5-E5)
+    // Layer 1: Iconic triumphant 1986 Solmar synthwave 6-note arpeggio fanfare (C4-E4-G4-B4-C5-E5)
     const arpNotes = [261.63, 329.63, 392.0, 493.88, 523.25, 659.25];
     arpNotes.forEach((freq, idx) => {
       const t = now + idx * 0.105;
@@ -1513,7 +1517,7 @@ export class SoundFX {
     });
   }
 
-  updateEngine(active, speedNorm = 0, nitro = false, soundProfile = 'sedan') {
+  updateEngine(active, speedNorm = 0, nitro = false, soundProfile = 'sedan', load = 1) {
     if (!active || this.muted) {
       this.stopEngine();
       return;
@@ -1563,9 +1567,11 @@ export class SoundFX {
 
     const rawSpd = Number(speedNorm) || 0;
     // Accept both normalized 0..1 and raw m/s speeds cleanly for full backward compatibility
-    const s = rawSpd > 1.2 ? Math.min(1, Math.max(0, rawSpd / 45)) : Math.min(1, Math.max(0, rawSpd));
+    const road = rawSpd > 1.2 ? Math.min(1, Math.max(0, rawSpd / 45)) : Math.min(1, Math.max(0, rawSpd));
     const boost = Boolean(nitro);
     const profile = String(soundProfile || 'sedan').toLowerCase();
+    // Land engines rev through gears; boats, rotors and propellers simply wind up with speed
+    const s = ['boat', 'heli', 'prop'].includes(profile) ? road : gearRevs(road);
     const nodes = this._engineNodes;
     const now = ctx.currentTime;
 
@@ -1697,12 +1703,13 @@ export class SoundFX {
     nodes.mainOsc.frequency.setTargetAtTime(freq, now, 0.055);
     nodes.subOsc.frequency.setTargetAtTime(subFreq, now, 0.055);
     nodes.subGain.gain.setTargetAtTime(subLvl, now, 0.07);
-    nodes.filter.frequency.setTargetAtTime(cutoff, now, 0.06);
+    // Off the throttle the same revs sound duller and quieter, so the foot on the pedal can be heard
+    nodes.filter.frequency.setTargetAtTime(cutoff * (0.65 + 0.35 * load), now, 0.06);
     nodes.filter.Q.setTargetAtTime(q, now, 0.08);
     nodes.lfo.frequency.setTargetAtTime(lfoHz, now, 0.06);
     nodes.lfoDepth.gain.setTargetAtTime(lfoAmt, now, 0.07);
     nodes.chopGain.gain.setTargetAtTime(chopBase, now, 0.07);
-    nodes.masterGain.gain.setTargetAtTime(vol, now, 0.075);
+    nodes.masterGain.gain.setTargetAtTime(vol * (0.75 + 0.25 * load), now, 0.075);
   }
 
   stopEngine() {
@@ -1778,25 +1785,26 @@ export class SoundFX {
     const ctx = this._ctx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (this._lastScreechAt && now - this._lastScreechAt < 0.28) return;
+    // Pieces overlap and cross-fade, so a long slide is one screech and not a stutter
+    if (this._lastScreechAt && now - this._lastScreechAt < 0.24) return;
     this._lastScreechAt = now;
-    const dur = 0.24;
-    const len = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const dur = 0.34;
+    if (!this._screechNoise || this._screechNoise.sampleRate !== ctx.sampleRate) {
+      this._screechNoise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const ch = this._screechNoise.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     }
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this._screechNoise;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(1650 + Math.random() * 260, now);
     bp.Q.value = 6.5;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    gain.gain.linearRampToValueAtTime(0.04, now + 0.09);
+    gain.gain.setValueAtTime(0.04, now + 0.23);
+    gain.gain.linearRampToValueAtTime(0.001, now + dur);
     src.connect(bp).connect(gain).connect(ctx.destination);
     src.start(now);
     src.stop(now + dur + 0.02);
@@ -2156,7 +2164,7 @@ export class SoundFX {
     const now = ctx.currentTime;
     const isBig = Boolean(big);
 
-    // Joyous 1986 Miami synth arpeggio (extra fanfare notes + chord swell when big === true)
+    // Joyous 1986 Solmar synth arpeggio (extra fanfare notes + chord swell when big === true)
     const notes = isBig
       ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98]
       : [523.25, 659.25, 783.99, 1046.5];

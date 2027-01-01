@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { HIDDEN_PACKAGES } from '../config/sideActivities';
 import {
   Bug,
   Crown,
@@ -183,7 +184,7 @@ export default function MainMenu({
             boxShadow: '0 0 120px rgba(255, 168, 92, 0.72)',
           }}
         />
-        {/* Left & Right Miami Palm Tree Silhouettes */}
+        {/* Left & Right Solmar Palm Tree Silhouettes */}
         <svg
           viewBox="0 0 400 600"
           className="absolute -left-10 bottom-0 h-[82%] w-auto opacity-35 fill-[#10071f]"
@@ -276,7 +277,7 @@ export default function MainMenu({
 
         {/* Alerts / Kick Banner */}
         {(banner || localError) && (
-          <div className="mb-5 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#ff2a85]/20 border border-[#ff2a85]/60 text-sm text-pink-100 backdrop-blur-md">
+          <div className="mb-5 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#ff2a85]/20 border border-[#ff2a85]/60 text-sm text-pink-100">
             <span>{localError || banner}</span>
             <button
               onClick={() => {
@@ -315,7 +316,7 @@ export default function MainMenu({
               <Users className="h-6 w-6" />
               {busy ? 'Opening the city...' : 'Play with friends'}
             </button>
-            <p className="mt-2 text-sm text-white">Then press Invite in the game and send the link.</p>
+            <p className="mt-2 text-sm text-white">Then press Invite in the game and send the link.{isPrivate && ' The link needs no password, so send it to friends only.'}</p>
           </div>
           <button
             type="button"
@@ -328,7 +329,11 @@ export default function MainMenu({
           <button
             type="button"
             aria-expanded={showMore}
-            onClick={() => setShowMore((open) => !open)}
+            onClick={() => {
+              setShowMore((open) => !open);
+              // The options open below the first screen: bring them up, or the click seems to do nothing
+              if (!showMore) requestAnimationFrame(() => document.getElementById('lobby')?.scrollIntoView({ behavior: 'smooth' }));
+            }}
             className="self-start text-sm font-semibold text-white underline underline-offset-4 hover:text-[#ffd23f]"
           >
             {showMore ? 'Hide options' : 'Outfits, private rooms and open servers'}
@@ -337,14 +342,14 @@ export default function MainMenu({
         </div>
 
         {/* 3-Column Lobby Grid */}
-        <div className={`${showMore ? 'grid' : 'hidden'} grid-cols-1 lg:grid-cols-12 gap-5 flex-1`}>
+        <div id="lobby" className={`${showMore ? 'grid' : 'hidden'} grid-cols-1 lg:grid-cols-12 gap-5 flex-1`}>
           {/* LEFT: Player Setup (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#00f0ff]/30 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#00f0ff]/30 p-5 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-sm tracking-widest uppercase text-[#00f0ff] neon-text-cyan">
                 1. Player Profile
               </h2>
-              <span className="text-[11px] font-mono text-white/45">PC / LAPTOP</span>
+              <span className="text-xs font-mono text-white/45">PC / LAPTOP</span>
             </div>
 
             <label className="block text-xs uppercase tracking-wider text-white/70 mb-1.5">
@@ -363,14 +368,14 @@ export default function MainMenu({
             <div className="rounded-xl bg-gradient-to-br from-black/60 to-[#241145]/80 border border-white/15 p-3 mb-4 flex items-center gap-4">
               <CharacterPreview3D outfitId={outfit} />
               <div className="min-w-0">
-                <div className="text-[11px] uppercase tracking-wider text-cyan-300/75">
+                <div className="text-xs uppercase tracking-wider text-cyan-300/75">
                   3D Character Style
                 </div>
                 <div className="font-display text-base font-bold text-white truncate">
                   {selectedOutfit.name}
                 </div>
                 <div className="text-xs text-[#ff70b8]">{selectedOutfit.tag}</div>
-                <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/45 border border-white/10 text-[10px] font-mono text-cyan-200/80">
+                <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/45 border border-white/10 text-xs font-mono text-cyan-200/80">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
                   Live 3D Model
                 </div>
@@ -404,7 +409,7 @@ export default function MainMenu({
                         style={{ backgroundColor: item.shirt }}
                       />
                     </div>
-                    <span className="text-xs font-medium truncate text-white/90">
+                    <span className="text-xs font-medium leading-tight text-white/90">
                       {item.name}
                     </span>
                   </button>
@@ -422,18 +427,18 @@ export default function MainMenu({
                 Play Solo — {STORY_CHAPTERS.length}-Chapter Story
               </button>
 
-              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/50 border border-white/10 text-[10px] font-mono text-white/70">
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-black/50 border border-white/10 text-xs font-mono text-white/70">
                 <span className="text-emerald-300">${savedProgress.cash}</span>
                 <span>
                   Story Ch.{Math.min(STORY_CHAPTERS.length, (savedProgress.storyIndex || 0) + 1)}/
                   {STORY_CHAPTERS.length}
                 </span>
                 <span className="text-[#ff70b8]">
-                  Pkgs {savedProgress.collectedPackages?.length || 0}/20
+                  Pkgs {savedProgress.collectedPackages?.length || 0}/{HIDDEN_PACKAGES.length}
                 </span>
               </div>
 
-              <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 text-[11px] text-white/65 space-y-1">
+              <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 text-xs text-white/65 space-y-1">
                 <div className="flex justify-between gap-2">
                   <span>Move / Drive / Nitro</span>
                   <span className="font-mono text-cyan-300">WASD / F / Shift</span>
@@ -455,7 +460,7 @@ export default function MainMenu({
           </section>
 
           {/* MIDDLE: Create Server / Room (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ff2a85]/40 backdrop-blur-xl p-5 flex flex-col shadow-2xl">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ff2a85]/40 p-5 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-sm tracking-widest uppercase text-[#ff2a85] neon-text-pink">
                 2. Create Server
@@ -544,7 +549,7 @@ export default function MainMenu({
                   onChange={(e) => setMaxPlayers(Number(e.target.value))}
                   className="w-full accent-[#ff2a85] cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] font-mono text-white/40 mt-0.5">
+                <div className="flex justify-between text-xs font-mono text-white/40 mt-0.5">
                   <span>2</span>
                   <span>8</span>
                   <span>14</span>
@@ -586,14 +591,14 @@ export default function MainMenu({
 
               {savedServers.length > 0 && (
                 <div className="rounded-xl bg-black/40 border border-[#00f0ff]/35 p-2.5 space-y-1.5">
-                  <div className="text-[10px] font-display font-bold uppercase tracking-wider text-[#80ecff]">
+                  <div className="text-xs font-display font-bold uppercase tracking-wider text-[#80ecff]">
                     Resume Saved Server
                   </div>
                   <div className="space-y-1 max-h-24 overflow-y-auto">
                     {savedServers.map((sv) => (
                       <div
                         key={sv.id}
-                        className="flex items-center justify-between gap-1.5 text-[11px] bg-black/45 rounded-lg px-2 py-1 border border-white/10"
+                        className="flex items-center justify-between gap-1.5 text-xs bg-black/45 rounded-lg px-2 py-1 border border-white/10"
                       >
                         <button
                           type="button"
@@ -611,7 +616,7 @@ export default function MainMenu({
                           <span className="text-[#ffd84d] font-mono">
                             Ch.{Math.min(7, (sv.storyIndex || 0) + 1)}
                           </span>{' '}
-                          <span className="text-emerald-300 text-[10px]">
+                          <span className="text-emerald-300 text-xs">
                             ({sv.missionMode === 'individual' ? 'Solo' : 'Co-Op'})
                           </span>
                         </button>
@@ -651,13 +656,13 @@ export default function MainMenu({
           </section>
 
           {/* RIGHT: Real-Time Server Browser (4 cols) */}
-          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ffb347]/40 backdrop-blur-xl p-5 flex flex-col shadow-2xl min-h-[420px]">
+          <section className="lg:col-span-4 rounded-2xl bg-[#120b24]/90 border border-[#ffb347]/40 p-5 flex flex-col shadow-2xl min-h-[420px]">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h2 className="font-display text-xs xl:text-sm tracking-wider uppercase text-[#ffb347] whitespace-nowrap">
                   3. Server Browser
                 </h2>
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[9px] font-mono text-emerald-300 shrink-0">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-xs font-mono text-emerald-300 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   LIVE
                 </span>
@@ -676,7 +681,7 @@ export default function MainMenu({
                   type="button"
                   onClick={handleQuickJoinClick}
                   disabled={busy}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/60 hover:bg-[#00f0ff]/25 text-[#00f0ff] text-[11px] font-display font-bold uppercase tracking-wider whitespace-nowrap transition disabled:opacity-40"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00f0ff]/15 border border-[#00f0ff]/60 hover:bg-[#00f0ff]/25 text-[#00f0ff] text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap transition disabled:opacity-40"
                 >
                   <Zap className="w-3.5 h-3.5 shrink-0" />
                   Quick Join
@@ -724,11 +729,11 @@ export default function MainMenu({
                               {room.name}
                             </h3>
                           </div>
-                          <div className="text-[11px] text-white/55 mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <div className="text-xs text-white/55 mt-0.5 flex flex-wrap items-center gap-1.5">
                             <Crown className="w-3 h-3 text-[#ffb347]" />
                             <span className="truncate">Host: {room.hostName || 'Host'}</span>
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-display font-bold uppercase ${
+                              className={`px-1.5 py-0.5 rounded text-xs font-display font-bold uppercase ${
                                 room.missionMode === 'individual'
                                   ? 'bg-amber-400/20 text-[#ffd84d] border border-[#ffd84d]/40'
                                   : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
@@ -765,7 +770,7 @@ export default function MainMenu({
                             style={{ width: `${fillPct}%` }}
                           />
                         </div>
-                        <span className="text-[11px] font-mono text-cyan-200 shrink-0">
+                        <span className="text-xs font-mono text-cyan-200 shrink-0">
                           {room.playerCount} / {room.maxPlayers}
                         </span>
                       </div>
@@ -780,7 +785,7 @@ export default function MainMenu({
 
       {/* Private Server Password Modal (ONLY opens when clicking Join on a Private server) */}
       {passwordModalRoom && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <form
             onSubmit={handlePasswordJoinSubmit}
             className="w-full max-w-sm rounded-2xl bg-[#160d2d] border border-[#ff2a85]/60 p-6 shadow-neon-pink"

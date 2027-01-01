@@ -671,7 +671,7 @@ export function getTerrainHeight(x, z) {
 
 export function getDistrictAt(x, z) {
   if (!isRawPointOnLand(x, z)) {
-    if (x > 500) return 'Atlantic Ocean';
+    if (x > 500) return 'Eastern Sea';
     if (x < -740) return 'West Sea';
     if (z < -810) return 'North Solmar Bay';
     if (z > 750) return 'Florida Straits';
@@ -742,7 +742,7 @@ export const WEAPON_STATS = {
   pistol: {
     id: 'pistol',
     slot: 2,
-    name: 'Colt .45',
+    name: 'Harbor .45',
     damage: 25,
     range: 70,
     cooldownMs: 300,
@@ -753,7 +753,7 @@ export const WEAPON_STATS = {
   smg: {
     id: 'smg',
     slot: 3,
-    name: 'MAC-10 SMG',
+    name: 'Rattler SMG',
     damage: 13,
     range: 56,
     cooldownMs: 105,
@@ -788,7 +788,7 @@ export const WEAPON_STATS = {
   sniper: {
     id: 'sniper',
     slot: 6,
-    name: 'PSG-1 Sniper',
+    name: 'Longreach Sniper',
     damage: 85,
     range: 195,
     cooldownMs: 920,
@@ -809,14 +809,14 @@ export const PAY_N_SPRAY = {
 
 // 10 Solmar Petrol, Metan-Gaz, Diesel & Avia-Kerosen Refueling Stations across ALL 10 Islands!
 export const GAS_STATIONS = [
-  { id: 'gas-ocean-beach', name: 'Palmetto Beach Solmar Petrol & Gaz', x: 172, z: 120, radius: 11.5, yaw: Math.PI / 2, district: 'Palmetto Beach' },
-  { id: 'gas-vice-point', name: 'Lantern Point Neon Fuel & Gaz', x: 169, z: -182, radius: 11.5, yaw: Math.PI / 2, district: 'Lantern Point' },
+  { id: 'gas-ocean-beach', name: 'Palmetto Beach Petrol & Gas', x: 172, z: 120, radius: 11.5, yaw: Math.PI / 2, district: 'Palmetto Beach' },
+  { id: 'gas-vice-point', name: 'Lantern Point Neon Fuel & Gas', x: 169, z: -182, radius: 11.5, yaw: Math.PI / 2, district: 'Lantern Point' },
   { id: 'gas-north-point', name: 'Northgate Expressway Petrol', x: 350, z: -517, radius: 11.5, yaw: 0, district: 'North Lantern Point' },
-  { id: 'gas-downtown', name: 'Downtown SBN Petrol & Metan', x: -172, z: -345, radius: 11.5, yaw: -Math.PI / 2, district: 'Downtown' },
+  { id: 'gas-downtown', name: 'Downtown SBN Petrol & Gas', x: -172, z: -345, radius: 11.5, yaw: -Math.PI / 2, district: 'Downtown' },
   { id: 'gas-havana', name: 'Tamarind Heights Sunshine Fuel', x: -348, z: 48, radius: 11.5, yaw: Math.PI / 2, district: 'Tamarind Heights' },
-  { id: 'gas-airport', name: "Halloran Int'l Avia & Petrol Hub", x: -324, z: 274, radius: 13.0, yaw: 0, district: "Halloran Int'l Airport" },
+  { id: 'gas-airport', name: "Halloran Int'l Aviation & Petrol Hub", x: -324, z: 274, radius: 13.0, yaw: 0, district: "Halloran Int'l Airport" },
   { id: 'gas-paradise', name: 'Paradise Island Exotic Petrol', x: 752, z: 120, radius: 11.5, yaw: Math.PI / 2, district: 'Paradise Island' },
-  { id: 'gas-industrial', name: 'Westside Refinery Diesel & Gaz', x: -948, z: -120, radius: 11.5, yaw: Math.PI / 2, district: 'West Industrial Peninsula' },
+  { id: 'gas-industrial', name: 'Westside Refinery Diesel & Gas', x: -948, z: -120, radius: 11.5, yaw: Math.PI / 2, district: 'West Industrial Peninsula' },
   { id: 'gas-north-keys', name: 'North Bay Skyway Fuel Plaza', x: 240, z: -975, radius: 11.5, yaw: 0, district: 'North Bay Resort Keys' },
   { id: 'gas-south-keys', name: 'South Keys Overseas Fuel', x: 240, z: 1068, radius: 11.5, yaw: 0, district: 'South Solmar Keys' },
 ];
@@ -862,7 +862,7 @@ export const ROADS = {
     // Paradise Island (East Atlantic Resort Key)
     { x: 785, width: 16, minZ: -410, maxZ: 410, name: 'Paradise Lagoon Blvd' },
     { x: 950, width: 16, minZ: -410, maxZ: 410, name: 'Casino Strip Ave' },
-    { x: 1110, width: 14, minZ: -380, maxZ: 380, name: 'Atlantic Palms Dr' },
+    { x: 1110, width: 14, minZ: -380, maxZ: 380, name: 'Sea Palms Dr' },
     // West Industrial Peninsula
     { x: -980, width: 16, minZ: -490, maxZ: 490, name: 'Industrial Wharf Rd' },
     { x: -1210, width: 16, minZ: -490, maxZ: 490, name: 'Sunshine Motorway' },
@@ -908,7 +908,7 @@ export const BUILDINGS = [
   { id: 'ei-northpoint', x: 250, z: -355, w: 58, d: 44, h: 24, color: '#ffe6d8', trim: '#00e5ff', neon: '#ff4d94', sign: 'NORTHGATE MALL', deco: 'mall', district: 'Northgate' },
   { id: 'ei-vp-hotel', x: 250, z: -230, w: 44, d: 38, h: 28, color: '#d4f3ea', trim: '#ff6b9e', neon: '#00e5ff', sign: 'CORAL BAY RESORT', deco: 'tower', district: 'Lantern Point' },
   { id: 'ei-malibu', x: 250, z: -102, w: 46, d: 36, h: 20, color: '#ffe0ea', trim: '#ffb347', neon: '#ff2a85', sign: 'CLUB MERIDIAN', deco: 'malibu', district: 'Lantern Point' },
-  { id: 'ei-washmall', x: 250, z: 20, w: 44, d: 36, h: 26, color: '#d8f5ec', trim: '#ff6b9e', neon: '#00e5ff', sign: 'WASHINGTON MALL', deco: 'tower', district: 'Flamingo Row' },
+  { id: 'ei-washmall', x: 250, z: 20, w: 44, d: 36, h: 26, color: '#d8f5ec', trim: '#ff6b9e', neon: '#00e5ff', sign: 'FLAMINGO MALL', deco: 'tower', district: 'Flamingo Row' },
   { id: 'ei-oceanview', x: 250, z: 148, w: 44, d: 36, h: 28, color: '#fff3e4', trim: '#ff70a6', neon: '#ff2a85', sign: 'OCEAN VIEW', deco: 'oceanview', district: 'Palmetto Beach' },
   { id: 'ei-kenoffice', x: 250, z: 274, w: 42, d: 32, h: 18, color: '#ffe9c6', trim: '#22d3ee', neon: '#ffb347', sign: 'NIGHTJAR FM', deco: 'stepped', district: 'Palmetto Beach' },
   { id: 'ei-polepos', x: 225, z: 376, w: 36, d: 26, h: 15, color: '#f8d2eb', trim: '#ff2a85', neon: '#ff2a85', sign: 'VELVET ROOM', deco: 'club', district: 'Palmetto Beach' },
@@ -945,7 +945,7 @@ export const BUILDINGS = [
   // === 12 NEW ICONIC MEGA-ARCHIPELAGO DISTRICT LANDMARKS ===
   { id: 'ei-bayshore-tower', x: 250, z: -490, w: 46, d: 38, h: 42, color: '#dff5ff', trim: '#ff4d94', neon: '#00f0ff', sign: 'BAYSHORE TOWER', deco: 'skyscraper', district: 'North Lantern Point' },
   { id: 'ei-north-resort', x: 250, z: -630, w: 52, d: 40, h: 32, color: '#ffe8d8', trim: '#ffb347', neon: '#ff2a85', sign: 'SUNSET PALMS RESORT', deco: 'tower', district: 'North Lantern Point' },
-  { id: 'ei-collins-hotel', x: 360, z: -490, w: 38, d: 36, h: 30, color: '#fce2ef', trim: '#00e5ff', neon: '#ff6ec7', sign: 'COLLINS GRAND', deco: 'stepped', district: 'North Lantern Point' },
+  { id: 'ei-collins-hotel', x: 360, z: -490, w: 38, d: 36, h: 30, color: '#fce2ef', trim: '#00e5ff', neon: '#ff6ec7', sign: 'CORMORANT GRAND', deco: 'stepped', district: 'North Lantern Point' },
   { id: 'ei-south-marina', x: 250, z: 505, w: 46, d: 34, h: 22, color: '#d8f5ec', trim: '#ff2a85', neon: '#00f0ff', sign: 'SOUTH MARINA CLUB', deco: 'club', district: 'South Marina' },
   { id: 'ei-cape-hotel', x: 250, z: 625, w: 44, d: 34, h: 26, color: '#fff3e4', trim: '#ff70a6', neon: '#ffb347', sign: 'CAPE SOLMAR HOTEL', deco: 'oceanview', district: 'South Marina' },
   { id: 'kv-resort', x: 0, z: 525, w: 44, d: 26, h: 18, color: '#fff4eb', trim: '#00e5ff', neon: '#ffd84d', sign: 'KEY SOLMAR RESORT', deco: 'mansion', district: 'Key Solmar Island' },
@@ -975,7 +975,7 @@ export const BUILDINGS = [
   // South Solmar Keys
   { id: 'sk-smuggler-hangar', x: 145, z: 1120, w: 56, d: 38, h: 20, color: '#d8cbb8', trim: '#0ea5e9', neon: '#00f0ff', sign: 'SMUGGLER COVE HANGAR', deco: 'airport', district: 'South Solmar Keys' },
   { id: 'sk-naval-hq', x: -155, z: 1120, w: 52, d: 38, h: 24, color: '#55624e', trim: '#facc15', neon: '#facc15', sign: 'SOLMAR KEYS NAVAL HQ', deco: 'vcpd', district: 'Solmar Keys Naval Atoll' },
-  { id: 'sk-tropicana', x: 385, z: 1120, w: 42, d: 36, h: 28, color: '#ffe6d8', trim: '#ff5fa2', neon: '#ffd84d', sign: 'TROPICANA PALMS', deco: 'oceanview', district: 'Tropicana Keys' },
+  { id: 'sk-tropicana', x: 385, z: 1120, w: 42, d: 36, h: 28, color: '#ffe6d8', trim: '#ff5fa2', neon: '#ffd84d', sign: 'PAPAYA PALMS', deco: 'oceanview', district: 'Tropicana Keys' },
   { id: 'sk-coral-tower', x: -385, z: 1120, w: 42, d: 36, h: 42, color: '#3b4d63', trim: '#00f0ff', neon: '#ff2a85', sign: 'SOUTH KEYS TOWER', deco: 'skyscraper', district: 'Solmar Keys Naval Atoll' },
 ];
 
@@ -1026,7 +1026,7 @@ export const INITIAL_VEHICLES = [
   { id: 'car-24', model: 'cheetah', name: 'Overseas Falcata', color: '#ef4444', neon: '#ffd84d', x: 305, z: 1020, yaw: -Math.PI / 2 },
   { id: 'heli-6', model: 'maverick', name: 'Solmar Keys Naval Heli', color: '#3f4f2f', neon: '#00f0ff', x: 0, z: 1020, yaw: Math.PI },
   { id: 'plane-1', model: 'skimmer', name: 'Halloran Pelican Seaplane', color: '#f8fafc', neon: '#ff2a85', x: -345, z: 365, yaw: Math.PI / 2 },
-  { id: 'boat-5', model: 'squalo', name: 'Atlantic Lagoon Marlin', color: '#ff5fa2', neon: '#ffd84d', x: 605, z: 40, yaw: 0 },
+  { id: 'boat-5', model: 'squalo', name: 'Sunny Lagoon Marlin', color: '#ff5fa2', neon: '#ffd84d', x: 605, z: 40, yaw: 0 },
   { id: 'boat-6', model: 'squalo', name: 'South Keys Offshore', color: '#22d3ee', neon: '#ff2a85', x: 0, z: 920, yaw: Math.PI },
   // 16 Additional Enterable Parked Vehicles across Ocean Drive, Meridian, Orchid, Downtown, Tamarind Heights, Mt. Solmar Highlands, Paradise, Stunt Park & North Bay Keys!
   { id: 'car-ocean-bike', model: 'pcj600', name: 'Ocean Drive RZ-6', color: '#ff2a85', neon: '#00f0ff', x: 298.5, z: 185, yaw: 0 },
@@ -1502,7 +1502,8 @@ function generateCityFillerBuildings() {
   return results;
 }
 
-export const CITY_FILLER_BUILDINGS = generateCityFillerBuildings();
+// the client cleared these two spots from in front of landmarks: no unseen walls there
+export const CITY_FILLER_BUILDINGS = generateCityFillerBuildings().filter((b) => !['filler-252', 'filler-264'].includes(b.id));
 
 export const BUILDING_AABBS = [...BUILDINGS, ...CITY_FILLER_BUILDINGS].map((b) => ({
   id: b.id,

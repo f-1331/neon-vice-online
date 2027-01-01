@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { darkness } from './NightLight.js';
+import { createCityMaterials } from './Sculptor.js';
+import { bake, flattenColors } from './LandmarkKit.js';
+import { drawSpeedYacht } from './LandmarkStreet.js';
 
 // 100% original procedural 1986 Solmar animated landmarks aligned 1:1 with 1km worldData.js:
 // 1. Authentic 1986 SPD Green & White (#1c7c54 + #f8fafc) Patrol Helicopter ("SPD AIR 1")
@@ -6,7 +10,6 @@ import * as THREE from 'three';
 // 3. Giant Animated Downtown & Palmetto Beach Rooftop Neon Billboards (wi-banco, wi-vcn, ei-washmall)
 // 4. Gulfstream Memorial Stadium Sweeping Skyward Searchlights ((-322, -372) & (-322, -338))
 // 5. Palmetto Beach Marina South Finger Slips & Bobbing 1986 Pastel Speedboats (near x=142, z=290..312)
-// 6. Circling Coastal Seagulls over Solmar Beach & Solmar Bay
 // 7. 1986 Neon Solmar Sky-Blimp orbiting Palmetto Beach & Solmar Bay
 // 8. Iconic Palmetto Beach South Point Lighthouse & 360° Rotating Searchlight Beacon (x=415, z=650)
 
@@ -62,6 +65,8 @@ export class CityLandmarks {
     this.scene.add(this.group);
 
     this.disposables = [];
+    this.materials = createCityMaterials();
+    for (const m of Object.values(this.materials)) this._track(m);
 
     // Pre-allocated scratch objects to ensure zero GC pressure in update()
     this._tmpColor = new THREE.Color();
@@ -89,7 +94,6 @@ export class CityLandmarks {
     this.mooredBoats = [];
     this.bayBoats = [];
     this.dolphins = [];
-    this.seagulls = [];
     this.skyBlimp = null;
     this.lighthouse = null;
     this.lighthouseBeacon = null;
@@ -102,12 +106,21 @@ export class CityLandmarks {
     this._buildRooftopBillboards();
     this._buildStadiumSearchlights();
     this._buildMarinaSouthSlipsAndBoats();
-    this._buildSeagulls();
     this._buildAmbientBayBoats();
     this._buildOceanDolphins();
     this._buildNeonSkyBlimp();
     this._buildOceanBeachLighthouse();
+    this._joinSmallMeshes();
     this.setNightFactor(this.nightFactor);
+  }
+
+  // hundreds of single-colour meshes become one per moving part and look
+  _joinSmallMeshes() {
+    this._heliHitMeshes = []; // or every part of the helicopter would count as referenced
+    flattenColors(this, this.group, this.materials, (r) => this._track(r));
+    this.helicopter?.root.traverse((o) => {
+      if (o.isMesh && !o.material.isShaderMaterial) this._heliHitMeshes.push(o);
+    });
   }
 
   _track(resource) {
@@ -153,14 +166,15 @@ export class CityLandmarks {
   setNightFactor(factor = 0) {
     const nf = THREE.MathUtils.clamp(Number(factor) || 0, 0, 1);
     this.nightFactor = nf;
-    const mult = 1.0 + nf * 1.45;
+    const dark = darkness(nf); // search beams are nothing to see by day
     for (let i = 0; i < this._beamMats.length; i++) {
       const entry = this._beamMats[i];
       if (entry.mat?.uniforms?.uOpacity) {
-        entry.mat.uniforms.uOpacity.value = Math.min(0.72, entry.baseOpacity * mult);
+        entry.mat.uniforms.uOpacity.value = Math.min(0.72, entry.baseOpacity * 2.45) * dark;
       } else if (entry.mat && 'opacity' in entry.mat) {
-        entry.mat.opacity = THREE.MathUtils.lerp(entry.dayOpacity, entry.nightOpacity, nf);
+        entry.mat.opacity = entry.nightOpacity * dark;
       }
+      if (entry.mat) entry.mat.visible = dark > 0.01;
     }
     if (this.lighthouse?.lanternGlassMat) {
       this.lighthouse.lanternGlassMat.emissiveIntensity = 1.05 + nf * 1.15;
@@ -494,19 +508,30 @@ export class CityLandmarks {
     cabinUpper.position.set(0, 0.88, -0.15);
     root.add(cabinUpper);
 
-    // Tapered green nose cone
-    const noseCone = new THREE.Mesh(this._track(new THREE.ConeGeometry(1.06, 1.85, 8)), vcpdGreenMat);
-    noseCone.rotation.x = Math.PI / 2;
-    noseCone.rotation.z = Math.PI / 8;
-    noseCone.scale.set(1.02, 1.0, 0.72);
-    noseCone.position.set(0, -0.22, 2.75);
-    root.add(noseCone);
+    // Rounded green nose
+    const nose = new THREE.Mesh(this._track(new THREE.SphereGeometry(1.06, 14, 10).scale(1.01, 0.66, 1.45)), vcpdGreenMat);
+    nose.position.set(0, -0.2, 1.95);
+    root.add(nose);
 
     // Wraparound cockpit canopy glass
-    const canopyFront = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.88, 1.02, 1.55)), canopyMat);
-    canopyFront.position.set(0, 0.42, 1.65);
-    canopyFront.rotation.x = 0.38;
+    const canopyFront = new THREE.Mesh(this._track(new THREE.SphereGeometry(1, 14, 10).scale(0.99, 0.68, 1.25)), canopyMat);
+    canopyFront.position.set(0, 0.38, 1.65);
     root.add(canopyFront);
+    // window frames, door seams, tail rotor guard and fin, searchlight
+    root.add(bake(this.materials, (s) => {
+      s.limb(0, 1.07, 1.65, 0, 0.82, 2.55, 0.07, '#f8fafc');
+      s.limb(0, 0.82, 2.55, 0, 0.38, 2.92, 0.07, '#f8fafc');
+      for (const e of [-1, 1]) {
+        s.limb(e * 0.5, 0.96, 1.9, e * 0.66, 0.42, 2.66, 0.06, '#f8fafc');
+        for (const z of [-0.12, 0.75, 1.6]) s.add('slab', e * 1.12, 0.32, z, 0.04, 0.76, 0.07, '#f8fafc');
+        s.add('slab', e * 1.12, -0.3, 0.75, 0.03, 0.62, 0.05, '#0d4a32');
+        s.add('slab', e * 1.14, 0.06, 0.55, 0.05, 0.06, 0.24, '#cbd5e1');
+        s.add('slab', e * 1.16, 0.95, -4.55, 0.07, 0.8, 0.42, '#1c7c54');
+      }
+      s.add('slab', 0, -0.2, -6.2, 0.14, 0.9, 0.5, '#1c7c54', { rx: 0.4 });
+      s.add('lmTube', 0, -0.86, 1.7, 0.42, 0.3, 0.42, '#334155', { rx: 1.1 });
+      s.add('disc', 0, -0.93, 1.84, 0.36, 1, 0.36, '#fff6d8', { kind: 'glow', rx: 2.7 });
+    }, (r) => this._track(r)));
 
     const sideWindows = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.22, 0.72, 1.75)), canopyMat);
     sideWindows.position.set(0, 0.32, 0.75);
@@ -877,6 +902,30 @@ export class CityLandmarks {
       lasers.push({ pivot, phase: ls.phase, dirX: ls.dirX, dirZ: ls.dirZ });
     }
 
+    // festoon lights on corner poles, palms in tubs and a DJ desk between the speakers
+    patio.add(bake(this.materials, (s) => {
+      for (const x of [-2.9, 2.9]) {
+        // none in the middle, the way to the club's doors stays open
+        for (const z of [-6.9, 6.9]) {
+          s.add('stick', x, 1.7, z, 0.12, 3.3, 0.12, '#d9b24a');
+          s.add('nut', x, 3.45, z, 0.24, 0.28, 0.24, '#ff2a85', { kind: 'glow' });
+          s.add('taper', x, 0.34, z, 0.55, 0.4, 0.55, '#d9774e', { rz: Math.PI });
+          for (let n = 0; n < 6; n++) s.add('frond', x, 0.62, z, 0.8, 0.7, 0.6, n % 2 ? '#2f9e5b' : '#4bbf6a', { ry: n * 1.05 });
+        }
+        for (let i = 1; i < 28; i++) {
+          const k = i / 28;
+          s.add('nut', x, 3.3 - Math.sin(k * Math.PI) * 0.55, -6.9 + k * 13.8, 0.13, 0.16, 0.13, i % 3 ? '#ffe2a0' : '#00f0ff', { kind: 'glow', near: true });
+        }
+      }
+      s.add('box', -2.45, 0.66, -4.2, 0.7, 1, 1.9, '#2b1650');
+      s.add('slab', -2.45, 1.2, -4.2, 0.85, 0.08, 2.05, '#c9d3dd');
+      for (const z of [-4.75, -3.65]) {
+        s.add('disc', -2.45, 1.26, z, 0.55, 1, 0.55, '#17161c');
+        s.add('disc', -2.45, 1.27, z, 0.18, 1, 0.18, '#ff2a85');
+      }
+      for (let i = -2; i <= 2; i++) s.add('slab', -2.08, 0.72, -4.2 + i * 0.34, 0.03, 0.55, 0.1, i % 2 ? '#00f0ff' : '#ff2a85', { kind: 'glow' });
+    }, (r) => this._track(r)));
+
     this.malibu = { x: 276, z: -102, tileMesh, tileMeta, wooferGlowMat, wooferRings, lasers };
   }
 
@@ -894,15 +943,17 @@ export class CityLandmarks {
 
     for (let bIdx = 0; bIdx < ROOFTOP_BILLBOARDS.length; bIdx++) {
       const cfg = ROOFTOP_BILLBOARDS[bIdx];
-      const boardW = Math.min(cfg.d - 4.0, 24.0);
+      const boardW = Math.min(cfg.w * 0.72, 24.0);
       const boardH = 11.2;
-      // Mount cleanly on East rooftop edge, strictly clear of center helipads & spires
-      const mountX = cfg.x + cfg.w * 0.36;
+      // Turned to face along the road and set to one end of the roof, so that it does not
+      // hide the crown, sign or arch that names the building from the front
+      const mountZ = cfg.z + cfg.d * 0.3;
       const roofY = cfg.h;
       const boardCenterY = roofY + 9.6;
 
       const bbGroup = new THREE.Group();
-      bbGroup.position.set(mountX, 0, cfg.z);
+      bbGroup.position.set(cfg.x, 0, mountZ);
+      bbGroup.rotation.y = -Math.PI / 2;
 
       const colHeight = 14.8;
       const colGeo = this._track(new THREE.BoxGeometry(0.45, colHeight, 0.45));
@@ -939,6 +990,11 @@ export class CityLandmarks {
       face.rotation.y = Math.PI / 2;
       face.position.set(0.18, boardCenterY, 0);
       bbGroup.add(face);
+      // read from both ends of the street
+      const rear = new THREE.Mesh(face.geometry, faceMat);
+      rear.rotation.y = -Math.PI / 2;
+      rear.position.set(-0.5, boardCenterY, 0);
+      bbGroup.add(rear);
 
       const accentTubeMat = this._track(
         new THREE.MeshStandardMaterial({ color: cfg.accent, emissive: cfg.accent, emissiveIntensity: 2.0 })
@@ -999,8 +1055,8 @@ export class CityLandmarks {
 
       this.group.add(bbGroup);
       this.billboards.push({
-        x: mountX,
-        z: cfg.z,
+        x: cfg.x,
+        z: mountZ,
         faceMat,
         accentTubeMat,
         secTubeMat,
@@ -1071,15 +1127,25 @@ export class CityLandmarks {
       }
     }
 
-    // 3 Moored Pastel 1986 Speedboats bobbing cleanly in the marina south finger slips
-    const deckMat = this._track(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28 }));
-    const glassMat = this._track(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.85 }));
-    const hullGeo = this._track(new THREE.BoxGeometry(2.3, 0.72, 6.0));
-    const bowGeo = this._track(new THREE.ConeGeometry(1.42, 2.4, 4));
-    bowGeo.rotateY(Math.PI / 4);
-    bowGeo.rotateX(Math.PI / 2);
-    bowGeo.scale(1.12, 0.52, 1.0);
+    // posts with lamps, piling caps and rope rails along both piers
+    this.group.add(bake(this.materials, (s) => {
+      for (const dz of [292, 308]) {
+        for (const side of [-1, 1]) {
+          const z = dz + side * 1.25;
+          for (const px of [130.8, 136.8, 142.8, 147.2]) s.add('nut', px, 0.42, z, 0.44, 0.2, 0.44, '#e8e2d2');
+          for (const [a, b] of [[130.8, 136.8], [136.8, 142.8], [142.8, 147.2]]) {
+            s.limb(a, 0.36, z, (a + b) / 2, 0.16, z, 0.07, '#d8c7a0', { near: true });
+            s.limb((a + b) / 2, 0.16, z, b, 0.36, z, 0.07, '#d8c7a0', { near: true });
+          }
+        }
+        s.add('stick', 130.4, 1.4, dz, 0.14, 2.8, 0.14, '#263445');
+        s.add('nut', 130.4, 2.95, dz, 0.34, 0.42, 0.34, '#ffe8a8', { kind: 'glow' });
+        s.add('box', 141, 0.33, dz, 0.9, 0.5, 0.6, '#f8fafc', { near: true });
+        s.add('lmHoop', 145, 0.62, dz - 1.2, 0.8, 0.8, 4, '#e4572e', { near: true });
+      }
+    }, (r) => this._track(r)));
 
+    // 3 Moored Pastel 1986 Speedboats bobbing cleanly in the marina south finger slips
     const boats = [
       { x: 136.0, z: 286.2, hull: '#6fffe9', stripe: '#ff2a85', phase: 0.3 },
       { x: 136.0, z: 300.0, hull: '#ff5c8a', stripe: '#00f0ff', phase: 2.1 },
@@ -1089,117 +1155,12 @@ export class CityLandmarks {
       const boat = new THREE.Group();
       boat.position.set(cfg.x, -0.58, cfg.z);
       boat.rotation.y = -Math.PI / 2;
-
-      const hullMat = this._track(new THREE.MeshStandardMaterial({ color: cfg.hull, roughness: 0.28 }));
-      const stripeMat = this._track(
-        new THREE.MeshStandardMaterial({ color: cfg.stripe, emissive: cfg.stripe, emissiveIntensity: 1.1 })
-      );
-      const hull = new THREE.Mesh(hullGeo, hullMat);
-      hull.position.set(0, 0.28, -0.4);
-      const bow = new THREE.Mesh(bowGeo, hullMat);
-      bow.position.set(0, 0.34, 3.65);
-      const deck = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.0, 0.16, 5.5)), deckMat);
-      deck.position.set(0, 0.68, -0.35);
-      const stripe = new THREE.Mesh(this._track(new THREE.BoxGeometry(2.38, 0.14, 5.7)), stripeMat);
-      stripe.position.set(0, 0.48, -0.4);
-      const ws = new THREE.Mesh(this._track(new THREE.BoxGeometry(1.72, 0.54, 0.78)), glassMat);
-      ws.position.set(0, 0.96, 0.85);
-      ws.rotation.x = -0.48;
-
-      boat.add(hull, bow, deck, stripe, ws);
+      const yacht = bake(this.materials, (s) => drawSpeedYacht(s, cfg.stripe, cfg.hull), (r) => this._track(r));
+      yacht.scale.setScalar(0.55);
+      yacht.position.z = -1;
+      boat.add(yacht);
       this.group.add(boat);
       this.mooredBoats.push({ mesh: boat, baseY: -0.58, phase: cfg.phase });
-    }
-  }
-
-  // =========================================================================
-  // 6. 16 SOARING OCEAN SEAGULLS (Palmetto Beach, Marina Pier 2, Orchid & Mt. Solmar Waterfall)
-  // =========================================================================
-  _buildSeagulls() {
-    const bodyMat = this._track(
-      new THREE.MeshLambertMaterial({ color: '#f8fafc', emissive: '#2b1824', emissiveIntensity: 0.2 })
-    );
-    const tipMat = this._track(
-      new THREE.MeshLambertMaterial({ color: '#475569', emissive: '#1e293b', emissiveIntensity: 0.16 })
-    );
-    const beakMat = this._track(
-      new THREE.MeshLambertMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.24 })
-    );
-
-    const bodyGeo = this._track(new THREE.ConeGeometry(0.14, 0.88, 5));
-    bodyGeo.rotateX(Math.PI / 2);
-    const tailGeo = this._track(new THREE.BoxGeometry(0.24, 0.03, 0.24));
-    const beakGeo = this._track(new THREE.ConeGeometry(0.045, 0.24, 4));
-    beakGeo.rotateX(Math.PI / 2);
-    const innerWingGeo = this._track(new THREE.BoxGeometry(0.66, 0.04, 0.24));
-    const outerWingGeo = this._track(new THREE.BoxGeometry(0.56, 0.03, 0.16));
-
-    // 16 gulls distributed across Palmetto Beach (355,110), Marina Pier 2 (125,255),
-    // Orchid Key (0,65), and Mt. Solmar Waterfall (-285,-1060 east cliff/lagoon) at y = 14..32m
-    const flock = [
-      // Palmetto Beach (355, 110)
-      { cx: 355, cz: 110, rx: 38, rz: 54, baseY: 18.0, ampY: 2.4, fig8: 0.28, speed: 0.30, phase: 0.0, dir: 1, flapRate: 6.4, scale: 1.05 },
-      { cx: 365, cz: 82, rx: 32, rz: 46, baseY: 23.0, ampY: 2.6, fig8: 0.35, speed: 0.27, phase: 1.6, dir: -1, flapRate: 5.9, scale: 0.96 },
-      { cx: 348, cz: 138, rx: 42, rz: 50, baseY: 15.6, ampY: 1.5, fig8: 0.22, speed: 0.33, phase: 3.1, dir: 1, flapRate: 6.7, scale: 1.02 },
-      { cx: 358, cz: 112, rx: 48, rz: 62, baseY: 28.0, ampY: 2.8, fig8: 0.30, speed: 0.24, phase: 4.7, dir: -1, flapRate: 5.6, scale: 0.92 },
-      // Palmetto Beach Marina Pier 2 (125, 255)
-      { cx: 125, cz: 255, rx: 28, rz: 36, baseY: 16.0, ampY: 1.8, fig8: 0.25, speed: 0.34, phase: 0.7, dir: 1, flapRate: 6.5, scale: 1.00 },
-      { cx: 118, cz: 268, rx: 34, rz: 42, baseY: 21.0, ampY: 2.2, fig8: 0.32, speed: 0.29, phase: 2.2, dir: -1, flapRate: 6.0, scale: 0.94 },
-      { cx: 132, cz: 242, rx: 26, rz: 34, baseY: 14.9, ampY: 0.8, fig8: 0.20, speed: 0.36, phase: 3.8, dir: 1, flapRate: 6.8, scale: 1.06 },
-      { cx: 122, cz: 255, rx: 40, rz: 48, baseY: 26.5, ampY: 2.5, fig8: 0.28, speed: 0.25, phase: 5.3, dir: -1, flapRate: 5.7, scale: 0.90 },
-      // Orchid Key (0, 65)
-      { cx: 0, cz: 65, rx: 52, rz: 48, baseY: 21.0, ampY: 2.4, fig8: 0.32, speed: 0.26, phase: 1.1, dir: 1, flapRate: 5.8, scale: 1.04 },
-      { cx: -12, cz: 72, rx: 44, rz: 54, baseY: 26.0, ampY: 2.6, fig8: 0.26, speed: 0.24, phase: 2.7, dir: -1, flapRate: 5.5, scale: 0.98 },
-      { cx: 14, cz: 58, rx: 38, rz: 44, baseY: 17.5, ampY: 2.0, fig8: 0.34, speed: 0.31, phase: 4.1, dir: 1, flapRate: 6.3, scale: 1.08 },
-      { cx: 0, cz: 65, rx: 60, rz: 58, baseY: 29.5, ampY: 2.2, fig8: 0.22, speed: 0.22, phase: 5.6, dir: -1, flapRate: 5.4, scale: 0.92 },
-      // Mt. Solmar Waterfall (-285, -1060) — soaring along east waterfall face & plunge lagoon
-      { cx: -215, cz: -1055, rx: 20, rz: 40, baseY: 27.0, ampY: 2.2, fig8: 0.28, speed: 0.30, phase: 0.4, dir: 1, flapRate: 6.1, scale: 1.02 },
-      { cx: -208, cz: -1042, rx: 22, rz: 44, baseY: 24.0, ampY: 2.0, fig8: 0.32, speed: 0.33, phase: 1.9, dir: -1, flapRate: 6.4, scale: 0.96 },
-      { cx: -220, cz: -1065, rx: 18, rz: 36, baseY: 29.5, ampY: 2.0, fig8: 0.24, speed: 0.27, phase: 3.4, dir: 1, flapRate: 5.8, scale: 1.06 },
-      { cx: -212, cz: -1050, rx: 24, rz: 48, baseY: 30.2, ampY: 1.6, fig8: 0.26, speed: 0.25, phase: 5.0, dir: -1, flapRate: 5.5, scale: 0.94 },
-    ];
-
-    for (let i = 0; i < flock.length; i++) {
-      const fg = flock[i];
-      const bird = new THREE.Group();
-      bird.rotation.order = 'YXZ';
-      bird.scale.setScalar(fg.scale);
-
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      const tail = new THREE.Mesh(tailGeo, tipMat);
-      tail.position.set(0, 0.02, -0.44);
-      const beak = new THREE.Mesh(beakGeo, beakMat);
-      beak.position.set(0, -0.02, 0.52);
-
-      const wingL = new THREE.Group();
-      wingL.position.set(-0.07, 0.04, 0.03);
-      const leftInner = new THREE.Mesh(innerWingGeo, bodyMat);
-      leftInner.position.set(-0.33, 0, -0.02);
-      leftInner.rotation.y = 0.14;
-      const tipPivotL = new THREE.Group();
-      tipPivotL.position.set(-0.64, 0, -0.06);
-      const leftOuter = new THREE.Mesh(outerWingGeo, tipMat);
-      leftOuter.position.set(-0.28, 0, -0.07);
-      leftOuter.rotation.y = 0.28;
-      tipPivotL.add(leftOuter);
-      wingL.add(leftInner, tipPivotL);
-
-      const wingR = new THREE.Group();
-      wingR.position.set(0.07, 0.04, 0.03);
-      const rightInner = new THREE.Mesh(innerWingGeo, bodyMat);
-      rightInner.position.set(0.33, 0, -0.02);
-      rightInner.rotation.y = -0.14;
-      const tipPivotR = new THREE.Group();
-      tipPivotR.position.set(0.64, 0, -0.06);
-      const rightOuter = new THREE.Mesh(outerWingGeo, tipMat);
-      rightOuter.position.set(0.28, 0, -0.07);
-      rightOuter.rotation.y = -0.28;
-      tipPivotR.add(rightOuter);
-      wingR.add(rightInner, tipPivotR);
-
-      bird.add(body, tail, beak, wingL, wingR);
-      this.group.add(bird);
-      this.seagulls.push({ root: bird, wingL, wingR, tipPivotL, tipPivotR, ...fg });
     }
   }
 
@@ -1702,64 +1663,6 @@ export class CityLandmarks {
       }
     }
 
-    // 6. 16 Soaring Ocean Seagulls (figure-eight/elliptical paths, bank tilt, flap & glide)
-    const evenFrame = (this._frameCounter & 1) === 0;
-    for (let i = 0; i < this.seagulls.length; i++) {
-      const sg = this.seagulls[i];
-      if (hasPlayer) {
-        const dx = sg.cx - playerX;
-        const dz = sg.cz - playerZ;
-        const distSq = dx * dx + dz * dz;
-        if (distSq > 420 * 420) {
-          sg.root.visible = false;
-          continue;
-        }
-        sg.root.visible = true;
-        if (distSq > 260 * 260 && !evenFrame) continue;
-      } else if (!evenFrame) {
-        continue;
-      }
-
-      const dTheta = sg.speed * sg.dir;
-      const theta = elapsedSec * dTheta + sg.phase;
-      const cosT = Math.cos(theta);
-      const sinT = Math.sin(theta);
-
-      const sx = sg.cx + cosT * sg.rx + Math.sin(theta * 2) * sg.rx * sg.fig8;
-      const sz = sg.cz + sinT * sg.rz;
-      const sy = THREE.MathUtils.clamp(
-        sg.baseY + Math.sin(theta * 1.5 + sg.phase) * sg.ampY,
-        14,
-        32
-      );
-
-      const vx = (-sinT * sg.rx + Math.cos(theta * 2) * 2 * sg.rx * sg.fig8) * dTheta;
-      const vz = cosT * sg.rz * dTheta;
-      const vy = Math.cos(theta * 1.5 + sg.phase) * sg.ampY * 1.5 * dTheta;
-
-      const ax = (-cosT * sg.rx - Math.sin(theta * 2) * 4 * sg.rx * sg.fig8) * dTheta * dTheta;
-      const az = -sinT * sg.rz * dTheta * dTheta;
-
-      sg.root.position.set(sx, sy, sz);
-      const horizSpeed = Math.hypot(vx, vz) || 1;
-      sg.root.rotation.y = Math.atan2(vx, vz);
-      sg.root.rotation.x = -Math.atan2(vy, horizSpeed) * 0.75;
-      const lateralAcc = (vx * az - vz * ax) / horizSpeed;
-      sg.root.rotation.z = THREE.MathUtils.clamp(lateralAcc * 0.34, -0.58, 0.58);
-
-      // Alternate between lively wing-flapping and serene thermal gliding
-      const glideCycle = Math.sin(elapsedSec * 0.44 + sg.phase * 1.7);
-      const flapBlend = THREE.MathUtils.smoothstep(glideCycle, -0.25, 0.35);
-      const flapWave = Math.sin(elapsedSec * sg.flapRate + sg.phase * 3.1);
-      const tipWave = Math.sin(elapsedSec * sg.flapRate + sg.phase * 3.1 - 0.65);
-
-      const innerAngle = 0.14 * (1 - flapBlend) + flapWave * 0.52 * flapBlend;
-      const outerAngle = -0.18 * (1 - flapBlend) + (tipWave * 0.48 - 0.12) * flapBlend;
-      sg.wingL.rotation.z = -innerAngle;
-      sg.wingR.rotation.z = innerAngle;
-      sg.tipPivotL.rotation.z = -outerAngle;
-      sg.tipPivotR.rotation.z = outerAngle;
-    }
 
     // 6b. Ambient Solmar Bay Scenic Cruisers & Sailboats (wave bob, roll & V-wake)
     for (let i = 0; i < this.bayBoats.length; i++) {
@@ -2478,8 +2381,8 @@ export class CityLandmarks {
       })
     );
     this._beamMats.push(
-      { mat: outerBeamMat, dayOpacity: 0.055, nightOpacity: 0.26 },
-      { mat: innerBeamMat, dayOpacity: 0.09, nightOpacity: 0.38 }
+      { mat: outerBeamMat, nightOpacity: 0.2 },
+      { mat: innerBeamMat, nightOpacity: 0.28 }
     );
 
     for (const dirY of [0, Math.PI]) {
@@ -2515,7 +2418,6 @@ export class CityLandmarks {
     this.dolphins.length = 0;
     this.billboards.length = 0;
     this.stadiumSearchlights.length = 0;
-    this.seagulls.length = 0;
     this._beamMats.length = 0;
     this.helicopter = null;
     this.malibu = null;

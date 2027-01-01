@@ -287,11 +287,15 @@ export default function Minimap({ radarData }) {
 
     let rafId = 0;
     let lastTime = performance.now();
+    let nextDraw = 0;
 
     const drawFrame = (now) => {
       rafId = requestAnimationFrame(drawFrame);
+      // A map this small reads the same at 20 pictures a second
+      if (now < nextDraw) return;
+      nextDraw = Math.max(nextDraw + 50, now);
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
       const data = dataRef.current;
@@ -733,7 +737,7 @@ export default function Minimap({ radarData }) {
           ctx.translate(closest.x, closest.z);
           ctx.rotate(-camYaw);
           ctx.scale(1 / scale, 1 / scale);
-          ctx.font = '700 9px system-ui, sans-serif';
+          ctx.font = '700 12px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.lineWidth = 3;
@@ -1255,10 +1259,10 @@ export default function Minimap({ radarData }) {
   return (
     <div className="relative select-none pointer-events-none">
       <div
-        className={`rounded-full p-1 backdrop-blur-md transition-shadow duration-200 ${
+        className={`rounded-full p-1 transition-shadow duration-200 ${
           isWanted
             ? 'shadow-[0_0_22px_rgba(255,30,66,0.55),0_0_12px_rgba(0,162,255,0.45)]'
-            : 'shadow-neon-cyan'
+            : 'shadow-lg'
         }`}
         style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
       >
@@ -1267,41 +1271,6 @@ export default function Minimap({ radarData }) {
           style={{ width: SIZE, height: SIZE }}
           className="block rounded-full"
         />
-      </div>
-      <div
-        className="mt-1.5 flex items-center justify-center gap-2 text-[9px] font-mono text-cyan-200/80 px-2.5 py-0.5 rounded-full border border-white/10"
-        style={{ backgroundColor: 'rgba(0, 0, 0, 0.65)' }}
-      >
-        <span className="inline-flex items-center gap-1">
-          <span className="text-[#ffd84d] leading-none">★</span> Mission
-        </span>
-        {radarData?.customWaypoint && (
-          <span className="inline-flex items-center gap-1 text-pink-200">
-            <span className="w-2 h-2 rotate-45 bg-[#ff2e97]" /> GPS
-          </span>
-        )}
-        {radarData?.sideJob && (
-          <span
-            className={`inline-flex items-center gap-1 ${
-              radarData.sideJob.kind === 'taxi' ? 'text-yellow-300' : 'text-rose-300'
-            }`}
-          >
-            <span
-              className={`font-bold leading-none ${
-                radarData.sideJob.kind === 'taxi' ? 'text-yellow-400' : 'text-rose-400'
-              }`}
-            >
-              {radarData.sideJob.kind === 'taxi' ? 'T' : 'V'}
-            </span>
-            {radarData.sideJob.kind === 'taxi' ? 'Taxi' : 'Vig'}
-          </span>
-        )}
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#16a34a] border border-white" /> SPD
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="font-bold text-[#ffd166]">P</span> Spray
-        </span>
       </div>
     </div>
   );

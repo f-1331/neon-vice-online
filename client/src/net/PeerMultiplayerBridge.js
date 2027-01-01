@@ -96,10 +96,10 @@ const PERK_SHOP_ITEMS = {
 };
 
 const WEAPON_SHOP_ITEMS = {
-  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 500, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
-  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 3250, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 500, name: 'Harbor .45 Pistol', desc: 'Unlocks Harbor .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 3250, name: 'Rattler SMG', desc: 'Unlocks Rattler SMG' },
   'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 5750, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
-  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 11000, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 11000, name: 'Longreach Sniper', desc: 'Unlocks Longreach Sniper' },
   'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 21000, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
 };
 
@@ -120,6 +120,15 @@ const REPEATABLE_REWARDS = [
   ['race-', 600],
 ];
 const LIMITED_EVENT_RE = /^(chat:send$|story:|shop:|casino:|world:payNSpray$)/;
+
+// Where a guest says it is, is held to this: a plane dives at 68 m/s, the fastest car with turbo and nitro does 64
+const TOP_SPEED = 70;
+const LAG_CREDIT_M = 140; // may arrive at once after a two second network hiccup
+const JUMP_M = 30; // more in one message is fast travel, a respawn or a race grid
+const ARRIVAL_MS = 2000; // after an impossible move, shots hurt nobody and pickups stay
+const JUMP_REFILL_MS = 10000; // two jumps may follow each other, then one in this long
+const LEFT_KEEP_MS = 10 * 60 * 1000; // how long a leaver's money and weapons wait
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VEHICLE_CUSTOMS_COSTS = {
@@ -646,10 +655,14 @@ function stepPoliceOnWater(cop, targetX, targetZ, speed, dt) {
 }
 
 export function generateRoomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   return code;
+}
+
+// 80 bits that travel in the invite link as CODE-TOKEN; upper case and short enough for the ?room= reader
+function generateInviteToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
 
 function computeHeatStars(crimeHeat) {
@@ -726,6 +739,8 @@ export class P2PHostSocket {
     this.roomCode = generateRoomCode();
     this.hostToken = generateHostToken();
     this.roomKey = generateHostToken(); // known only to admitted friends, for reconnecting
+    this.inviteToken = generateInviteToken(); // lets invited friends in without typing the password
+    this.seats = new Map(); // playerId -> hash of that friend's own reconnect secret
     this.hostName = String(nickname || 'Host').trim().slice(0, 18) || 'Host';
     this.id = `host-${this.roomCode}`;
     this.listeners = new Map();
@@ -759,6 +774,7 @@ export class P2PHostSocket {
       playerCount: 1,
       source: 'p2p',
     };
+    this.roomMeta.code = this._inviteCode();
 
     this.players = new Map();
     this.players.set(this.id, this._makePlayer(this.id, nickname, outfit, { hairStyle, hairColor, accessory }));
@@ -938,8 +954,11 @@ export class P2PHostSocket {
     this.roomCode = roomCode;
     this.roomKey = String(secrets.roomKey);
     this.password = String(secrets.password || '');
+    this.inviteToken = String(secrets.invite || this.inviteToken);
+    this.seats = new Map(Object.entries(secrets.seats || {}));
     this.listeners = listeners;
     this.roomMeta = { ...state.room, hostId: selfId, hostName: this.hostName };
+    this.roomMeta.code = this._inviteCode();
     this.vehicles = new Map(state.vehicles.map((v) => [v.id, local(v)]));
     this.police = new Map(
       state.police.map((c) => [c.id, local({ ...c, chasingId: c.chasingId === oldHostId ? null : c.chasingId })])
@@ -991,6 +1010,7 @@ export class P2PHostSocket {
     }
     clearTimeout(this.respawnTimers.get(playerId));
     this.players.delete(playerId);
+    p.leftAt = Date.now();
     this.leftPlayers.set(playerId, p);
     this.roomMeta.playerCount = this.players.size;
     this._registerDirectory();
@@ -1002,8 +1022,24 @@ export class P2PHostSocket {
     });
   }
 
+  // Sent to each friend inside its own messages, never in snapshots or broadcasts
   _secrets() {
-    return { roomKey: this.roomKey, password: this.roomMeta.isPrivate ? this.password : '' };
+    return {
+      roomKey: this.roomKey,
+      password: this.roomMeta.isPrivate ? this.password : '',
+      invite: this.inviteToken,
+      seats: Object.fromEntries(this.seats), // hashes only, so the next host can tell who is who
+    };
+  }
+
+  // What the Invite button puts in the link: a public room needs no token
+  _inviteCode() {
+    return this.roomMeta.isPrivate ? `${this.roomCode}-${this.inviteToken}` : this.roomCode;
+  }
+
+  _newInvite() {
+    this.inviteToken = generateInviteToken();
+    this.roomMeta.code = this._inviteCode();
   }
 
   _shareSecrets() {
@@ -1012,10 +1048,18 @@ export class P2PHostSocket {
     }
   }
 
-  // `isMember`: a friend who proved to be admitted before
-  _handleGuestJoin(conn, msg, isMember = false) {
-    // Peer ids are chosen by the visitor: nobody may arrive under the host's or another player's id
-    if (conn.peer === this.id || (this.players.has(conn.peer) && !isMember)) {
+  // `isMember`: a friend who proved to be admitted before; `seatHash`: of the reconnect secret it showed
+  _handleGuestJoin(conn, msg, isMember = false, seatHash = null) {
+    for (const [id, p] of this.leftPlayers) {
+      if (Date.now() - p.leftAt < LEFT_KEEP_MS) continue;
+      this.leftPlayers.delete(id);
+      this.seats.delete(id);
+    }
+    // Peer ids are chosen by the visitor: an id in use, or one whose progress is waiting, needs its owner's secret
+    // (a leaver's secret is enough even after a kick or a new setting changed the room key; a password is still asked below)
+    const owns = seatHash !== null && seatHash === this.seats.get(conn.peer) && (isMember || !this.players.has(conn.peer));
+    const held = this.players.has(conn.peer) || this.leftPlayers.has(conn.peer);
+    if (conn.peer === this.id || (held && !owns)) {
       conn.send({ type: 'p2p:welcome', ok: false, error: 'Could not join this room. Please reload the page.' });
       setTimeout(() => conn.close(), 200);
       return null;
@@ -1043,35 +1087,40 @@ export class P2PHostSocket {
     this.badPasswordTimes = this.badPasswordTimes.filter((t) => now - t < 60000);
     const guessing = this.badPasswordTimes.length >= 10;
     const passwordOk = !guessing && this.password && offered === this.password;
-    if (this.roomMeta.isPrivate && !isMember && !passwordOk) {
+    const invited = msg.invite === this.inviteToken; // not held up by strangers guessing passwords
+    if (this.roomMeta.isPrivate && !isMember && !invited && !passwordOk) {
       if (offered && !guessing) this.badPasswordTimes.push(now);
-      const error = guessing ? 'Too many wrong passwords. Try again in a minute.' : 'Incorrect room password.';
+      const error = guessing
+        ? "Too many wrong passwords. Use the host's invite link, or try again in a minute."
+        : 'Incorrect room password.';
       conn.send({ type: 'p2p:welcome', ok: false, error, code: 'BAD_PASSWORD' });
       setTimeout(() => conn.close(), 200);
       return null;
     }
 
-    // Chat screens clear on this phrase, so a name may not carry it
-    const cleanNick =
-      String(msg.nickname || 'Guest').replace(/cleared the chat/gi, '').trim().slice(0, 18) || 'Guest';
-    const lowerNick = cleanNick.toLowerCase();
-    for (const existing of this.players.values()) {
-      if (existing.nickname.trim().toLowerCase() === lowerNick) {
-        conn.send({
-          type: 'p2p:welcome',
-          ok: false,
-          error: 'A player with this nickname is already in this server! Please choose a different nickname.',
-          code: 'DUPLICATE_NICKNAME',
-        });
-        setTimeout(() => conn.close(), 200);
-        return null;
-      }
-    }
-
+    const cleanNick = String(msg.nickname || 'Guest').trim().slice(0, 18) || 'Guest';
     const guestId = conn.peer;
     // A friend whose connection dropped gets the same money, weapons and place back
-    const returning = isMember ? this.leftPlayers.get(guestId) : null;
-    this.leftPlayers.delete(guestId);
+    const returning = this.leftPlayers.get(guestId);
+    const taken = (name) =>
+      [...this.players.values()].some((p) => p.nickname.trim().toLowerCase() === name.trim().toLowerCase());
+    if (returning) {
+      // Someone took the name meanwhile: number it rather than leave the friend outside
+      const name = returning.nickname;
+      for (let n = 2; taken(returning.nickname); n += 1) returning.nickname = `${name.slice(0, 15)} ${n}`;
+      delete returning.leftAt;
+      this.leftPlayers.delete(guestId);
+    } else if (taken(cleanNick)) {
+      conn.send({
+        type: 'p2p:welcome',
+        ok: false,
+        error: 'A player with this nickname is already in this server! Please choose a different nickname.',
+        code: 'DUPLICATE_NICKNAME',
+      });
+      setTimeout(() => conn.close(), 200);
+      return null;
+    }
+
     const player =
       returning ||
       this._makePlayer(guestId, cleanNick, msg.outfit || 'vice-white', {
@@ -1086,13 +1135,22 @@ export class P2PHostSocket {
     this.roomMeta.playerCount = this.players.size;
     this._registerDirectory();
 
+    // A new player gets its own secret, told only to it; the host keeps the hash
+    const seat = returning ? undefined : generateHostToken();
     conn.send({
       type: 'p2p:welcome',
       ok: true,
       selfId: guestId,
       snapshot: this.getSnapshot(true),
-      secrets: this._secrets(),
+      secrets: { ...this._secrets(), ...(seat && { seat }) },
     });
+    if (seat) {
+      proveMember(seat, 'seat').then((hash) => {
+        if (!this.players.has(guestId) && !this.leftPlayers.has(guestId)) return; // kicked meanwhile
+        this.seats.set(guestId, hash);
+        this._shareSecrets();
+      });
+    }
 
     this._broadcastAll('chat:system', {
       id: `sys-${Date.now()}`,
@@ -1123,7 +1181,8 @@ export class P2PHostSocket {
       const hello = greeting;
       greeting = {}; // one try per connection
       const isMember = msg.proof === (await proveMember(this.roomKey, `guest|${conn.peer}|${nonce}`));
-      if (conn.open && !this._destroyed) guestId = this._handleGuestJoin(conn, hello, isMember);
+      const seatHash = typeof msg.seat === 'string' && msg.seat ? await proveMember(msg.seat, 'seat') : null;
+      if (conn.open && !this._destroyed) guestId = this._handleGuestJoin(conn, hello, isMember, seatHash);
     };
     if (hello) greet(hello);
 
@@ -1174,6 +1233,20 @@ export class P2PHostSocket {
     if (b.left < amount) return false;
     b.left -= amount;
     return true;
+  }
+
+  // The claimed spot is always stored: a guest reads it back (leaving a vehicle, being thrown out of one),
+  // so holding it back would fling an honest friend across the map. An impossible move costs a pause instead.
+  _checkMove(player, from, to) {
+    if (player.id === this.id) return;
+    const dist = Math.hypot(to.x - from.x, to.z - from.z);
+    let pause = ARRIVAL_MS;
+    // shortcut: fast travel is not announced, so it looks like a teleport cheat and both pay the same pause;
+    // have the client announce fast travel to be stricter
+    if (dist > JUMP_M) {
+      if (!this._takeToken(`${player.id}:jump`, 2, 1 / JUMP_REFILL_MS)) pause = JUMP_REFILL_MS;
+    } else if (this._takeToken(`${player.id}:move`, LAG_CREDIT_M, TOP_SPEED / 1000, dist)) return;
+    player.settleUntil = Math.max(player.settleUntil || 0, Date.now() + pause);
   }
 
   // Credits a story:reward claim; a friend's claim is held to what the game can really pay
@@ -1506,6 +1579,7 @@ export class P2PHostSocket {
           ? resolveOpenWorldCollision(rawX, rawZ, 2.5, nextY)
           : resolveCircleWorldCollision(rawX, rawZ, 2.5)
         : resolveSwimmableWorldCollision(rawX, rawZ, 0.55, nextY);
+      this._checkMove(player, player, safe);
       const rawVx = Number(payload?.vx);
       const rawVz = Number(payload?.vz);
       const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (safe.x - prevX) / dt;
@@ -1632,6 +1706,7 @@ export class P2PHostSocket {
       const modelLower = String(v.model || '').toLowerCase();
       const isRhino = modelLower === 'rhino' || String(v.id || '').startsWith('panzer-');
       if (!v.driverId) {
+        this._checkMove(player, player, v); // boarding moves the player there, however far that is
         v.driverId = actorId;
         v.hijackProgress = 0;
         player.vehicleId = v.id;
@@ -1681,6 +1756,7 @@ export class P2PHostSocket {
       if (v.passengerIds.length >= maxPassengers) {
         return ack?.({ ok: false, error: 'No passenger seats available.' });
       }
+      this._checkMove(player, player, v);
       v.passengerIds.push(actorId);
       const seatIndex = v.passengerIds.length - 1;
       player.vehicleId = v.id;
@@ -1965,6 +2041,7 @@ export class P2PHostSocket {
       const rawVz = Number(payload?.vz);
       const vx = Number.isFinite(rawVx) ? Math.max(-80, Math.min(80, rawVx)) : (resolved.x - prevX) / dt;
       const vz = Number.isFinite(rawVz) ? Math.max(-80, Math.min(80, rawVz)) : (resolved.z - prevZ) / dt;
+      this._checkMove(player, v, resolved);
       v.x = resolved.x;
       v.y = nextY;
       v.z = resolved.z;
@@ -2004,6 +2081,7 @@ export class P2PHostSocket {
             pass.vz = v.vz;
             pass.inRhino = isRhino;
             pass.lastUpdate = now;
+            if (player.settleUntil > (pass.settleUntil || 0)) pass.settleUntil = player.settleUntil;
           }
         }
       }
@@ -2389,7 +2467,9 @@ export class P2PHostSocket {
       // Margin for the camera standing behind the shooter and for lag
       const from = (player.vehicleId && this.vehicles.get(player.vehicleId)) || player;
       const inReach = (t) =>
-        !guest || Math.hypot(t.x - from.x, t.z - from.z) <= stats.range + 15 + Math.hypot(t.vx || 0, t.vz || 0) * 0.5;
+        !guest ||
+        (now >= (player.settleUntil || 0) &&
+          Math.hypot(t.x - from.x, t.z - from.z) <= stats.range + 15 + Math.hypot(t.vx || 0, t.vz || 0) * 0.5);
       const point = (p) => p && { x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 };
       const hitPoint = point(payload.hitPoint);
       const headDamage = payload.headshot && stats.id !== 'fists' ? stats.damage * 2 : stats.damage;
@@ -3054,7 +3134,7 @@ export class P2PHostSocket {
             sendSys('Only the room Host can clear chat history.');
             return ack?.({ ok: false });
           }
-          this._broadcastAll('chat:system', { id: `sys-${now}`, text: `${player.nickname} cleared the chat history.`, ts: now });
+          this._broadcastAll('chat:system', { id: `sys-${now}`, text: `${player.nickname} cleared the chat history.`, ts: now, clear: true });
           return ack?.({ ok: true, command: '/clear' });
         }
         sendSys(`Unknown command "${cmd}". Type /help for available commands.`);
@@ -3079,7 +3159,10 @@ export class P2PHostSocket {
         conn.send({ type: 'p2p:push', event: 'room:kicked', payload: { reason: 'You were kicked by the Host.' } });
         setTimeout(() => conn.close(), 150);
         this._dropPlayer(targetId);
+        this.leftPlayers.delete(targetId); // nothing waits for them: they start over if let in again
+        this.seats.delete(targetId);
         this.roomKey = generateHostToken(); // the kicked player's key stops working
+        this._newInvite(); // and so does any invite link they hold
         this._shareSecrets();
       }
       return ack?.({ ok: true });
@@ -3089,8 +3172,10 @@ export class P2PHostSocket {
       player.lastActivityAt = now;
       if (payload?.roomName) this.roomMeta.name = String(payload.roomName).slice(0, 32);
       if (payload?.maxPlayers) this.roomMeta.maxPlayers = Math.max(2, Math.min(20, Number(payload.maxPlayers)));
+      const before = `${this.roomMeta.isPrivate}|${this.password}`;
       if (payload?.isPrivate !== undefined) this.roomMeta.isPrivate = Boolean(payload.isPrivate);
       if (payload?.password) this.password = String(payload.password).trim();
+      if (`${this.roomMeta.isPrivate}|${this.password}` !== before) this._newInvite(); // old links stop working
       this.roomKey = generateHostToken(); // friends who left before the change need the new password
       this._shareSecrets();
       this._registerDirectory();
@@ -3154,6 +3239,7 @@ export class P2PHostSocket {
   }
 
   _checkPickups(player, now) {
+    if (now < (player.settleUntil || 0)) return;
     for (const pk of this.pickups.values()) {
       if (!pk.active) continue;
       if (Math.hypot(player.x - pk.x, player.z - pk.z) > 2.5) continue;
@@ -3526,7 +3612,10 @@ export class P2PHostSocket {
 export class P2PClientSocket {
   constructor({ roomCode, nickname, outfit, hairStyle, hairColor, accessory, password }) {
     this.isP2P = true;
-    this.roomCode = String(roomCode || '').trim().toUpperCase();
+    // An invite link carries CODE-TOKEN; a plain code works too
+    const [code, invite = ''] = String(roomCode || '').trim().toUpperCase().split('-');
+    this.roomCode = code;
+    this.invite = invite;
     this.nickname = nickname;
     this.outfit = outfit;
     this.hairStyle = hairStyle;
@@ -3579,7 +3668,7 @@ export class P2PClientSocket {
     });
   }
 
-  _openConnection(peerId, onWelcome, credentials = { password: this.password }) {
+  _openConnection(peerId, onWelcome, credentials = { password: this.password, invite: this.invite }) {
     const conn = this.peer.connect(peerId, { reliable: true });
     if (!conn) return null; // no line to the broker right now
     conn.on('open', () => {
@@ -3610,7 +3699,7 @@ export class P2PClientSocket {
         return;
       }
       if (msg.type === 'p2p:secrets') {
-        this._secrets = msg.secrets;
+        this._secrets = { ...this._secrets, ...msg.secrets }; // our own secret is only ever sent once
         return;
       }
       if (msg.type === 'p2p:push') {
@@ -3628,7 +3717,7 @@ export class P2PClientSocket {
   _attach(conn, welcome) {
     this.conn = conn;
     this.id = welcome.selfId;
-    this._secrets = welcome.secrets;
+    this._secrets = { ...this._secrets, ...welcome.secrets };
     this._remember(welcome.snapshot);
     this._watchHost();
   }
@@ -3736,7 +3825,7 @@ export class P2PClientSocket {
         }
         verified = true;
         const proof = await proveMember(roomKey, `guest|${this.id}|${msg.nonce}`);
-        if (conn.open) conn.send({ type: 'p2p:proof', proof });
+        if (conn.open) conn.send({ type: 'p2p:proof', proof, seat: this._secrets.seat });
       });
       conn.on('close', () => finish('gone'));
       timer = setTimeout(() => finish('gone'), 5000);

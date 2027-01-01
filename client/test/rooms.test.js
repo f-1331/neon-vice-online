@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
+import { createHmac } from 'node:crypto';
+import { P2PClientSocket, P2PHostSocket } from '../src/net/PeerMultiplayerBridge.js';
 import { LocalSoloSocket } from '../src/net/LocalGameBridge.js';
 import { STORY_CHAPTERS } from '../src/config/storyMissions.js';
 import { BUILDING_AABBS } from '../src/config/worldData.js';
@@ -151,4 +152,173 @@ test('Police do not shoot through buildings', (t) => {
     assert.equal(run(b.maxX + 2), 0, 'behind the building');
     assert.equal(run(b.minX - 8), 1, 'in the open');
   }
+});
+
+test('Only the host\'s own /clear wipes the chat', (t) => {
+  const host = room(t);
+  const beta = join(host, 'beta', { nickname: 'cleared the chat' });
+  const events = [];
+  host.on('chat:system', (e) => events.push(e));
+  host.on('chat:message', (e) => events.push(e));
+  act(host, 'beta', 'chat:send', { text: '/clear', clear: true });
+  act(host, 'beta', 'chat:send', { text: 'cleared the chat', clear: true });
+  assert.equal([...events, ...beta.sent.map((m) => m.payload)].some((e) => e?.clear), false);
+  act(host, host.id, 'chat:send', { text: '/clear' });
+  assert.equal(events.at(-1).clear, true);
+});
+
+const hmac = (key, text) => createHmac('sha256', key).update(text).digest('hex');
+const until = async (done) => {
+  for (let i = 0; i < 100 && !done(); i += 1) await new Promise((r) => setTimeout(r, 20));
+};
+// A friend coming back the way the client does it
+const comeBack = async (host, id, seat, key = host.roomKey) => {
+  const conn = fakeConn(id);
+  host._handleIncomingConnection(conn);
+  conn.fire('data', { type: 'p2p:hello', nickname: id, nonce: 'n' });
+  await until(() => conn.sent.length);
+  conn.fire('data', { type: 'p2p:proof', proof: hmac(key, `guest|${id}|${conn.sent[0].nonce}`), seat });
+  await until(() => conn.sent.length > 1);
+  return conn.sent[1];
+};
+
+test('A leaver\'s progress needs that friend\'s own secret, keeps names unique and expires', async (t) => {
+  const host = room(t);
+  const first = join(host, 'beta');
+  const { seat } = first.sent[0].secrets;
+  await until(() => host.seats.has('beta'));
+  const other = join(host, 'gama');
+  assert.notEqual(other.sent[0].secrets.seat, seat);
+  assert.equal(JSON.stringify([other.sent, host.getSnapshot(true), host._secrets()]).includes(seat), false);
+  host.players.get('beta').cash = 900;
+  first.fire('close');
+
+  assert.equal(join(host, 'beta').sent[0].ok, false, 'a stranger cannot take the id');
+  join(host, 'delta', { nickname: 'BETA' });
+  assert.equal((await comeBack(host, 'beta', 'guess')).ok, false);
+  assert.equal((await comeBack(host, 'beta', seat)).ok, true);
+  assert.equal(host.players.get('beta').cash, 900);
+  assert.equal(host.players.get('beta').nickname, 'beta 2');
+
+  host._dropPlayer('delta');
+  host._dropPlayer('beta');
+  host.leftPlayers.get('beta').leftAt -= 11 * 60 * 1000;
+  assert.equal((await comeBack(host, 'beta', seat)).ok, true);
+  assert.equal(host.players.get('beta').cash, 0, 'too late: a fresh start');
+});
+
+test('A leaver keeps the money though the host changed a setting meanwhile', async (t) => {
+  const host = room(t);
+  const first = join(host, 'beta');
+  const { seat } = first.sent[0].secrets;
+  await until(() => host.seats.has('beta'));
+  host.players.get('beta').cash = 900;
+  const oldKey = host.roomKey;
+  first.fire('close');
+  host.emit('room:updateSettings', { maxPlayers: 6 });
+  assert.notEqual(host.roomKey, oldKey);
+  assert.equal((await comeBack(host, 'beta', 'guess', oldKey)).ok, false);
+  assert.equal((await comeBack(host, 'beta', seat, oldKey)).ok, true);
+  assert.equal(host.players.get('beta').cash, 900);
+});
+
+test('The invite link gets friends in while strangers have the password locked', (t) => {
+  const host = room(t, { isPrivate: true, password: 'open sesame' });
+  for (let i = 0; i < 10; i += 1) join(host, `x${i}`, { password: `guess${i}` });
+  const client = new P2PClientSocket({ roomCode: host.roomMeta.code.toLowerCase() });
+  assert.ok(client.invite.length >= 16);
+  assert.equal(client.roomCode, host.roomCode);
+  assert.ok(host.roomMeta.code.length <= 24);
+  assert.equal(join(host, 'beta', { invite: client.invite }).sent[0].ok, true);
+  assert.equal(join(host, 'gama', { invite: 'WRONG' }).sent[0].ok, false);
+  assert.equal(host.badPasswordTimes.length, 10);
+  assert.equal(new P2PClientSocket({ roomCode: 'abc123' }).roomCode, 'ABC123');
+
+  act(host, host.id, 'room:kick', { targetId: 'beta' });
+  assert.equal(join(host, 'beta', { invite: client.invite }).sent[0].ok, false, 'a kick ends the old link');
+
+  // a public room's link stays the plain code, which the server list also knows
+  act(host, host.id, 'room:updateSettings', { isPrivate: false });
+  assert.equal(host.roomMeta.code, host.roomCode);
+  act(host, host.id, 'room:updateSettings', { isPrivate: true });
+  assert.ok(host.roomMeta.code.startsWith(`${host.roomCode}-`));
+  assert.equal(room(t).roomMeta.code.length, 6);
+});
+
+test('A friend cannot jump next to someone and shoot, and honest play is never held back', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const host = room(t);
+  join(host, 'beta');
+  join(host, 'gama');
+  const beta = host.players.get('beta');
+  const gama = host.players.get('gama');
+  beta.ownedWeapons.add('pistol');
+  // open ground well away from the city, so collision leaves positions alone
+  Object.assign(beta, { x: 1200, z: 0 });
+  let x = beta.x;
+  const move = (to, ms = 33) => {
+    t.mock.timers.tick(ms);
+    act(host, 'beta', 'player:move', { x: (x = to), z: beta.z, yaw: 0 });
+    // the guest reads this back when it leaves a vehicle, so it must be where the guest really is
+    assert.ok(Math.abs(beta.x - to) < 0.01, `stored ${beta.x}, claimed ${to}`);
+  };
+  const hits = () => {
+    Object.assign(gama, { x: beta.x + 3, z: beta.z, health: 100, armor: 0, spawnShieldUntil: 0 });
+    return act(host, 'beta', 'combat:fire', { weapon: 'pistol', targetId: 'gama' }).hit;
+  };
+  const pause = (ms) => t.mock.timers.tick(ms);
+  const jump = () => move(x > 1500 ? x - 400 : x + 400);
+
+  for (let i = 0; i < 60; i += 1) move(x + 2.2);
+  assert.equal(hits(), true, 'a plane at full speed');
+  pause(2000);
+  for (let i = 0; i < 60; i += 1) move(x + 2.2, i ? 0 : 33);
+  assert.equal(hits(), true, 'two seconds of it arriving at once after a hiccup');
+
+  jump();
+  assert.equal(hits(), false, 'no shooting on arrival');
+  pause(2100);
+  assert.equal(hits(), true);
+  jump();
+  jump();
+  pause(2100);
+  assert.equal(hits(), false, 'a third jump in a row waits longer');
+  pause(8000);
+  assert.equal(hits(), true);
+
+  pause(60000);
+  for (let i = 0, step = x > 1500 ? -10 : 10; i < 40; i += 1) move(x + step, 1);
+  assert.equal(hits(), false, 'small steps cannot outrun top speed');
+
+  // a pickup is not taken from the far side of a jump until the pause is over
+  pause(60000);
+  const pickup = [...host.pickups.values()].find((p) => p.type === 'armor');
+  beta.armor = 0;
+  Object.assign(beta, { x: pickup.x + 400, z: pickup.z });
+  act(host, 'beta', 'player:move', { x: pickup.x, z: pickup.z, yaw: 0 });
+  assert.equal(beta.armor, 0);
+  pause(2100);
+  act(host, 'beta', 'player:move', { x: pickup.x, z: pickup.z, yaw: 0 });
+  assert.ok(beta.armor > 0);
+
+  // boarding a far vehicle is a jump too, and driving it is held to the same limit
+  pause(60000);
+  Object.assign(beta, { x: 1200, z: 0 });
+  const boat = host.vehicles.values().next().value;
+  Object.assign(boat, { model: 'jetski', x: 1700, z: 300, driverId: null }); // open sea
+  assert.equal(act(host, 'beta', 'vehicle:enter', { vehicleId: boat.id }).ok, true);
+  assert.equal(hits(), false);
+  pause(2100);
+  assert.equal(hits(), true);
+  const drive = (z) => {
+    pause(33);
+    act(host, 'beta', 'vehicle:update', { x: boat.x, z, yaw: 0 });
+    assert.ok(Math.abs(boat.z - z) < 0.01);
+  };
+  drive(302);
+  assert.equal(hits(), true);
+  for (const z of [-200, 300, -300]) drive(z);
+  assert.equal(hits(), false);
+  const out = act(host, 'beta', 'vehicle:exit', {});
+  assert.ok(Math.abs(out.player.z - -300) < 5, `thrown to ${out.player.z}`);
 });

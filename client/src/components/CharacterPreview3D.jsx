@@ -165,7 +165,7 @@ export default function CharacterPreview3D({ outfitId }) {
       aria-label="3D Character Preview"
     >
       {webglFailed && (
-        <span className="text-[10px] font-mono text-cyan-200/70 text-center px-2">
+        <span className="text-xs font-mono text-cyan-200/70 text-center px-2">
           3D Preview
         </span>
       )}

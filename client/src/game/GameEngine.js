@@ -4,11 +4,11 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { drawSeen, hideTinyMeshes } from './renderCost.js';
+import { drawSeen, hideTinyMeshes, resolutionGovernor } from './renderCost.js';
 import { FarCars } from './FarCars.js';
 import { FarPeople } from './FarPeople.js';
 
-// 1986 Miami Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
+// 1986 Solmar Cinema Color Grading LUT Shader (Video Technique 6/6: Filmic contrast + teal/amber split-tone + subtle vignette)
 const VICE_CINEMA_LUT_SHADER = {
   uniforms: {
     tDiffuse: { value: null },
@@ -50,11 +50,13 @@ const VICE_CINEMA_LUT_SHADER = {
 };
 import { ViceCityWorld } from './ViceCityWorld';
 import { CollisionSystem, resolveVehicleBody } from './CollisionSystem';
-import { CharacterRig, getSharedCharacterShadowMaterial } from './CharacterMesh';
+import { CharacterRig, getSharedCharacterShadowMaterial, prebuildStreetPeople } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
 import { PoliceUnitRig } from './PoliceMesh';
 import { TrafficSystem } from './TrafficSystem';
+import { steerRate, enginePull, slideAlong, onRoad, bodyGap, halfLength, halfWidth } from './handling.js';
 import { CombatEffects } from './CombatEffects';
+import { groundHaloGeometry, targetArrowGeometry, targetHaloGeometry } from './PickupModels.js';
 import { CityLandmarks } from './CityLandmarks';
 import { MALIBU_VIP_CONFIG, MalibuVipLounge } from './MalibuVipLounge';
 import { AtmosphereFX } from './AtmosphereFX';
@@ -90,6 +92,8 @@ import { EASTER_EGGS } from '../config/easterEggs';
 import * as Economy from '../config/economy';
 import { MISSION_START_MARKERS, PROPERTIES, VIP_DELIVERIES } from '../config/economy';
 
+const _vehicleGap = { x: 0, z: 0, d: 0 };
+
 const HIDDEN_PACKAGES = SideActivities.HIDDEN_PACKAGES || [];
 const STUNT_BONUS_TEXT = SideActivities.STUNT_BONUS_TEXT || 'UNIQUE STUNT BONUS +$400!';
 const STUNT_REWARD = SideActivities.STUNT_REWARD ?? 400;
@@ -123,7 +127,7 @@ const CAR_ACCEL = 22.5;
 const CAR_BRAKE = 34.0;
 const CAR_DRAG = 6.2;
 const CAR_STEER_RATE = 2.45;
-const CAR_DRIFT_STEER_MULT = 1.48;
+const CAR_DRIFT_STEER_MULT = 1.35;
 const INTRO_DURATION = 5.5;
 
 const TAXI_DESTINATIONS = [
@@ -514,6 +518,7 @@ export class GameEngine {
     this.stunts.setCollectedIds(this.collectedPackages);
     this.cameraDirector = new CameraDirector(this.camera, this.collision);
     this.traffic = new TrafficSystem(this.scene);
+    this.traffic.signals = this.world.trafficLights;
     this.traffic.camera = this.camera;
     this.farCars = new FarCars(this.scene);
     this.farPeople = new FarPeople(this.scene, getSharedCharacterShadowMaterial());
@@ -574,6 +579,7 @@ export class GameEngine {
     this._updateCamera(0.016);
     this._emitHudSnapshot(performance.now() + 100);
     this.farCars.prebuild([...this.vehicles.values(), ...this.traffic.cars]);
+    this.sfx._ctx(); // opening the sound device takes half a second: now, not at the first sound of the first mission
     // Compile shaders in parallel off the main thread so the tab keeps answering the server while loading
     // The composer draws into its own target, which needs different shader variants than the screen
     if (this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
@@ -581,7 +587,10 @@ export class GameEngine {
     this.renderer.setRenderTarget(null);
     compiled
       .catch((err) => console.warn('Shader precompile failed, compiling on first frame', err))
-      .then(() => {
+      .then(async () => {
+        // Every passer-by's shapes are made now, one at a time, so none is built in the middle of play
+        // (a hidden tab's timers run once a second, so it does not wait between them)
+        for (const _ of prebuildStreetPeople(this.renderer)) if (!document.hidden) await new Promise((r) => setTimeout(r));
         if (this.destroyed) return;
         this.clock.getDelta();
         this._loop();
@@ -734,7 +743,7 @@ export class GameEngine {
           this.onToast?.(this.playerSirenOn ? '🚨 SPD Siren: ON [H]' : '🔇 SPD Siren: OFF');
           this.lastHudEmit = 0;
         } else {
-          this.sfx.playHorn();
+          this.sfx.playHorn(getVehicleSpec(this.vehicles.get(this.localState.vehicleId)?.meta.model).soundProfile);
         }
         this.traffic?.reactToHorn?.(this.carState.x, this.carState.z);
       }
@@ -766,10 +775,7 @@ export class GameEngine {
           this.timeOfDay = this.world.timeOfDay;
         }
         const nf = this.world.nightFactor ?? 0;
-        const isNightNow = this.timeOfDay >= 19.5 || this.timeOfDay < 5.75;
         this.landmarks?.setNightFactor?.(nf);
-        this.traffic?.setNightMode?.(isNightNow);
-        this._lastTrafficNight = isNightNow;
         this.lastHudEmit = 0;
         this.onToast?.(`Atmosphere: ${modeName}`);
       }
@@ -1329,6 +1335,8 @@ export class GameEngine {
       fogDensity = 0.00085;
     }
 
+    this._presetPixelRatio = pixelRatio;
+    this._governResolution = resolutionGovernor(); // a fresh preset starts sharp again
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.shadowMap.enabled = shadows;
     this.camera.far = camFar;
@@ -2213,13 +2221,11 @@ export class GameEngine {
     rig.group.position.set(safe.x, 0, safe.z);
 
     // Glowing red criminal target halo above suspect's head
-    const haloGeo = new THREE.TorusGeometry(0.62, 0.08, 8, 20);
-    haloGeo.rotateX(Math.PI / 2);
+    const haloGeo = targetHaloGeometry(0.62);
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0xff2a4d,
       transparent: true,
       opacity: 0.92,
-      blending: THREE.AdditiveBlending,
     });
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.position.y = 2.55;
@@ -2279,13 +2285,11 @@ export class GameEngine {
     rig.setWeapon('smg');
     rig.group.position.set(safe.x, 0, safe.z);
 
-    const haloGeo = new THREE.TorusGeometry(0.68, 0.085, 8, 20);
-    haloGeo.rotateX(Math.PI / 2);
+    const haloGeo = targetHaloGeometry(0.68);
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0x00f0ff,
       transparent: true,
       opacity: 0.94,
-      blending: THREE.AdditiveBlending,
     });
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.position.y = 2.6;
@@ -3485,30 +3489,29 @@ export class GameEngine {
     const group = new THREE.Group();
     group.position.y = yOffset;
 
-    const coneGeo = new THREE.ConeGeometry(0.42, 0.9, 6);
-    coneGeo.rotateX(Math.PI);
+    const coneGeo = targetArrowGeometry();
     const coneMat = new THREE.MeshBasicMaterial({
       color: colorHex,
+      vertexColors: true,
       transparent: true,
-      opacity: 0.92,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.95,
       depthWrite: false,
     });
     const cone = new THREE.Mesh(coneGeo, coneMat);
-    cone.position.y = 0.45;
+    cone.position.y = 0.75;
 
-    const ringGeo = new THREE.RingGeometry(0.55, 0.78, 18);
-    ringGeo.rotateX(-Math.PI / 2);
+    // built upright and laid flat by the mesh, so that turning it about z spins it in place
+    const ringGeo = groundHaloGeometry().rotateX(Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
       opacity: 0.78,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = -0.15;
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.1; // clear of the name tag below
 
     group.add(cone, ring);
     return {
@@ -5614,7 +5617,7 @@ export class GameEngine {
                 : '🚁 Heron (Hard Flight): Counter wind & torque! [Space] Climb · [Shift] Land · [F] Parachute'
             );
           } else if (isBoatEnter) {
-            this.onToast?.('🚤 Marlin Speedboat: Cruise freely across Solmar Bay & Atlantic Ocean!');
+            this.onToast?.('🚤 Marlin Speedboat: Cruise freely across Solmar Bay & Eastern Sea!');
           } else if (res.vehicle.model === 'taxi') {
             this.onToast?.('🚕 Bluebird Cab: Press [G] anytime to start Taxi Driver Fares!');
           }
@@ -5878,7 +5881,7 @@ export class GameEngine {
       if (now - this._lastDriveByNoGunAt > 2600) {
         this._lastDriveByNoGunAt = now;
         this.sfx.playSwitchClick?.();
-        this.onToast?.('🔒 Buy Colt .45 or MAC-10 SMG at GULF OUTFITTERS [B] to shoot from vehicles!');
+        this.onToast?.('🔒 Buy Harbor .45 or Rattler SMG at GULF OUTFITTERS [B] to shoot from vehicles!');
       }
       return;
     }
@@ -7723,21 +7726,19 @@ export class GameEngine {
     } else if (throttle < 0) {
       this.carState.speed = Math.max(-14.0, this.carState.speed - 16.0 * dt);
     } else {
-      const airDrag = 4.2 * dt;
+      const airDrag = (2.5 + Math.abs(this.carState.speed) * 0.45) * dt;
       if (Math.abs(this.carState.speed) <= airDrag) this.carState.speed = 0;
       else this.carState.speed -= Math.sign(this.carState.speed) * airDrag;
     }
 
     // Hardcore Heron flight physics: strong tail-rotor torque pull + gusting crosswinds + heavy cyclic drift!
-    const torqueDrift = isGrounded
-      ? 0
-      : (ascend ? -0.34 : -0.14) + Math.sin(this.elapsedSec * 1.35) * 0.14;
+    const torqueDrift = isGrounded ? 0 : Math.sin(this.elapsedSec * 1.35) * 0.04;
     this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, yawInput, Math.min(1, dt * 4.2));
     this.carState.yaw += (this.carState.steer * (isGrounded ? 0.45 : 1.95) + torqueDrift) * dt;
 
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
-    const altWind = 3.2 + Math.min(5.2, this.carState.y * 0.065);
+    const altWind = 0.6 + Math.min(1.2, this.carState.y * 0.015);
     const windX = isGrounded ? 0 : (Math.sin(this.elapsedSec * 0.72) + Math.cos(this.elapsedSec * 1.9) * 0.45) * altWind;
     const windZ = isGrounded ? 0 : (Math.cos(this.elapsedSec * 0.58) + Math.sin(this.elapsedSec * 1.6) * 0.45) * altWind;
     const desiredVx = fwdX * this.carState.speed + windX;
@@ -7972,7 +7973,7 @@ export class GameEngine {
     const baseMaxSpd = outOfFuel ? 3.5 : (spec.maxSpeed || CAR_MAX_SPEED) * turboMult;
     const nitroMaxSpd = outOfFuel ? 3.5 : (spec.nitroSpeed || (spec.maxSpeed || CAR_MAX_SPEED) * 1.18) * turboMult;
     const maxRev = outOfFuel ? 3.5 : (spec.reverseSpeed || 12) * turboMult;
-    const steerRate = spec.turnRate || CAR_STEER_RATE;
+    const turnRate = spec.turnRate || CAR_STEER_RATE;
     const vehicleRadius = spec.radius || (isTank ? 2.5 : isBoat ? 2.6 : isBike ? 1.15 : 1.85);
     const minSepCar = vehicleRadius + 1.55;
 
@@ -7983,12 +7984,12 @@ export class GameEngine {
       const nitroRate = this.ownedPerks?.has('perk_driver') ? 15.0 : 7.5;
       this.nitroCharge = Math.min(100, this.nitroCharge + dt * nitroRate);
       if (throttle > 0) {
-        this.carState.speed += accel * dt;
+        this.carState.speed += (this.carState.speed < 0 ? brakeRate : enginePull(accel, this.carState.speed, baseMaxSpd)) * dt;
       } else if (throttle < 0) {
-        const rate = this.carState.speed > 0 ? brakeRate : accel * 0.7;
-        this.carState.speed -= rate * dt;
+        this.carState.speed -= (this.carState.speed > 0 ? brakeRate : enginePull(accel * 0.7, -this.carState.speed, maxRev)) * dt;
       } else {
-        const drag = CAR_DRAG * dt;
+        // Water stops a hull much sooner at speed than at a crawl
+        const drag = (isBoat ? 1.5 + Math.abs(this.carState.speed) * 0.35 : CAR_DRAG) * dt;
         if (Math.abs(this.carState.speed) <= drag) this.carState.speed = 0;
         else this.carState.speed -= Math.sign(this.carState.speed) * drag;
       }
@@ -7996,37 +7997,49 @@ export class GameEngine {
 
     const drifting = handbrake && Math.abs(this.carState.speed) > 7.5;
     if (drifting) {
-      this.carState.speed *= Math.max(0, 1 - 1.15 * dt);
-      if (!isBoat && this.carState.y < 0.35) {
+      this.carState.speed *= Math.max(0, 1 - 0.6 * dt);
+      if (!isBoat && this.carState.y < 0.35 && onRoad(this.carState.x, this.carState.z)) {
         this.sfx.playTireScreech?.();
       }
+    } else if (handbrake) {
+      // At a crawl the handbrake simply holds the car
+      this.carState.speed -= Math.sign(this.carState.speed) * Math.min(Math.abs(this.carState.speed), brakeRate * dt);
     }
 
     const maxSpd = (wantNitro ? nitroMaxSpd : baseMaxSpd) * (this.flatTireTimer > 0 && !isBoat ? 0.66 : 1.0);
     this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, -maxRev, maxSpd);
 
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
-    // Speed-sensitive high-speed steering damping so 180+ km/h supercars carve highways crisply without spinning out!
-    const highSpeedDamp = drifting ? 1.0 : Math.max(0.58, 1 - Math.max(0, Math.abs(this.carState.speed) - 24) * 0.014);
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
     const turnMult = drifting ? CAR_DRIFT_STEER_MULT : 1.0;
     const flatWobble =
       this.flatTireTimer > 0 && !isBoat && Math.abs(this.carState.speed) > 4
         ? Math.sin(this.elapsedSec * 14) * 0.24
         : 0;
+    // Heavy bodies answer the wheel later
     this.carState.steer = THREE.MathUtils.lerp(
       this.carState.steer,
       steerInput + flatWobble,
-      Math.min(1, dt * (isBike ? 15 : 11))
+      Math.min(1, dt * (isBike ? 15 : playerMass > 3000 ? 5 : playerMass > 2000 ? 8 : 11))
     );
-    this.carState.yaw += this.carState.steer * steerRate * highSpeedDamp * turnMult * speedNorm * reverseSign * dt;
+    let turn = this.carState.steer * steerRate(turnRate, this.carState.speed, drifting || isBoat, isBike ? 5 : 6) * turnMult * reverseSign;
+    if (drifting) {
+      // A slide can be held but never becomes a spin: the nose stops pulling away past about 50 degrees
+      const slip = Math.atan2(this.carState.vx, this.carState.vz) - this.carState.yaw;
+      const angle = Math.atan2(Math.sin(slip), Math.cos(slip));
+      if (turn * angle < 0) turn *= THREE.MathUtils.clamp((0.95 - Math.abs(angle)) / 0.35, 0, 1);
+    }
+    this.carState.yaw += turn * dt;
 
     const fwdX = Math.sin(this.carState.yaw);
     const fwdZ = Math.cos(this.carState.yaw);
     const desiredVx = fwdX * this.carState.speed;
     const desiredVz = fwdZ * this.carState.speed;
-    const baseGrip = spec.grip && spec.grip <= 2 ? 7.2 + spec.grip * 4.2 : (spec.grip || (isBike ? 11.5 : 9.5));
-    const grip = drifting ? Math.max(2.1, baseGrip * 0.26) : baseGrip;
+    // Hulls skate wide on water; tyres hold
+    const baseGrip = isBoat ? (spec.grip || 0.85) * 3 : spec.grip && spec.grip <= 2 ? 7.2 + spec.grip * 4.2 : (spec.grip || (isBike ? 11.5 : 9.5));
+    // Grip comes back over a few tenths after a slide, so letting go of the handbrake does not snap the car straight
+    const grip = drifting ? Math.max(2.1, baseGrip * 0.28) : Math.min(baseGrip, (this.carState.grip ?? baseGrip) + baseGrip * 1.8 * dt);
+    this.carState.grip = grip;
     const blend = 1 - Math.exp(-grip * dt);
 
     this.carState.vx = THREE.MathUtils.lerp(this.carState.vx, desiredVx, blend);
@@ -8071,58 +8084,59 @@ export class GameEngine {
         this.carState.vx *= 0.86;
         this.carState.vz *= 0.86;
       } else {
-        const hitWall = prevSpeed > 11;
-        if (hitWall || impactSpeed > 7.5) {
+        const push = Math.hypot(nextX - candX, nextZ - candZ);
+        const nx = push > 1e-4 ? (nextX - candX) / push : -fwdX;
+        const nz = push > 1e-4 ? (nextZ - candZ) / push : -fwdZ;
+        const into = slideAlong(this.carState, nx, nz, dt);
+        const hitX = nextX - nx * vehicleRadius * 0.85;
+        const hitZ = nextZ - nz * vehicleRadius * 0.85;
+        if (into > 7.5) {
           // Real crash damage + localized hood damage on hard impacts!
-          if (impactSpeed > 13.5) {
-            this._applyVehicleSelfDamage(entry, Math.round((impactSpeed - 11.5) * 1.45), 'hood');
+          if (into > 13.5) {
+            this._applyVehicleSelfDamage(entry, Math.round((into - 11.5) * 1.45), 'hood');
           }
-          // Compute front/side bumper scrape point toward wall
-          const wallDx = candX - nextX;
-          const wallDz = candZ - nextZ;
-          const wallLen = Math.hypot(wallDx, wallDz);
-          const hitX =
-            wallLen > 0.001
-              ? nextX + (wallDx / wallLen) * (vehicleRadius * 0.85)
-              : nextX + fwdX * (isBike ? 0.95 : 1.75);
-          const hitZ =
-            wallLen > 0.001
-              ? nextZ + (wallDz / wallLen) * (vehicleRadius * 0.85)
-              : nextZ + fwdZ * (isBike ? 0.95 : 1.75);
+          const hitWall = into > 11;
           this.effects?.spawnSparks?.(hitX, this.carState.y + 0.72, hitZ, hitWall ? 9 : 6);
-          this.sfx.playCrash(Math.min(1.2, impactSpeed / 26));
+          this.sfx.playCrash(Math.min(1.2, into / 26));
           if (hitWall) {
             if (typeof this.cameraDirector?.addTrauma === 'function') {
               this.cameraDirector.addTrauma(0.28);
             } else {
-              this.cameraDirector?.addShake?.(Math.max(0.28, Math.min(0.45, impactSpeed * 0.014)));
+              this.cameraDirector?.addShake?.(Math.max(0.28, Math.min(0.45, into * 0.014)));
             }
           } else {
-            this.cameraDirector?.addShake?.(Math.min(0.26, impactSpeed * 0.014));
+            this.cameraDirector?.addShake?.(Math.min(0.26, into * 0.014));
           }
+        } else if (Math.abs(this.carState.speed) > 8 && this.elapsedSec - (this._scrapeAt || 0) > 0.09) {
+          this._scrapeAt = this.elapsedSec;
+          this.effects?.spawnSparks?.(hitX, this.carState.y + 0.5, hitZ, 2);
         }
-        this.carState.speed *= 0.45;
-        this.carState.vx *= 0.35;
-        this.carState.vz *= 0.35;
       }
     }
 
     for (const [otherId, other] of this.vehicles.entries()) {
       if (otherId === this.localState.vehicleId) continue;
       const otherSpec = getVehicleSpec(other.meta.model);
-      const dx = nextX - other.current.x;
-      const dz = nextZ - other.current.z;
-      const d = Math.hypot(dx, dz);
-      const minSep = vehicleRadius + (otherSpec.radius || 1.75) * 0.92;
+      if (Math.abs(nextX - other.current.x) + Math.abs(nextZ - other.current.z) > 14) continue;
+      // Body to body, so a parked car can be passed as close as it looks
+      const wide = halfWidth(entry.meta.model);
+      const otherWide = halfWidth(other.meta.model);
+      const gap = bodyGap(
+        other.current.x, other.current.z, other.current.yaw || 0, halfLength(other.meta.model) - otherWide,
+        nextX, nextZ, this.carState.yaw, halfLength(entry.meta.model) - wide, _vehicleGap
+      );
+      const dx = gap.x;
+      const dz = gap.z;
+      const d = gap.d;
+      const minSep = wide + otherWide;
       if (d > 0.001 && d < minSep) {
         const nx = dx / d;
         const nz = dz / d;
         const otherMass = otherSpec.mass || 1450;
         const massRatio = otherMass / (playerMass + otherMass);
-        const push = minSep - d;
-        nextX += nx * push * Math.max(0.35, massRatio + 0.35);
-        nextZ += nz * push * Math.max(0.35, massRatio + 0.35);
-        const impactSpd = Math.max(prevSpeed, Math.abs(this.carState.speed));
+        nextX += nx * (minSep - d);
+        nextZ += nz * (minSep - d);
+        const impactSpd = -(this.carState.vx * nx + this.carState.vz * nz);
         if (impactSpd > 7.5) {
           const hitX = nextX - nx * (vehicleRadius * 0.85);
           const hitZ = nextZ - nz * (vehicleRadius * 0.85);
@@ -8138,12 +8152,14 @@ export class GameEngine {
           } else {
             this.cameraDirector?.addShake?.(0.28);
           }
-        }
-        if (!isTank) {
-          const keepSpd = Math.max(0.28, 1 - massRatio * 0.72);
-          this.carState.speed *= keepSpd;
-          this.carState.vx = this.carState.vx * keepSpd + nx * impactSpd * massRatio * 0.38;
-          this.carState.vz = this.carState.vz * keepSpd + nz * impactSpd * massRatio * 0.38;
+          if (!isTank) {
+            const keepSpd = Math.max(0.28, 1 - massRatio * 0.72);
+            this.carState.speed *= keepSpd;
+            this.carState.vx = this.carState.vx * keepSpd + nx * impactSpd * massRatio * 0.38;
+            this.carState.vz = this.carState.vz * keepSpd + nz * impactSpd * massRatio * 0.38;
+          }
+        } else if (!isTank) {
+          slideAlong(this.carState, nx, nz, dt);
         }
       }
     }
@@ -8186,7 +8202,9 @@ export class GameEngine {
           this.carState.vz,
           vehicleRadius,
           isTank,
-          playerMass
+          playerMass,
+          this.carState.yaw,
+          entry.meta.model
         );
         if (carRes?.hit) {
           if (!isTank) {
@@ -8636,9 +8654,11 @@ export class GameEngine {
       dt,
     });
 
-    if (Math.abs(this.carState.speed) > 3.5 && !this.mouseDown) {
-      const targetCamYaw = this.carState.yaw + (this.carState.speed >= 0 ? Math.PI : 0);
-      this.camYaw = lerpAngle(this.camYaw, targetCamYaw, Math.min(1, dt * 2.1));
+    if (speedAbs > 3.5 && !this.mouseDown) {
+      // Only a long, fast reverse swings the view round: a three-point turn must not
+      this._reverseSec = this.carState.speed < -7 ? (this._reverseSec || 0) + dt : 0;
+      const targetCamYaw = this.carState.yaw + (this._reverseSec > 1.4 ? 0 : Math.PI);
+      this.camYaw = lerpAngle(this.camYaw, targetCamYaw, Math.min(1, dt * (2.4 + Math.min(2, speedAbs * 0.06))));
     }
 
     // Marlin Speedboat & DRYWHEELS churning cyan/white water wake sprites across Solmar Bay & Atlantic Ocean!
@@ -8659,50 +8679,54 @@ export class GameEngine {
       }
     }
 
-    const hardBraking = throttle < 0 && this.carState.speed > 10;
+    const hardBraking = (throttle < 0 && this.carState.speed > 10) || (handbrake && speedAbs > 6);
     const isLandVehicle = !isBoat && !isAircraftModel(entry.meta.model);
-    const onAsphalt = this.carState.y < 0.12 && (!this.cheats.seaways || isPointOnLand(nextX, nextZ, 0));
+    const onGround = isLandVehicle && this.carState.y < 0.12 && (!this.cheats.seaways || isPointOnLand(nextX, nextZ, 0));
+    const tarmac = onGround && onRoad(nextX, nextZ);
 
-    // Dual rear-tire rubber drift & high-speed cornering skidmarks (every 0.045s)
-    this.skidTimer = Math.max(0, this.skidTimer - dt);
-    if (
-      isLandVehicle &&
-      onAsphalt &&
-      Math.abs(this.carState.speed) > 7 &&
-      (this.carState.drifting ||
-        (Math.abs(steerInput) > 0.5 && Math.abs(this.carState.speed) > 16) ||
-        hardBraking)
-    ) {
-      if (this.skidTimer <= 0) {
-        this.skidTimer = 0.045;
-        const rearOffset = -1.35;
-        const halfTrack = isBike ? 0 : 0.78;
-        const skidWidth = isBike ? 0.22 : 0.26;
-        const rearX = nextX + fwdX * rearOffset;
-        const rearZ = nextZ + fwdZ * rearOffset;
-        if (halfTrack === 0) {
-          this.effects?.spawnSkidmark?.(rearX, rearZ, this.carState.yaw, skidWidth);
-        } else {
-          const rightX = Math.cos(this.carState.yaw) * halfTrack;
-          const rightZ = -Math.sin(this.carState.yaw) * halfTrack;
-          this.effects?.spawnSkidmark?.(rearX + rightX, rearZ + rightZ, this.carState.yaw, skidWidth);
-          this.effects?.spawnSkidmark?.(rearX - rightX, rearZ - rightZ, this.carState.yaw, skidWidth);
+    // Marks lie along the way the car is really going, one piece for each metre covered
+    const mark = (this._skidAt ||= { x: 0, z: 0 });
+    if (tarmac && speedAbs > 7 && (drifting || hardBraking || (Math.abs(steerInput) > 0.5 && speedAbs > 26))) {
+      const mx = nextX - mark.x;
+      const mz = nextZ - mark.z;
+      const moved = Math.hypot(mx, mz);
+      if (moved >= 1.1) {
+        if (moved < 3) {
+          const way = Math.atan2(mx, mz);
+          const rearX = (mark.x + nextX) / 2 - fwdX * 1.35;
+          const rearZ = (mark.z + nextZ) / 2 - fwdZ * 1.35;
+          const sideX = fwdZ * (isBike ? 0 : 0.78);
+          const sideZ = -fwdX * (isBike ? 0 : 0.78);
+          this.effects?.spawnSkidmark?.(rearX + sideX, rearZ + sideZ, way, isBike ? 0.22 : 0.26);
+          if (!isBike) this.effects?.spawnSkidmark?.(rearX - sideX, rearZ - sideZ, way, 0.26);
         }
+        mark.x = nextX;
+        mark.z = nextZ;
       }
     }
 
     this.driftSmokeTimer -= dt;
-    if ((drifting && Math.abs(this.carState.steer) > 0.15) || wantNitro || hardBraking) {
-      if (this.driftSmokeTimer <= 0) {
-        this.driftSmokeTimer = 0.05;
-        const rearX = nextX - fwdX * 1.45;
-        const rearZ = nextZ - fwdZ * 1.45;
-        const sideX = Math.cos(this.carState.yaw) * 0.9;
-        const sideZ = -Math.sin(this.carState.yaw) * 0.9;
-        if (!hardBraking || drifting) {
-          this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, wantNitro ? '#00f0ff' : entry.meta.neon);
-          this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : '#e2e8f0');
-        }
+    if (onGround && this.driftSmokeTimer <= 0) {
+      const rearX = nextX - fwdX * (isBike ? 0.9 : 1.45);
+      const rearZ = nextZ - fwdZ * (isBike ? 0.9 : 1.45);
+      const sideX = fwdZ * (isBike ? 0 : 0.9);
+      const sideZ = -fwdX * (isBike ? 0 : 0.9);
+      const smoking = (drifting && Math.abs(this.carState.steer) > 0.15) || wantNitro || (hardBraking && speedAbs > 16);
+      const dusty = !tarmac && speedAbs > 6;
+      if (smoking || dusty) {
+        this.driftSmokeTimer = smoking ? 0.05 : 0.09;
+        // Off the tarmac it is dust: paler than the sand, bigger and thicker, so it shows against it
+        const dust = !wantNitro && !tarmac;
+        const tone = wantNitro ? '#00f0ff' : dust ? '#f0d3a0' : '#e2e8f0';
+        const size = dust ? 3 : 1;
+        const tint = dust ? 0.6 : 0.3;
+        const thick = dust ? 0.95 : 0.8;
+        this.effects.spawnDriftPuff(rearX + sideX, rearZ + sideZ, tone, size, thick, tint);
+        if (!isBike) this.effects.spawnDriftPuff(rearX - sideX, rearZ - sideZ, wantNitro ? '#ff2a85' : tone, size, thick, tint);
+      } else if (throttle > 0 && this.carState.speed >= 0 && this.carState.speed < 7 && !outOfFuel) {
+        // A breath from the exhaust when pulling away
+        this.driftSmokeTimer = 0.14;
+        this.effects.spawnDriftPuff(rearX + sideX * 0.6, rearZ + sideZ * 0.6, '#7b8190', 0.45, 0.4);
       }
     }
 
@@ -8710,7 +8734,8 @@ export class GameEngine {
       !outOfFuel,
       Math.min(1, Math.abs(this.carState.speed) / Math.max(12, spec.maxSpeed || 32)),
       drifting || wantNitro,
-      spec.soundProfile || 'sedan'
+      spec.soundProfile || 'sedan',
+      isBoat || throttle * this.carState.speed > 0 || wantNitro ? 1 : 0
     );
   }
 
@@ -8741,6 +8766,7 @@ export class GameEngine {
       entry.rig.updateAnimation(t.anim, dt, moveSpeed);
     }
 
+    this._visFrame = ((this._visFrame || 0) + 1) | 0;
     for (const [id, entry] of this.vehicles.entries()) {
       if (
         (id === this.localState.vehicleId && this.localSeatRole === 'driver') ||
@@ -8768,8 +8794,14 @@ export class GameEngine {
       c.speed = THREE.MathUtils.lerp(c.speed, t.speed, alphaPos);
       c.steer = THREE.MathUtils.lerp(c.steer, t.steer, alphaRot);
 
-      entry.rig.group.position.set(c.x, c.y || 0, c.z);
-      entry.rig.group.rotation.y = c.yaw;
+      const group = entry.rig.group;
+      group.position.set(c.x, c.y || 0, c.z);
+      if (group.rotation.y !== c.yaw) group.rotation.y = c.yaw; // setting it rebuilds the quaternion, even with the same number
+      // Nobody sees a rig that was left out of the last picture, so it moves its parts every 4th frame
+      entry.visDt = (entry.visDt || 0) + dt;
+      if (group._unseen && (this._visFrame + group.id) % 4) continue;
+      const visDt = entry.visDt;
+      entry.visDt = 0;
       entry.rig.updateVisuals({
         speed: c.speed,
         steer: c.steer,
@@ -8779,7 +8811,7 @@ export class GameEngine {
         altitude: c.y || 0,
         submerged: Boolean(entry.meta.submerged),
         customUnderglow: Boolean(entry.meta.customUnderglow),
-        dt,
+        dt: visDt,
       });
     }
 
@@ -9086,8 +9118,11 @@ export class GameEngine {
       camPitch: this.camPitch,
       isDriving,
       isHelicopter,
+      model: activeVeh?.meta?.model,
       sniperZoom,
       speedAbs: isDriving ? Math.abs(this.carState.speed) : 0,
+      velX: isDriving && this.localSeatRole === 'driver' ? this.carState.vx : 0,
+      velZ: isDriving && this.localSeatRole === 'driver' ? this.carState.vz : 0,
       maxSpeed: CAR_NITRO_SPEED,
       nitroActive: isDriving && this.carState.nitroActive,
     });
@@ -9786,6 +9821,10 @@ export class GameEngine {
       } else if (this.currentFps >= 42) {
         this._lowFpsSec = Math.max(0, this._lowFpsSec - dt);
       }
+      // Below the chosen quality only the resolution gives way: the drawing targets shrink and the picture is stretched
+      // over the same canvas (resizing the canvas itself stalls the game; no shader is rebuilt either way)
+      const scale = this.graphicsQuality !== 'high' && this.currentFps > 0 ? this._governResolution?.(this.currentFps, dt) : null;
+      if (scale) this.composer?.setPixelRatio?.(this._presetPixelRatio * scale);
     }
 
     this._pollGamepad(dt);
@@ -9842,14 +9881,14 @@ export class GameEngine {
       }
     }
 
-    // Live 24-hour Miami Day / Sunset / Electric Neon Night / Dawn cycle (1 game-minute per real second)
+    // Live 24-hour Solmar Day / Sunset / Electric Neon Night / Dawn cycle (1 game-minute per real second)
     this.timeOfDay = (this.timeOfDay + dt / 60) % 24;
     this._timeSyncAccum += dt;
     if (this._timeSyncAccum >= 0.1) {
       this._timeSyncAccum = 0;
       const nf = this.world.setTimeOfDay?.(this.timeOfDay) ?? 0;
       // Glow belongs to the neon night; in daylight it only washes the white city out
-      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.92, 1.12, Math.min(1, nf * 2));
+      this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.87, 1.08, Math.min(1, nf * 2));
       if (this.bloomPass) {
         this.bloomPass.strength = 0.34 * Math.min(1, nf * 2);
         this.bloomPass.enabled = nf > 0 && this.graphicsQuality !== 'low';
@@ -9862,12 +9901,19 @@ export class GameEngine {
       if (isNightNow !== this._lastTrafficNight) {
         this._lastTrafficNight = isNightNow;
         this.traffic?.setNightMode?.(isNightNow);
+        this.headlightsOn = isNightNow;
+        // also the car already being driven: dusk used to leave it dark until the driver got out and in again
+        if (this.localSeatRole === 'driver') this.vehicles.get(this.localState.vehicleId)?.rig?.setHeadlights?.(isNightNow);
       }
     }
     const trafficObstacles = this._trafficObstacles;
     trafficObstacles.length = 0;
     for (const v of this.vehicles.values()) {
-      trafficObstacles.push({ x: v.current.x, z: v.current.z, parked: !v.meta.driverId });
+      const ob = (v.obstacle ||= { x: 0, z: 0, parked: false });
+      ob.x = v.current.x;
+      ob.z = v.current.z;
+      ob.parked = !v.meta.driverId;
+      trafficObstacles.push(ob);
     }
     for (const cop of this.policeUnits.values()) {
       if (cop.meta.alive && cop.meta.kind !== 'boat') {
@@ -9985,12 +10031,24 @@ export class GameEngine {
     this.effects.update(dt);
     this._emitNetworkState(now);
     this._emitHudSnapshot(now);
-    if (now >= (this._nextTinyCullAt || 0)) {
+    // The whole scene takes several ms to judge, so a round is spread over 8 frames instead of stalling one
+    const tiny = (this._tinyQueue ||= []);
+    if (!tiny.length && now >= (this._nextTinyCullAt || 0)) {
       this._nextTinyCullAt = now + 400;
-      hideTinyMeshes(this.scene, this.camera);
+      for (const o of this.scene.children) {
+        if (!o.isMesh && o.children.length > 40) for (const child of o.children) tiny.push(child);
+        else tiny.push(o);
+      }
+      this._tinyStep = Math.ceil(tiny.length / 8);
+    }
+    for (let n = 0; n < this._tinyStep && tiny.length; n++) {
+      const o = tiny.pop();
+      // what is not drawn needs no judging: drawSeen judges it afresh on the frame it comes back
+      if (!o._unseen && !o.parent?._unseen) hideTinyMeshes(o, this.camera);
     }
 
-    const rigs = [];
+    const rigs = (this._drawRigs ||= []);
+    rigs.length = 0;
     for (const list of [this.vehicles.values(), this.remotePlayers.values(), this.traffic.cars, this.traffic.pedestrians]) {
       for (const o of list) {
         if (o.rig?.group?.parent !== this.scene) continue;
@@ -10139,7 +10197,7 @@ export class GameEngine {
               this.effects?.spawnWallSparks?.(st.x, 0.35, st.z);
               this.cameraDirector.addShake(0.22);
               this.onToast?.('🛡️ BULLETPROOF KEVLAR TIRES shredded the SPD Spike Strip!');
-              this._registerCombo('Kevlar Breach');
+              this._registerCombo('Armor-Weave Breach');
             } else {
               this.flatTireTimer = 6.5;
               this.sfx.playTireBlowout?.();
@@ -10288,7 +10346,7 @@ export class GameEngine {
     this.carState.vy = THREE.MathUtils.lerp(this.carState.vy, liftVy, Math.min(1, dt * 3.4));
 
     const yawRate = airborne ? 1.25 : Math.min(1, Math.abs(this.carState.speed) / 12) * 0.95;
-    const windYaw = airborne ? (Math.sin(this.elapsedSec * 1.15) * 0.19 + (stall ? 0.45 : 0)) : 0;
+    const windYaw = airborne ? (Math.sin(this.elapsedSec * 1.15) * 0.05 + (stall ? 0.45 : 0)) : 0;
     this.carState.steer = THREE.MathUtils.lerp(this.carState.steer, steerInput, Math.min(1, dt * 3.8));
     this.carState.yaw += (this.carState.steer * yawRate + windYaw) * dt;
 
@@ -10450,7 +10508,7 @@ export class GameEngine {
       fireCooldown: 0.4,
     };
     this.sfx.playMissionChime?.();
-    this.onToast?.('🕶️ BRAM OKAFOR BODYGUARD ON DUTY! Armed with MAC-10 SMG for 90s!');
+    this.onToast?.('🕶️ BRAM OKAFOR BODYGUARD ON DUTY! Armed with Rattler SMG for 90s!');
     this.lastHudEmit = 0;
   }
 
@@ -10464,7 +10522,7 @@ export class GameEngine {
   _getChallengeList() {
     return (
       Economy.VICE_CHALLENGES || [
-        { id: 'ch-drift', title: 'Miami Drift King', kind: 'drift', goal: 300, unit: 'm', reward: 120 },
+        { id: 'ch-drift', title: 'Solmar Drift King', kind: 'drift', goal: 300, unit: 'm', reward: 120 },
         { id: 'ch-speed', title: 'Ocean Drive 150 KM/H', kind: 'speed', goal: 150, unit: 'km/h', reward: 95 },
         { id: 'ch-summit', title: 'Climb Mt. Solmar Highlands', kind: 'altitude', goal: 35, unit: 'm', reward: 140 },
         { id: 'ch-casino', title: 'High Roller Casino Win', kind: 'casino', goal: 1, unit: 'win', reward: 110 },

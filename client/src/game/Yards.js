@@ -1,4 +1,4 @@
-import { rnd } from './CityHouses.js';
+import { buildPalm, rnd } from './CityHouses.js';
 
 // The open 9 m squares between the houses, one little scene each. +z is the front.
 const WHITE = '#f4eee2';
@@ -10,7 +10,7 @@ const SOIL = '#6b4a33';
 const WATER = '#2fb4d6';
 const TINTS = ['#e4572e', '#2e86ab', '#f6ae2d', '#3fae9a', '#ff7096', '#9d7ad2'];
 const PASTELS = ['#f3b7a2', '#a8dcd1', '#f4dc9b', '#f5a9bd', '#b7cdee', '#c9e3a7'];
-const GREENS = ['#3e7f3a', '#4c9446', '#5a9b3f'];
+const GREENS = ['#56a44c', '#68b456', '#7cbc48'];
 const PAVING = [['#b9ab95', '#d8cbb2'], ['#a9a49a', '#c9c3b4'], ['#b98f74', '#dcc0a4'], ['#8f9a9d', '#b9c2c2'], ['#cbb08c', '#e6d3b3']];
 
 const pick = (list, v) => list[Math.floor(v * list.length) % list.length];
@@ -62,26 +62,29 @@ const flowers = (s, x, z, w, color, n = 4) => {
   bit(s, 'box', x, 0.12, z, w, 0.24, 0.6, SOIL);
   for (let i = 0; i < n; i++) {
     const a = x + (i - (n - 1) / 2) * (w / n);
-    bit(s, 'hip', a, 0.34, z, w / n * 0.9, 0.2, 0.46, GREENS[i % 3], { leaf: true });
-    bit(s, 'hip', a, 0.47, z + ((i % 2) - 0.5) * 0.2, 0.22, 0.14, 0.2, i % 3 ? color : WHITE, { ry: 0.6 });
+    bit(s, 'tuft', a, 0.36, z, w / n, 0.36, 0.58, GREENS[i % 3]);
+    const e = i % 2 ? 1 : -1;
+    bit(s, 'bloom', a, 0.53, z + e * 0.12, 0.32, 0.22, 0.32, i % 3 ? color : WHITE, { ry: i, rx: e * 0.3 });
   }
 };
 
-const hedge = (s, x, z, w, d, color, h = 0.9) => s.add('box', x, h / 2, z, w, h, d, color, { leaf: true });
+const hedge = (s, x, z, w, d, color, h = 0.9) => s.hedge(x, z, w, d, h, color, { piece: 2.6 });
 
-// Clipped like the hedges: a squat block with a pitched cap
+// A round leafy shrub
 const bush = (s, x, z, size, color) => {
-  const o = { leaf: true, ry: x };
-  bit(s, 'box', x, size * 0.27, z, size * 0.86, size * 0.54, size * 0.86, color, o);
-  bit(s, 'hip', x, size * 0.68, z, size * 0.86, size * 0.28, size * 0.86, color, o);
+  bit(s, 'shrub', x, size * 0.44, z, size, size * 0.95, size, color, { ry: x });
 };
 
-// A tilted speckled cube reads as a bunch of blooms, not a cone
-const bloomAt = (s, x, y, z, size, color) => bit(s, 'box', x, y, z, size, size * 0.8, size, color, { rx: 0.5, ry: x * 3, rz: 0.5, leaf: true });
+const bloomAt = (s, x, y, z, size, color) => {
+  for (let i = 0; i < 3; i++) bit(s, 'bloom', x + (i - 1) * size * 0.55, y + (i % 2) * size * 0.3, z + ((i % 2) - 0.5) * size, size, size, size, color, { ry: x * 3 + i, rz: (i - 1) * -0.35 });
+};
 
+// every third pot holds an agave, the others a flowering plant
 const planter = (s, x, z, color, bloom) => {
   s.add('box', x, 0.3, z, 0.8, 0.6, 0.8, color);
-  bit(s, 'hip', x, 0.74, z, 0.82, 0.3, 0.82, GREENS[0], { leaf: true });
+  bit(s, 'floor', x, 0.61, z, 0.9, 1, 0.9, STONE);
+  if (rnd(x, z) > 0.66) return bit(s, 'agave', x, 0.62, z, 1.1, 1, 1.1, '#62a884', { ry: x });
+  bit(s, 'tuft', x, 0.78, z, 1, 0.56, 1, GREENS[0]);
   bloomAt(s, x + 0.08, 0.9, z - 0.05, 0.26, bloom);
 };
 
@@ -89,27 +92,23 @@ const planter = (s, x, z, color, bloom) => {
 const bench = (s, x, z, ry, color) => {
   const dx = Math.sin(ry);
   const dz = Math.cos(ry);
-  bit(s, 'slab', x, 0.48, z, 1.7, 0.09, 0.5, color, { ry });
-  bit(s, 'slab', x - dx * 0.27, 0.86, z - dz * 0.27, 1.7, 0.4, 0.07, color, { ry, rx: -0.12 });
-  for (const e of [-0.7, 0.7]) leg(s, x + dz * e - dx * 0.25, z - dx * e - dz * 0.25, 0.8);
+  // three seat slats, two back slats, iron ends with arm rests
+  for (const d of [-0.17, 0, 0.17]) flat(s, x + dx * d, 0.49, z + dz * d, 1.7, 0.14, color, ry);
+  for (const h of [0.72, 0.92]) bit(s, 'pane', x - dx * 0.27, h, z - dz * 0.27, 1.7, 0.14, 1, color, { ry, rx: -0.12 });
+  for (const e of [-0.78, 0.78]) {
+    const [px, pz] = [x + dz * e, z - dx * e];
+    leg(s, px - dx * 0.25, pz - dz * 0.25, 0.98);
+    leg(s, px + dx * 0.22, pz + dz * 0.22, 0.66);
+    flat(s, px, 0.67, pz, 0.08, 0.52, DARK, ry);
+  }
 };
 
 const lantern = (s, x, z, h = 2.6) => {
   leg(s, x, z, h);
+  bit(s, 'stick', x, 0.12, z, 0.3, 0.24, 0.3, DARK);
+  bit(s, 'nut', x, h + 0.42, z, 0.12, 0.18, 0.12, '#d8b45a');
   bit(s, 'box', x, h + 0.12, z, 0.24, 0.3, 0.24, '#ffd58a', { kind: 'glow' });
   bit(s, 'slab', x, h + 0.31, z, 0.36, 0.07, 0.36, DARK);
-};
-
-const palm = (s, x, z, h, turn) => {
-  s.add('post', x, h / 2, z, 0.28, h, 0.28, '#8a6a48');
-  for (let i = 0; i < 6; i++) {
-    const a = turn + i * 1.047;
-    const c = Math.cos(a);
-    const n = -Math.sin(a);
-    s.add('floor', x + c * 0.55, h + 0.12, z + n * 0.55, 1.2, 1, 0.75, '#62b24b', { ry: a, rz: 0.22 });
-    s.add('gable', x + c * 1.56, h - 0.11, z + n * 1.56, 0.03, 1.15, 0.75, '#6fbd53', { ry: a, rz: -Math.PI / 2 - 0.55 });
-  }
-  bit(s, 'box', x + 0.14, h - 0.1, z + 0.1, 0.22, 0.22, 0.22, '#8c6a2f', { ry: 0.6 });
 };
 
 const picket = (s, x0, z0, x1, z1, color) => {
@@ -132,7 +131,9 @@ const parasol = (s, x, z, color, h = 2.5) => {
 
 const table = (s, x, z, color) => {
   leg(s, x, z, 0.76);
+  bit(s, 'stick', x, 0.04, z, 0.56, 0.08, 0.56, DARK); // spread foot
   bit(s, 'disc', x, 0.78, z, 1.05, 1, 1.05, color);
+  bit(s, 'disc', x - 0.22, 0.787, z - 0.12, 0.26, 1, 0.26, WHITE);
   bit(s, 'box', x + 0.2, 0.9, z + 0.1, 0.13, 0.16, 0.13, '#e4572e');
 };
 
@@ -287,8 +288,8 @@ const YARDS = {
 
   palms(k) {
     const { s, tint, green, r, q } = k;
-    palm(s, -1.2, -0.8, 4.2, q * 6);
-    palm(s, 1.5, 0.3, 3.1, r * 6);
+    buildPalm(s, -1.2, -0.8, 4.2, q * 6);
+    buildPalm(s, 1.5, 0.3, 3.1, r * 6);
     for (let i = 0; i < 3; i++) bush(s, Math.cos(i * 2.1 + 0.5) * 2.7, Math.sin(i * 2.1 + 0.5) * 2.7, 1.5, i % 2 ? green : GREENS[2]);
     for (let i = 0; i < 8; i++) {
       const a = i * 0.785;
@@ -368,6 +369,13 @@ const YARDS = {
     bit(s, 'post', 2.1, 0.3, 1.9, 0.18, 0.5, 0.18, METAL);
     bit(s, 'slab', 2.1, 0.62, 1.9, 0.35, 0.3, 0.9, tint);
     bit(s, 'box', 2.1, 0.75, 2.3, 0.3, 0.42, 0.28, '#f6ae2d');
+    // spring coils, ears and hand grips on the rider; a curled lip and bolt caps on the slide tower
+    for (const y of [0.16, 0.3, 0.44]) bit(s, 'stick', 2.1, y, 1.9, 0.34, 0.05, 0.34, DARK);
+    for (const e of [-0.09, 0.09]) bit(s, 'nut', 2.1 + e, 1.02, 2.34, 0.09, 0.18, 0.06, '#c98a2c');
+    bit(s, 'slab', 2.1, 0.86, 2.12, 0.56, 0.05, 0.05, DARK);
+    bit(s, 'slab', -2.7, 0.11, 1.25, 0.72, 0.09, 0.3, '#f6ae2d');
+    for (const x of [-3.3, -2.1]) for (const z of [-2.7, -1.5]) bit(s, 'nut', x, 2.45, z, 0.2, 0.14, 0.2, '#e4572e');
+    bit(s, 'disc', -0.9, 0.34, 2.9, 0.3, 1, 0.3, '#2e86ab');
     bench(s, 3.6, 2.3, -Math.PI / 2, WOOD);
   },
 
@@ -584,8 +592,8 @@ const YARDS = {
 
   hammock(k) {
     const { s, tint, green } = k;
-    palm(s, -2.5, -0.3, 3.6, 0.52);
-    palm(s, 2.5, -0.3, 4, -0.52);
+    buildPalm(s, -2.5, -0.3, 3.6, 0.52);
+    buildPalm(s, 2.5, -0.3, 4, -0.52);
     for (const e of [-1, 1]) {
       bit(s, 'slab', e * 1.9, 1.17, -0.3, 1.45, 0.025, 0.025, WHITE, { rz: e * 0.4 });
       bit(s, 'slab', e * 0.86, 0.74, -0.3, 0.85, 0.05, 0.85, tint, { rz: e * 0.36 });

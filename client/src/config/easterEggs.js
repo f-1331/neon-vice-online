@@ -70,7 +70,7 @@ export const EASTER_EGGS = [
   {
     id: 'egg-shoot-moon',
     name: 'Classic arcade Moon Size Secret',
-    hint: 'Equip Colt .45 [2] or MAC-10 [3], look up at the sun/moon orb in the sky and shoot it!',
+    hint: 'Equip Harbor .45 [2] or Rattler [3], look up at the sun/moon orb in the sky and shoot it!',
     area: 'Solmar Sky',
     x: 305,
     z: 148,
@@ -82,7 +82,7 @@ export const EASTER_EGGS = [
 
 export const CHEAT_CODES = [
   { code: 'IRONTIDE', label: 'Spawn 3D Bulwark Tank', desc: 'Drops a driveable bulletproof Bulwark Tank with explosive cannon right in front of you!' },
-  { code: 'DRYWHEELS', label: 'Cars Drive On Water', desc: 'Toggle driving land cars right across turquoise Solmar Bay & the Atlantic Ocean!' },
+  { code: 'DRYWHEELS', label: 'Cars Drive On Water', desc: 'Toggle driving land cars right across turquoise Solmar Bay & the Eastern Sea!' },
   { code: 'PATCHMEUP', label: 'Full Health & Car Repair', desc: 'Restores 100% HP and fully repairs your current vehicle immediately.' },
   { code: 'THICKSKIN', label: 'Full Body Armor', desc: 'Grants 100% Blue Armor Shield instantly.' },
   { code: 'COOLDOWN', label: 'Clear Wanted Stars', desc: 'Removes all SPD Wanted Stars immediately.' },

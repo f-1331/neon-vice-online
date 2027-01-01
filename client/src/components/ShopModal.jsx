@@ -35,7 +35,7 @@ const {
 
 const FALLBACK_HAIR_STYLES = [
   { id: 'pompadour', name: '1986 Solmar Pompadour', cost: 0, desc: 'Classic high-volume Ocean Drive sweep.' },
-  { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 900, desc: 'Sharp Miami kingpin swept-back finish.' },
+  { id: 'slick-back', name: 'Wall Street Slick-Back', cost: 900, desc: 'Sharp Solmar kingpin swept-back finish.' },
   { id: 'miami-mullet', name: 'Ocean Drive Mullet', cost: 1100, desc: 'Business up front, 1986 party in the back.' },
   { id: 'flat-top', name: '80s Hi-Top Fade', cost: 1300, desc: 'Precision geometric fade straight off Orchid Key.' },
   { id: 'curly-fro', name: 'Orchid Afro', cost: 1400, desc: 'Full retro curls with downtown club attitude.' },
@@ -47,7 +47,7 @@ const FALLBACK_HAIR_COLORS = [
   { id: 'espresso', name: 'Espresso Black', color: '#1c1512', cost: 0 },
   { id: 'chestnut', name: 'Havana Chestnut', color: '#5c3317', cost: 450 },
   { id: 'platinum', name: 'Meridian Platinum', color: '#e5e7eb', cost: 700 },
-  { id: 'sunset-gold', name: 'Miami Sun Blonde', color: '#facc15', cost: 600 },
+  { id: 'sunset-gold', name: 'Solmar Sun Blonde', color: '#facc15', cost: 600 },
   { id: 'neon-pink', name: 'Starlight Pink', color: '#ff2a85', cost: 900 },
   { id: 'miami-cyan', name: 'Ocean Electric Cyan', color: '#00f0ff', cost: 900 },
 ];
@@ -111,7 +111,7 @@ const SIDE_JOBS_GUIDE = [
     title: 'SPD Vigilante Patrol',
     key: '[G] inside SPD Cruiser or Bulwark',
     pay: '+$17+ / suspect',
-    desc: 'Hunt down wanted street criminals across Miami to earn clean escalating bounty payouts.',
+    desc: 'Hunt down wanted street criminals across Solmar to earn clean escalating bounty payouts.',
   },
   {
     id: 'job-payphone',
@@ -125,7 +125,7 @@ const SIDE_JOBS_GUIDE = [
     title: '1986 Solmar Neon Casinos (Slots, Roulette & Blackjack)',
     key: '[K] near Starlight / Solmar Grand / Royal Casino',
     pay: '2x – 14x Payouts',
-    desc: 'Step inside Starlight Ocean Casino, Solmar Grand Casino, or Royal Solmar Casino and press K to play Neon Slots, Miami Roulette & High-Stakes Blackjack.',
+    desc: 'Step inside Starlight Ocean Casino, Solmar Grand Casino, or Royal Solmar Casino and press K to play Neon Slots, Solmar Roulette & High-Stakes Blackjack.',
   },
   {
     id: 'job-empire',
@@ -261,7 +261,7 @@ export default function ShopModal({
     setBusyId(null);
     if (res?.ok) {
       setMsg({
-        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString()} / 60s`,
+        text: `Acquired ${prop.name}! Earning +$${prop.incomePerCycle.toLocaleString('en-US')} / 60s`,
         ok: true,
       });
     } else {
@@ -321,29 +321,25 @@ export default function ShopModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div
-        className="w-full max-w-3xl rounded-2xl border-2 border-[#00f0ff]/60 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        role="dialog" aria-modal="true" aria-label="Shop" tabIndex={-1} className="w-full max-w-3xl rounded-xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
       >
         {/* Header */}
         <div
-          className="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(0, 240, 255, 0.18) 0%, rgba(16, 185, 129, 0.14) 50%, rgba(255, 42, 133, 0.22) 100%)',
-          }}
+          className="win-head px-5 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-[#ffd84d] shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-base font-black uppercase tracking-wider text-white">
+              <h2 className="win-title">
                 Solmar Empire Shop
               </h2>
-              <p className="text-[11px] text-white/70">
+              <p className="text-xs text-white/70">
                 HP {health} &bull; Armor {armor} &bull; Wanted {wantedStars}★
               </p>
             </div>
@@ -356,14 +352,14 @@ export default function ShopModal({
               title="Passive Solmar Empire Income paid every 60 seconds"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
-              <span>Empire +${totalEmpireIncome.toLocaleString()}/60s</span>
+              <span>Empire +${totalEmpireIncome.toLocaleString('en-US')}/60s</span>
             </div>
             <span
               className="flex items-center gap-1 font-mono text-sm font-bold text-emerald-400 px-2.5 py-1 rounded-lg border border-emerald-400/40"
               style={{ backgroundColor: 'rgba(5, 20, 16, 0.80)' }}
             >
               <DollarSign className="w-3.5 h-3.5" />
-              {cash.toLocaleString()}
+              {cash.toLocaleString('en-US')}
             </span>
             <button
               type="button"
@@ -378,16 +374,16 @@ export default function ShopModal({
 
         {/* Mobile Empire Income Strip */}
         <div
-          className="sm:hidden px-5 py-1.5 border-b border-white/10 flex items-center justify-between text-[11px] font-mono text-[#ffd84d]"
+          className="sm:hidden px-5 py-1.5 border-b border-white/10 flex items-center justify-between text-xs font-mono text-[#ffd84d]"
           style={{ backgroundColor: 'rgba(20, 14, 6, 0.65)' }}
         >
           <span>Empire Passive Income</span>
-          <span className="font-bold">+${totalEmpireIncome.toLocaleString()} / 60s</span>
+          <span className="font-bold">+${totalEmpireIncome.toLocaleString('en-US')} / 60s</span>
         </div>
 
         {/* 7-Tab Switcher */}
         <div
-          className="px-5 pt-3 pb-2 border-b border-white/10 flex flex-wrap gap-1.5"
+          className="px-5 pt-3 pb-2 border-b border-white/10 grid grid-cols-4 sm:grid-cols-7 gap-1.5"
           style={{ backgroundColor: 'rgba(8, 5, 20, 0.80)' }}
         >
           {tabs.map((tab) => {
@@ -401,22 +397,12 @@ export default function ShopModal({
                   setActiveTab(tab.id);
                   setMsg({ text: '', ok: true });
                 }}
-                className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl font-display text-[11px] font-bold uppercase tracking-wider border transition ${
-                  active
-                    ? tab.id === 'properties'
-                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-lg'
-                      : tab.id === 'style'
-                      ? 'bg-purple-500/20 border-purple-400 text-purple-200 shadow-lg'
-                      : tab.id === 'vip'
-                      ? 'bg-[#ff2a85]/20 border-[#ff5fa2] text-pink-200 shadow-lg'
-                      : tab.id === 'customs'
-                      ? 'bg-amber-400/20 border-[#ffd84d] text-[#ffd84d] shadow-lg'
-                      : 'bg-[#00f0ff]/20 border-[#00f0ff] text-[#80ecff] shadow-lg'
-                    : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/25'
+                className={`flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg text-xs font-semibold leading-tight text-center border transition ${
+                  active ? 'bg-[#00f0ff]/20 border-[#00f0ff] text-white' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:border-white/25'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -429,11 +415,11 @@ export default function ShopModal({
               {/* Firearms Unlock Section */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
                     <Crosshair className="w-3.5 h-3.5 text-[#ff2a85]" />
                     GULF OUTFITTERS FIREARMS (UNLOCK WEAPONS)
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Permanent Locker Unlocks
                   </span>
                 </div>
@@ -469,7 +455,7 @@ export default function ShopModal({
                         </div>
 
                         {owned ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
                             <Check className="w-3.5 h-3.5" />
                             OWNED
                           </span>
@@ -478,9 +464,9 @@ export default function ShopModal({
                             type="button"
                             disabled={!canAfford || busyId === w.id}
                             onClick={() => handleBuyItem(w)}
-                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-amber-400 to-emerald-400 hover:from-amber-300 hover:to-emerald-300 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                           >
-                            BUY ${w.cost.toLocaleString()}
+                            BUY ${w.cost.toLocaleString('en-US')}
                           </button>
                         )}
                       </div>
@@ -492,11 +478,11 @@ export default function ShopModal({
               {/* Tactical Gear, Buffs & Bodyguard */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#80ecff] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#80ecff] flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-[#00f0ff]" />
                     TACTICAL GEAR, BUFFS &amp; BODYGUARD
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Instant Supply Drop
                   </span>
                 </div>
@@ -548,12 +534,12 @@ export default function ShopModal({
                                 {item.name}
                               </span>
                               {isBodyguard && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/60 font-display text-[9px] font-black uppercase tracking-wider text-emerald-200">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/60 font-display text-xs font-black uppercase tracking-wider text-emerald-200">
                                   AI ALLY 90s
                                 </span>
                               )}
                               {isHeavyArmor && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-display text-[9px] font-black uppercase tracking-wider text-[#80ecff]">
+                                <span className="px-1.5 py-0.5 rounded bg-[#00f0ff]/20 border border-[#00f0ff]/60 font-display text-xs font-black uppercase tracking-wider text-[#80ecff]">
                                   150 ARMOR
                                 </span>
                               )}
@@ -565,15 +551,9 @@ export default function ShopModal({
                           type="button"
                           disabled={!canAfford || busyId === item.id}
                           onClick={() => handleBuyItem(item)}
-                          className={`shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition ${
-                            isBodyguard
-                              ? 'bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:from-[#ffe57f] hover:to-emerald-300'
-                              : isHeavyArmor
-                              ? 'bg-gradient-to-r from-[#00f0ff] to-[#ff70b8] hover:from-[#67f6ff] hover:to-[#ff8cc5]'
-                              : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400'
-                          }`}
+                          className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                         >
-                          ${item.cost.toLocaleString()}
+                          ${item.cost.toLocaleString('en-US')}
                         </button>
                       </div>
                     );
@@ -588,11 +568,11 @@ export default function ShopModal({
               {/* 1986 Barber Shop — Hairstyles (7) + Hair Dye Swatches (6) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#00f0ff] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#00f0ff] flex items-center gap-1.5">
                     <Scissors className="w-3.5 h-3.5 text-[#00f0ff]" />
                     1986 BARBER SHOP — HAIRSTYLES ({HAIR_STYLES_SHOP.length})
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Unlocked: {ownedHairSet.size}/{HAIR_STYLES_SHOP.length}
                   </span>
                 </div>
@@ -627,13 +607,13 @@ export default function ShopModal({
                           <div className="font-display text-xs font-bold uppercase tracking-wide text-white truncate">
                             {h.name}
                           </div>
-                          <div className="text-[11px] text-white/60 truncate">
+                          <div className="text-xs text-white/60 truncate">
                             {h.desc || '1986 Solmar salon cut'}
                           </div>
                         </div>
 
                         {equipped ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-[#00f0ff]/20 border border-[#00f0ff] text-[#80ecff]">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-[#00f0ff]/20 border border-[#00f0ff] text-[#80ecff]">
                             <Check className="w-3 h-3" />
                             EQUIPPED
                           </span>
@@ -644,7 +624,7 @@ export default function ShopModal({
                             onClick={() =>
                               handleEquipAppearancePatch({ hairStyle: styleKey }, h.name, buyKey)
                             }
-                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
                           >
                             EQUIP
                           </button>
@@ -653,9 +633,9 @@ export default function ShopModal({
                             type="button"
                             disabled={!canAfford || busyId === buyKey}
                             onClick={() => handleBuyItem(h, buyKey)}
-                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold bg-gradient-to-r from-[#00c6ff] to-[#00f0ff] hover:from-[#38e8ff] hover:to-[#7ef9ff] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                           >
-                            BUY ${h.cost.toLocaleString()}
+                            BUY ${h.cost.toLocaleString('en-US')}
                           </button>
                         )}
                       </div>
@@ -669,11 +649,11 @@ export default function ShopModal({
                   style={{ backgroundColor: 'rgba(5, 3, 14, 0.72)' }}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-[11px] font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+                    <span className="font-display text-xs font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
                       <Palette className="w-3.5 h-3.5 text-[#ff5fa2]" />
                       HAIR DYE SWATCHES ({HAIR_COLORS_SHOP.length} COLORS)
                     </span>
-                    <span className="font-mono text-[10px] text-white/60">
+                    <span className="font-mono text-xs text-white/60">
                       Active: {hairColor}
                     </span>
                   </div>
@@ -726,11 +706,11 @@ export default function ShopModal({
                             className="w-6 h-6 rounded-full border-2 border-white/60 shrink-0"
                             style={{ backgroundColor: c.color }}
                           />
-                          <span className="text-[10px] font-semibold text-white truncate w-full text-center">
+                          <span className="text-xs font-semibold text-white truncate w-full text-center">
                             {c.name}
                           </span>
                           <span
-                            className={`text-[9px] font-mono font-bold uppercase ${
+                            className={`text-xs font-mono font-bold uppercase ${
                               active
                                 ? 'text-pink-200'
                                 : owned
@@ -750,11 +730,11 @@ export default function ShopModal({
               {/* Accessories (5 Items) */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#ffd84d]" />
                     ACCESSORIES ({ACCESSORIES_SHOP.length} ITEMS)
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Active: {accessory}
                   </span>
                 </div>
@@ -795,13 +775,13 @@ export default function ShopModal({
                           <div className="font-display text-xs font-bold uppercase tracking-wide text-white truncate">
                             {a.name}
                           </div>
-                          <div className="text-[11px] text-white/60 truncate">
+                          <div className="text-xs text-white/60 truncate">
                             {a.desc || '1986 Solmar signature accessory'}
                           </div>
                         </div>
 
                         {equipped ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-amber-400/20 border border-[#ffd84d] text-[#ffd84d]">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-amber-400/20 border border-[#ffd84d] text-[#ffd84d]">
                             <Check className="w-3 h-3" />
                             EQUIPPED
                           </span>
@@ -812,7 +792,7 @@ export default function ShopModal({
                             onClick={() =>
                               handleEquipAppearancePatch({ accessory: accKey }, a.name, buyKey)
                             }
-                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
                           >
                             EQUIP
                           </button>
@@ -821,9 +801,9 @@ export default function ShopModal({
                             type="button"
                             disabled={!canAfford || busyId === buyKey}
                             onClick={() => handleBuyItem(a, buyKey)}
-                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold bg-gradient-to-r from-[#ffd84d] to-[#ff70b8] hover:from-[#ffe27a] hover:to-[#ff8cc5] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            className="shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                           >
-                            BUY ${a.cost.toLocaleString()}
+                            BUY ${a.cost.toLocaleString('en-US')}
                           </button>
                         )}
                       </div>
@@ -835,11 +815,11 @@ export default function ShopModal({
               {/* 1986 Designer Wardrobe (10 Outfits) */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ff70b8] flex items-center gap-1.5">
                     <Shirt className="w-3.5 h-3.5 text-[#ff2a85]" />
                     1986 DESIGNER WARDROBE ({DESIGNER_OUTFITS_SHOP.length} OUTFITS)
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Owned: {ownedOutfitsSet.size}/{DESIGNER_OUTFITS_SHOP.length}
                   </span>
                 </div>
@@ -893,7 +873,7 @@ export default function ShopModal({
                         </div>
 
                         {equipped ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-[#ff2a85]/25 border border-[#ff5fa2] text-pink-200">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-[#ff2a85]/25 border border-[#ff5fa2] text-pink-200">
                             <Check className="w-3.5 h-3.5" />
                             EQUIPPED
                           </span>
@@ -902,7 +882,7 @@ export default function ShopModal({
                             type="button"
                             disabled={busyId === o.id}
                             onClick={() => handleEquipOutfit(o)}
-                            className="shrink-0 px-3.5 py-2 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 transition"
                           >
                             EQUIP
                           </button>
@@ -911,9 +891,9 @@ export default function ShopModal({
                             type="button"
                             disabled={!canAfford || busyId === o.id}
                             onClick={() => handleBuyItem(o)}
-                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ff2a85] to-purple-500 hover:from-[#ff4294] hover:to-purple-400 text-white disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                           >
-                            BUY ${o.cost.toLocaleString()}
+                            BUY ${o.cost.toLocaleString('en-US')}
                           </button>
                         )}
                       </div>
@@ -925,11 +905,11 @@ export default function ShopModal({
               {/* Permanent Solmar Empire Perks (4 Skills) */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="font-display text-[11px] font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
+                  <h3 className="font-display text-xs font-black uppercase tracking-widest text-[#ffd84d] flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-[#ffd84d]" />
                     PERMANENT SOLMAR EMPIRE PERKS ({PLAYER_PERKS_SHOP.length} SKILLS)
                   </h3>
-                  <span className="font-mono text-[10px] text-white/60">
+                  <span className="font-mono text-xs text-white/60">
                     Unlocked: {ownedPerksSet.size}/{PLAYER_PERKS_SHOP.length}
                   </span>
                 </div>
@@ -965,7 +945,7 @@ export default function ShopModal({
                         </div>
 
                         {unlocked ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                          <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
                             <Check className="w-3.5 h-3.5" />
                             UNLOCKED
                           </span>
@@ -974,9 +954,9 @@ export default function ShopModal({
                             type="button"
                             disabled={!canAfford || busyId === p.id}
                             onClick={() => handleBuyItem(p)}
-                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ffd84d] to-emerald-400 hover:from-[#ffe27a] hover:to-emerald-300 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                            className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                           >
-                            UNLOCK ${p.cost.toLocaleString()}
+                            UNLOCK ${p.cost.toLocaleString('en-US')}
                           </button>
                         )}
                       </div>
@@ -1021,11 +1001,11 @@ export default function ShopModal({
                         <span className="font-display text-xs font-bold uppercase tracking-wide text-white">
                           {prop.name}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
+                        <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
                           {prop.district}
                         </span>
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                          +${prop.incomePerCycle.toLocaleString()} / 60s
+                        <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                          +${prop.incomePerCycle.toLocaleString('en-US')} / 60s
                         </span>
                       </div>
                       <div className="text-xs text-white/70 mt-0.5">{prop.perk}</div>
@@ -1033,7 +1013,7 @@ export default function ShopModal({
                   </div>
 
                   {owned ? (
-                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
                       <Check className="w-3.5 h-3.5" />
                       OWNED
                     </span>
@@ -1042,9 +1022,9 @@ export default function ShopModal({
                       type="button"
                       disabled={!canAfford || busyId === prop.id}
                       onClick={() => handleBuyProperty(prop)}
-                      className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-amber-400 to-emerald-400 hover:from-amber-300 hover:to-emerald-300 text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                      className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                     >
-                      ${prop.cost.toLocaleString()}
+                      ${prop.cost.toLocaleString('en-US')}
                     </button>
                   )}
                 </div>
@@ -1088,9 +1068,9 @@ export default function ShopModal({
                     type="button"
                     disabled={!canAfford || busyId === vip.id}
                     onClick={() => handleBuyVip(vip)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ff2a85] to-[#ff70b8] hover:from-[#ff4294] hover:to-[#ff8ac4] text-white disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                    className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                   >
-                    ${vip.cost.toLocaleString()}
+                    ${vip.cost.toLocaleString('en-US')}
                   </button>
                 </div>
               );
@@ -1135,7 +1115,7 @@ export default function ShopModal({
                         <Wrench className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-white/60">
+                        <div className="text-xs font-mono uppercase tracking-wider text-white/60">
                           Active Bay Vehicle
                         </div>
                         <div className="font-display text-xs font-black uppercase tracking-wider text-white truncate">
@@ -1145,21 +1125,21 @@ export default function ShopModal({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 font-mono text-[10px] font-bold text-cyan-200">
+                      <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 font-mono text-xs font-bold text-cyan-200">
                         HP {activeVehicle.maxHp || 100}
                       </span>
                       {activeVehicle.turbo && (
-                        <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-[#ffd84d]/60 font-display text-[10px] font-bold uppercase text-[#ffd84d]">
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-[#ffd84d]/60 font-display text-xs font-bold uppercase text-[#ffd84d]">
                           TURBO
                         </span>
                       )}
                       {activeVehicle.bulletproofTires && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/60 font-display text-[10px] font-bold uppercase text-emerald-300">
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/60 font-display text-xs font-bold uppercase text-emerald-300">
                           KEVLAR TIRES
                         </span>
                       )}
                       {activeVehicle.customUnderglow && (
-                        <span className="px-2 py-0.5 rounded-lg bg-[#ff2a85]/20 border border-[#ff5fa2]/60 font-display text-[10px] font-bold uppercase text-pink-200">
+                        <span className="px-2 py-0.5 rounded-lg bg-[#ff2a85]/20 border border-[#ff5fa2]/60 font-display text-xs font-bold uppercase text-pink-200">
                           UNDERGLOW
                         </span>
                       )}
@@ -1172,10 +1152,10 @@ export default function ShopModal({
                     style={{ backgroundColor: 'rgba(5, 3, 14, 0.75)' }}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-display text-[11px] font-black uppercase tracking-widest text-[#80ecff]">
+                      <span className="font-display text-xs font-black uppercase tracking-widest text-[#80ecff]">
                         1986 Paint &amp; Neon Swatch
                       </span>
-                      <span className="font-mono text-[11px] text-[#ffd84d]">
+                      <span className="font-mono text-xs text-[#ffd84d]">
                         {selectedPaint.name}
                       </span>
                     </div>
@@ -1203,7 +1183,7 @@ export default function ShopModal({
                                 boxShadow: selected ? `0 0 10px ${swatch.neon}` : 'none',
                               }}
                             />
-                            <span className="text-[9px] font-mono text-white/75 truncate w-full text-center">
+                            <span className="text-xs font-mono text-white/75 truncate w-full text-center">
                               {swatch.name.split(' ')[1] || swatch.name}
                             </span>
                           </button>
@@ -1262,7 +1242,7 @@ export default function ShopModal({
                           </div>
 
                           {isInstalled ? (
-                            <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+                            <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-display text-xs font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400 text-emerald-300">
                               <Check className="w-3.5 h-3.5" />
                               INSTALLED
                             </span>
@@ -1271,9 +1251,9 @@ export default function ShopModal({
                               type="button"
                               disabled={!canAfford || busyId === u.id}
                               onClick={() => handleInstallUpgrade(u)}
-                              className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-gradient-to-r from-[#ffd84d] to-[#ff70b8] hover:from-[#ffe27a] hover:to-[#ff8cc5] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                              className="shrink-0 px-3.5 py-2 rounded-xl font-mono text-xs font-bold bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                             >
-                              INSTALL ${u.cost.toLocaleString()}
+                              INSTALL ${u.cost.toLocaleString('en-US')}
                             </button>
                           )}
                         </div>
@@ -1295,7 +1275,7 @@ export default function ShopModal({
                   <strong className="text-[#ffd84d] uppercase font-display tracking-wider">
                     🚗 {dealershipName || 'Gulfside Motors & Ocean Drive Exotics'}
                   </strong>
-                  <div className="text-[11px] text-white/75 mt-0.5">
+                  <div className="text-xs text-white/75 mt-0.5">
                     Every vehicle has authentic 1986 top speed, real weight (kg), fuel type &amp; custom engine sound. Delivered outside the showroom with 100% fuel!
                   </div>
                 </div>
@@ -1322,23 +1302,23 @@ export default function ShopModal({
                             />
                             {v.name}
                           </div>
-                          <div className="text-[10px] font-mono text-white/60 uppercase mt-0.5">
-                            {v.category} &bull; {v.mass.toLocaleString()} kg &bull; ⛽ {fuelInfo.label || fuelInfo.short}
+                          <div className="text-xs font-mono text-white/60 uppercase mt-0.5">
+                            {v.category} &bull; {v.mass.toLocaleString('en-US')} kg &bull; ⛽ {fuelInfo.label || fuelInfo.short}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 font-mono text-[10px] font-bold text-cyan-200 shrink-0">
+                        <span className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 font-mono text-xs font-bold text-cyan-200 shrink-0">
                           {topKmh}–{nitroKmh} km/h
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-1">
                         <span className="font-mono text-xs font-bold text-emerald-300">
-                          ${v.price.toLocaleString()}
+                          ${v.price.toLocaleString('en-US')}
                         </span>
                         <button
                           type="button"
                           disabled={!canAfford || busyId === `dealer-${v.model}`}
                           onClick={() => handleBuyDealership(v)}
-                          className="px-3 py-1.5 rounded-lg font-display text-[11px] font-black uppercase tracking-wider bg-gradient-to-r from-[#00f0ff] to-[#34d399] hover:from-[#5ef6ff] hover:to-[#6ee7b7] text-slate-950 disabled:from-white/10 disabled:to-white/10 disabled:text-white/35 transition"
+                          className="px-3 py-1.5 rounded-lg font-display text-xs font-black uppercase tracking-wider bg-[#ffd84d] hover:bg-[#ffe57f] text-slate-950 disabled:bg-white/10 disabled:text-white/35 transition"
                         >
                           {busyId === `dealer-${v.model}` ? 'DELIVERING...' : 'BUY VEHICLE'}
                         </button>
@@ -1371,11 +1351,11 @@ export default function ShopModal({
                     <span className="font-display text-xs font-bold uppercase tracking-wide text-white">
                       {job.title}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono text-[10px] font-bold text-emerald-300">
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono text-xs font-bold text-emerald-300">
                       {job.pay}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-[#00f0ff]">{job.key}</div>
+                  <div className="font-mono text-xs text-[#00f0ff]">{job.key}</div>
                   <div className="text-xs text-white/70">{job.desc}</div>
                 </div>
               ))}

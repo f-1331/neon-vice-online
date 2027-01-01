@@ -88,10 +88,10 @@ const PERK_SHOP_ITEMS = {
 const VALID_PERK_IDS = new Set(Object.keys(PERK_SHOP_ITEMS));
 
 const WEAPON_SHOP_ITEMS = {
-  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 500, name: 'Colt .45 Pistol', desc: 'Unlocks Colt .45 Pistol' },
-  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 3250, name: 'MAC-10 SMG', desc: 'Unlocks MAC-10 SMG' },
+  'weapon-pistol': { id: 'weapon-pistol', weaponId: 'pistol', cost: 500, name: 'Harbor .45 Pistol', desc: 'Unlocks Harbor .45 Pistol' },
+  'weapon-smg': { id: 'weapon-smg', weaponId: 'smg', cost: 3250, name: 'Rattler SMG', desc: 'Unlocks Rattler SMG' },
   'weapon-shotgun': { id: 'weapon-shotgun', weaponId: 'shotgun', cost: 5750, name: 'Chrome Shotgun', desc: 'Unlocks Chrome Shotgun' },
-  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 11000, name: 'PSG-1 Sniper', desc: 'Unlocks PSG-1 Sniper' },
+  'weapon-sniper': { id: 'weapon-sniper', weaponId: 'sniper', cost: 11000, name: 'Longreach Sniper', desc: 'Unlocks Longreach Sniper' },
   'weapon-rpg': { id: 'weapon-rpg', weaponId: 'rpg', cost: 21000, name: 'RPG Launcher', desc: 'Unlocks RPG Launcher' },
 };
 
@@ -1949,7 +1949,7 @@ export class LocalSoloSocket {
           idPrefix: 'ko',
           killerId: 'npc-hostile',
           killerName: String(payload?.source || 'Angry Driver').slice(0, 32),
-          weaponName: 'Fists',
+          weaponName: 'Knocked Out',
           busted: false,
         });
       }
@@ -2444,7 +2444,7 @@ export class LocalSoloSocket {
           return ack?.({ ok: true, command: '/unstuck' });
         }
         if (cmd === '/clear') {
-          this._dispatch('chat:system', { id: `sys-${now}`, text: 'Chat history cleared.', ts: now });
+          this._dispatch('chat:system', { id: `sys-${now}`, text: 'Chat history cleared.', ts: now, clear: true });
           return ack?.({ ok: true, command: '/clear' });
         }
         this._dispatch('chat:system', { id: `sys-${now}`, text: `Unknown command "${cmd}". Type /help for available commands.`, ts: now });

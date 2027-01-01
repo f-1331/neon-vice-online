@@ -47,7 +47,8 @@ const roomState = () => {
 const takeOver = (t, state) => {
   t.mock.method(P2PHostSocket.prototype, '_claimRoomCode', () => {});
   const next = new P2PHostSocket({ nickname: 'Beta', roomName: 'Test city' });
-  next.resume(state, { selfId: 'beta', roomCode: 'ABC123', secrets: { roomKey: 'key', password: 'pw' }, listeners: new Map() });
+  const seats = { gama: prove('seat', 'gama-seat'), beta: prove('seat', 'beta-seat') };
+  next.resume(state, { selfId: 'beta', roomCode: 'ABC123', secrets: { roomKey: 'key', password: 'pw', invite: 'OLDTOKEN', seats }, listeners: new Map() });
   t.after(() => next.destroy());
   return next;
 };
@@ -89,7 +90,8 @@ test('A returning friend proves membership; strangers and kicked players do not 
   state.room.isPrivate = true;
   state.players[2].cash = 55;
   const next = takeOver(t, state);
-  const come = async (peer, hello, key) => {
+  assert.equal(next.roomMeta.code, 'ABC123-OLDTOKEN', 'links already sent keep working');
+  const come = async (peer, hello, key, seat = `${peer}-seat`) => {
     const conn = fakeConn(peer);
     next._handleIncomingConnection(conn);
     conn.fire('data', { type: 'p2p:hello', nickname: 'Gama', ...hello, ...(key && { nonce: 'n' }) });
@@ -97,7 +99,7 @@ test('A returning friend proves membership; strangers and kicked players do not 
     if (key) {
       const challenge = conn.sent.shift();
       if (key === next.roomKey) assert.equal(challenge.proof, prove(`host|${peer}|n`, key));
-      conn.fire('data', { type: 'p2p:proof', proof: prove(`guest|${peer}|${challenge.nonce}`, key) });
+      conn.fire('data', { type: 'p2p:proof', proof: prove(`guest|${peer}|${challenge.nonce}`, key), seat });
       await answered(conn);
     }
     return conn;
@@ -107,17 +109,23 @@ test('A returning friend proves membership; strangers and kicked players do not 
   assert.equal(fake.sent[0].ok, false);
   assert.equal(JSON.stringify(fake.sent).includes('roomKey'), false);
 
+  // the room key alone does not give another friend's place
+  assert.equal((await come('gama', {}, 'key', 'beta-seat')).sent[0].ok, false);
+  assert.equal((await come('gama', {}, 'key', null)).sent[0].ok, false);
+
   const back = await come('gama', {}, 'key');
   assert.equal(back.sent[0].ok, true);
   assert.equal(next.players.get('gama').cash, 55);
+  assert.equal(JSON.stringify([back.sent, next.getSnapshot(true)]).includes('gama-seat'), false);
 
   // reconnects before the old line is noticed as dead
   let again = await come('gama', {}, 'key');
   assert.ok(next.players.has('gama') && next.connections.get('gama') === again);
 
-  // the line was noticed as dead: the same money is waiting on return
+  // the line was noticed as dead: the same money is waiting on return, for its owner only
   again.close();
   assert.equal(next.players.has('gama'), false);
+  assert.equal((await come('gama', {}, 'key', 'guess')).sent[0].ok, false);
   again = await come('gama', {}, 'key');
   assert.equal(next.players.get('gama').cash, 55);
 
@@ -144,7 +152,8 @@ test('A returning friend proves membership; strangers and kicked players do not 
 test('A guest never gives the password to whoever answers, nor accepts a host without the room key', async () => {
   const guest = new P2PClientSocket({ roomCode: 'ABC123', nickname: 'Gama', password: 'pw' });
   guest.id = 'gama';
-  guest._secrets = { roomKey: 'key', password: 'pw' };
+  guest._secrets = { roomKey: 'key', password: 'pw', seat: 'mine' };
+  const lines = [];
   const { state } = roomState();
   let answer;
   guest.peer = {
@@ -152,6 +161,7 @@ test('A guest never gives the password to whoever answers, nor accepts a host wi
     off() {},
     connect: (id) => {
       const conn = fakeConn(id);
+      lines.push(conn);
       setTimeout(() => {
         conn.fire('open');
         assert.equal('password' in conn.sent[0], false);
@@ -166,6 +176,9 @@ test('A guest never gives the password to whoever answers, nor accepts a host wi
   assert.equal(guest.conn, null);
   answer = (hello) => prove(`host|gama|${hello.nonce}`);
   assert.equal(await guest._askHost('beta'), 'joined');
+  assert.equal(JSON.stringify(lines[0].sent).includes('mine'), false);
+  await settle();
+  assert.equal(lines[1].sent.find((m) => m.type === 'p2p:proof').seat, 'mine');
   clearInterval(guest._hostWatch);
 });
 

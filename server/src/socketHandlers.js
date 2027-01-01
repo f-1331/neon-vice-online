@@ -839,7 +839,7 @@ export function registerSocketHandlers(io, roomManager, rateLimiter) {
           room.chatHistory.length = 0;
           io.to(`room:${room.id}`).emit(
             'chat:system',
-            makeSys(`${player.nickname} cleared the chat history.`)
+            { ...makeSys(`${player.nickname} cleared the chat history.`), clear: true }
           );
           return ack?.({ ok: true, command: '/clear' });
         }

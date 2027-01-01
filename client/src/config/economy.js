@@ -104,7 +104,7 @@ export const PROPERTIES = [
 
 export const TACTICAL_GEAR_ITEMS = [
   { id: 'medkit', name: 'First Aid Medkit', cost: 360, desc: 'Restores full 100 HP immediately.' },
-  { id: 'armor', name: 'Street Kevlar Vest', cost: 660, desc: 'Refills 100 Body Armor against gunfire.' },
+  { id: 'armor', name: 'Street Armor Vest', cost: 660, desc: 'Refills 100 Body Armor against gunfire.' },
   { id: 'heavy_armor', name: 'SWAT Titanium Plate', cost: 1440, desc: 'Overcharges Body Armor to 150 HP for heavy raids!' },
   { id: 'pistol_ammo', name: 'Box of Pistol Rounds', cost: 45, desc: '48 rounds for the .45 pistol.' },
   { id: 'ammo', name: 'Full 6-Weapon Ammo Crate', cost: 420, desc: 'Refills full mag + reserve ammo for all owned guns.' },
@@ -118,9 +118,9 @@ export const TACTICAL_GEAR_ITEMS = [
 export const DESIGNER_OUTFITS_SHOP = [
   { id: 'outfit-tommy-hawaiian', outfitId: 'tommy-hawaiian', name: 'Night Courier Jacket', cost: 0, color: '#ffb020', desc: 'Charcoal dispatch jacket with an amber sash.' },
   { id: 'outfit-beach-shorts', outfitId: 'beach-shorts', name: 'Palmetto Beach Lifeguard', cost: 900, color: '#fb7185', desc: 'Coral tank shirt, teal beach shorts & crisp white sneakers.' },
-  { id: 'outfit-vice-white', outfitId: 'vice-white', name: 'Linen White Linen Suit', cost: 1750, color: '#f8fafc', desc: 'Crisp Miami pinstripe blazer & pastel tee.' },
+  { id: 'outfit-vice-white', outfitId: 'vice-white', name: 'Linen White Linen Suit', cost: 1750, color: '#f8fafc', desc: 'Crisp Solmar pinstripe blazer & pastel tee.' },
   { id: 'outfit-neon-pink', outfitId: 'neon-pink', name: 'Ocean Drive Neon Pink', cost: 2100, color: '#ff2a85', desc: 'High-roller Club Meridian nightlife blazer.' },
-  { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', name: 'Miami Cyan Cruiser', cost: 2400, color: '#00f0ff', desc: 'Electric synthwave Riviera resort fit.' },
+  { id: 'outfit-miami-cyan', outfitId: 'miami-cyan', name: 'Solmar Cyan Cruiser', cost: 2400, color: '#00f0ff', desc: 'Electric synthwave Riviera resort fit.' },
   { id: 'outfit-biker-leather', outfitId: 'biker-leather', name: 'Riptide Rock Leather Biker', cost: 2700, color: '#dc2626', desc: 'Black leather biker jacket, crimson tee, dark jeans & combat boots.' },
   { id: 'outfit-golf-club', outfitId: 'golf-club', name: 'Fairway Cay Country Club', cost: 3100, color: '#6ee7b7', desc: 'Mint country club polo, cream slacks & pastel loafers.' },
   { id: 'outfit-sunset-gold', outfitId: 'sunset-gold', name: 'Sunset Gold Kingpin', cost: 4750, color: '#ffd84d', desc: 'Orchid Key boss tailored gold-accent suit.' },
@@ -135,7 +135,7 @@ export const HAIR_STYLES_SHOP = [
   { id: 'hair-slickback', hairStyle: 'slickback', name: 'Wall Street Slick-Back', cost: 550, desc: 'High-gloss gelled-back 1986 executive style.' },
   { id: 'hair-afro', hairStyle: 'afro', name: '80s Retro Afro', cost: 700, desc: 'Voluminous 1980s Palmetto Beach disco afro.' },
   { id: 'hair-mohawk', hairStyle: 'mohawk', name: 'Solmar Punk Mohawk', cost: 800, desc: 'Spiked Riptide Rock downtown punk fin ridge.' },
-  { id: 'hair-long-wave', hairStyle: 'long-wave', name: 'Miami Surfer Waves', cost: 900, desc: 'Flowing feathered 1986 surfer side & back locks.' },
+  { id: 'hair-long-wave', hairStyle: 'long-wave', name: 'Solmar Surfer Waves', cost: 900, desc: 'Flowing feathered 1986 surfer side & back locks.' },
 ];
 
 export const HAIR_COLORS_SHOP = [
@@ -151,7 +151,7 @@ export const ACCESSORIES_SHOP = [
   { id: 'acc-aviators', accessoryId: 'aviators', name: '1986 Wayfarer Aviators', cost: 0, color: '#eab308', desc: 'Signature 1986 gold-bridge Wayfarer sunglasses.' },
   { id: 'acc-none', accessoryId: 'none', name: 'No Eyewear / Clean', cost: 0, color: '#94a3b8', desc: 'Clean unshaded look with zero eyewear.' },
   { id: 'acc-neon-visor', accessoryId: 'neon-visor', name: 'Palmetto Beach Neon Visor', cost: 800, color: '#00f0ff', desc: 'Glowing cyan & hot-pink 1986 boardwalk visor.' },
-  { id: 'acc-gold-chain', accessoryId: 'gold-chain', name: 'Miami 24K Gold Chain', cost: 1200, color: '#facc15', desc: 'Heavy 24K Miami Cuban gold chain + aviators.' },
+  { id: 'acc-gold-chain', accessoryId: 'gold-chain', name: 'Solmar 24K Gold Chain', cost: 1200, color: '#facc15', desc: 'Heavy 24K Solmar Cuban gold chain + aviators.' },
   { id: 'acc-fedora', accessoryId: 'fedora', name: 'Solmar Panama Fedora Hat', cost: 1450, color: '#f8fafc', desc: 'Crisp Panama fedora with synthwave ribbon + aviators.' },
 ];
 
@@ -163,7 +163,7 @@ export const PLAYER_PERKS_SHOP = [
 ];
 
 export const VICE_CHALLENGES = [
-  { id: 'ch_drift', title: 'Drift 300m', desc: 'Slide sideways for 300m through Miami corners.', goal: 300, unit: 'm', reward: 25, type: 'drift' },
+  { id: 'ch_drift', title: 'Drift 300m', desc: 'Slide sideways for 300m through Solmar corners.', goal: 300, unit: 'm', reward: 25, type: 'drift' },
   { id: 'ch_speed', title: 'Reach 150 km/h', desc: 'Blast past 150 km/h on any Solmar road.', goal: 150, unit: 'km/h', reward: 20, type: 'speed' },
   { id: 'ch_climb', title: 'Climb Mt. Solmar >35m', desc: 'Scale above 35m elevation in Mt. Solmar Highlands.', goal: 35, unit: 'm', reward: 33, type: 'altitude' },
   { id: 'ch_casino', title: 'Win 1 Casino Bet', desc: 'Score a winning bet at any 1986 Solmar Casino.', goal: 1, unit: 'win', reward: 25, type: 'casino' },
@@ -174,14 +174,14 @@ export const WEAPON_SHOP_ITEMS = [
   {
     id: 'weapon-pistol',
     weaponId: 'pistol',
-    name: 'Colt .45 Pistol',
+    name: 'Harbor .45 Pistol',
     cost: 500,
     desc: 'Semi-auto 1986 sidearm. Reliable accuracy & fast reload.',
   },
   {
     id: 'weapon-smg',
     weaponId: 'smg',
-    name: 'MAC-10 Submachine Gun',
+    name: 'Rattler Submachine Gun',
     cost: 3250,
     desc: 'Rapid-fire 32-round street sweeper. Great for drive-bys.',
   },
@@ -195,14 +195,14 @@ export const WEAPON_SHOP_ITEMS = [
   {
     id: 'weapon-sniper',
     weaponId: 'sniper',
-    name: 'PSG-1 Tactical Sniper',
+    name: 'Longreach Sniper',
     cost: 11000,
     desc: '6x optical laser zoom rifle with 2x headshot multiplier.',
   },
   {
     id: 'weapon-rpg',
     weaponId: 'rpg',
-    name: 'RPG-7 Rocket Launcher',
+    name: 'Comet Rocket Launcher',
     cost: 21000,
     desc: 'Heavy anti-vehicle & anti-chopper explosive launcher.',
   },
@@ -343,7 +343,7 @@ export const VEHICLE_CUSTOMS_UPGRADES = [
     id: 'respray',
     name: '1986 Metallic Respray',
     cost: 750,
-    desc: 'Fresh gloss paint job & dent repair in your chosen Miami color.',
+    desc: 'Fresh gloss paint job & dent repair in your chosen Solmar color.',
   },
   {
     id: 'underglow',
@@ -353,7 +353,7 @@ export const VEHICLE_CUSTOMS_UPGRADES = [
   },
   {
     id: 'bulletproof_tires',
-    name: 'Bulletproof Kevlar Tires',
+    name: 'Bulletproof Armor-Weave Tires',
     cost: 3000,
     desc: '100% immune to SPD 3+ Star Spike Strips & tire blowouts.',
   },
@@ -373,11 +373,11 @@ export const VEHICLE_CUSTOMS_UPGRADES = [
 
 export const CUSTOMS_PAINT_SWATCHES = [
   { id: 'vice-pink', name: 'Solmar Pink', color: '#ff2a85', neon: '#ff5fa2' },
-  { id: 'miami-cyan', name: 'Miami Cyan', color: '#00d9ff', neon: '#00f0ff' },
+  { id: 'miami-cyan', name: 'Solmar Cyan', color: '#00d9ff', neon: '#00f0ff' },
   { id: 'testarossa-red', name: 'Crimson Red', color: '#dc2626', neon: '#ff5555' },
   { id: 'sunset-gold', name: 'Sunset Gold', color: '#f59e0b', neon: '#ffd84d' },
-  { id: 'pearl-white', name: 'Cocaine White', color: '#f8fafc', neon: '#38bdf8' },
+  { id: 'pearl-white', name: 'Coconut White', color: '#f8fafc', neon: '#38bdf8' },
   { id: 'emerald-gt', name: 'Emerald GT', color: '#10b981', neon: '#34d399' },
-  { id: 'sunset-orange', name: 'Miami Orange', color: '#f97316', neon: '#fb923c' },
+  { id: 'sunset-orange', name: 'Solmar Orange', color: '#f97316', neon: '#fb923c' },
   { id: 'midnight-black', name: 'Midnight Stealth', color: '#18181b', neon: '#c084fc' },
 ];

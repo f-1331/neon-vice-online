@@ -72,6 +72,15 @@ const CAMERA_MODES = [
   },
 ];
 
+// Extra metres back and up for the bodies that would otherwise fill the screen, closer in for the bikes that got lost in it
+const CHASE_ROOM = {
+  bus: [4, 1.5], firetruck: [3.2, 1.3], boxtruck: [2.6, 1.6], trawler: [4, 2.6], limo: [2, 0.3],
+  rhino: [2.6, 1.3], icecream: [1.8, 1.5], ambulance: [1.5, 0.8], camper: [1.2, 0.8], van: [1.2, 0.8],
+  squalo: [1.6, 0.2], skimmer: [2.6, 0.6], dodo: [2.6, 0.6], rancher: [0.6, 0.4],
+  pcj600: [-2.1, -0.4], chopper: [-1.9, -0.35], scooter: [-2.4, -0.45],
+};
+const NO_ROOM = [0, 0];
+
 // Framerate-independent exponential smoothing helper
 function damp(current, target, lambda, dt) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
@@ -102,6 +111,9 @@ export class CameraDirector {
     this._shoulderX = initial.shoulderX;
     this._currentFov = camera?.fov || initial.fov;
     this._safeDist = initial.dist;
+    this._free = 1;
+    this._leadX = 0;
+    this._leadZ = 0;
 
     // Trauma-based smooth damped camera shake
     this._trauma = 0;
@@ -139,8 +151,11 @@ export class CameraDirector {
     camPitch = 0.24,
     isDriving = false,
     isHelicopter = false,
+    model = null,
     sniperZoom = false,
     speedAbs = 0,
+    velX = 0,
+    velZ = 0,
     maxSpeed = 47,
     nitroActive = false,
   }) {
@@ -153,6 +168,7 @@ export class CameraDirector {
     const safeMaxSpeed = maxSpeed > 0 ? maxSpeed : 47;
     const absSpeed = Math.max(0, Math.abs(speedAbs || 0));
     const speedRatio = isDriving ? Math.min(1, absSpeed / safeMaxSpeed) : 0;
+    const [back, up] = (isDriving && CHASE_ROOM[model]) || NO_ROOM;
 
     // 1. Dynamic FOV (ramps smoothly with speed + extra surge under Turbo Nitro / Aviation / 24° PSG-1 Sniper Scope!)
     const targetFov = sniperZoom && !isDriving
@@ -165,9 +181,9 @@ export class CameraDirector {
     const targetDist = sniperZoom && !isDriving
       ? 1.45
       : isDriving
-        ? preset.dist + (isHelicopter ? 4.6 : 0) + speedRatio * preset.speedDistGain + (nitroActive ? 0.45 : 0)
+        ? preset.dist + back + (isHelicopter ? 4.6 : 0) + speedRatio * preset.speedDistGain + (nitroActive ? 0.45 : 0)
         : preset.dist;
-    const targetPivotY = preset.pivotY + (isHelicopter ? 1.15 : 0);
+    const targetPivotY = preset.pivotY + up + (isHelicopter ? 1.15 : 0);
     const targetHeightBoost = sniperZoom && !isDriving ? 0.08 : preset.heightBoost + (isHelicopter ? 1.35 : 0);
     const targetLookYOffset = preset.lookYOffset;
     const targetShoulderX = this.rearView ? 0 : preset.shoulderX;
@@ -243,25 +259,48 @@ export class CameraDirector {
       : this._desired;
 
     // Pull in immediately on building collision, ease smoothly back out when unobstructed
-    const dx = clamped.x - pivot.x;
-    const dy = clamped.y - pivot.y;
-    const dz = clamped.z - pivot.z;
-    const clampedDist = Math.hypot(dx, dy, dz);
-
-    if (rearViewFlipped || clampedDist < this._safeDist) {
-      this._safeDist = clampedDist;
-    } else {
-      this._safeDist = damp(this._safeDist, clampedDist, 10, stepDt);
-    }
-
     let finalX = clamped.x;
     let finalY = clamped.y;
     let finalZ = clamped.z;
-    if (clampedDist > 0.0001 && this._safeDist < clampedDist) {
-      const ratio = this._safeDist / clampedDist;
-      finalX = pivot.x + dx * ratio;
-      finalY = Math.max(0.45, pivot.y + dy * ratio);
-      finalZ = pivot.z + dz * ratio;
+    if (isDriving) {
+      // Backed against a wall the camera goes up and over at the same distance, not down into the car
+      const rise = this._desired.y - pivot.y;
+      const free = horizDist > 0.01 ? Math.min(1, Math.hypot(finalX - pivot.x, finalZ - pivot.z) / horizDist) : 1;
+      this._free = rearViewFlipped || free < this._free ? free : damp(this._free, free, 5, stepDt);
+      let up = rise;
+      if (this._free < 0.999) {
+        const back = horizDist * this._free;
+        finalX = pivot.x + (this._desired.x - pivot.x) * this._free;
+        finalZ = pivot.z + (this._desired.z - pivot.z) * this._free;
+        up = Math.min(Math.sqrt(horizDist * horizDist + rise * rise - back * back), Math.max(back, 0.8) * 4.5);
+        // (eased, so a building corner crossing the view is not a jump)
+        this._up = damp(this._up ?? up, up, 14, stepDt);
+        finalY = pivot.y + this._up;
+      } else {
+        this._up = up;
+        finalY = pivot.y + rise;
+      }
+      this._safeDist = Math.hypot(finalX - pivot.x, finalY - pivot.y, finalZ - pivot.z);
+    } else {
+      this._free = 1;
+      this._up = undefined;
+      const dx = clamped.x - pivot.x;
+      const dy = clamped.y - pivot.y;
+      const dz = clamped.z - pivot.z;
+      const clampedDist = Math.hypot(dx, dy, dz);
+
+      if (rearViewFlipped || clampedDist < this._safeDist) {
+        this._safeDist = clampedDist;
+      } else {
+        this._safeDist = damp(this._safeDist, clampedDist, 10, stepDt);
+      }
+
+      if (clampedDist > 0.0001 && this._safeDist < clampedDist) {
+        const ratio = this._safeDist / clampedDist;
+        finalX = pivot.x + dx * ratio;
+        finalY = Math.max(0.45, pivot.y + dy * ratio);
+        finalZ = pivot.z + dz * ratio;
+      }
     }
 
     // 6. Smooth damped trauma shake + subtle high-speed nitro micro-rumble
@@ -297,10 +336,15 @@ export class CameraDirector {
       finalZ + rightZ * posShakeRight
     );
 
+    // Look a little ahead of where the vehicle is going, so a bend opens up before you are in it
+    const lead = isDriving && !this.rearView ? 0.085 : 0;
+    this._leadX = damp(this._leadX, THREE.MathUtils.clamp(velX * lead, -3.5, 3.5), 3, stepDt);
+    this._leadZ = damp(this._leadZ, THREE.MathUtils.clamp(velZ * lead, -3.5, 3.5), 3, stepDt);
+
     this.camera.lookAt(
-      pivot.x + rightX * lookShakeRight,
+      pivot.x + this._leadX + rightX * lookShakeRight,
       pivot.y + this._lookYOffset + lookShakeUp,
-      pivot.z + rightZ * lookShakeRight
+      pivot.z + this._leadZ + rightZ * lookShakeRight
     );
   }
 }

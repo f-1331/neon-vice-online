@@ -638,25 +638,21 @@ export default function FeedbackModal({
     }
     if (diagnostics.fps != null) items.push(`${Math.round(diagnostics.fps)} FPS`);
     if (diagnostics.vehicle) items.push(diagnostics.vehicle);
-    if (diagnostics.version) items.push(`v${diagnostics.version}`);
+    if (diagnostics.version) items.push(diagnostics.version);
     return items;
   }, [diagnostics]);
 
   const isFormTab = activeTab === 'bug' || activeTab === 'suggestion';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 pointer-events-auto">
       <div
-        className="w-full max-w-3xl rounded-2xl border-2 border-[#ff2a85]/60 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        role="dialog" aria-modal="true" aria-label="Bug report and ideas" tabIndex={-1} className="w-full max-w-3xl rounded-xl border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
         style={{ backgroundColor: 'rgba(13, 8, 28, 0.97)' }}
       >
         {/* Header */}
         <div
-          className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(255, 42, 133, 0.24) 0%, rgba(124, 42, 232, 0.18) 50%, rgba(0, 240, 255, 0.18) 100%)',
-          }}
+          className="win-head px-5 py-3 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[#ff2a85]/20 border border-[#ff5fa2]/60 flex items-center justify-center text-[#ffd84d] shrink-0">
@@ -669,10 +665,10 @@ export default function FeedbackModal({
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base font-black uppercase tracking-wider text-white truncate">
+              <h2 className="win-title truncate">
                 Solmar Feedback &amp; Bug Desk
               </h2>
-              <p className="text-[11px] text-white/70 truncate">
+              <p className="text-xs text-white/70 truncate">
                 Report issues with screenshots/video clips or pitch new 1986 ideas &bull; Pilot:{' '}
                 <span className="text-[#00f0ff] font-semibold">{nickname || 'Player'}</span>
               </p>
@@ -718,7 +714,7 @@ export default function FeedbackModal({
                 setActiveTab(tab.id);
                 setNotice({ text: '', ok: true });
               }}
-              className={`px-3 py-2 rounded-xl font-display text-[11px] font-bold uppercase tracking-wider border transition truncate ${
+              className={`px-3 py-2 rounded-xl font-display text-xs font-bold uppercase tracking-wider border transition truncate ${
                 activeTab === tab.id
                   ? tab.activeCls
                   : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/25'
@@ -759,20 +755,20 @@ export default function FeedbackModal({
                   className="rounded-xl border border-[#00f0ff]/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
                   style={{ backgroundColor: 'rgba(6, 22, 34, 0.75)' }}
                 >
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="font-display font-bold uppercase tracking-wider text-[#00f0ff]">
                       Live Diagnostics
                     </span>
                     {diagnosticsSummary.map((item) => (
                       <span
                         key={item}
-                        className="px-2 py-0.5 rounded-md bg-black/50 border border-white/10 font-mono text-[10px] text-cyan-100"
+                        className="px-2 py-0.5 rounded-md bg-black/50 border border-white/10 font-mono text-xs text-cyan-100"
                       >
                         {item}
                       </span>
                     ))}
                   </div>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-white/75 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={attachDiagnostics}
@@ -788,7 +784,7 @@ export default function FeedbackModal({
               {activeTab === 'bug' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-display uppercase tracking-wider text-white/70 mb-1.5">
+                    <label className="block text-xs font-display uppercase tracking-wider text-white/70 mb-1.5">
                       Bug Category
                     </label>
                     <select
@@ -805,7 +801,7 @@ export default function FeedbackModal({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-display uppercase tracking-wider text-white/70 mb-1.5">
+                    <label className="block text-xs font-display uppercase tracking-wider text-white/70 mb-1.5">
                       Severity Level
                     </label>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -814,7 +810,7 @@ export default function FeedbackModal({
                           key={opt.id}
                           type="button"
                           onClick={() => setSeverity(opt.id)}
-                          className={`py-2 px-1.5 rounded-xl border text-[11px] font-display font-bold uppercase tracking-wide transition ${
+                          className={`py-2 px-1.5 rounded-xl border text-xs font-display font-bold uppercase tracking-wide transition ${
                             severity === opt.id
                               ? opt.ring
                               : 'bg-black/40 border-white/10 text-white/60 hover:text-white'
@@ -828,7 +824,7 @@ export default function FeedbackModal({
                 </div>
               ) : (
                 <div>
-                  <label className="block text-[11px] font-display uppercase tracking-wider text-white/70 mb-1.5">
+                  <label className="block text-xs font-display uppercase tracking-wider text-white/70 mb-1.5">
                     Feature Category
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -852,7 +848,7 @@ export default function FeedbackModal({
 
               {/* Title */}
               <div>
-                <div className="flex justify-between text-[11px] font-display uppercase tracking-wider text-white/70 mb-1.5">
+                <div className="flex justify-between text-xs font-display uppercase tracking-wider text-white/70 mb-1.5">
                   <span>{activeTab === 'bug' ? 'Bug Summary Title' : 'Feature Idea Title'}</span>
                   <span className="font-mono text-white/45">{title.trim().length}/100</span>
                 </div>
@@ -872,7 +868,7 @@ export default function FeedbackModal({
 
               {/* Description */}
               <div>
-                <div className="flex justify-between text-[11px] font-display uppercase tracking-wider text-white/70 mb-1.5">
+                <div className="flex justify-between text-xs font-display uppercase tracking-wider text-white/70 mb-1.5">
                   <span>
                     {activeTab === 'bug'
                       ? 'Steps to Reproduce & Details'
@@ -900,7 +896,7 @@ export default function FeedbackModal({
                 style={{ backgroundColor: 'rgba(8, 5, 20, 0.75)' }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[#80ecff]">
+                  <span className="font-display text-xs font-bold uppercase tracking-wider text-[#80ecff]">
                     {activeTab === 'bug'
                       ? 'Evidence Attachments (Screenshots & Video Clip)'
                       : 'Optional Inspiration Media (Images / Video Clip)'}
@@ -944,7 +940,7 @@ export default function FeedbackModal({
                 />
 
                 {images.length === 0 && !videoClip && (
-                  <p className="text-[11px] text-white/50 flex items-center gap-1.5">
+                  <p className="text-xs text-white/50 flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5 text-white/40 shrink-0" />
                     PNG/JPEG/WebP screenshots are auto-compressed (&le;640px). MP4/WebM clips (up to 30 MB) preview live with a captured frame thumbnail.
                   </p>
@@ -964,7 +960,7 @@ export default function FeedbackModal({
                             className="w-full h-24 object-cover"
                           />
                         )}
-                        <div className="px-2 py-1.5 flex items-center justify-between gap-1 text-[10px] text-white/75">
+                        <div className="px-2 py-1.5 flex items-center justify-between gap-1 text-xs text-white/75">
                           <span className="truncate">{img.name}</span>
                           <span className="font-mono text-cyan-300 shrink-0">
                             {formatBytes(img.sizeBytes)}
@@ -989,14 +985,14 @@ export default function FeedbackModal({
                       <div className="flex items-center gap-2 min-w-0">
                         <Film className="w-4 h-4 text-[#ff5fa2] shrink-0" />
                         <span className="font-semibold text-white truncate">{videoClip.name}</span>
-                        <span className="font-mono text-[11px] text-[#ffd84d] shrink-0">
+                        <span className="font-mono text-xs text-[#ffd84d] shrink-0">
                           {formatBytes(videoClip.sizeBytes)}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={removeVideo}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 text-[11px]"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 text-xs"
                       >
                         <Trash2 className="w-3 h-3" />
                         Remove
@@ -1131,7 +1127,7 @@ export default function FeedbackModal({
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-display font-black uppercase tracking-wider border ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-display font-black uppercase tracking-wider border ${
                                   isBug
                                     ? 'bg-[#ff2a85]/20 border-[#ff5fa2]/50 text-pink-200'
                                     : 'bg-amber-400/20 border-[#ffd84d]/50 text-[#ffd84d]'
@@ -1139,15 +1135,15 @@ export default function FeedbackModal({
                               >
                                 {isBug ? 'BUG' : 'IDEA'}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-white/75">
+                              <span className="px-2 py-0.5 rounded-md bg-white/10 text-xs font-mono text-white/75">
                                 {entry.category}
                               </span>
                               {isBug && entry.severity && (
-                                <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-[10px] font-mono uppercase text-rose-200">
+                                <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-xs font-mono uppercase text-rose-200">
                                   {entry.severity}
                                 </span>
                               )}
-                              <span className="text-[10px] font-mono text-white/50">
+                              <span className="text-xs font-mono text-white/50">
                                 by {entry.nickname || 'Player'}
                               </span>
                             </div>
@@ -1206,7 +1202,7 @@ export default function FeedbackModal({
                                     className="w-12 h-9 object-cover rounded"
                                   />
                                 )}
-                                <div className="text-[10px] pr-1">
+                                <div className="text-xs pr-1">
                                   <div className="text-white/90 truncate max-w-[140px]">
                                     {att.kind === 'video' ? '🎬 ' : '🖼️ '}
                                     {att.name}

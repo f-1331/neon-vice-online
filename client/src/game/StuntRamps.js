@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createCityMaterials } from './Sculptor.js';
+import { bake, flattenColors } from './LandmarkKit.js';
 import {
   HIDDEN_PACKAGES,
   PACKAGE_PICKUP_RADIUS,
@@ -91,11 +93,11 @@ function createArenaPadTexture() {
   const ctx = canvas.getContext('2d');
 
   // Sleek dark-asphalt stunt arena surface
-  ctx.fillStyle = '#151224';
+  ctx.fillStyle = '#35304d';
   ctx.fillRect(0, 0, 512, 1024);
 
   // Subtle synthwave asphalt grid & stunt lane markings
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
   ctx.lineWidth = 2;
   for (let x = 0; x <= 512; x += 64) {
     ctx.beginPath();
@@ -111,7 +113,7 @@ function createArenaPadTexture() {
   }
 
   // Twin vertical pink stunt lane lines
-  ctx.strokeStyle = 'rgba(255, 42, 133, 0.24)';
+  ctx.strokeStyle = 'rgba(255, 42, 133, 0.7)';
   ctx.lineWidth = 4;
   ctx.setLineDash([22, 18]);
   for (const lx of [168, 344]) {
@@ -123,18 +125,18 @@ function createArenaPadTexture() {
   ctx.setLineDash([]);
 
   // Outer perimeter safety stripe
-  ctx.strokeStyle = 'rgba(255, 216, 77, 0.35)';
+  ctx.strokeStyle = 'rgba(255, 216, 77, 0.8)';
   ctx.lineWidth = 6;
   ctx.strokeRect(10, 10, 492, 1004);
 
   // Center arena medallion ring
   ctx.save();
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.28)';
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.7)';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(256, 512, 86, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255, 42, 133, 0.28)';
+  ctx.strokeStyle = 'rgba(255, 42, 133, 0.7)';
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(256, 512, 68, 0, Math.PI * 2);
@@ -200,6 +202,53 @@ function createPortalBannerTexture() {
   return tex;
 }
 
+// Outside the kerbs, so nothing here is ever driven into: stands, floodlights, tyre walls, flags
+function dressArena(s, minX, maxX, minZ, maxZ) {
+  const midZ = (minZ + maxZ) / 2;
+  // two stands behind the east rail, with seats in rows and a roof
+  for (const z of [midZ - 38, midZ + 38]) {
+    s.at(maxX + 1.2, z);
+    for (let step = 0; step < 5; step++) {
+      s.add('slab', step * 1.1 + 0.55, (step + 1) * 0.3, 0, 1.1, (step + 1) * 0.6, 26, step % 2 ? '#cfc8d8' : '#bcb5c8');
+      for (let u = -12.4; u < 12.5; u += 1.55) s.add('slab', step * 1.1 + 0.5, (step + 1) * 0.6 + 0.16, u, 0.6, 0.3, 0.8, ['#ff4f8b', '#22b8d6', '#ffd23f'][step % 3]);
+    }
+    // back wall with its banner, closed ends, and a front rail
+    s.add('slab', 5.6, 1.9, 0, 0.2, 3.8, 26, '#4a3f72');
+    s.add('slab', 5.72, 2.4, 0, 0.06, 1.1, 24, '#00c2d8');
+    for (const e of [-13.05, 13.05]) for (let step = 0; step < 5; step++) s.add('slab', step * 1.1 + 0.55, (step + 1) * 0.3 + 0.35, e, 1.1, (step + 1) * 0.6 + 0.7, 0.1, '#62548f');
+    for (let u = -12.6; u <= 12.6; u += 2.1) s.add('stick', -0.12, 0.5, u, 0.09, 1, 0.09, '#d8dce4');
+    s.add('slab', -0.12, 1.02, 0, 0.09, 0.09, 25.4, '#d8dce4');
+    for (const u of [-12.8, -4.3, 4.3, 12.8]) s.limb(5.7, 0, u, 5.7, 6.4, u, 0.24, '#4b5468');
+    s.add('slab', 3.4, 6.6, 0, 6, 0.22, 27, '#2b1650', { rz: 0.1 });
+    s.add('slab', 0.45, 6.32, 0, 0.16, 0.3, 27, '#ff2a85', { kind: 'glow' });
+  }
+  // floodlight masts at the corners and half way
+  for (const x of [minX - 2.4, maxX + 2.4]) {
+    for (const z of [minZ - 2.4, midZ, maxZ + 2.4]) {
+      if (x < minX && z === midZ) continue; // the entrance
+      s.at(x, z, Math.atan2((minX + maxX) / 2 - x, midZ - z));
+      s.add('box', 0, 0.3, 0, 1, 0.6, 1, '#8d889c');
+      s.add('lmTube', 0, 6.6, 0, 0.36, 12.6, 0.36, '#5a6478');
+      s.add('slab', 0, 13, 0.1, 3, 1.3, 0.3, '#232b3c', { rx: 0.35 });
+      for (let i = 0; i < 4; i++) s.add('slab', -1.05 + i * 0.7, 12.95, 0.32, 0.56, 0.86, 0.06, '#fff4cf', { rx: 0.35, kind: 'glow' });
+    }
+  }
+  // tyre walls behind the north and south rails, red and white every other stack
+  for (const z of [minZ - 1.1, maxZ + 1.1]) {
+    s.at(0, z);
+    for (let x = minX + 2, i = 0; x < maxX - 1; x += 1.9, i++) {
+      for (let k = 0; k < 3; k++) s.add('cyl', x, 0.18 + k * 0.34, 0, 1.2, 0.32, 1.2, k === 1 ? (i % 2 ? '#e8403a' : '#f1ede4') : '#20222a');
+    }
+  }
+  // flags beside the entrance
+  for (const [i, z] of [-20, -16, 16, 20].entries()) {
+    s.at(minX - 1.4, midZ + z);
+    s.add('post', 0, 3, 0, 0.14, 6, 0.14, '#d8dce4');
+    s.add('slab', 0, 5.35, 0.75, 0.05, 1.1, 1.4, ['#ff2a85', '#00f0ff', '#ffd84d', '#8dff9a'][i]);
+    s.add('nut', 0, 6.1, 0, 0.28, 0.3, 0.28, '#ffd84d');
+  }
+}
+
 export class StuntSystem {
   constructor(scene) {
     this.scene = scene;
@@ -223,6 +272,7 @@ export class StuntSystem {
     this._buildStuntParkArena();
     this._buildRamps();
     this._buildPackages();
+    flattenColors(this, this.group, this.materials, (r) => this._track(r));
 
     if (this.scene) {
       this.scene.add(this.group);
@@ -249,7 +299,7 @@ export class StuntSystem {
     const padTex = this._track(createArenaPadTexture());
     const padMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#201b32',
+        color: padTex ? '#ffffff' : '#35304d', // the texture already has the asphalt's colour
         map: padTex,
         roughness: 0.78,
         metalness: 0.14,
@@ -419,19 +469,24 @@ export class StuntSystem {
 
     arenaGroup.add(archGroup);
     this.group.add(arenaGroup);
+
+    const materials = createCityMaterials();
+    for (const m of Object.values(materials)) this._track(m);
+    this.materials = materials;
+    this.group.add(bake(materials, (s) => dressArena(s, minX, maxX, minZ, maxZ), (r) => this._track(r)));
   }
 
   _buildRamps() {
     const bodyMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#19122e',
+        color: '#4a3f72',
         roughness: 0.62,
         metalness: 0.36,
       })
     );
     const guardMat = this._track(
       new THREE.MeshStandardMaterial({
-        color: '#261a42',
+        color: '#62548f',
         roughness: 0.45,
         metalness: 0.5,
       })
@@ -473,7 +528,12 @@ export class StuntSystem {
       const strutGeo = this._track(new THREE.BoxGeometry(0.18, height, 0.18));
       const backStripGeo = this._track(new THREE.BoxGeometry(width - 0.5, 0.14, 0.12));
 
+      const ribGeo = this._track(new THREE.BoxGeometry(0.06, 1, 0.14));
+      const kickGeo = this._track(new THREE.BoxGeometry(0.06, 0.08, length - 0.3));
+
       const bundle = {
+        ribGeo,
+        kickGeo,
         wedgeGeo,
         deckGeo,
         railGeo,
@@ -575,6 +635,23 @@ export class StuntSystem {
         const strut = new THREE.Mesh(geos.strutGeo, guardMat);
         strut.position.set(sign * (r.halfW - 0.12), r.height * 0.5, r.halfL - 0.12);
         rampGroup.add(strut);
+      }
+
+      // ribs and a kick rail, so the side of a ramp reads as a built frame
+      for (let z = -r.halfL + 2; z < r.halfL - 0.4; z += 2) {
+        const h = (r.height * (z + r.halfL)) / r.length - 0.14;
+        if (h < 0.3) continue;
+        for (const sign of [-1, 1]) {
+          const rib = new THREE.Mesh(geos.ribGeo, guardMat);
+          rib.position.set(sign * (r.halfW + 0.01), h / 2, z);
+          rib.scale.y = h;
+          rampGroup.add(rib);
+        }
+      }
+      for (const sign of [-1, 1]) {
+        const kick = new THREE.Mesh(geos.kickGeo, mats.lipMat);
+        kick.position.set(sign * (r.halfW + 0.01), 0.12, 0);
+        rampGroup.add(kick);
       }
 
       // Glowing launch-lip neon bar at top edge

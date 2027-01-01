@@ -1,3 +1,5 @@
+import { BEACH_SOLIDS } from './beachLayout.js';
+
 // Named places to visit. The kind decides both the 3D scene (CityPlaces.js) and what you bump into (SOLIDS).
 export const CITY_PLACES = [
   // Windward Key
@@ -67,6 +69,7 @@ const SOLIDS = {
   bandshell: () => [[0, -18, 22, 9, 10]],
 };
 
+// the beach's towers, kiosks and bars are bumped into like any place's solids
 export const PLACE_AABBS = CITY_PLACES.flatMap((p) =>
   SOLIDS[p.kind]().map(([dx, dz, w, d, h], i) => ({
     id: `place-${p.id}-${i}`,
@@ -76,7 +79,7 @@ export const PLACE_AABBS = CITY_PLACES.flatMap((p) =>
     maxZ: p.z + dz + d / 2,
     maxY: h,
   }))
-);
+).concat(BEACH_SOLIDS);
 
 export function getPlaceAt(x, z) {
   return CITY_PLACES.find((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2) || null;

@@ -7,18 +7,18 @@ export default function ScoreboardModal({ roomMeta, players, selfId, onKickPlaye
   const sorted = [...players].sort((a, b) => (b.kills || 0) - (a.kills || 0));
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4 pointer-events-auto">
-      <div className="w-full max-w-2xl rounded-2xl bg-[#110a24]/92 border border-[#00f0ff]/55 shadow-2xl overflow-hidden backdrop-blur-xl">
-        <div className="px-5 py-4 bg-gradient-to-r from-[#ff2a85]/25 via-[#7c2ae8]/20 to-[#00f0ff]/20 border-b border-white/10 flex items-center justify-between">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4 pointer-events-auto">
+      <div className="w-full max-w-2xl rounded-xl bg-[#110a24]/95 border border-white/15 shadow-2xl overflow-hidden">
+        <div className="win-head px-5 py-3 flex items-center justify-between">
           <div>
-            <h2 className="font-display text-lg font-extrabold tracking-wider uppercase text-white">
+            <h2 className="win-title">
               {roomMeta?.name || 'Solmar Nights Server'}
             </h2>
             <p className="text-xs text-cyan-200/75">
               {players.length} / {roomMeta?.maxPlayers ?? 12} Players Connected
             </p>
           </div>
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-white/70">
+          <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-white/70">
             HOLD TAB
           </span>
         </div>
@@ -26,7 +26,7 @@ export default function ScoreboardModal({ roomMeta, players, selfId, onKickPlaye
         <div className="p-4 max-h-[60vh] overflow-y-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-white/50 border-b border-white/10">
+              <tr className="text-xs uppercase tracking-wider text-white/50 border-b border-white/10">
                 <th className="pb-2 pl-2">Player</th>
                 <th className="pb-2">Style</th>
                 <th className="pb-2 text-center">Kills</th>
@@ -53,13 +53,13 @@ export default function ScoreboardModal({ roomMeta, players, selfId, onKickPlaye
                         {p.nickname}
                       </span>
                       {playerIsHost && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ffb347]/20 border border-[#ffb347]/50 text-[10px] font-bold text-[#ffb347]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ffb347]/20 border border-[#ffb347]/50 text-xs font-bold text-[#ffb347]">
                           <Crown className="w-2.5 h-2.5" />
                           HOST
                         </span>
                       )}
                       {isSelf && (
-                        <span className="text-[10px] font-mono text-cyan-300/80">(YOU)</span>
+                        <span className="text-xs font-mono text-cyan-300/80">(YOU)</span>
                       )}
                     </td>
                     <td className="py-2.5 text-xs text-white/65">{outfit.name}</td>
