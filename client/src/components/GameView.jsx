@@ -12,6 +12,7 @@ import StoryModal from './StoryModal';
 import CasinoModal from './CasinoModal';
 import FeedbackModal from './FeedbackModal';
 import { getDistrictAt } from '../config/worldData';
+import { STORY_CHAPTERS } from '../config/storyMissions';
 
 const AUDIO_KEY = 'solmar-audio';
 const loadAudioPrefs = () => {
@@ -280,7 +281,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
             ev?.type === 'all_completed' ||
             ev?.type === 'campaign_completed' ||
             ev?.completedAll ||
-            (ev?.chapter?.number && ev.chapter.number >= 7);
+            (ev?.chapter?.number && ev.chapter.number === STORY_CHAPTERS.length);
           showCinematicBanner(
             {
               type: 'mission_passed',

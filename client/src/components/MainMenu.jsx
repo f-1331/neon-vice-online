@@ -618,7 +618,7 @@ export default function MainMenu({
                         >
                           <span className="font-semibold">{sv.roomName}</span>{' '}
                           <span className="text-[#ffd84d] font-mono">
-                            Ch.{Math.min(7, (sv.storyIndex || 0) + 1)}
+                            Ch.{Math.min(STORY_CHAPTERS.length, (sv.storyIndex || 0) + 1)}
                           </span>{' '}
                           <span className="text-emerald-300 text-xs">
                             ({sv.missionMode === 'individual' ? 'Solo' : 'Co-Op'})

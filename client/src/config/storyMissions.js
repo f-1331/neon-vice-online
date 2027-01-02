@@ -1,4 +1,6 @@
-// Nightjar FM: original storyline — 8 Multi-Stage Action Campaign Chapters!
+import { TIDEWATER_CHAPTERS } from './storyTidewater.js';
+
+// Nightjar FM: original storyline — 8 Multi-Stage Action Campaign Chapters, and 12 more in storyTidewater.js
 // Every waypoint, guard & target sits strictly on land and outside all BUILDING_AABBS.
 
 export const STORY_CHAPTERS = [
@@ -408,4 +410,5 @@ export const STORY_CHAPTERS = [
     entryCost: 1450,
     rewardCash: 2250,
   },
+  ...TIDEWATER_CHAPTERS,
 ];

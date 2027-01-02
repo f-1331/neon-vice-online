@@ -647,7 +647,7 @@ export class CharacterRig {
     });
 
     this.nameTag = null;
-    if (!isLocal && role !== 'citizen') {
+    if (!isLocal && role !== 'citizen' && nickname) {
       this._attachNameTag(nickname, isHost, palette.accent);
     }
   }

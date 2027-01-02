@@ -758,7 +758,7 @@ export class P2PHostSocket {
     const normalizedMissionMode = missionMode === 'individual' ? 'individual' : 'coop';
     const rawStoryIdx = Number(savedStoryIndex ?? sharedStoryIndex);
     const initialStoryIndex = Number.isFinite(rawStoryIdx)
-      ? Math.max(0, Math.min(8, Math.round(rawStoryIdx)))
+      ? Math.max(0, Math.min(STORY_CHAPTERS.length, Math.round(rawStoryIdx)))
       : 0;
 
     this.roomMeta = {

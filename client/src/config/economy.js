@@ -335,6 +335,9 @@ export const MISSION_START_MARKERS = [
   { id: 'mk-malibu', letter: 'M', chapterIndex: 2, label: 'Club Meridian', x: 282, z: -102, color: '#c084fc' },
   { id: 'mk-diaz', letter: 'D', chapterIndex: 3, label: 'Orchid Key Mansion', x: 0, z: 68, color: '#ffb347' },
   { id: 'mk-vercetti', letter: 'V', chapterIndex: 4, label: 'Marlow House Takeover', x: -16, z: 68, color: '#ffd84d' },
+  { id: 'mk-pilar', letter: 'P', chapterIndex: 8, label: 'Press House', x: -326, z: 20, color: '#a3e635' },
+  { id: 'mk-dez', letter: 'F', chapterIndex: 9, label: 'Lanternlight Films', x: 0, z: -295, color: '#fbbf24' },
+  { id: 'mk-mako', letter: 'S', chapterIndex: 17, label: 'Sunshine Speedway', x: -1190, z: 72, color: '#38bdf8' },
 ];
 
 // 1986 Solmar Customs Vehicle Tuning & Respray Catalog

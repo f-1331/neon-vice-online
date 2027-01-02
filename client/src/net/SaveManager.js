@@ -291,7 +291,7 @@ export function loadSaveData() {
       discoveredEggs: sanitizeEggs(parsed.discoveredEggs),
       // Saves from before this list existed only know how far the story got
       completedChapters: Array.isArray(parsed.completedChapters)
-        ? sanitizeIdList(parsed.completedChapters, 16)
+        ? sanitizeIdList(parsed.completedChapters, STORY_CHAPTERS.length)
         : STORY_CHAPTERS.slice(0, sanitizeStoryIndex(parsed.storyIndex)).map((c) => c.id),
       completedRampages: sanitizeIdList(parsed.completedRampages, 12),
       ownedProperties: sanitizeProperties(parsed.ownedProperties),
@@ -323,7 +323,7 @@ export function writeSaveData(patch) {
   next.accessory = sanitizeAccessory(next.accessory);
   next.collectedPackages = sanitizePackages(next.collectedPackages);
   next.discoveredEggs = sanitizeEggs(next.discoveredEggs);
-  next.completedChapters = sanitizeIdList(next.completedChapters, 16);
+  next.completedChapters = sanitizeIdList(next.completedChapters, STORY_CHAPTERS.length);
   next.completedRampages = sanitizeIdList(next.completedRampages, 12);
   next.ownedProperties = sanitizeProperties(next.ownedProperties);
   next.ownedWeapons = sanitizeWeapons(next.ownedWeapons);

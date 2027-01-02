@@ -643,8 +643,9 @@ export default function HUD({
   const feedRef = useRef(null);
 
   const introActive = Boolean((hud || radarData)?.introActive);
+  const filming = introActive || Boolean(radarData?.cutscene); // the screen belongs to the picture
   const anyModalOpen = Boolean(paused || shopOpen || mapOpen || storyOpen);
-  const onScreen = Boolean(radarData && !introActive);
+  const onScreen = Boolean(radarData && !filming);
 
   // Driving key hints leave once read; loading and the intro don't count
   useEffect(() => {
@@ -768,7 +769,7 @@ export default function HUD({
   ].filter(Boolean);
 
   // Messages live in one place and leave on their own; the clock only runs while they can be seen
-  const feed = onScreen && !anyModalOpen && !radarData.cutscene
+  const feed = onScreen && !anyModalOpen
     ? freshFeed(messages, seenRef.current, performance.now())
     : [];
   const canInvite = roomMeta?.id && roomMeta.id !== 'SOLO' && (roomMeta.code || roomMeta.maxPlayers > 1);
@@ -783,12 +784,12 @@ export default function HUD({
   const weaponOpen = weaponFresh || Boolean(weapon.reloading);
 
   // Prompts and status lines only while the player is actually in control
-  const playing = !anyModalOpen && !chatOpen && !introActive && wastedState.seconds === 0;
+  const playing = !anyModalOpen && !chatOpen && !filming && wastedState.seconds === 0;
   const onFoot = playing && !driving;
   const noPayphone = !radarData?.nearPayphone;
   const oxygen = radarData?.swimOxygen ?? 100;
   const drowning = oxygen <= 30 || radarData?.isSinking;
-  const banners = !anyModalOpen && !introActive;
+  const banners = !anyModalOpen && !filming;
 
   const openFrom = (action) => () => {
     setMenuOpen(false);
@@ -853,7 +854,7 @@ export default function HUD({
       />
 
       {/* TOP-LEFT: what to do now, then the one message feed */}
-      {!introActive && (
+      {!filming && (
         <div className="absolute left-4 top-4 flex w-64 max-w-[45vw] flex-col items-start gap-2 max-sm:top-16">
           {radarData?.hot && (
             <div className={`hud-panel w-full border-l-4 p-2.5 ${radarData.hot.mine ? 'border-l-emerald-400' : 'border-l-[#ffd23f]'}`}>
@@ -1074,7 +1075,7 @@ export default function HUD({
               <Meter tone="gold" label={bossHud.name} value={`${Math.max(0, Math.round(bossHud.hp))} / ${bossHud.maxHp} HP`} pct={(bossHud.hp / bossHud.maxHp) * 100} fill="#ef4444" />
             )}
             {holdProgress !== null && (
-              <Meter tone="gold" label="🔓 Cracking bank vault" value={`${Math.round(holdProgress)}%`} pct={holdProgress} fill="#ffd84d" />
+              <Meter tone="gold" label={missionHud.holdName || 'Progress'} value={`${Math.round(holdProgress)}%`} pct={holdProgress} fill="#ffd84d" />
             )}
             {rampageHud && (
               <Meter
@@ -1113,14 +1114,14 @@ export default function HUD({
 
       {radarData && (
         <FirstSteps
-          hidden={introActive || Boolean(radarData.cutscene) || anyModalOpen || chatOpen || wastedState.seconds > 0 || Boolean(missionBannerTitle || cinematicBanner)}
+          hidden={filming || anyModalOpen || chatOpen || wastedState.seconds > 0 || Boolean(missionBannerTitle || cinematicBanner)}
           self={radarData.self}
           driving={Boolean(driving)}
         />
       )}
 
       {/* TOP-RIGHT: shortcuts, then clock, money, health and the weapon */}
-      {!introActive && (
+      {!filming && (
         <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
             {(canInvite || roomMeta?.maxPlayers > 1) && (
@@ -1343,7 +1344,7 @@ export default function HUD({
       )}
 
       {/* BOTTOM-LEFT: Clickable Radar Minimap -> Opens Full Solmar Map */}
-      {!introActive && (
+      {!filming && (
         <div className="absolute bottom-4 left-4 origin-bottom-left max-sm:scale-75 [@media(min-width:1700px)_and_(min-height:950px)]:scale-125">
           <div
             role="button"
@@ -1499,7 +1500,7 @@ export default function HUD({
       </div>
 
       {/* BOTTOM-RIGHT: race position, speedometer while driving, district name when it changes */}
-      {!introActive && (
+      {!filming && (
         <div className="absolute bottom-4 right-4 flex flex-col items-end gap-2">
           {raceHud && !anyModalOpen && wastedState.seconds === 0 && (
             <div className="hud-panel border-l-4 border-l-[#00f0ff] px-3 py-1.5 text-right">
@@ -1533,7 +1534,7 @@ export default function HUD({
       )}
 
       {/* FULL-SCREEN 1986 NEON 6x SNIPER SCOPE OVERLAY */}
-      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && radarData?.sniperZoom && (
+      {!anyModalOpen && !chatOpen && !driving && !filming && wastedState.seconds === 0 && radarData?.sniperZoom && (
         <div
           className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center"
           style={{
@@ -1599,7 +1600,7 @@ export default function HUD({
       )}
 
       {/* CENTER CROSSHAIR + HITMARKER (visible on foot even without pointer lock!) */}
-      {!anyModalOpen && !chatOpen && !driving && !introActive && wastedState.seconds === 0 && !radarData?.sniperZoom && (
+      {!anyModalOpen && !chatOpen && !driving && !filming && wastedState.seconds === 0 && !radarData?.sniperZoom && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="relative flex items-center justify-center">
             <div className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] shadow-[0_0_8px_#00f0ff]" />
@@ -1631,15 +1632,7 @@ export default function HUD({
                 {radarData.cutscene.title}
               </span>
               <div className="flex items-center gap-3">
-                <span
-                  className="px-2.5 py-0.5 rounded-full border border-[#ffd84d]/60 font-mono text-xs font-bold uppercase tracking-widest text-[#ffd84d]"
-                  style={{ backgroundColor: 'rgba(255, 216, 77, 0.14)' }}
-                >
-                  SHOT {radarData.cutscene.shot || 1}/3
-                </span>
-                <span className="font-mono text-xs uppercase tracking-widest text-[#80ecff]">
-                  3D MISSION CUTSCENE
-                </span>
+                <span className="font-mono text-xs uppercase tracking-widest text-[#80ecff]">SOLMAR &bull; 1986</span>
               </div>
             </div>
             <div className="h-1 w-full bg-white/10 overflow-hidden">
@@ -1652,9 +1645,13 @@ export default function HUD({
 
           <div className="flex-1 flex flex-col items-center justify-end pb-6 px-6 text-center">
             <div
-              className="max-w-2xl px-6 py-4 rounded-2xl border border-white/15 shadow-2xl"
+              key={radarData.cutscene.text}
+              aria-live="polite"
+              className="max-w-2xl px-5 py-4 rounded-2xl border border-white/15 shadow-2xl flex items-center gap-4 text-left"
               style={{ backgroundColor: 'rgba(9, 6, 22, 0.88)' }}
             >
+              <CharacterPortrait portrait={radarData.cutscene.portrait} />
+              <div>
               <div
                 className="font-display text-xs font-black uppercase tracking-[0.22em] mb-1"
                 style={{ color: radarData.cutscene.speakerColor || '#ff5fa2' }}
@@ -1662,15 +1659,16 @@ export default function HUD({
                 {radarData.cutscene.speaker}
               </div>
               <div className="text-sm sm:text-base text-white font-medium leading-relaxed">
-                &ldquo;{radarData.cutscene.text}&rdquo;
+                {radarData.cutscene.text}
+              </div>
               </div>
             </div>
           </div>
 
           <div className="h-14 sm:h-16 w-full bg-black/95 border-t border-[#ff5fa2]/45 flex items-center justify-between px-6">
             <span className="text-xs text-white/70 hidden sm:inline">
-              Press <span className="font-mono font-bold text-[#ffd84d]">SPACE</span> or{' '}
-              <span className="font-mono font-bold text-[#ffd84d]">ENTER</span> to skip cutscene
+              <span className="font-mono font-bold text-[#ffd84d]">SPACE</span> or click: next line &bull;{' '}
+              <span className="font-mono font-bold text-[#ffd84d]">ENTER</span>: skip the scene
             </span>
             <button
               type="button"
@@ -1678,7 +1676,7 @@ export default function HUD({
               className="pointer-events-auto ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#ff2a85] to-[#b537f2] hover:from-[#ff4294] hover:to-[#c64dff] text-white font-display font-bold text-xs uppercase tracking-wider shadow-neon-pink transition"
             >
               <FastForward className="w-3.5 h-3.5" />
-              SKIP CUTSCENE [SPACE]
+              SKIP SCENE [ENTER]
             </button>
           </div>
         </div>

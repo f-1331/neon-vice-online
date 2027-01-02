@@ -56,6 +56,11 @@ export function CharacterPortrait({ portrait = 'odette', size = 'md' }) {
       skin: '#ecc8ae',
       glasses: true,
     },
+    pilar: { bg: 'from-[#65a30d] to-[#1a2e05]', suit: '#f4f1ea', shirt: '#a3e635', hair: '#2e1d13', skin: '#e2ab80', long: true },
+    dez: { bg: 'from-[#fbbf24] to-[#9a3412]', suit: '#f97316', shirt: '#fef3c7', hair: '#a9702f', skin: '#f3cba8', glasses: true },
+    mako: { bg: 'from-[#38bdf8] to-[#0c4a6e]', suit: '#0ea5e9', shirt: '#f4f4f0', hair: '#17120f', skin: '#e2ab80', long: true },
+    krall: { bg: 'from-[#9f1239] to-[#111827]', suit: '#111827', shirt: '#f43f5e', hair: '#dcb468', skin: '#f3cba8', long: true, glasses: true },
+    foreman: { bg: 'from-[#64748b] to-[#1e293b]', suit: '#6b7280', shirt: '#9aa3ad', hair: '#17120f', skin: '#d99a70', cap: '#9ca3af' },
   };
   const s = styles[portrait] || styles.odette;
 
@@ -67,6 +72,8 @@ export function CharacterPortrait({ portrait = 'odette', size = 'md' }) {
         {/* Shoulders & 1986 Outfit */}
         <path d="M10 64 Q14 44 32 44 Q50 44 54 64 Z" fill={s.suit} />
         <path d="M25 45 L32 58 L39 45 Z" fill={s.shirt} />
+
+        {s.long && <path d="M19 28 Q18 11 32 11 Q46 11 45 28 L47 46 L17 46 Z" fill={s.hair} />}
 
         {/* Neck & Head */}
         <rect x="27" y="36" width="10" height="10" rx="4" fill={s.skin} />

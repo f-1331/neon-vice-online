@@ -340,8 +340,8 @@ test('Where a road ends, a car waits while another is still on the curve instead
   assert.ok(car.bend, 'the way is free but it never turned');
 });
 
-test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 valid stages, Boss Augustin Thorne (360 HP), Banco Marisol vault hold_zone & valid on-land non-colliding coords', () => {
-  assert.equal(STORY_CHAPTERS.length, 8);
+test('All 20 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-4 valid stages, Boss Augustin Thorne (360 HP), Banco Marisol vault hold_zone & valid on-land non-colliding coords', () => {
+  assert.equal(STORY_CHAPTERS.length, 20);
   const expectedTags = [
     'AMBUSH',
     'AI RACE',
@@ -351,6 +351,18 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
     'BANK HEIST',
     'BOSS FIGHT',
     'CASINO HEIST',
+    'PHOTO JOB',
+    'FILM STUNT',
+    'TAIL',
+    'FRAGILE RUN',
+    'BOAT RUN',
+    'LAST STAND',
+    'UNDERCOVER',
+    'AIR RUN',
+    'RESCUE',
+    'NIGHT RACE',
+    'PORT RAID',
+    'SHOWDOWN',
   ];
 
   let foundSonnyBoss = false;
@@ -363,8 +375,8 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
     assert.ok(typeof ch.giverRole === 'string' && ch.giverRole.length > 0, `Chapter ${ch.id} missing giverRole`);
     assert.equal(ch.actionTag, expectedTags[i], `Chapter ${ch.id} actionTag mismatch`);
     assert.ok(
-      Array.isArray(ch.stages) && ch.stages.length >= 2 && ch.stages.length <= 3,
-      `Chapter ${ch.id} must have 2-3 stages, got ${ch.stages?.length}`
+      Array.isArray(ch.stages) && ch.stages.length >= 2 && ch.stages.length <= 4,
+      `Chapter ${ch.id} must have 2-4 stages, got ${ch.stages?.length}`
     );
 
     const topPoints = [
@@ -414,6 +426,7 @@ test('All 8 Multi-Stage Action Story Chapters have actionTag, entryCost, 2-3 val
       }
 
       for (const cp of stage.checkpoints || []) {
+        if (stage.afloat || cp.y) continue; // on the water or in the air, see story.test.js
         assert.equal(isPointOnLand(cp.x, cp.z), true, `${ch.id} stage ${sIdx} checkpoint ${cp.label} must be on land`);
         assert.equal(overlapsBuilding(cp.x, cp.z, 0.3), null, `${ch.id} stage ${sIdx} checkpoint ${cp.label} inside building`);
       }
@@ -644,8 +657,8 @@ test('SaveManager sanitizes, clamps storyIndex to 7, and round-trips JSON save d
   assert.equal(loadSaveData().graphics, 'balanced');
 
   const clampedHigh = importSaveJson(JSON.stringify({ storyIndex: 42 }));
-  assert.equal(clampedHigh.storyIndex, 8);
-  assert.equal(loadSaveData().storyIndex, 8);
+  assert.equal(clampedHigh.storyIndex, STORY_CHAPTERS.length);
+  assert.equal(loadSaveData().storyIndex, STORY_CHAPTERS.length);
 
   const clampedLow = importSaveJson(JSON.stringify({ storyIndex: -3 }));
   assert.equal(clampedLow.storyIndex, 0);
@@ -732,9 +745,9 @@ test('All 7 PROPERTIES, 6 VIP_DELIVERIES, 5 MISSION_START_MARKERS & SaveManager 
     assert.ok(typeof vip.desc === 'string' && vip.desc.length > 0, `VIP ${vip.id} missing desc`);
   }
 
-  assert.equal(MISSION_START_MARKERS.length, 5);
+  assert.equal(MISSION_START_MARKERS.length, 8);
   const letters = MISSION_START_MARKERS.map((m) => m.letter);
-  assert.deepEqual(letters, ['L', 'C', 'M', 'D', 'V']);
+  assert.deepEqual(letters, ['L', 'C', 'M', 'D', 'V', 'P', 'F', 'S']);
   for (const mk of MISSION_START_MARKERS) {
     assert.ok(mk.x > WORLD_BOUNDS.minX && mk.x < WORLD_BOUNDS.maxX, `Marker ${mk.id} X bounds`);
     assert.ok(mk.z > WORLD_BOUNDS.minZ && mk.z < WORLD_BOUNDS.maxZ, `Marker ${mk.id} Z bounds`);

@@ -52,7 +52,7 @@ import { drawCity, ViceCityWorld } from './ViceCityWorld';
 import { drawBeach } from './BeachLife';
 import { refill } from './cardLoss';
 import { CollisionSystem, resolveVehicleBody } from './CollisionSystem';
-import { CharacterRig, getSharedCharacterShadowMaterial, prebuildStreetPeople } from './CharacterMesh';
+import { CharacterRig, getSharedCharacterShadowMaterial, prebuildStreetPeople, streetLook } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
 import { PoliceUnitRig } from './PoliceMesh';
 import { TrafficSystem } from './TrafficSystem';
@@ -89,6 +89,9 @@ const isHeliModel = (m) => m === 'maverick' || m === 'hunter';
 const isPlaneModel = (m) => m === 'skimmer' || m === 'dodo';
 const isAircraftModel = (m) => isHeliModel(m) || isPlaneModel(m);
 import { STORY_CHAPTERS } from '../config/storyMissions';
+import { CAST, SCENES } from '../config/storyScenes';
+import { Cutscene } from './Cutscene';
+import { MISSION_STAGES } from './missionStages';
 import * as SideActivities from '../config/sideActivities';
 import { EASTER_EGGS } from '../config/easterEggs';
 import * as Economy from '../config/economy';
@@ -361,7 +364,10 @@ export class GameEngine {
     this._wasThrottlingFast = false;
     this._bubbleTimer = 0;
     this.activeCutscene = null;
-    this._cutsceneActorRig = null;
+    this._seenScenes = new Set();
+    this.stageState = {}; // what the running stage remembers, see missionStages.js
+    this._stageProps = [];
+    this._sceneHides = [];
     this.missionMode = initialSnapshot?.room?.missionMode === 'individual' ? 'individual' : 'coop';
     this._lastLocalX = 288;
     this._lastLocalZ = 148;
@@ -656,7 +662,7 @@ export class GameEngine {
         () => {
           if (this.destroyed || turn !== this._cardTurn) return;
           this._cardLost = false;
-          this.socket?.setPaused?.(this.simPaused);
+          this.socket?.setPaused?.(Boolean(this.simPaused || this.activeCutscene));
           this.onReady?.();
         },
         (err) => {
@@ -689,7 +695,8 @@ export class GameEngine {
       if (this.activeCutscene) {
         if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') && !e.repeat) {
           e.preventDefault();
-          this.skipCutscene();
+          if (e.code === 'Space') this.activeCutscene.next();
+          else this.skipCutscene();
         }
         return;
       }
@@ -865,6 +872,10 @@ export class GameEngine {
 
     this._onMouseDown = (e) => {
       if (!this.inputEnabled || this.introActive || this._cardLost) return;
+      if (this.activeCutscene) {
+        if (e.button === 0) this.activeCutscene.next();
+        return;
+      }
       if (e.button === 2 && e.target === this.renderer.domElement) {
         this.rightDragging = true;
         this.lastDragX = e.clientX;
@@ -977,7 +988,7 @@ export class GameEngine {
     this.setInputEnabled(!isPaused);
     const soloPause = Boolean(isPaused && typeof this.socket?.setPaused === 'function');
     this.simPaused = soloPause;
-    this.socket?.setPaused?.(Boolean(isPaused || this._cardLost));
+    this.socket?.setPaused?.(Boolean(isPaused || this._cardLost || this.activeCutscene));
     if (isPaused) {
       this.sfx?.stopEngine?.();
       this.sfx?.stopHelicopterAudio?.();
@@ -1005,82 +1016,76 @@ export class GameEngine {
     this.keys.clear();
     this.mouseDown = false;
     this._updateCamera(0.016);
-    this._emitCurrentChapterBriefing();
+    this._playStageScene(() => this._emitCurrentChapterBriefing());
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
   }
 
-  _cleanupCutsceneActor() {
-    if (this._cutsceneActorRig) {
-      this.scene.remove(this._cutsceneActorRig.group);
-      this._cutsceneActorRig.dispose();
-      this._cutsceneActorRig = null;
-    }
-  }
-
-  _startMissionCutscene({ title, speaker, speakerColor = '#ff5fa2', text, focusX, focusZ, duration = 7.2 }) {
-    if (this.introActive) return;
-    this._cleanupCutsceneActor();
-
-    // Spawn a live 3D Mission Giver NPC right in front of Courier talking & gesturing!
-    const spLower = String(speaker || '').toLowerCase();
-    const giverOutfit = spLower.includes('bram')
-      ? 'vice-white'
-      : spLower.includes('thorne')
-        ? 'midnight-purple'
-        : spLower.includes('juno')
-          ? 'miami-cyan'
-          : 'sunset-gold';
-    const fwdX = Math.sin(this.localState.yaw);
-    const fwdZ = Math.cos(this.localState.yaw);
-    const actorRawX = this.localState.x + fwdX * 2.25;
-    const actorRawZ = this.localState.z + fwdZ * 2.25;
-    const actorPos = this.collision.resolvePlayerCircle(actorRawX, actorRawZ, 0.55);
-    const actorRig = new CharacterRig({
-      nickname: speaker || 'Contact',
-      outfitId: giverOutfit,
-      isLocal: false,
-      role: 'contact',
+  // Plays one of the story's scenes and calls `then` when it is over; without a scene, at once
+  _playScene(key, then = () => {}) {
+    const spec = SCENES[key];
+    const { x, z, vehicleId } = this.localState;
+    const flying = vehicleId && !this._isGroundedForTrigger(x, z, 3.2);
+    if (!spec || flying || this._seenScenes.has(key)) return then();
+    this._dropScene();
+    this._seenScenes.add(key);
+    const chapter = STORY_CHAPTERS.find((c) => key.startsWith(`${c.id}:`));
+    this.activeCutscene = new Cutscene(this.scene, spec, {
+      title: `Chapter ${chapter.number}: ${chapter.title}`,
+      me: { outfitId: this.localOutfitId, hairStyle: this.localHairStyle, hairColor: this.localHairColor, accessory: this.localAccessory },
+      groundY: this._getTerrainY(spec.at.x, spec.at.z),
+      clearView: (from, to) => this.collision.clampCameraPosition(from, to),
+      onLine: () => {
+        this.sfx.playSwitchClick?.();
+        this.lastHudEmit = 0;
+      },
     });
-    actorRig.group.position.set(actorPos.x, this.localState.y || 0, actorPos.z);
-    actorRig.group.rotation.y = Math.atan2(this.localState.x - actorPos.x, this.localState.z - actorPos.z);
-    this.scene.add(actorRig.group);
-    this._cutsceneActorRig = actorRig;
-
-    const cleanText = String(text || '');
-    const sentences = cleanText.split(/(?<=[.!?])\s+/).filter(Boolean);
-    const beat1 = sentences[0] || cleanText;
-    const beat2 = sentences[1] || `Head to the target zone in ${title}. Stay sharp — Solmar never sleeps.`;
-    const beat3 = sentences.slice(2).join(' ') || `Night Courier: "On my way. Keep the signal warm."`;
-
-    this.activeCutscene = {
-      title: title || 'SOLMAR 1986',
-      speaker: speaker || 'NIGHT COURIER',
-      speakerColor,
-      text: beat1,
-      beats: [beat1, beat2, beat3],
-      actorX: actorPos.x,
-      actorZ: actorPos.z,
-      focusX: Number.isFinite(focusX) ? focusX : this.localState.x,
-      focusZ: Number.isFinite(focusZ) ? focusZ : this.localState.z,
-      elapsed: 0,
-      duration,
-      lastShot: -1,
-    };
+    // markers have no place in a film, nor have cars and pick-ups left on the spot
+    const near = (x1, z1) => Math.hypot(x1 - spec.at.x, z1 - spec.at.z) < 9;
+    const parked = [...this.vehicles.values()].filter((v) => near(v.current.x, v.current.z)).map((v) => v.rig.group);
+    const loot = [...this.world.pickupMeshes.values(), ...this.stunts.packageEntries.map((p) => p.group)].filter((g) => near(g.position.x, g.position.z));
+    const markers = [this.world.missionBeacon, ...this.world.missionStartMarkers].map((m) => m.group);
+    for (const group of [...markers, ...parked, ...loot]) {
+      if (!group.visible) continue;
+      group.visible = false;
+      this._sceneHides.push(group);
+    }
+    this._afterScene = then;
     this.keys.clear();
     this.mouseDown = false;
     this.sniperScopeToggle = false;
-    this.lastHudEmit = 0;
+    this.carState.speed = 0;
+    this.socket?.setPaused?.(true); // a solo world waits while people talk
+    return undefined;
+  }
+
+  _dropScene() {
+    this.activeCutscene?.dispose();
+    this.activeCutscene = null;
+    for (const group of this._sceneHides.splice(0)) group.visible = true;
   }
 
   skipCutscene() {
     if (!this.activeCutscene) return;
-    this.activeCutscene = null;
-    this._cleanupCutsceneActor();
+    this._dropScene();
+    this.socket?.setPaused?.(Boolean(this.simPaused || this._cardLost));
     this.keys.clear();
     this.mouseDown = false;
+    const then = this._afterScene;
+    this._afterScene = null;
+    then?.();
     this.lastHudEmit = 0;
     this._emitHudSnapshot(performance.now());
+  }
+
+  // Is the camera aimed at this point, with no wall in between?
+  _looksAt(x, y, z, angle) {
+    const to = this._aimTo || (this._aimTo = new THREE.Vector3());
+    const ahead = this._aimAhead || (this._aimAhead = new THREE.Vector3());
+    to.set(x, y, z).sub(this.camera.position);
+    if (this.camera.getWorldDirection(ahead).angleTo(to) > angle) return false;
+    const seen = this.collision.clampCameraPosition(this.camera.position, { x, y, z });
+    return Math.hypot(seen.x - x, seen.z - z) < 1.5;
   }
 
   syncCoopStoryIndex(ev) {
@@ -1091,6 +1096,8 @@ export class GameEngine {
       this._syncCompletedWorldMarkers();
       this._saveProgress({ completedChapters: [...this.completedChapters] }, Number(ev.rewardCash) || 0);
     }
+    // The news of our own success comes back: the closing scene is on its way already
+    if (this._chapterNextTimer && ev.chapterId === STORY_CHAPTERS[this.storyIndex]?.id) return;
     if (nextIdx > this.storyIndex) {
       this.sfx.playMissionPassed?.() || this.sfx.playMissionChime();
       this.onToast?.(
@@ -1099,7 +1106,11 @@ export class GameEngine {
         }`
       );
       this._saveProgress({ storyIndex: nextIdx });
-      this._startStoryChapter(nextIdx);
+      if (this.introActive) return this._startStoryChapter(nextIdx);
+      this._afterScene = null;
+      this._dropScene();
+      this._clearMissionEntities(false);
+      this._playScene(`${ev.chapterId}:end`, () => this._startStoryChapter(nextIdx));
     }
   }
 
@@ -1317,6 +1328,7 @@ export class GameEngine {
       clearTimeout(this._chapterNextTimer);
       this._chapterNextTimer = null;
       this.storyCompletedAll = false;
+      this._seenScenes.clear();
       this._saveProgress({ storyIndex: safeIdx });
       this._startStoryChapter(safeIdx);
       this.lastHudEmit = 0;
@@ -1848,6 +1860,8 @@ export class GameEngine {
       const stage = this._getCurrentStoryStage(ch);
       if (ch && stage) {
         const kind = stage.kind || ch.type || ch.kind;
+        const job = MISSION_STAGES[kind]?.hud(this, stage).point;
+        if (job) return { x: job.x, z: job.z, color: 0xffd84d };
         if (kind === 'heat_escape' || kind === 'pay_n_spray') {
           const wp = stage.waypoint || PAY_N_SPRAY;
           return { x: wp.x, z: wp.z, color: 0xffd84d };
@@ -3634,6 +3648,7 @@ export class GameEngine {
       outfitId: g.outfit || (isBoss ? 'vice-white' : 'midnight-purple'),
       isLocal: false,
       role: 'syndicate',
+      look: CAST[g.cast]?.look || null,
     });
     rig.setWeapon(['shotgun', 'pistol', 'smg', 'bat'].includes(weapon) ? weapon : 'smg');
     const gy = this._getTerrainY(safe.x, safe.z);
@@ -3822,6 +3837,11 @@ export class GameEngine {
     }
     this.missionTargets.clear();
 
+    for (const prop of this._stageProps.splice(0)) {
+      this.scene.remove(prop.object);
+      prop.dispose();
+    }
+
     this._clearRaceRivals(!includeOpenWorld);
 
     if (includeOpenWorld) {
@@ -3867,6 +3887,7 @@ export class GameEngine {
     if (!chapter) return;
 
     this._clearMissionEntities(false);
+    this.stageState = {};
     this.storyStageIdx = stageIdx;
     this.storyWaypointIdx = 0;
     this.storyHoldSec = 0;
@@ -3897,6 +3918,14 @@ export class GameEngine {
       this._spawnMissionTargetVehicle(stage.convoy, true);
     }
 
+    if (kind === 'tail') {
+      // unarmed, and it waits until somebody follows
+      Object.assign(this._spawnMissionTargetVehicle(stage.convoy, true), { quiet: true, waiting: true });
+    }
+
+    for (const [i, person] of (stage.subjects || []).entries()) this._spawnBystander(person, stage.subjects[(i + 1) % stage.subjects.length]);
+    if (stage.afloat || stage.checkpoints?.some((c) => c.y)) this._spawnStops(stage.checkpoints, stage.afloat);
+
     if (kind === 'destroy_targets' && Array.isArray(stage.targets)) {
       for (let i = 0; i < stage.targets.length; i++) {
         this._spawnMissionTargetVehicle(stage.targets[i], false);
@@ -3923,10 +3952,58 @@ export class GameEngine {
       this._restoreStoryMarker();
     }
 
-    if (stage.toast) {
-      this.onToast?.(stage.toast);
-    }
+    this._playStageScene(() => {
+      if (stage.toast) this.onToast?.(stage.toast);
+    });
     this.lastHudEmit = 0;
+  }
+
+  _playStageScene(then) {
+    if (this.introActive) return;
+    this._playScene(`${STORY_CHAPTERS[this.storyIndex]?.id}:${this.storyStageIdx}`, then);
+  }
+
+  // The job went wrong: the same stage again, from its start
+  _failStage(why) {
+    this.sfx.playSwitchClick?.();
+    this.onToast?.(`❌ ${why} Try again!`);
+    this._startStoryStage(this.storyStageIdx);
+  }
+
+  // Somebody who only stands there talking
+  _spawnBystander(person, other) {
+    const rig = new CharacterRig({ nickname: person.name || '', outfitId: 'vice-white', role: 'contact', look: CAST[person.cast]?.look || streetLook(person.name) });
+    rig.group.position.set(person.x, this._getTerrainY(person.x, person.z), person.z);
+    rig.group.rotation.y = Math.atan2(other.x - person.x, other.z - person.z);
+    this.scene.add(rig.group);
+    this._stageProps.push({ object: rig.group, update: (dt) => rig.updateAnimation('idle', dt, 0), dispose: () => rig.dispose() });
+  }
+
+  // Stops off the road can be seen: rings in the air, crates on the water
+  _spawnStops(stops, afloat) {
+    const shape = afloat ? new THREE.BoxGeometry(2.2, 1.6, 2.2) : new THREE.TorusGeometry(9, 0.45, 8, 40);
+    const paint = afloat ? new THREE.MeshLambertMaterial({ color: '#b9783f' }) : new THREE.MeshBasicMaterial({ color: '#00f0ff' });
+    const next = afloat ? new THREE.MeshLambertMaterial({ color: '#ff8a3c' }) : new THREE.MeshBasicMaterial({ color: '#ffd84d' });
+    const group = new THREE.Group();
+    stops.forEach((stop, i) => {
+      const mesh = new THREE.Mesh(shape, paint);
+      mesh.position.set(stop.x, stop.y || 0, stop.z);
+      const from = stops[i - 1] || stops[i + 1];
+      mesh.rotation.y = Math.atan2(stop.x - from.x, stop.z - from.z);
+      group.add(mesh);
+    });
+    this.scene.add(group);
+    this._stageProps.push({
+      object: group,
+      update: () => group.children.forEach((mesh, i) => {
+        mesh.visible = i >= this.storyWaypointIdx;
+        mesh.material = i === this.storyWaypointIdx ? next : paint;
+        if (!afloat) return;
+        mesh.position.y = 0.35 + Math.sin(this.elapsedSec * 1.7 + i) * 0.14;
+        mesh.rotation.z = Math.sin(this.elapsedSec * 1.1 + i * 2) * 0.12;
+      }),
+      dispose: () => [shape, paint, next].forEach((d) => d.dispose()),
+    });
   }
 
   _advanceStoryStage() {
@@ -3954,6 +4031,10 @@ export class GameEngine {
   _startStoryChapter(index) {
     clearTimeout(this._chapterNextTimer);
     this._chapterNextTimer = null;
+    if (this.activeCutscene) { // a teammate moved the story on
+      this._afterScene = null;
+      this.skipCutscene();
+    }
     this._clearMissionEntities(false);
     if (index >= STORY_CHAPTERS.length) {
       this.storyIndex = STORY_CHAPTERS.length;
@@ -3971,17 +4052,7 @@ export class GameEngine {
     const chapter = STORY_CHAPTERS[index];
 
     this._startStoryStage(0);
-
-    const firstWp = this._getStageWaypoints(this._getCurrentStoryStage(chapter), chapter)?.[0];
-    this._startMissionCutscene({
-      title: `CHAPTER ${chapter.number || index + 1}: ${chapter.title}`,
-      speaker: chapter.giver,
-      speakerColor: chapter.giverColor,
-      text: chapter.briefing,
-      focusX: firstWp?.x ?? this.localState.x,
-      focusZ: firstWp?.z ?? this.localState.z,
-      duration: 4.5,
-    });
+    if (this.activeCutscene) return; // the scene has said it all
 
     this.onStoryEvent?.({
       type: 'briefing',
@@ -4019,6 +4090,10 @@ export class GameEngine {
 
     const nextUnfinished = this._findNextUncompletedChapterIndex(this.storyIndex + 1);
     const nextIdx = nextUnfinished === -1 ? STORY_CHAPTERS.length : nextUnfinished;
+    clearTimeout(this._chapterNextTimer);
+    this._chapterNextTimer = setTimeout(() => {
+      if (!this.destroyed) this._playScene(`${chapter.id}:end`, () => this._startStoryChapter(nextIdx));
+    }, 5200);
     if (this.missionMode === 'coop') {
       this.socket.emit('story:sync', {
         storyIndex: nextIdx,
@@ -4043,13 +4118,6 @@ export class GameEngine {
       text: chapter.completion || chapter.outro,
       rewardCash: totalReward,
     });
-
-    clearTimeout(this._chapterNextTimer);
-    this._chapterNextTimer = setTimeout(() => {
-      if (!this.destroyed) {
-        this._startStoryChapter(nextIdx);
-      }
-    }, 5200);
   }
 
   _damageMissionGuard(g, damage, hitX, hitY, hitZ, killLabel = null) {
@@ -4337,12 +4405,13 @@ export class GameEngine {
       }
 
       let steer = 0;
-      if (t.isConvoy && Array.isArray(t.route) && t.route.length > 1) {
+      if (t.isConvoy && !t.waiting && !t.arrived && Array.isArray(t.route) && t.route.length > 1) {
         const wp = t.route[t.routeIdx % t.route.length];
         const dx = wp.x - t.x;
         const dz = wp.z - t.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 10) {
+          if (t.quiet && t.routeIdx === t.route.length - 1) t.arrived = true;
           t.routeIdx = (t.routeIdx + 1) % t.route.length;
         } else {
           const desiredYaw = Math.atan2(dx, dz);
@@ -4374,7 +4443,7 @@ export class GameEngine {
         // Convoy escort fires drive-by bursts back at Courier when pursuing closely!
         const pDist = Math.hypot(px - t.x, pz - t.z);
         t.fireCooldown -= dt;
-        if (this.localState.alive && pDist <= 38 && t.fireCooldown <= 0) {
+        if (!t.quiet && this.localState.alive && pDist <= 38 && t.fireCooldown <= 0) {
           t.fireCooldown = 1.55 + Math.random() * 0.6;
           const origin = this._aiOrigin.set(t.x, 1.35, t.z);
           const hitPlayer = Math.random() < 0.42;
@@ -4954,6 +5023,11 @@ export class GameEngine {
   }
 
   _updateStory(dt) {
+    if (this.activeCutscene) {
+      if (!this.localState.alive) this.skipCutscene(); // online the city does not wait
+      return;
+    }
+    for (const prop of this._stageProps) prop.update(dt);
     // Always tick live enemy AI & target vehicles (including Rampage enemies even if story is complete!)
     this._updateMissionGuards(dt);
     this._updateMissionTargets(dt);
@@ -4975,6 +5049,15 @@ export class GameEngine {
     }
 
     const kind = stage.kind || chapter.type || chapter.kind;
+
+    const job = MISSION_STAGES[kind];
+    if (job) {
+      if (this._chapterNextTimer) return; // already paid out
+      const state = this.stageState;
+      job.update(this, stage, dt);
+      if (state === this.stageState && state.point && !this.activeStreetRace) this.world.setMissionMarker(state.point);
+      return;
+    }
 
     // Stage kind: Eliminate guards / Boss Fight
     if (kind === 'eliminate' || kind === 'eliminate_guards' || kind === 'boss_fight') {
@@ -5042,7 +5125,7 @@ export class GameEngine {
         const now = performance.now();
         if (now - this._holdOutToastAt > 3500) {
           this._holdOutToastAt = now;
-          this.onToast?.('Return to the gold Bank Vault zone to finish cracking it!');
+          this.onToast?.('Return to the gold zone to finish the job!');
         }
       }
       return;
@@ -6195,6 +6278,7 @@ export class GameEngine {
 
   _tryFire() {
     if (!this.localState.alive) return;
+    if (this.stageState.aimed >= 0) return; // the click takes a picture, see missionStages.js
     if (this.localState.vehicleId) {
       this._tryDriveByOrTankFire();
       return;
@@ -8075,7 +8159,9 @@ export class GameEngine {
     }
 
     const maxSpd = (wantNitro ? nitroMaxSpd : baseMaxSpd) * (this.flatTireTimer > 0 && !isBoat ? 0.66 : 1.0);
+    const wasSpeed = Math.abs(this.carState.speed);
     this.carState.speed = THREE.MathUtils.clamp(this.carState.speed, -maxRev, maxSpd);
+    this.easedOff = wasSpeed - Math.abs(this.carState.speed); // nitro let go or an empty tank: not a crash
 
     const speedNorm = Math.min(1, Math.abs(this.carState.speed) / (isBike ? 6.5 : 8));
     const reverseSign = this.carState.speed >= 0 ? 1 : -1;
@@ -9196,59 +9282,9 @@ export class GameEngine {
     });
 
     if (!this.introActive && this.activeCutscene) {
-      const cs = this.activeCutscene;
-      cs.elapsed += dt;
-      if (cs.elapsed >= cs.duration) {
-        this.activeCutscene = null;
-        this._cleanupCutsceneActor();
-        this.lastHudEmit = 0;
-        return;
-      }
-      const p = THREE.MathUtils.clamp(cs.elapsed / cs.duration, 0, 1);
-      const shotIdx = p < 0.38 ? 0 : p < 0.74 ? 1 : 2;
-      if (shotIdx !== cs.lastShot) {
-        cs.lastShot = shotIdx;
-        cs.text = cs.beats?.[shotIdx] || cs.text;
-        this.sfx.playSwitchClick?.();
-        this.lastHudEmit = 0;
-      }
-
-      // Animate spawned 3D Mission Giver NPC & Courier during the cutscene
-      if (this._cutsceneActorRig) {
-        this._cutsceneActorRig.updateAnimation(shotIdx === 0 ? 'idle' : 'idle', dt, 0);
-        this._cutsceneActorRig.headGroup.rotation.y = Math.sin(cs.elapsed * 3.2) * 0.14;
-      }
-
-      const py = this.localState.y || 0;
-      if (shotIdx === 0) {
-        // Shot 1: Dramatic over-the-shoulder close-up of Courier & 3D Mission Giver talking
-        const midX = (this.localState.x + cs.actorX) * 0.5;
-        const midZ = (this.localState.z + cs.actorZ) * 0.5;
-        const sideYaw = this.localState.yaw + 1.15 + p * 0.55;
-        const camX = midX + Math.sin(sideYaw) * 3.6;
-        const camZ = midZ + Math.cos(sideYaw) * 3.6;
-        this.camera.position.set(camX, py + 1.68, camZ);
-        this.camera.lookAt(cs.actorX, py + 1.52, cs.actorZ);
-      } else if (shotIdx === 1) {
-        // Shot 2: Sweeping aerial establishing shot panning over the actual mission target landmark!
-        const s2 = (p - 0.38) / 0.36;
-        const panAng = 0.6 + s2 * 0.9;
-        const camX = cs.focusX + Math.sin(panAng) * 34;
-        const camZ = cs.focusZ + Math.cos(panAng) * 34;
-        this.camera.position.set(camX, 24 + Math.sin(s2 * Math.PI) * 5, camZ);
-        this.camera.lookAt(cs.focusX, 5.5, cs.focusZ);
-      } else {
-        // Shot 3: Low-angle 1986 hero push-in on Courier ready for action
-        const s3 = (p - 0.74) / 0.26;
-        const heroYaw = this.localState.yaw + 0.35 - s3 * 0.55;
-        const dist = THREE.MathUtils.lerp(4.4, 2.9, s3);
-        this.camera.position.set(
-          this.localState.x + Math.sin(heroYaw) * dist,
-          py + THREE.MathUtils.lerp(1.25, 1.62, s3),
-          this.localState.z + Math.cos(heroYaw) * dist
-        );
-        this.camera.lookAt(this.localState.x, py + 1.52, this.localState.z);
-      }
+      this.localRig.group.visible = false;
+      this.activeCutscene.update(dt, this.camera);
+      if (this.activeCutscene.done) this.skipCutscene();
       return;
     }
 
@@ -9258,7 +9294,7 @@ export class GameEngine {
     if (this.introTime >= INTRO_DURATION) {
       this.introActive = false;
       this.introTime = INTRO_DURATION;
-      this._emitCurrentChapterBriefing();
+      this._playStageScene(() => this._emitCurrentChapterBriefing());
       this.lastHudEmit = 0;
       return;
     }
@@ -9439,7 +9475,13 @@ export class GameEngine {
         let wp = wps[this.storyWaypointIdx] || wps[0] || null;
         let subLabel = stage.objective || ch.objective || wp?.label || ch.title;
 
-        if (kind === 'eliminate' || kind === 'eliminate_guards' || kind === 'boss_fight') {
+        const job = MISSION_STAGES[kind]?.hud(this, stage);
+        if (job) {
+          subLabel = job.label;
+          wp = job.point || null;
+          missionHud.holdProgress = job.progress ?? null;
+          missionHud.holdName = job.progressName || null;
+        } else if (kind === 'eliminate' || kind === 'eliminate_guards' || kind === 'boss_fight') {
           let aliveG = 0;
           let totalG = 0;
           let nearestG = null;
@@ -9672,16 +9714,7 @@ export class GameEngine {
         .filter((v) => v.meta.submerged && (v.meta.hp ?? 100) > 0)
         .map((v) => ({ id: v.meta.id, name: v.meta.name, x: v.current.x, z: v.current.z })),
       ownedWeapons: Array.from(this.ownedWeapons || ['fists']),
-      cutscene: this.activeCutscene
-        ? {
-            title: this.activeCutscene.title,
-            speaker: this.activeCutscene.speaker,
-            speakerColor: this.activeCutscene.speakerColor,
-            text: this.activeCutscene.text,
-            shot: Math.min(3, (this.activeCutscene.lastShot ?? 0) + 1),
-            progress: Math.min(1, this.activeCutscene.elapsed / this.activeCutscene.duration),
-          }
-        : null,
+      cutscene: this.activeCutscene?.hud() || null,
       stuntSlowMo: Boolean(this.stuntSlowMo),
       lightningFlash: this.lightningFlash,
       combo: this.comboCount >= 2 ? { count: this.comboCount, timeLeft: this.comboTimer } : null,
@@ -9994,13 +10027,13 @@ export class GameEngine {
     const aggroHits = this.traffic?.consumeAggroHits?.() || [];
     for (let i = 0; i < aggroHits.length; i++) {
       const ah = aggroHits[i];
-      if (!this.localState.alive || this._isDrivingRhino()) continue;
+      if (!this.localState.alive || this.activeCutscene || this._isDrivingRhino()) continue;
       const dmg = Math.max(4, Math.min(15, Number(ah.damage) || 7));
       this.handleLocalHurt();
       this.effects?.spawnFloatingText?.(this.localState.x, this.localState.y + 2.1, this.localState.z, `👊 -${dmg} HP`, '#ff5fa2');
       this.socket.emit('combat:selfDamage', { damage: dmg, source: ah.attackerName || 'Angry Driver' });
     }
-    this._updatePoliceBusting(dt);
+    if (!this.activeCutscene) this._updatePoliceBusting(dt);
     this._updateBuffsBodyguardAndChallenges(dt);
     // Cockpit Stall / Overheat Warning Audio
     const needStallBeep =
@@ -10016,7 +10049,7 @@ export class GameEngine {
     }
     this._updateStory(dt);
     this._updateOpenWorldActivities(dt, now);
-    this._updateSideJob(dt);
+    if (!this.activeCutscene) this._updateSideJob(dt);
     this._updatePayphoneProximity(now);
     this._checkPayNSpray(now);
     this._updateSpikeStrips(dt, now);
@@ -10044,7 +10077,8 @@ export class GameEngine {
     }
     this.world.update(this.elapsedSec, dt, this.localState.x, this.localState.z, this.camera.position.x, this.camera.position.z);
     if (this.renderer.shadowMap.enabled) {
-      this.world.updateShadowTarget?.(this.localState.x, this.localState.z);
+      const { x, z } = this.activeCutscene?.at || this.localState;
+      this.world.updateShadowTarget?.(x, z);
     }
     const landmarkState = this.landmarks.update(
       this.elapsedSec,
@@ -10054,7 +10088,7 @@ export class GameEngine {
       this.localWantedStars
     );
     this.lastHelicopter = landmarkState?.helicopter || null;
-    this._updateHostileHelicopterFire(dt);
+    if (!this.activeCutscene) this._updateHostileHelicopterFire(dt);
     const atmoState = this.atmosphereFX.update(this.elapsedSec, dt, this.localState.x, this.localState.z);
     this.lightningFlash = atmoState?.lightningFlash || 0;
     if (atmoState?.thunderTriggered) {
@@ -10849,7 +10883,7 @@ export class GameEngine {
 
     this._clearMissionEntities(true);
     this._clearSpikeStrips();
-    this._cleanupCutsceneActor();
+    this._dropScene();
     this._dismissBodyguard();
     this._cancelSideJob(false);
     if (this.sideJobMarker) {

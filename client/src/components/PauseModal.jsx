@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { BookOpen, Bug, Crown, Download, Globe, Lightbulb, Lock, LogOut, Map as MapIcon, Play, Save, Sparkles, Upload, UserX } from 'lucide-react';
 import { exportSaveJson, importSaveJson, saveServerProfile } from '../net/SaveManager';
 import FeedbackModal from './FeedbackModal';
+import { STORY_CHAPTERS } from '../config/storyMissions';
 
 export default function PauseModal({
   roomMeta,
@@ -78,7 +79,7 @@ export default function PauseModal({
                       storyIndex,
                     });
                     setStatusMsg(
-                      `Server saved at Chapter ${Math.min(8, (storyIndex || 0) + 1)}! Resume anytime from Main Menu.`
+                      `Server saved at Chapter ${Math.min(STORY_CHAPTERS.length, (storyIndex || 0) + 1)}! Resume anytime from Main Menu.`
                     );
                   }}
                   className="w-full px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
