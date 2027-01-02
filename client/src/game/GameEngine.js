@@ -6278,7 +6278,10 @@ export class GameEngine {
 
   _tryFire() {
     if (!this.localState.alive) return;
-    if (this.stageState.aimed >= 0) return; // the click takes a picture, see missionStages.js
+    if (this.stageState.aimed >= 0) { // the click takes a picture, see missionStages.js
+      this.stageState.clicked = true;
+      return;
+    }
     if (this.localState.vehicleId) {
       this._tryDriveByOrTankFire();
       return;

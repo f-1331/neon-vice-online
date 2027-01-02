@@ -139,10 +139,9 @@ test('the new jobs can be won, and lost', () => {
   const shots = find('photo');
   const lens = play(shots, { model: null, x: shots.subjects[0].x + 20, z: shots.subjects[0].z });
   for (let i = 0; i < 4; i++) {
-    lens.mouseDown = true;
-    lens.tick(0.1, 3); // holding the button takes one picture
-    lens.mouseDown = false;
     lens.tick();
+    lens.stageState.clicked = true;
+    lens.tick(0.1, 3); // one click takes one picture
   }
   assert.ok(lens.log.includes('done'));
   assert.equal(lens.stageState.taken.size, 3);

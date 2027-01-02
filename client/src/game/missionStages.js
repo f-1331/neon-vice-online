@@ -146,8 +146,8 @@ const photo = {
     const left = stage.subjects.filter((p, i) => !s.taken.has(i));
     if (!left.length) return e._advanceStoryStage();
     s.point = left[0];
-    const clicked = e.mouseDown && !s.wasDown;
-    s.wasDown = e.mouseDown;
+    const { clicked } = s; // noted by the engine at the click itself: a quick one can fall between two slow frames
+    s.clicked = false;
     const nearest = Math.min(...stage.subjects.map((p) => gapTo(e, p)));
     const close = nearest < PHOTO.near;
     if (close && s.hidden) return e._failStage('They saw you!');
