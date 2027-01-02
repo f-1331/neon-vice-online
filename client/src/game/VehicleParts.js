@@ -211,7 +211,7 @@ function townStrip() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 64;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   let seed = 7;
   const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   g.fillStyle = '#000';

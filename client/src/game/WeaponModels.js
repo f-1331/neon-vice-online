@@ -22,7 +22,7 @@ function weaponTexture() {
   if (atlas !== undefined || typeof document === 'undefined') return atlas || null;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, 256, 256);
   let seed = 7;

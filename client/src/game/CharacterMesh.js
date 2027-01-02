@@ -11,7 +11,7 @@ function createNameTagSprite(nickname, isHost, accentHex) {
   const canvas = document.createElement('canvas');
   canvas.width = 320;
   canvas.height = 72;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = 'rgba(9, 6, 22, 0.82)';
@@ -109,7 +109,7 @@ export function getSharedCharacterShadowMaterial() {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 64, 64);
   const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
   g.addColorStop(0.0, 'rgba(6, 4, 14, 0.62)');

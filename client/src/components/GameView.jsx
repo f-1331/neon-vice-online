@@ -187,6 +187,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
     engine = new GameEngine({
       container,
       onReady: () => setLoading(false),
+      onCardLost: (forGood) => setLoading(forGood ? 'Your graphics card stopped answering. Reload the page to play on.' : true),
       selfId: session.selfId,
       initialSnapshot: session.snapshot,
       socket: activeSocket,
@@ -894,7 +895,7 @@ export default function GameView({ session, connected, onExitToMenu }) {
 
       {loading && (
         <div role="status" className="absolute inset-0 z-50 flex items-center justify-center bg-[#090616] text-white font-display uppercase tracking-widest">
-          Loading the city…
+          {loading === true ? 'Loading the city…' : loading}
         </div>
       )}
       {!session.soloSocket && !connected && (

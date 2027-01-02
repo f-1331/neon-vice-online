@@ -12,7 +12,7 @@ function getSirenHaloTexture() {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
   g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
   g.addColorStop(0.28, 'rgba(255, 255, 255, 0.72)');
@@ -31,7 +31,7 @@ function getBoatWakeTexture() {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 256;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 128, 256);
 
   // Longitudinal feathered wake plume (v = 1 near stern -> v = 0 far aft fadeout)
@@ -86,7 +86,7 @@ function getPredatorSideTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 128;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   const w = 512;
   const h = 128;
 

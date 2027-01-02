@@ -189,7 +189,7 @@ export function foamTexture() {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 256;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   ctx.clearRect(0, 0, 128, 256);

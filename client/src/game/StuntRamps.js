@@ -17,7 +17,7 @@ function createRampDeckTexture(accentHex) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   // Dark synthwave carbon-asphalt ramp deck base
   ctx.fillStyle = '#120d24';
@@ -90,7 +90,7 @@ function createArenaPadTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   // Sleek dark-asphalt stunt arena surface
   ctx.fillStyle = '#35304d';
@@ -155,7 +155,7 @@ function createPortalBannerTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   // 1986 Synthwave night backdrop
   const bg = ctx.createLinearGradient(0, 0, 1024, 256);

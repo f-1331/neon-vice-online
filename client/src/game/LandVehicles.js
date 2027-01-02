@@ -268,7 +268,7 @@ function textTexture(text, fg, bg, w = 256, hgt = 64) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = hgt;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = bg;
   x.fillRect(0, 0, w, hgt);
   x.fillStyle = fg;
@@ -288,7 +288,7 @@ export function letterSheet(labels) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 80 * rows.length;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', { willReadFrequently: true });
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.font = 'bold 58px Arial, sans-serif';
@@ -1225,7 +1225,7 @@ function damageMaterial() {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = c.height = 512;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });
     const rand = seeded('damage');
     const line = (color, width, points) => {
       g.strokeStyle = color;

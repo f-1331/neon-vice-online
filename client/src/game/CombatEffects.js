@@ -44,7 +44,7 @@ function createSkidTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   // Soft vertical alpha gradient (white RGB tinted by #111318 material color)
   const grad = ctx.createLinearGradient(0, 0, 0, 64);
@@ -71,7 +71,7 @@ function createSoftPuffTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
   grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
   grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.48)');
@@ -88,7 +88,7 @@ function createImpactStarTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 64, 64);
 
   // Soft bright core glow
@@ -126,7 +126,7 @@ function createImpactStarTexture() {
 function paintedTexture(size, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d'), size);
+  draw(canvas.getContext('2d', { willReadFrequently: true }), size);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -630,7 +630,7 @@ export class CombatEffects {
       const canvas = document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 96;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;

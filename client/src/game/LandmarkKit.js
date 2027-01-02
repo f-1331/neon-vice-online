@@ -85,7 +85,7 @@ export class SignAtlas {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     for (const r of regions.values()) paintSign(ctx, r);
     const tex = track(new THREE.CanvasTexture(canvas));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -164,6 +164,11 @@ export function bake(materials, draw, track = (o) => o) {
     first.geometry = track(mergeGeometries(parts));
     for (const g of parts) g.dispose();
     for (const mesh of rest) mesh.removeFromParent();
+  }
+  // too small to be worth letting go of, and some stand outside the city that cardLoss.js can make again
+  for (const { geometry } of group.children) {
+    geometry.userData.letGo = false;
+    for (const part of [...Object.values(geometry.attributes), geometry.index]) part.onUpload(() => {});
   }
   return group;
 }

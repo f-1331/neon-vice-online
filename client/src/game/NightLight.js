@@ -68,7 +68,7 @@ export function buildLightPools(spots) {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });
     const fade = g.createRadialGradient(64, 64, 2, 64, 64, 62);
     for (const [at, a] of [[0, 1], [0.4, 0.66], [0.74, 0.22], [1, 0]]) fade.addColorStop(at, `rgba(255,255,255,${a})`);
     g.fillStyle = fade;

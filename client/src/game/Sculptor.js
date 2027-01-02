@@ -478,7 +478,9 @@ class Bucket {
     else index.set(this.index.subarray(0, this.count)); // close-range shapes are never thinned out
     g.setIndex(new THREE.BufferAttribute(index, 1));
     if (!this.packed) g.computeBoundingSphere();
-    // The city never changes, so once the graphics card has it the copy in memory is let go (about 250 MB)
+    // The city never changes, so once the graphics card has it the copy in memory is let go (about 250 MB);
+    // cardLoss.js makes it again should the card lose it
+    g.userData.letGo = true;
     for (const part of [...Object.values(g.attributes), g.index]) part.onUpload(function drop() { this.array = null; });
     return g;
   }

@@ -1061,7 +1061,7 @@ function faceTexture(female, old, mid, stubble, freckles) {
   if (textures.has(key)) return textures.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.scale(2, 2);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, 256, 256);

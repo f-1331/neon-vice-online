@@ -65,7 +65,7 @@ function createNeonSignTexture(text, neonColor, bgHex = '#120826') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = bgHex;
   ctx.fillRect(0, 0, 512, 128);
@@ -94,7 +94,7 @@ function createMissionCylinderGradientTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 64, 256);
 
   // Bright Solmar mission halo strongest near pavement, fading softly upward
@@ -131,7 +131,7 @@ function createMissionBadgeTexture(letter, accentColor = '#ff2a85') {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 256, 256);
 
   // Deep retro square plate with glowing neon double border
@@ -199,7 +199,7 @@ function createHotelBladeSignTexture(label, neonColor, accentColor) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return _createFallbackWhiteTexture();
 
   const bg = ctx.createLinearGradient(0, 0, 256, 0);
@@ -280,7 +280,7 @@ function createWoodPlankTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#9c714e';
   ctx.fillRect(0, 0, 256, 256);
@@ -307,7 +307,7 @@ function createUmbrellaTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 64;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const panels = 8;
   const pw = 256 / panels;
@@ -329,7 +329,7 @@ function createHelipadTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#232834';
   ctx.fillRect(0, 0, 512, 512);
@@ -364,7 +364,7 @@ function createRunwayTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   // Sun-weathered airport runway asphalt
   ctx.fillStyle = '#2b2f38';
@@ -420,7 +420,7 @@ function createLighthouseStripeTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const bands = 6;
   const bandH = 512 / bands;
@@ -452,7 +452,7 @@ function createLifeguardFlagTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const grad = ctx.createLinearGradient(0, 0, 256, 128);
   grad.addColorStop(0, '#ff1f5a');
@@ -476,7 +476,7 @@ function createEasterPlaqueTexture(text = 'HAPPY EASTER!') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 160;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const grad = ctx.createLinearGradient(0, 0, 512, 160);
   grad.addColorStop(0, '#2a0f45');
@@ -518,7 +518,7 @@ function createLunarSurfaceTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#8b9099';
   ctx.fillRect(0, 0, 512, 512);
@@ -561,7 +561,7 @@ function createViceMoonFlagTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 160;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const bg = ctx.createLinearGradient(0, 0, 0, 160);
   bg.addColorStop(0, '#1e1b4b');
@@ -601,7 +601,7 @@ function createBeachBallTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   const panels = ['#ef4444', '#ffffff', '#facc15', '#2563eb', '#ff2e97', '#00e5ff'];
   const pw = 512 / panels.length;
@@ -627,7 +627,7 @@ function createTurquoiseTileTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#0f766e';
   ctx.fillRect(0, 0, 256, 256);
@@ -657,7 +657,7 @@ function createSaveCassetteLabelTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   ctx.fillStyle = '#fff5fa';
   ctx.fillRect(0, 0, 512, 256);
@@ -807,7 +807,7 @@ function createSurfFoamTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // canvas rows run from the sea (top) to the land (bottom): a net of thinning foam, a narrow white lip at its
   // front and a broken second line further out. 128 rows are 10 m of sea, so the lip stays under a metre or so
   const TAU = (Math.PI * 2) / 512;
@@ -858,7 +858,7 @@ function createRampageSkullTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, 256, 256);
 
   // Outer glowing hot-pink/crimson retro radial halo
@@ -946,7 +946,7 @@ function createWaterfallTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return _createFallbackWhiteTexture();
 
   const grad = ctx.createLinearGradient(0, 0, 256, 0);
@@ -1474,7 +1474,7 @@ export class ViceCityWorld {
       const sunCanvas = document.createElement('canvas');
       sunCanvas.width = 256;
       sunCanvas.height = 256;
-      const sctx = sunCanvas.getContext('2d');
+      const sctx = sunCanvas.getContext('2d', { willReadFrequently: true });
       const halo = sctx.createRadialGradient(128, 128, 20, 128, 128, 126);
       halo.addColorStop(0.0, 'rgba(255, 252, 224, 1.0)');
       halo.addColorStop(0.36, 'rgba(255, 226, 148, 0.95)');
@@ -1749,7 +1749,7 @@ export class ViceCityWorld {
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 256;
-      const ctx = c.getContext('2d');
+      const ctx = c.getContext('2d', { willReadFrequently: true });
       if (!ctx) return null;
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, 256, 256);
@@ -3032,7 +3032,7 @@ export class ViceCityWorld {
     const glowCanvas = document.createElement('canvas');
     glowCanvas.width = 128;
     glowCanvas.height = 128;
-    const gctx = glowCanvas.getContext('2d');
+    const gctx = glowCanvas.getContext('2d', { willReadFrequently: true });
     const grad = gctx.createRadialGradient(64, 64, 2, 64, 64, 62);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
     grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.65)');
@@ -3389,7 +3389,7 @@ export class ViceCityWorld {
       const signCanvas = document.createElement('canvas');
       signCanvas.width = 512;
       signCanvas.height = 96;
-      const sctx = signCanvas.getContext('2d');
+      const sctx = signCanvas.getContext('2d', { willReadFrequently: true });
       if (sctx) {
         sctx.fillStyle = '#263020';
         sctx.fillRect(0, 0, 512, 96);
@@ -6709,7 +6709,7 @@ export class ViceCityWorld {
       const c = document.createElement('canvas');
       c.width = 64;
       c.height = 256;
-      const ctx = c.getContext('2d');
+      const ctx = c.getContext('2d', { willReadFrequently: true });
       if (ctx) {
         ctx.clearRect(0, 0, 64, 256);
         // Shimmering broken horizontal rain-puddle ripple bands inside a soft Gaussian streak

@@ -48,7 +48,9 @@ const VICE_CINEMA_LUT_SHADER = {
     }
   `,
 };
-import { ViceCityWorld } from './ViceCityWorld';
+import { drawCity, ViceCityWorld } from './ViceCityWorld';
+import { drawBeach } from './BeachLife';
+import { refill } from './cardLoss';
 import { CollisionSystem, resolveVehicleBody } from './CollisionSystem';
 import { CharacterRig, getSharedCharacterShadowMaterial, prebuildStreetPeople } from './CharacterMesh';
 import { VehicleRig } from './VehicleMesh';
@@ -202,6 +204,7 @@ export class GameEngine {
     onOpenCasino,
     onCycleRadio,
     onReady,
+    onCardLost,
   }) {
     this.container = container;
     this.selfId = selfId;
@@ -214,6 +217,8 @@ export class GameEngine {
     this.onOpenShop = onOpenShop;
     this.onOpenCasino = onOpenCasino;
     this.onCycleRadio = onCycleRadio;
+    this.onReady = onReady;
+    this.onCardLost = onCardLost;
 
     this.destroyed = false;
     this.inputEnabled = true;
@@ -590,7 +595,7 @@ export class GameEngine {
         if (this.destroyed) return;
         this.clock.getDelta();
         this._loop();
-        onReady?.();
+        if (!this._cardLost) onReady?.();
       });
   }
 
@@ -611,7 +616,55 @@ export class GameEngine {
     return compiled;
   }
 
+  // The browser restarts a graphics card that hangs, and all that was on it is gone. Three.js sends its shapes again,
+  // except the city's, whose copies were let go: those come from a second city, built unseen
+  async _refillCard(turn) {
+    this._orderShaders();
+    let since = performance.now();
+    for (const job of [drawCity, drawBeach]) {
+      for (const _ of job.ahead()) {
+        if (performance.now() - since < 60 || document.hidden) continue;
+        await new Promise((r) => setTimeout(r)); // or the other players would take this tab for gone
+        if (this.destroyed || turn !== this._cardTurn) return;
+        since = performance.now();
+      }
+    }
+    refill(this.world.group, new ViceCityWorld(new THREE.Scene()).group);
+    this.world.setTimeOfDay(this.timeOfDay); // the second city was built by day, and they share the night's light
+    this.envRT?.dispose();
+    this.envRT = createSunsetEnvMap(this.renderer);
+    if (this.scene.environment) this.scene.environment = this.envRT.texture;
+    await this._orderShaders('compileAsync');
+  }
+
   _bindEvents() {
+    this._onCardLost = () => {
+      if (this.destroyed) return;
+      this._cardLost = true;
+      this._cardTurn = (this._cardTurn || 0) + 1; // a refill under way is for nothing now
+      this.socket?.setPaused?.(true); // nobody shoots at a player who sees nothing
+      this.onCardLost?.(false);
+      clearTimeout(this._cardTimer);
+      this._cardTimer = setTimeout(() => this.onCardLost?.(true), 8000);
+    };
+    this._onCardBack = () => {
+      clearTimeout(this._cardTimer);
+      if (this.destroyed) return;
+      this.onCardLost?.(false);
+      const turn = this._cardTurn;
+      this._refillCard(turn).then(
+        () => {
+          if (this.destroyed || turn !== this._cardTurn) return;
+          this._cardLost = false;
+          this.socket?.setPaused?.(this.simPaused);
+          this.onReady?.();
+        },
+        (err) => {
+          console.error('The city could not be drawn again', err);
+          if (!this.destroyed && turn === this._cardTurn) this.onCardLost?.(true);
+        }
+      );
+    };
     this._onResize = () => {
       if (this.destroyed || !this.container) return;
       const w = this.container.clientWidth;
@@ -811,7 +864,7 @@ export class GameEngine {
     };
 
     this._onMouseDown = (e) => {
-      if (!this.inputEnabled || this.introActive) return;
+      if (!this.inputEnabled || this.introActive || this._cardLost) return;
       if (e.button === 2 && e.target === this.renderer.domElement) {
         this.rightDragging = true;
         this.lastDragX = e.clientX;
@@ -875,6 +928,8 @@ export class GameEngine {
       this.onPointerLockChange?.(locked);
     };
 
+    this.renderer.domElement.addEventListener('webglcontextlost', this._onCardLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this._onCardBack);
     window.addEventListener('resize', this._onResize);
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
@@ -922,7 +977,7 @@ export class GameEngine {
     this.setInputEnabled(!isPaused);
     const soloPause = Boolean(isPaused && typeof this.socket?.setPaused === 'function');
     this.simPaused = soloPause;
-    this.socket?.setPaused?.(Boolean(isPaused));
+    this.socket?.setPaused?.(Boolean(isPaused || this._cardLost));
     if (isPaused) {
       this.sfx?.stopEngine?.();
       this.sfx?.stopHelicopterAudio?.();
@@ -9798,6 +9853,7 @@ export class GameEngine {
   _loop = () => {
     if (this.destroyed) return;
     this.rafId = requestAnimationFrame(this._loop);
+    if (this._cardLost) return;
 
     const dt = Math.min(0.05, this.clock.getDelta());
     if (this.simPaused) {
@@ -10777,6 +10833,7 @@ export class GameEngine {
     this.destroyed = true;
     clearTimeout(this._chapterNextTimer);
     cancelAnimationFrame(this.rafId);
+    clearTimeout(this._cardTimer);
     this.exitPointerLock();
 
     window.removeEventListener('resize', this._onResize);

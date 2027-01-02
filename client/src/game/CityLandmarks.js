@@ -230,7 +230,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
     grad.addColorStop(0.0, '#ffffff');
     grad.addColorStop(0.28, innerHex);
@@ -247,7 +247,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     // Authentic 1986 Solmar Police Green & Crisp White patrol livery
     ctx.fillStyle = '#1c7c54';
@@ -277,7 +277,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 128, 128);
@@ -302,7 +302,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#8b6242';
     ctx.fillRect(0, 0, 256, 256);
 
@@ -326,7 +326,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     ctx.fillStyle = '#18102b';
     ctx.fillRect(0, 0, 128, 128);
@@ -351,7 +351,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     const bg = ctx.createLinearGradient(0, 0, 0, 512);
     if (cfg.theme === 'sunset') {
@@ -1171,7 +1171,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 256;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.clearRect(0, 0, 128, 256);
 
     // Dual diverging V-wake froth arms fanning aft (top = bow/stern, bottom = trailing fade)
@@ -1773,7 +1773,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     // Clean white-to-pastel-lavender dirigible envelope
     const bodyGrad = ctx.createLinearGradient(0, 0, 0, 512);
@@ -1819,7 +1819,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 256;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
     bgGrad.addColorStop(0, '#13072e');
@@ -2136,7 +2136,7 @@ export class CityLandmarks {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 512, 512);

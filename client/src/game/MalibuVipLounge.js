@@ -30,7 +30,7 @@ function createDiscoFloorTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
 
   ctx.fillStyle = '#0c061d';
@@ -69,7 +69,7 @@ function createVipSignTexture(text, accent = '#ff2a85', sub = '1986 PENTHOUSE LO
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
 
   ctx.fillStyle = '#120624';
